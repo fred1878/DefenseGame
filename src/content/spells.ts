@@ -176,10 +176,32 @@ export function getSpellCatalog(): readonly SpellDefinition[] {
 }
 
 export function createDefaultSpellBarSlots(): SpellId[] {
-  const castable = getSpellCatalog()
-    .filter((s) => s.castableInDefense)
+  const castable = getSpellCatalog().filter((s) => s.castableInDefense);
+  // Spammable (zero-cooldown) spells go after cooldown spells so auto-cast
+  // tries cooldowns first; shadow bolt stays last so it casts while moving.
+  const isSpammable = (s: SpellDefinition) => {
+    const dmg =
+      (s.baseDamage ?? 0) +
+      (s.burstDamage ?? 0) +
+      ((s.onHit?.dotDps ?? 0) * (s.onHit?.dotMs ?? 0)) / 1000;
+    if (dmg <= 0) return false;
+    return (
+      s.cooldownMs <= 150 || (s.channelMs > 0 && s.cooldownMs <= s.channelMs)
+    );
+  };
+  const starters = castable.slice(0, SPELL_BAR.slotCount);
+  const cooldowns = starters
+    .filter((s) => !isSpammable(s))
+    .sort((a, b) => b.cooldownMs - a.cooldownMs)
     .map((s) => s.id);
-  const slots: SpellId[] = castable.slice(0, SPELL_BAR.slotCount);
+  const spammable = starters
+    .filter(isSpammable)
+    .map((s) => s.id)
+    .sort((a, b) => (a === "shadow_bolt" ? 1 : b === "shadow_bolt" ? -1 : 0));
+  const slots: SpellId[] = [...cooldowns, ...spammable].slice(
+    0,
+    SPELL_BAR.slotCount,
+  );
   while (slots.length < SPELL_BAR.slotCount) slots.push("");
   return slots;
 }

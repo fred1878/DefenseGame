@@ -72,9 +72,9 @@ import {
 } from "../../talents/talentAbilities";
 import { pointsAvailable, talentRank } from "../../talents/talentRanks";
 import type { SaveTalents, TalentCatalog } from "../../talents/talentTypes";
-import type { SpellId } from "../../content/spells";
+import { spellById, type SpellId } from "../../content/spells";
 import { SPELL_BAR } from "../../config";
-import { autoCastOrder } from "./spellBars";
+import { autoCastOrder, isFillerSpell } from "./spellBars";
 
 export const STRATEGY_IDS = [
   "walls-first",
@@ -348,6 +348,8 @@ export type Profile = {
   flipRequests?: boolean;
   /** Spells this profile puts on the bar (default: the starting bar). */
   bar?: readonly SpellId[];
+  /** Drop all weapon/melee damage from this profile's power (spell-only builds). */
+  noMelee?: boolean;
   /** Fill the bomb stacks before spending the rest on gear (bomb builds). */
   fillBombs?: boolean;
   /** Fortify: the share of gold the policy may spend on structures per town visit. */
@@ -370,6 +372,7 @@ const DESTRUCTION_BAR: readonly SpellId[] = [
   "cone_of_fire",
   "arc_bomb",
   "fire_bolt",
+  "shadow_bolt",
 ];
 
 /**
@@ -382,6 +385,7 @@ const FROST_BAR: readonly SpellId[] = [
   "deep_freeze",
   "cone_of_cold",
   "blizzard",
+  "shadow_bolt",
 ];
 
 /**
@@ -398,6 +402,7 @@ const FIRE_BAR: readonly SpellId[] = [
   "arc_bomb",
   "fire_nova",
   "fire_bolt",
+  "shadow_bolt",
 ];
 
 /** Frost control with an ice-bolt filler: single-target chip instead of blizzard. */
@@ -406,6 +411,7 @@ const FROST_BOLT_BAR: readonly SpellId[] = [
   "deep_freeze",
   "cone_of_cold",
   "ice_bolt",
+  "shadow_bolt",
 ];
 
 /** Mixed bar: frost control beside the fire novas and fire-bolt filler. */
@@ -416,6 +422,7 @@ const MIXED_BAR: readonly SpellId[] = [
   "cone_of_cold",
   "flamestrike",
   "fire_bolt",
+  "shadow_bolt",
 ];
 
 /**
@@ -426,6 +433,7 @@ const LIGHTNING_BAR: readonly SpellId[] = [
   "chain_lightning",
   "lightning_bolt",
   "fire_bolt",
+  "shadow_bolt",
 ];
 
 /** Heals every caster bar carries: the fight bot stops to cast them when hurt. */
@@ -442,10 +450,18 @@ export function profileBarSlots(
 ): SpellId[] | undefined {
   if (!bar) return undefined;
   const ordered = autoCastOrder([...bar, ...BAR_HEALS]);
-  // Keep the filler last if the bar is too long: drop the shortest cooldowns.
-  const filler = ordered.at(-1)!;
-  const main = ordered.slice(0, -1);
-  const fits = [...main.slice(0, slotCount - 1), filler];
+  const isFiller = (id: SpellId) => {
+    const def = spellById(id);
+    return !!def && isFillerSpell(def);
+  };
+  const fillers = ordered.filter(isFiller);
+  const cooldowns = ordered.filter((id) => !isFiller(id));
+  // Keep every filler (primary + shadow bolt for moving) that fits, and as many
+  // cooldown spells as the remaining slots allow. Shadow bolt stays last.
+  const fillerCount = Math.min(fillers.length, slotCount);
+  const cdCount = Math.max(0, slotCount - fillerCount);
+  const keptFillers = fillers.slice(-fillerCount);
+  const fits = [...cooldowns.slice(0, cdCount), ...keptFillers];
   return autoCastOrder(fits);
 }
 
@@ -482,6 +498,15 @@ const BASE_PROFILES: Record<StrategyId, Profile> = {
     focus: (p) => p.spellMult,
     spareToShops: true,
     talentBranches: ["bonechoir"],
+    bar: [
+      "fire_nova",
+      "flash_heal",
+      "lightning_bolt",
+      "heal",
+      "fire_bolt",
+      "shadow_bolt",
+    ],
+    noMelee: true,
   },
   // The three element casters run the same caster tree on different bars, so
   // the sim sees each spell build's gear and power rather than one bar for all
@@ -1177,7 +1202,7 @@ class Run {
     const night = this.save.night;
     const hit = this.powerCache.get(gear);
     if (hit && hit.talents === talents && hit.night === night) return hit.power;
-    const power = playerPower(
+    const basePower = playerPower(
       this.data.catalog,
       gear,
       this.opts.model,
@@ -1186,6 +1211,19 @@ class Run {
       this.bar,
       night,
     );
+    // Spell-only builds deal no weapon/melee damage: drop it from the power
+    // the model prices, so the fight reads as casts rather than swings.
+    const power = this.profile.noMelee
+      ? {
+          ...basePower,
+          meleeDps: 0,
+          rangedDps: 0,
+          weaponDps: 0,
+          procDps: 0,
+          meleeBest: false,
+          offenceDps: basePower.spellDps,
+        }
+      : basePower;
     this.powerCache.set(gear, { talents, night, power });
     return power;
   }

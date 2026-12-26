@@ -5,6 +5,7 @@ import type { SaveGear } from "../../gear/gearTypes";
 import {
   calibrationOffset,
   combinedPressureRatio,
+  consumableBoost,
   crowdTargets,
   DEFAULT_POWER_MODEL,
   gearMechanicPower,
@@ -23,6 +24,7 @@ import {
 } from "../../talents/talentAbilities";
 import type { NightDifficulty } from "./simData";
 import { loadSimFixture } from "./simFixture";
+import { getConsumablesConfig } from "../../gear/consumables";
 
 const data = loadSimFixture();
 
@@ -226,6 +228,92 @@ describe("power", () => {
       bombKnockbackWu: 120,
     });
     expect(cut.defenceRatio).toBeGreaterThan(pushed.defenceRatio);
+  });
+
+  it("prices reflect and bombs off their own spell def, not the bar average", () => {
+    const bonus = {
+      modifiers: [
+        { stat: "spellPowerPct" as const, value: 50 },
+        { stat: "blastDamagePct" as const, value: 20 },
+        {
+          stat: "elementDamagePct" as const,
+          element: "frost" as const,
+          value: 100,
+        },
+        { stat: "spellDamagePct" as const, spell: "fire_bolt", value: 100 },
+      ],
+      procs: [],
+    };
+    const p = playerPower(
+      data.catalog,
+      createEmptyGear(),
+      DEFAULT_POWER_MODEL,
+      bonus,
+    );
+    // Stolen Frame's reflect is arcane spell power only: no fire/frost element
+    // and no named-spell bonus from the bar.
+    expect(p.reflectMult).toBeCloseTo(1.5, 5);
+    // The bar average is lifted by fire element and fire_bolt's named bonus.
+    expect(p.spellMult).toBeGreaterThan(p.reflectMult);
+    // A bomb blast takes spell power, the blast bonus and its own element.
+    expect(p.bombElementMult.fire).toBeCloseTo(1.5 * 1.2, 5);
+    expect(p.bombElementMult.frost).toBeCloseTo(1.5 * 1.2 * 2, 5);
+
+    const reflect = playerPower(
+      data.catalog,
+      createEmptyGear(),
+      DEFAULT_POWER_MODEL,
+      bonus,
+      {
+        ...emptyAbilities(),
+        dodge: { chancePct: 100 },
+        reflectIgnoredHit: { stunMs: 1000 },
+      },
+    );
+    const plain = playerPower(
+      data.catalog,
+      createEmptyGear(),
+      DEFAULT_POWER_MODEL,
+      bonus,
+    );
+    const fightSec = night.spawnSpanSec + DEFAULT_POWER_MODEL.graceSec;
+    const reflectDps =
+      (night.totalDamage * DEFAULT_POWER_MODEL.threatScale * p.reflectMult) /
+      fightSec;
+    const requiredDps = night.totalHp / fightSec;
+    // One enemy at a time: no crowd feedback, so the reflected DPS shows up
+    // directly in the offence ratio.
+    const solo = { ...night, enemyCount: 1 };
+    const reflectNight = nightPressure(reflect, solo, 100);
+    const plainNight = nightPressure(plain, solo, 100);
+    expect(reflectNight.offenceRatio - plainNight.offenceRatio).toBeCloseTo(
+      reflectDps / requiredDps,
+      5,
+    );
+
+    const consumables = getConsumablesConfig().items;
+    const fireDef = Object.values(consumables).find(
+      (d) => d.bomb?.damageType === "fire",
+    )!;
+    const boost = consumableBoost(consumables, { [fireDef.id]: 1 });
+    expect(boost.bombs).toEqual([
+      {
+        damage: fireDef.bomb!.damage,
+        damageType: "fire",
+        radiusWu: fireDef.bomb!.radiusWu,
+      },
+    ]);
+    const bombNight = nightPressure(p, night, 100, DEFAULT_POWER_MODEL, boost);
+    const frostBomb = nightPressure(p, night, 100, DEFAULT_POWER_MODEL, {
+      ...boost,
+      bombs: boost.bombs!.map((b) => ({ ...b, damageType: "frost" as const })),
+    });
+    expect(frostBomb.offenceRatio).toBeGreaterThan(bombNight.offenceRatio);
+    const tinyBomb = nightPressure(p, night, 100, DEFAULT_POWER_MODEL, {
+      ...boost,
+      bombs: boost.bombs!.map((b) => ({ ...b, radiusWu: 1 })),
+    });
+    expect(bombNight.offenceRatio).toBeGreaterThan(tinyBomb.offenceRatio);
   });
 
   it("counts a blast spell's knockback as crowd control", () => {
