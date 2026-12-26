@@ -257,13 +257,18 @@ Spending plans:
 Spell builds: every caster profile carries its own bar
 (`src/sim/economy/simulate.ts`) — the starting bar for spell-caster, fire for
 fire-caster and destruction, frost for frost-caster and kairos, lightning for
-lightning-caster. Each of those bars also carries `heal` and `flash_heal`
-and is put in auto-cast order (cooldown spells longest first, one filler
-last; `profileBarSlots`), and the run writes it onto the save's spell bar, so
-the real-fight harness replays the same spells the power model priced (before
-29 Nov 2026 the save kept the starting bar). The power model reads control,
-DoT and area from whichever bar the profile uses, so the same talent is priced
-differently on a fire and a frost build.
+lightning-caster. Each of those bars also carries `heal` and `flash_heal` and
+`shadow_bolt`, and is put in auto-cast order (cooldown spells longest first,
+then a stationary filler, then `shadow_bolt` last so it casts while moving;
+`profileBarSlots`). The run writes it onto the save's spell bar, so the
+real-fight harness replays the same spells the power model priced (before
+29 Nov 2026 the save kept the starting bar). The `spell-caster` profile is
+spell-only (`noMelee`): its power drops weapon and melee damage and prices
+only spells. The power model reads control, DoT and area from whichever bar
+the profile uses, so the same talent is priced differently on a fire and a
+frost build. The default starting spell bar (`createDefaultSpellBarSlots` in
+`src/content/spells.ts`) uses the same order: cooldown spells first, spammable
+spells after them, `shadow_bolt` last.
 
 Gear-priority profiles (balanced spending, but gear is scored as
 `power ratio × focus stat / focus stat with no gear`, so they chase their stat
@@ -578,7 +583,8 @@ Stutter replays the auto-cast bar with every cooldown cleared each 12 s;
 De-sync multiplies effective HP; Time Well, Stopped Clock, Kairos' Due, Echo
 Step and Winds of Change extend control uptime; Still Field scales the flat
 mitigation; Second Chance and Rewind add a life (and the ward); Stolen Frame
-adds the damage a dodged hit reflects back. Spell-borne control counts too:
+adds the damage a dodged hit reflects back, priced off spell power and the
+arcane element (no bar element or named-spell bonus). Spell-borne control counts too:
 a frost bar's slows, roots and stuns are a source for Winds of Change and
 Time Well, and a blast's knockback is the time its targets spend walking
 back in. Winds widens the blasts that carry control. Move speed is
@@ -592,7 +598,9 @@ Shatter's chance against controlled targets, Ignite's burn, Powder Keg's
 blast, Static Charge (spell damage at the model's still share), Kindling's
 DoT multiplier, and Detonate (one bomb per 15 s, only on
 bombs the build actually carries). Bomb damage and radius take the gear bomb
-stats, and a bomb blast takes the same spell multiplier as the bar. A thrown
+stats, and a bomb blast takes its own blast multiplier (spell power, blast
+bonus and the bomb's own element) and its own radius, not the bar's average
+spell multiplier or a fixed 90 wu radius. A thrown
 bomb's knockback is control too: a blast pushes each target `knockbackWu ×
 bomb-knockback gear` wu, and those wu ÷ `knockbackSpeedWu` (75, the
 spawn-weighted enemy walk speed) count as uptime, so Fuse Cutter's +40%
@@ -651,11 +659,13 @@ behaviour-only kits are still unwritten in the game
 ([TALENT_KITS.md](./TALENT_KITS.md)); Wager's coin is priced, but as expected
 uptime, so a swingy build reads a little better here than it plays.
 
-Bone Choir's rebuild prices its stats like any other tree (spell power, frost,
-spell vamp, the ally stats), but **the risen roster is not modelled yet**. The
-zombie and wraith add damage and a second body's worth of effective HP, and
-spell vamp turns spell damage into sustain; neither has a term in
-`sim/economy/power.ts`. The four profiles that spend in that tree
+Bone Choir's rebuild prices its stat modifiers through the same stat path as
+gear: spell power, frost element damage, armour, max HP, cooldown and
+`attackSpeedPct` receive their ordinary stat values. **Its spell vamp, summon
+HP, ally stat bonuses and risen roster are not modelled in
+`sim/economy/power.ts`.** The zombie and wraith add damage and a second body,
+Choir Initiate adds max HP per summon, and spell vamp turns spell damage into
+sustain; none of them has a term in the power model. The four profiles that spend in that tree
 (`spell-caster`, `fire-caster`, `frost-caster`, `lightning-caster`) therefore
 read a little weaker here than they play, and their bands need a refit with
 `sim.yml` (`strategy=all`) once the minion and spell-vamp terms land.
@@ -1438,6 +1448,30 @@ on the 996 scored fights predicts 81% against 82% real, log loss 0.255 (95% CI
 absolute night residual 2 points). The strategy offsets are unchanged; on this
 corpus `ranged` is the only build residual above 4 points (+7 predicted
 against real, with the other seven builds within 4 points).
+
+A later holdout on builds not used for the fit (balanced, melee-dps,
+spell-caster; run 51572771774/51572771340/51572771500, 372 fights) showed
+spell-caster overpredicting by +9 pts overall (86% predicted vs 20% real on
+night 7, all losses player deaths), so `spell-caster` gained a strategy
+offset of −0.5 in `DEFAULT_POWER_MODEL`. balanced and melee-dps generalise
+(0 and −2 pts).
+
+The spell-caster holdout fights carry **no reflected damage and no bombs**:
+its bar is `fire_nova, flash_heal, lightning_bolt, heal, fire_bolt`, it has no
+De-sync or Stolen Frame, and it carries no consumables. Its real damage is
+93.7% weapon (which includes the risen allies' hits), 3.3% `fire_nova`, 0.4%
+`lightning_bolt`, 1.1% gear, 0.9% procs and 0.6% thorns. The wrong terms
+fixed in `power.ts` (bombs priced off the bar's average `spellMult` and a
+fixed 90 wu radius; reflect priced off `spellMult`) therefore do not move
+these fights; they change bomb builds and Stolen Frame only. Bone Choir's
+unpriced abilities also bias the other way at these ranks: Marrow Gift's 2%
+spell vamp applies to about 4% of the fight's damage, Choir Initiate adds 18
+max HP from three summons, and Chorus Master adds attack speed. The −0.5
+offset fits a residual the power terms do not explain: the model gives
+night-7 spell-caster a defence ratio of 0.52 against balanced's 0.95, while
+the recorded hits landed per fight were 46–89 against 4–16 (EHP is nearly
+identical), so the exposure/defence terms and the night offset, not
+spell-derived defence, hold the error.
 
 ### The `crowdControl` 0
 

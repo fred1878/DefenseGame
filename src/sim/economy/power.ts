@@ -1,5 +1,6 @@
 import { basePlayerTuning } from "../../config/player";
 import { pickAutoCastSpell } from "../../combat/rules/spellAutoCast";
+import { DAMAGE_TYPES, type DamageType } from "../../combat/rules/damageTypes";
 import { everySpellBar } from "./spellBars";
 import {
   createDefaultSpellBarSlots,
@@ -257,8 +258,13 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   // Strategy offsets: fitted level-only (additive log-odds, no per-build
   // steepness) on the 1,000-fight tuned sweep of run 51352990644 (23 Dec 2026)
   // with the own-bar and bonus-uptime fixes in place. Both maps are calibrated
-  // log-odds offsets; only the eight corpus builds carry a strategy offset,
-  // and other strategies use 0.
+  // log-odds offsets; the eight corpus builds carry a strategy offset, plus
+  // `spell-caster` added from the holdout run 51572771500 (24 Dec 2026),
+  // which overpredicted by +9 pts (86% predicted vs 20% real on night 7).
+  // Those fights have no reflected damage and no bombs, and Bone Choir's
+  // spell vamp, summon HP and allies are unpriced, so this offset covers a
+  // residual the current power terms do not explain (docs/ECONOMY_SIM.md).
+  // Other strategies use 0.
   nightOffsets: {
     "1": 1.613,
     "2": 1.497,
@@ -292,6 +298,7 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
     kairos: 2.95,
     "no-spend": -0.866,
     ranged: -1.275,
+    "spell-caster": -0.5,
     survivor: 2.92,
     tank: 0.997,
     "walls-first": 0.064,
@@ -367,6 +374,18 @@ export type PlayerPower = {
   ccUptime: number;
   /** Average gear multiplier on the default spell bar's damaging spells. */
   spellMult: number;
+  /**
+   * Spell-power multiplier with no spell def (spell power and talent spell
+   * damage, times the arcane element): Stolen Frame's reflected hit lands as
+   * arcane and takes no bar element or named-spell bonus.
+   */
+  reflectMult: number;
+  /**
+   * Multiplier of a bomb blast of each damage type: spell power, the blast
+   * bonus and the bomb's own element. A thrown bomb's blast takes its own
+   * def (`consumable_<id>`), not the bar's average `spellMult`.
+   */
+  bombElementMult: Record<DamageType, number>;
   spells: SpellPower[];
   /** Single-target spell DPS at the model's uptimes. */
   spellDps: number;
@@ -1263,6 +1282,15 @@ export function playerPower(
   const spellMult = spells.length
     ? spells.reduce((a, s) => a + s.mult, 0) / spells.length
     : 1;
+  const reflectMult =
+    gearSpellDamageMult() * gearDamageTypeMult("arcane", "spell");
+  const bombElementMult = Object.fromEntries(
+    DAMAGE_TYPES.map((type) => [
+      type,
+      gearSpellDamageMult({ id: "", mechanicType: "blast", damageType: type }) *
+        gearDamageTypeMult(type, "spell"),
+    ]),
+  ) as Record<DamageType, number>;
   // Spell echo: a share of casts resolves twice at reduced power.
   const echoMult = spellEchoMult(abilities, gm.echo);
   // Static Charge ramps spell damage while standing still; the model's still
@@ -1388,6 +1416,8 @@ export function playerPower(
     meleeAreaWu2: sector(t.meleeArcDeg, t.meleeStrikeRangeWu),
     ccUptime,
     spellMult,
+    reflectMult,
+    bombElementMult,
     spells,
     spellDps,
     castStillShare: stillShare,
@@ -1452,10 +1482,19 @@ export type NightPressure = {
   winChance: number;
 };
 
+/** One carried bomb kind's blast: raw damage, its element and its radius. */
+export type CarriedBomb = {
+  damage: number;
+  damageType: DamageType;
+  radiusWu: number;
+};
+
 /** Extra power from consumables spent on a night. */
 export type ConsumableBoost = {
   healHp: number;
   bombDamage: number;
+  /** Carried bombs by kind, for pricing each off its own blast and radius. */
+  bombs?: CarriedBomb[];
   /** Bombs carried (Detonate only pays on these). */
   bombCount?: number;
   /** Bomb knockback carried (wu), before the bomb-knockback multiplier. */
@@ -1492,10 +1531,18 @@ export function consumableBoost(
     if (!def || !(count > 0)) continue;
     if (def.kind === "heal") boost.healHp += (def.healHp ?? 0) * count;
     else {
-      boost.bombDamage += (def.bomb?.damage ?? 0) * count;
+      const bomb = def.bomb;
+      if (!bomb) continue;
+      boost.bombDamage += bomb.damage * count;
       boost.bombCount = (boost.bombCount ?? 0) + count;
       boost.bombKnockbackWu =
-        (boost.bombKnockbackWu ?? 0) + (def.bomb?.knockbackWu ?? 0) * count;
+        (boost.bombKnockbackWu ?? 0) + bomb.knockbackWu * count;
+      if (!boost.bombs) boost.bombs = [];
+      boost.bombs.push({
+        damage: bomb.damage * count,
+        damageType: bomb.damageType,
+        radiusWu: bomb.radiusWu,
+      });
     }
   }
   return boost;
@@ -1591,6 +1638,48 @@ export function calibrationOffset(
 }
 
 /** Compare player power and wall HP to a night's enemy totals. */
+/**
+ * Bomb blast pricing for one night: total damage after Detonate and the
+ * element/blast multipliers, and the blast area in wu² (clamped weights).
+ * Carried bomb kinds use their own blast def; raw damage falls back to the
+ * bar's average `spellMult` and a fixed 90 wu radius.
+ */
+function bombBlast(
+  power: PlayerPower,
+  boost: ConsumableBoost,
+  fightSec: number,
+): { damage: number; areaWu2: number } {
+  const bombCount = boost.bombCount ?? 0;
+  const perBomb = bombCount > 0 ? boost.bombDamage / bombCount : 0;
+  const detonate = power.abilities.empoweredBomb;
+  const detonations = detonate
+    ? Math.min(bombCount, Math.floor((fightSec * 1000) / detonate.cooldownMs))
+    : 0;
+  const detonateExtra = detonate
+    ? detonations * perBomb * (detonate.multiplier - 1)
+    : 0;
+  if (!boost.bombs?.length || boost.bombDamage <= 0) {
+    return {
+      damage:
+        (boost.bombDamage + detonateExtra) *
+        power.bombDamageMult *
+        power.spellMult,
+      areaWu2: Math.PI * (90 * power.bombRadiusMult) ** 2,
+    };
+  }
+  let weightedMult = 0;
+  let weightedArea = 0;
+  for (const b of boost.bombs) {
+    weightedMult += b.damage * power.bombElementMult[b.damageType];
+    weightedArea += b.damage * Math.PI * b.radiusWu ** 2;
+  }
+  const ownMult = weightedMult / boost.bombDamage;
+  return {
+    damage: (boost.bombDamage + detonateExtra) * ownMult * power.bombDamageMult,
+    areaWu2: (weightedArea / boost.bombDamage) * power.bombRadiusMult ** 2,
+  };
+}
+
 export function nightPressure(
   power: PlayerPower,
   night: NightDifficulty,
@@ -1626,7 +1715,8 @@ export function nightPressure(
     : 0;
   const reflectedDps =
     power.abilities.reflectIgnoredHit && dodge > 0
-      ? (dodge * threatDamage * model.threatScale * power.spellMult) / fightSec
+      ? (dodge * threatDamage * model.threatScale * power.reflectMult) /
+        fightSec
       : 0;
   // Thorns hit back once per hit taken; the model takes `threatScale` of one
   // hit per enemy over a night, the same count it prices damage with.
@@ -1701,22 +1791,11 @@ export function nightPressure(
     // Powder Keg / Ignite ride the bar's casts; price them at the same share
     // of the paper rotation that spells actually reach in a fight.
     bonus *= model.spellUptime;
-    // Bombs take spell and bomb gear; Detonate makes one every cooldown worth
-    // `multiplier` times its damage, so only the extra share is counted.
-    const bombMult = power.bombDamageMult * power.spellMult;
-    const bombCount = boost.bombCount ?? 0;
-    const perBomb = bombCount > 0 ? boost.bombDamage / bombCount : 0;
-    const detonate = power.abilities.empoweredBomb;
-    const detonations = detonate
-      ? Math.min(bombCount, Math.floor((fightSec * 1000) / detonate.cooldownMs))
-      : 0;
-    const detonateExtra = detonate
-      ? detonations * perBomb * (detonate.multiplier - 1)
-      : 0;
-    const bombDamage = (boost.bombDamage + detonateExtra) * bombMult;
-    const bombArea = Math.PI * (90 * power.bombRadiusMult) ** 2;
+    // Bombs take bomb gear and their own blast def: spell power, the blast
+    // bonus and the bomb's own element, with its own radius (see `bombBlast`).
+    const bomb = bombBlast(power, boost, fightSec);
     const bombs =
-      (bombDamage * crowdTargets(crowdAlive(alive), bombArea, model)) /
+      (bomb.damage * crowdTargets(crowdAlive(alive), bomb.areaWu2, model)) /
       fightSec;
     const structures = (boost.structureDamage ?? 0) / fightSec;
     // Wall defenses kill like structures: extra effective DPS over the night.

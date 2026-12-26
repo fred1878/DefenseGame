@@ -248,6 +248,7 @@ describe("simulate", { timeout: 60_000 }, () => {
       "flash_heal",
       "heal",
       "blizzard",
+      "shadow_bolt",
     ]);
     expect(bars.balanced).not.toEqual(bars["frost-caster"]);
     simulateRun(
