@@ -259,11 +259,14 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   // steepness) on the 1,000-fight tuned sweep of run 51352990644 (23 Dec 2026)
   // with the own-bar and bonus-uptime fixes in place. Both maps are calibrated
   // log-odds offsets; the eight corpus builds carry a strategy offset.
-  // `spell-caster` was refitted on its 125 fights in sweep 51941053650
-  // (26 Dec 2026) after noMelee, Bone Choir ally damage, summon HP, spell vamp
-  // and the rest of the tree were priced in power.ts: ridge 1 with the night
-  // offsets held fixed gives -0.823, 36.7% predicted against 36.0% real and
-  // log loss 0.4939 (docs/ECONOMY_SIM.md). Other strategies use 0.
+  // The four caster profiles were refitted on their 125 fights each in sweep
+  // 51941053650 (26 Dec 2026) after noMelee, Bone Choir ally damage, summon
+  // HP, spell vamp and the rest of the tree were priced in power.ts: ridge 1
+  // with the night offsets held fixed gives spell-caster -0.823 (36.7%
+  // predicted vs 36.0% real, log loss 0.4939), fire-caster -1.342 (64.3% vs
+  // 63.2%, 0.5694), frost-caster -1.402 (63.5% vs 62.4%, 0.5908) and
+  // lightning-caster -1.583 (59.7% vs 58.4%, 0.5277) (docs/ECONOMY_SIM.md).
+  // Other strategies use 0.
   nightOffsets: {
     "1": 1.613,
     "2": 1.497,
@@ -293,8 +296,11 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   },
   strategyOffsets: {
     destruction: -0.805,
+    "fire-caster": -1.342,
+    "frost-caster": -1.402,
     "gear-first": 0.116,
     kairos: 2.95,
+    "lightning-caster": -1.583,
     "no-spend": -0.866,
     ranged: -1.275,
     "spell-caster": -0.823,

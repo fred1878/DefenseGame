@@ -686,7 +686,7 @@ HUD action, not a bot action, so the second starting zombie is counted and a
 mid-fight replacement is not. Shadowform's aggro-radius cut is also not
 priced. The four profiles that spend in that tree (`spell-caster`,
 `fire-caster`, `frost-caster`, `lightning-caster`) now read closer to their
-real fights; `spell-caster`'s offset was refitted after these terms land.
+real fights; the four caster offsets were refitted after these terms land.
 
 ### Gear vs talents on one save
 
@@ -1478,13 +1478,20 @@ speed and spell vamp were priced, so the old offset is superseded.
 
 The report path now applies `noMelee` in `savePressure`, `saveBarPower` and
 `fightSample` (and `Run.power`), dropping only the player's own weapon and
-proc damage while keeping `allyDps`. `spell-caster`'s offset was refitted on
-the 125 spell-caster fights of sweep 51941053650 (26 Dec 2026, nights 1–25,
-five tiers each): with the night offsets held fixed and ridge 1, the fit is
-−0.823, giving 36.7% predicted against 36.0% real and log loss 0.4939 (from
-42.9% and 0.5061 at the old −0.5). The frames still carry no reflected
-damage or bombs and its bar has no De-sync or Stolen Frame, so the offset
-absorbs only the remaining spell-caster residual.
+proc damage while keeping `allyDps`. All four caster offsets were refitted on
+their 125 fights each in sweep 51941053650 (26 Dec 2026, nights 1–25, five
+tiers each) with the night offsets held fixed and ridge 1:
+
+| Strategy | Offset | Predicted | Real | Log loss |
+|---|---:|---:|---:|---:|
+| spell-caster | −0.823 | 36.7% | 36.0% | 0.4939 (from 0.5061 at −0.5) |
+| fire-caster | −1.342 | 64.3% | 63.2% | 0.5694 (from 0.7386 at 0) |
+| frost-caster | −1.402 | 63.5% | 62.4% | 0.5908 (from 0.7766 at 0) |
+| lightning-caster | −1.583 | 59.7% | 58.4% | 0.5277 (from 0.7727 at 0) |
+
+The spell-caster frames still carry no reflected damage or bombs, and its bar
+has no De-sync or Stolen Frame, so its offset absorbs only the remaining
+spell-caster residual.
 
 ### The `crowdControl` 0
 
