@@ -1469,7 +1469,8 @@ Placed on `adventureMapId` node graph or random tables. Events **modify** the pa
 | `id` | Nights | `kind` | Start | Dur | `mapSize` | `rewards` | Notes |
 |------|--------|--------|-------|-----|-----------|-----------|-------|
 | `fortify_inspector` | 4+ | meta | any | 0 | none | — (UI hint only) | Yard era |
-| `talent_lecture` | 6–22 | town | afternoon | 1 | none | Opens the talent panel | **Commit** → talent panel; cooldown 2 nights (shipped) |
+| `talent_lecture` | 6–22 | town | afternoon | 1 | none | `talentPoint` 1, opens the talent panel | **Commit** → talent panel; cooldown 2 nights (shipped) |
+| `evening_vigil` | 7–22 | menu | evening | 1 | none | `talentPoint` 1 | Quiet evening reflection; cooldown 2 nights (shipped) |
 | `blacksmith_rush_order` | 8+ | town | morning | 1 | none | `flag` `blacksmith_masterwork_reroll` | Gold sink in blacksmith UI |
 | `rumour_at_stall` | 5+ | meta | evening | 1 | none | `flag` `activity_smuggler_cache_unlocked` | Shipped; unlocks Smuggler's cache (shown locked until then) |
 | `wall_mourning` | 2+ | menu | evening | 1 | none | `nightBuff` `comeback_morale` | `flags` lost previous night |
@@ -1491,7 +1492,9 @@ Additional content knobs (post-v1): rumour flags rotating evening vendors; seaso
 ## Open follow-ups (not blocking P0)
 
 - **Evening after whole-day:** confirmed and tested (`dayRules.test.ts`): a whole-day activity consumes morning+afternoon, so an evening activity still fits.
-- Music: the day planner and Adventure scenes loop their own tracks through `src/audio/music.ts`; Town and Defense stay without a track. The debug menu's SFX volume also scales music.
+- Music: Town, the day planner, Adventure and Defense each loop their own track through `src/audio/music.ts`. The player Settings panel in Town (and the debug menu) sets separate SFX and music volumes; the music level persists on the device.
+- Contracts: the Day Planner shows active support contracts and nights left. In Adventure, contract allies and enemies follow the shared A* nav grid around stage props, peers and each other, and contract allies show nameplates with HP.
+- Talent rewards: day rewards handle `talentPoint`; `talent_lecture`, `evening_vigil`, `pilgrimage_loop` and the lecture/waystone quests grant points.
 - Eventually: fail state beyond wasted time (durability, injury) — explicitly out of v1.
 
 ## Related docs

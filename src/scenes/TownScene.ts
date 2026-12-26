@@ -64,6 +64,7 @@ import {
 import { TOWN_ISO_BUILDING_TIERS } from "../world/townIso/townIsoStageData";
 import { TownIsoWorld } from "./town/TownIsoWorld";
 import { playCoinDeltaSfx } from "../audio/coinEconomySfx";
+import { activeMusicTrack, playMusic, stopMusic } from "../audio/music";
 import { playUiSfx } from "../audio/uiSfx";
 import { markBoot, measureBoot } from "../core/bootPerf";
 import { applyPixelRenderDebugSettings } from "../core/render/pixelRenderDebug";
@@ -104,6 +105,7 @@ export class TownScene extends Phaser.Scene {
   private debugButton!: ReturnType<typeof createTouchButton>;
   private gearButton!: ReturnType<typeof createTouchButton>;
   private talentsButton!: ReturnType<typeof createTouchButton>;
+  private settingsButton!: ReturnType<typeof createTouchButton>;
   private fullscreenButton!: ReturnType<typeof createTouchButton>;
   /** Repaints the Talents button's unspent-vigil badge. */
   private setTalentVigils: ((n: number) => void) | null = null;
@@ -139,8 +141,14 @@ export class TownScene extends Phaser.Scene {
       this.overlays.transitionToDefense(() => this.beginDefenseNight()),
     onStartAdventure: () => launchAdventureScene(this),
   });
-  private readonly onInputModalityChanged = (): void =>
+  private readonly onInputModalityChanged = (): void => {
     this.syncTownBaseInput();
+    // Closing the day planner stops its track: resume Town's own loop when no
+    // modal owns the screen.
+    if (!blocksBaseLayerInput(this) && activeMusicTrack() === null) {
+      playMusic(this, "town");
+    }
+  };
   private readonly onDebugMenuClose = (): void => {
     popInputModality(this, INPUT_MODALITY.debugMenu.id);
     resumeFromDebugMenu(this);
@@ -157,6 +165,7 @@ export class TownScene extends Phaser.Scene {
 
   create(): void {
     configureSceneInput(this);
+    playMusic(this, "town");
     applyPixelRenderDebugSettings(this.game);
     this.syncSaveFromRegistry();
     if (!this.save.spellBar.autoCastSpellIds) {
@@ -216,10 +225,14 @@ export class TownScene extends Phaser.Scene {
         this.syncSaveFromRegistry();
         this.overlays.openTalentPanel();
       },
+      onSettings: () => {
+        this.overlays.openSettingsPanel();
+      },
     });
     this.debugButton = buttons.debugButton;
     this.gearButton = buttons.gearButton;
     this.talentsButton = buttons.talentsButton;
+    this.settingsButton = buttons.settingsButton;
     this.fullscreenButton = buttons.fullscreenButton;
     this.setTalentVigils = buttons.setTalentVigils;
 
@@ -239,6 +252,7 @@ export class TownScene extends Phaser.Scene {
         this.statusFlashEvent = null;
       }
       this.overlays.teardown();
+      stopMusic(this);
       this.buildingControls.clear();
       this.world.destroy();
       this.touchDebug.destroy();
@@ -266,6 +280,7 @@ export class TownScene extends Phaser.Scene {
         : [
             ["town-gear", this.gearButton.container],
             ["town-talents", this.talentsButton.container],
+            ["town-settings", this.settingsButton.container],
             ["town-debug", this.debugButton.container],
           ],
     );
@@ -376,6 +391,7 @@ export class TownScene extends Phaser.Scene {
     setContainerInputEnabled(this.debugButton.container, enabled);
     setContainerInputEnabled(this.gearButton.container, enabled);
     setContainerInputEnabled(this.talentsButton.container, enabled);
+    setContainerInputEnabled(this.settingsButton.container, enabled);
     setContainerInputEnabled(this.fullscreenButton.container, enabled);
   }
 

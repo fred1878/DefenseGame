@@ -1,7 +1,9 @@
 import type Phaser from "phaser";
 import { playMusic, stopMusic } from "../../audio/music";
 import { playUiSfx } from "../../audio/uiSfx";
+import type { AlliesConfig } from "../../core/data/normalizeAllies";
 import type { QuestsConfig } from "../../core/data/normalizeQuests";
+import { peekDataStore } from "../../core/registryKeys";
 import type { DaySegment, SaveGame } from "../../core/save/saveTypes";
 import { getDayActivitiesConfig } from "../../content/dayActivitiesConfig";
 import { INPUT_MODALITY } from "../../input/inputModality";
@@ -43,6 +45,8 @@ const ROW_X = 16;
 const ROW_W = 508;
 /** Pager for more than five cards. */
 const PAGER_Y = 846;
+/** Active contract roster between the pager and the note line. */
+const CONTRACTS_Y = 908;
 /** Note line and pinned Start night button. */
 const NOTE_Y = 964;
 const BTN_Y = 1006;
@@ -64,6 +68,8 @@ type TabCell = {
 };
 
 export type DayPlannerOverlayOptions = {
+  /** Ally catalog for contract names; falls back to the loaded DataStore. */
+  allies?: AlliesConfig | undefined;
   /** Quest catalog for the Quests tab. */
   quests?: QuestsConfig | undefined;
   /** Opens the talent panel after `talent_lecture` commits. */
@@ -120,10 +126,12 @@ export class DayPlannerOverlay {
   private readonly pageLabel: CardLabel;
   private readonly stayButton: Button;
   private readonly startButton: Button;
+  private readonly contractsText: Phaser.GameObjects.Text;
   private readonly note: Phaser.GameObjects.Text;
   private readonly visibleCards: (CellCard | null)[] = [];
   private readonly visibleActiveResume: boolean[] = [];
   private readonly quests: QuestsConfig;
+  private readonly allies: AlliesConfig;
   private tab: DayPlannerTab = "activities";
   private page = 0;
   private confirming = false;
@@ -144,6 +152,8 @@ export class DayPlannerOverlay {
   ) {
     const o = createOverlayRoot(scene, INPUT_MODALITY.townDayPlanner);
     this.quests = options.quests ?? { quests: [] };
+    this.allies = options.allies ??
+      peekDataStore(scene.registry)?.allies ?? { allies: [] };
     playUiSfx(scene, "panelOpen");
     playMusic(scene, "day_planner");
     this.root = o.root;
@@ -173,6 +183,14 @@ export class DayPlannerOverlay {
     this.prevButton = pager.prev;
     this.nextButton = pager.next;
     this.pageLabel = pager.pageLabel;
+    this.contractsText = kit.text(270, CONTRACTS_Y, "", {
+      size: 12,
+      color: DG_THEME.textSecondary,
+      originX: 0.5,
+      originY: 0.5,
+      wrap: 480,
+    });
+    this.contractsText.setData("testid", "day-contracts");
     this.note = kit.text(270, NOTE_Y, "", {
       size: 12,
       color: DG_THEME.textSecondary,
@@ -482,9 +500,11 @@ export class DayPlannerOverlay {
       getDayActivitiesConfig(),
       this.tab,
       this.quests,
+      this.allies,
     );
     this.paintChrome(v);
     this.paintCards(v);
+    this.paintContracts(v);
     this.paintFooter();
   }
 
@@ -600,6 +620,16 @@ export class DayPlannerOverlay {
       icon: null,
       enabled: resume || card.ready,
     });
+  }
+
+  /** Show active contracts and highlight the line when one is on its last night. */
+  private paintContracts(v: DayPlannerView): void {
+    this.contractsText.setText(v.contracts.line);
+    this.contractsText.setColor(
+      v.contracts.hasExpiring
+        ? DG_THEME.accentGoldBright
+        : DG_THEME.textSecondary,
+    );
   }
 
   private paintFooter(): void {

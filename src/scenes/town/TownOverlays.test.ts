@@ -170,6 +170,9 @@ vi.mock("../../ui/panels/TownDefenseLoadingOverlay", () => ({
 vi.mock("../../ui/panels/WallUpgradePanel", () => ({
   WallUpgradePanel: panelClass("wallUpgrade"),
 }));
+vi.mock("../../ui/panels/SettingsOverlay", () => ({
+  SettingsOverlay: panelClass("settings"),
+}));
 
 const lastPanel = (kind: string): Panel => {
   const found = [...state.created].reverse().find((c) => c.kind === kind);
@@ -806,6 +809,24 @@ describe("TownOverlays teardown and e2e targets", () => {
     overlays.openTraitwrightPanel();
     overlays.collectE2eTapTargets(out);
     expect(out["traitwright-close"]).toEqual({ x: 1, y: 2 });
+  });
+
+  it("opens the settings overlay once, wires dismiss and tears it down", () => {
+    const { overlays } = setUp();
+    overlays.openSettingsPanel();
+    overlays.openSettingsPanel();
+    expect(state.created.filter((c) => c.kind === "settings")).toHaveLength(1);
+    const panel = lastPanel("settings");
+    const out: Record<string, { x: number; y: number }> = {};
+    overlays.collectE2eTapTargets(out);
+    expect(out["settings-close"]).toEqual({ x: 1, y: 2 });
+    (panel.args[1] as () => void)();
+    expect(overlays.settingsPanel).toBeNull();
+    overlays.openSettingsPanel();
+    expect(state.created.filter((c) => c.kind === "settings")).toHaveLength(2);
+    overlays.teardown();
+    expect(state.destroyed).toContain("settings");
+    expect(overlays.settingsPanel).toBeNull();
   });
 
   it("opens only one wall upgrade sheet at a time", () => {

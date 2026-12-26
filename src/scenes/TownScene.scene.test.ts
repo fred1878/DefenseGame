@@ -118,8 +118,27 @@ describe("TownScene (real Phaser, jsdom + canvas)", () => {
       ).toBe(true);
     }
     expect(Object.keys(town.e2eGetUiTapTargets())).toEqual(
-      expect.arrayContaining(["town-gear", "town-talents", "town-debug"]),
+      expect.arrayContaining([
+        "town-gear",
+        "town-talents",
+        "town-settings",
+        "town-debug",
+      ]),
     );
+  });
+
+  it("tapping Settings opens the sound panel and its Close button dismisses it", () => {
+    const settings = town.e2eGetUiTapTargets()["town-settings"];
+    if (!settings) throw new Error("no settings button");
+    h.tap(settings.x, settings.y);
+    h.step(2);
+    const close = town.e2eGetUiTapTargets()["settings-close-button"];
+    if (!close) throw new Error("no settings close button");
+    expect(blocksBaseLayerInput(town)).toBe(true);
+    h.tap(close.x, close.y);
+    h.step(2);
+    expect(town.e2eGetUiTapTargets()["settings-close-button"]).toBeUndefined();
+    expect(blocksBaseLayerInput(town)).toBe(false);
   });
 
   it("tapping the Gear header button opens the gear panel (modal blocks base input)", () => {

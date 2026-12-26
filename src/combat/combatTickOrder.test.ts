@@ -22,19 +22,49 @@ describe("runCombatTickOrder", () => {
     const order: CombatTickPhase[] = [];
     const steps: CombatTickSteps = {};
     for (const phase of [...COMBAT_TICK_PHASES].reverse()) {
-      steps[phase] = () => order.push(phase);
+      steps[phase] = () => {
+        order.push(phase);
+      };
     }
-    runCombatTickOrder(steps);
+    expect(runCombatTickOrder(steps)).toBe(true);
     expect(order).toEqual([...COMBAT_TICK_PHASES]);
   });
 
   it("skips phases with no step", () => {
     const order: CombatTickPhase[] = [];
-    runCombatTickOrder({
-      move: () => order.push("move"),
-      enemy: () => order.push("enemy"),
-    });
-    runCombatTickOrder({});
+    expect(
+      runCombatTickOrder({
+        move: () => {
+          order.push("move");
+        },
+        enemy: () => {
+          order.push("enemy");
+        },
+      }),
+    ).toBe(true);
+    expect(runCombatTickOrder({})).toBe(true);
     expect(order).toEqual(["move", "enemy"]);
+  });
+
+  it("stops later phases when a step returns false", () => {
+    const order: CombatTickPhase[] = [];
+    expect(
+      runCombatTickOrder({
+        status: () => {
+          order.push("status");
+          return false;
+        },
+        move: () => {
+          order.push("move");
+        },
+        attack: () => {
+          order.push("attack");
+        },
+        enemy: () => {
+          order.push("enemy");
+        },
+      }),
+    ).toBe(false);
+    expect(order).toEqual(["status"]);
   });
 });

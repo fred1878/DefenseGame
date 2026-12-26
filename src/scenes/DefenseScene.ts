@@ -23,6 +23,7 @@ import { activeWallDefenseTierNames } from "../systems/wallDefenses";
 import { applyWeaponHitEffects } from "../gear/gearProcs";
 import { showArcBombDetonationFx } from "../combat/fx/ArcBombDetonationFx";
 import { destroyBattlefieldDecals } from "../combat/fx/BattlefieldDecals";
+import { playMusic, stopMusic } from "../audio/music";
 
 import {
   gearActiveCooldownRemaining,
@@ -255,6 +256,7 @@ export class DefenseScene extends Phaser.Scene {
   };
   /** @internal Surface read by `DefenseSceneSetup`. */
   onDefenseShutdown = (): void => {
+    stopMusic(this);
     this.hudSetGroundAim = null;
     this.consumables?.destroy();
     this.consumables = null;
@@ -458,6 +460,7 @@ export class DefenseScene extends Phaser.Scene {
       },
       (handles) => this.adoptNight(handles),
     );
+    playMusic(this, "defense");
   }
 
   /** Copy a startup step's handles onto this scene's own fields, in step order. */

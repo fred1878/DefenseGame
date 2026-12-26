@@ -587,6 +587,8 @@ function raiseNightAllies(scene: DefenseScene, store: DataStore): void {
       y: scene.run.player.sprite.y,
     }),
     enemies: () => scene.run.enemies,
+    navGrid: () => scene.getNavGrid(),
+    obstacles: () => scene.run.obstacleBlockers,
     bounds: () => scene.physics.world.bounds,
   });
   scene.run.contractAllies.spawnNight(

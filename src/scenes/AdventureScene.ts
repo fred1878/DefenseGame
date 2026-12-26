@@ -363,6 +363,18 @@ export class AdventureScene extends Phaser.Scene {
       .map((enemy) => enemy.damageable.hp);
   }
 
+  e2eLivingAllyHps(): number[] {
+    return this.stage.contractAllies
+      .livingAllies()
+      .map((ally) => Math.floor(ally.damageable.hp));
+  }
+
+  e2eLivingAllyNames(): string[] {
+    return this.stage.contractAllies
+      .livingAllies()
+      .map((ally) => ally.displayName);
+  }
+
   e2eAutoAttackEnabled(): boolean {
     return this.stage.autoAttackEnabled;
   }

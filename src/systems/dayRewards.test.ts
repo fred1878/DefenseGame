@@ -187,12 +187,29 @@ describe("applyDayRewards", () => {
     expect(applyDayRewards(save, [{ kind: "allyContract" }])).toBe(save);
   });
 
-  it("applies several lines in order and ignores kinds not handled yet", () => {
+  it("adds talent points to earned vigils and ignores bad amounts", () => {
+    const save = base();
+    const next = applyDayRewards(save, [
+      { kind: "talentPoint", amount: 2.9 },
+      { kind: "talentPoint", amount: 1 },
+      { kind: "talentPoint" },
+      { kind: "talentPoint", amount: 0 },
+      { kind: "talentPoint", amount: -3 },
+      { kind: "talentPoint", amount: "x" },
+    ]);
+    expect(next.talents.earned).toBe(save.talents.earned + 3);
+    expect(next.talents.ranks).toBe(save.talents.ranks);
+    expect(applyDayRewards(save, [{ kind: "talentPoint", amount: 0 }])).toBe(
+      save,
+    );
+  });
+
+  it("applies several lines in order and ignores unknown kinds", () => {
     const save = base();
     const next = applyDayRewards(save, [
       { kind: "gold", amount: 10 },
       { kind: "loot", tableId: "t1" },
-      { kind: "talentPoint", amount: 1 },
+      { kind: "mystery_reward", amount: 1 },
       { kind: "gold", amount: 5 },
     ]);
     expect(next.gold).toBe(115);

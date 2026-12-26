@@ -62,7 +62,11 @@ describe("shipped daytime stub files", () => {
     );
 
     const quests = normalizeQuests(shipped("quests.json"));
-    expect(quests.quests.map((q) => q.id)).toEqual(["quest_courier_lost"]);
+    expect(quests.quests.map((q) => q.id)).toEqual([
+      "quest_courier_lost",
+      "quest_talent_lecture",
+      "quest_pilgrimage_relic",
+    ]);
 
     const buffs = normalizeNightBuffs(shipped("night_buffs.json"));
     expect(buffs.buffs.map((b) => b.id)).toContain("wall_repair_boost");
@@ -93,6 +97,33 @@ describe("shipped daytime stub files", () => {
     expect([...new Set(granted)].sort()).toEqual(
       permanents.permanents.map((p) => p.id).sort(),
     );
+  });
+});
+
+describe("shipped talent point content", () => {
+  it("grants talent points from activities and quest rewards", () => {
+    const activities = normalizeDayActivities(shipped("day_activities.json"));
+    const quests = normalizeQuests(shipped("quests.json"));
+    const talentActivities = activities.activities
+      .filter((a) => a.rewards.some((r) => r.kind === "talentPoint"))
+      .map((a) => a.id);
+    expect(talentActivities).toEqual([
+      "talent_lecture",
+      "evening_vigil",
+      "pilgrimage_loop",
+    ]);
+    for (const id of ["talent_lecture", "evening_vigil", "pilgrimage_loop"]) {
+      const activity = activities.activities.find((a) => a.id === id)!;
+      expect(activity.rewards).toContainEqual({
+        kind: "talentPoint",
+        amount: 1,
+      });
+    }
+    for (const id of ["quest_talent_lecture", "quest_pilgrimage_relic"]) {
+      const quest = quests.quests.find((q) => q.id === id)!;
+      const rewards = quest.steps.flatMap((step) => step.rewards);
+      expect(rewards).toContainEqual({ kind: "talentPoint", amount: 1 });
+    }
   });
 });
 

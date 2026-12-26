@@ -239,6 +239,12 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
         []
       );
     },
+    getAdventureAllyHps() {
+      return activeAdventure(game)?.e2eLivingAllyHps() ?? [];
+    },
+    getAdventureAllyNames() {
+      return activeAdventure(game)?.e2eLivingAllyNames() ?? [];
+    },
     setAttackMode(mode: AttackMode) {
       activeDefenseE2e(game)?.setAttackMode(mode);
     },

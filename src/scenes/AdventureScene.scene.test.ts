@@ -376,9 +376,13 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
         } | null;
       };
       damageable: { hp: number; maxHp: number };
+      combat: {
+        phase: "idle" | "windup" | "active" | "recovery";
+        phaseMs: number;
+      };
     }>;
     player: {
-      sprite: { x: number; y: number };
+      sprite: { x: number; y: number; setPosition(x: number, y: number): void };
       damageable: { hp: number; maxHp: number };
     };
     spellDirector: {
@@ -839,12 +843,26 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
               stage: StageDebug & {
                 pickEnemyTarget(enemy: unknown): { allyId: string | null };
                 allyBodies(): unknown[];
+                enemyTargetCommit: Map<unknown, string | null>;
+                allyNameplates: {
+                  plates: Map<
+                    string,
+                    {
+                      lastHpLabel: string;
+                      lastDisplayName: string;
+                    }
+                  >;
+                };
                 contractAllies: {
                   aliveCount(): number;
                   livingAllies(): Array<{
                     id: string;
                     spec: { bodyRadiusWu: number };
-                    sprite: { x: number; y: number };
+                    sprite: {
+                      x: number;
+                      y: number;
+                      setPosition(x: number, y: number): void;
+                    };
                     damageable: {
                       hp: number;
                       maxHp: number;
@@ -857,7 +875,18 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
           ).stage;
           expect(stage.contractAllies.aliveCount()).toBe(1);
           const ally = stage.contractAllies.livingAllies()[0]!;
+          expect(adv.e2eLivingAllyHps()).toEqual([
+            Math.floor(ally.damageable.hp),
+          ]);
+          expect(adv.e2eLivingAllyNames()).toEqual(["Captain Thess"]);
           expect(stage.allyBodies()).toHaveLength(1);
+          h().step(2);
+          const plate = stage.allyNameplates.plates.get(ally.id);
+          expect(plate).toBeDefined();
+          expect(plate!.lastDisplayName).toBe("Captain Thess");
+          expect(plate!.lastHpLabel).toBe(
+            `${ally.damageable.hp}/${ally.damageable.maxHp}`,
+          );
           const enemy = stage.enemies[0]!;
           enemy.sprite.setPosition(
             stage.player.sprite.x + 4,
@@ -884,16 +913,54 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
             maxFrames: 1200,
           });
           expect(enemy.damageable.hp).toBeLessThan(enemyHp);
+          const hpLabelBefore = plate!.lastHpLabel;
           stage.landEnemyHit(
             enemy,
             { damage: 10, critChancePct: 0, critDamagePct: 0 },
             ally.id,
           );
           expect(ally.damageable.hp).toBeLessThan(allyHp);
+          h().step(2);
+          expect(plate!.lastHpLabel).not.toBe(hpLabelBefore);
+
+          // Sticky target: a swing locks onto the hero even when the ally is closer.
+          stage.enemyTargetCommit.delete(enemy);
+          enemy.sprite.setPosition(
+            stage.player.sprite.x,
+            stage.player.sprite.y,
+          );
+          enemy.combat.phase = "windup";
+          enemy.combat.phaseMs = 0;
+          stage.updateEnemies(0);
+          expect(stage.enemyTargetCommit.get(enemy)).toBeNull();
+          ally.sprite.setPosition(enemy.sprite.x, enemy.sprite.y - 1);
+          expect(stage.pickEnemyTarget(enemy).allyId).toBeNull();
+          // Once the swing is idle the lock drops and the nearer ally wins.
+          enemy.combat.phase = "idle";
+          expect(stage.pickEnemyTarget(enemy).allyId).toBe(ally.id);
+
+          // A swing on an ally stays on it when the hero steps closer; if the
+          // ally dies mid-swing the enemy falls back to the hero.
+          const heroX = stage.player.sprite.x;
+          const heroY = stage.player.sprite.y;
+          enemy.sprite.setPosition(ally.sprite.x, ally.sprite.y);
+          enemy.combat.phase = "windup";
+          enemy.combat.phaseMs = 0;
+          stage.updateEnemies(0);
+          expect(stage.enemyTargetCommit.get(enemy)).toBe(ally.id);
+          stage.player.sprite.setPosition(enemy.sprite.x, enemy.sprite.y - 1);
+          expect(stage.pickEnemyTarget(enemy).allyId).toBe(ally.id);
+          ally.damageable.alive = false;
+          expect(stage.pickEnemyTarget(enemy).allyId).toBeNull();
+          expect(stage.enemyTargetCommit.has(enemy)).toBe(false);
+          ally.damageable.alive = true;
+          stage.player.sprite.setPosition(heroX, heroY);
+
           tapText(h(), adv, "Flee");
           await h().stepUntil(() => h().game.scene.isActive("Town"), {
             maxFrames: 600,
           });
+          expect(stage.allyNameplates.plates.size).toBe(0);
         } finally {
           setSave(town.registry, before);
         }
