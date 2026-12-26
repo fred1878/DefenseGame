@@ -100,11 +100,11 @@ export class ErrorPanelLog {
 }
 
 const PANEL_CSS = `
-#${ERROR_PANEL_ID}{position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:2147483647;max-width:min(460px,calc(100vw - 12px));font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#f3f4f6;background:rgba(10,12,16,.92);border:1px solid rgba(255,255,255,.22);border-radius:6px;pointer-events:auto;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+#${ERROR_PANEL_ID}{position:fixed;top:calc(6px + env(safe-area-inset-top,0px));left:6px;z-index:2147483647;max-width:min(460px,calc(100vw - 12px));font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#f3f4f6;background:rgba(10,12,16,.92);border:1px solid rgba(255,255,255,.22);border-radius:6px;pointer-events:none;user-select:text;-webkit-user-select:text;touch-action:manipulation}
 #${ERROR_PANEL_ID} [hidden]{display:none}
 #${ERROR_PANEL_ID} .ep-head{display:flex;align-items:center;gap:6px;padding:4px 6px;white-space:nowrap}
 #${ERROR_PANEL_ID} .ep-title{flex:1;font-weight:700;color:#fca5a5}
-#${ERROR_PANEL_ID} button{font:inherit;color:#e5e7eb;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);border-radius:4px;padding:3px 10px;min-height:28px}
+#${ERROR_PANEL_ID} button{pointer-events:auto;font:inherit;color:#e5e7eb;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);border-radius:4px;padding:3px 10px;min-height:28px}
 #${ERROR_PANEL_ID} .ep-list{max-height:42vh;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;border-top:1px solid rgba(255,255,255,.15);padding:4px 6px;white-space:pre-wrap;word-break:break-word}
 #${ERROR_PANEL_ID} .ep-row{margin:0 0 4px}
 #${ERROR_PANEL_ID} .ep-time{color:#9ca3af}

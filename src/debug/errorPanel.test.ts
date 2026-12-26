@@ -120,6 +120,14 @@ describe("installErrorPanel", () => {
     expect(installErrorPanel(window)).toBeNull();
     expect(document.getElementById(ERROR_PANEL_ID)).not.toBeNull();
 
+    // The panel body lets taps pass through to the game; only buttons catch taps.
+    const css = document.querySelector("style")?.textContent ?? "";
+    expect(css).toContain(`#${ERROR_PANEL_ID}{`);
+    expect(css).toMatch(
+      new RegExp(`#${ERROR_PANEL_ID}\\{[^}]*pointer-events:none`),
+    );
+    expect(css).toContain(`#${ERROR_PANEL_ID} button{pointer-events:auto`);
+
     const list = panel(".ep-list");
     const fold = panel(".ep-fold");
     expect(list.hidden).toBe(true);
