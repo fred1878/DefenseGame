@@ -3,7 +3,7 @@ import { GAME } from "../../config";
 import type { AdventureBootstrapOk } from "../../systems/adventureBootstrap";
 import { uiTextStyle } from "../../ui/layout/uiTextStyle";
 import { PALETTE_CSS } from "../../ui/theme/uiPalette";
-import { ADVENTURE_MAP_RECT as MAP } from "./adventureLayout";
+import { ADVENTURE_MAP_RECT as MAP, ADVENTURE_PROPS } from "./adventureLayout";
 
 export type AdventureMapViewHandle = {
   playerHpText: Phaser.GameObjects.Text;
@@ -59,6 +59,18 @@ export function drawAdventureMap(
   g.lineTo(MAP.x + MAP.w / 2, MAP.y + MAP.h / 2);
   g.lineTo(MAP.x + MAP.w - 80, MAP.y + 110);
   g.strokePath();
+
+  // Solid stage props: visible rocks the nav grid paths around.
+  for (const prop of ADVENTURE_PROPS) {
+    g.fillStyle(0x26362e, 1).fillEllipse(prop.x, prop.y, prop.w, prop.h);
+    g.lineStyle(3, 0x4d6a58, 1).strokeEllipse(prop.x, prop.y, prop.w, prop.h);
+    g.fillStyle(0x344d3e, 0.75).fillEllipse(
+      prop.x - prop.w * 0.12,
+      prop.y - prop.h * 0.14,
+      prop.w * 0.45,
+      prop.h * 0.35,
+    );
+  }
 
   boot.map.spawnZones.forEach((zone, index) => {
     const x = MAP.x + 110 + (index % 2) * 210;

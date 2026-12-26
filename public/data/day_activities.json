@@ -72,7 +72,25 @@
       "nightMin": 6,
       "nightMax": 22,
       "cooldownNights": 2,
-      "mapSize": "none"
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "talentPoint", "amount": 1 }
+      ]
+    },
+    {
+      "id": "evening_vigil",
+      "kind": "menu",
+      "label": "Evening vigil",
+      "segments": ["evening"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 7,
+      "nightMax": 22,
+      "cooldownNights": 2,
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "talentPoint", "amount": 1 }
+      ]
     },
     {
       "id": "memorial_rite",
@@ -278,7 +296,8 @@
       "rewards": [
         { "kind": "gold", "amountNightScale": 30 },
         { "kind": "townMaterial", "materialId": "mortar", "qty": 2 },
-        { "kind": "loot", "tableId": "adventure-hunt-t2", "level": 10, "rolls": 1 }
+        { "kind": "loot", "tableId": "adventure-hunt-t2", "level": 10, "rolls": 1 },
+        { "kind": "talentPoint", "amount": 1 }
       ]
     },
     {

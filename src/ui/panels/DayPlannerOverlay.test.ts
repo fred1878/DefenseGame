@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { AlliesConfig } from "../../core/data/normalizeAllies";
 import { normalizeDayActivities } from "../../core/data/normalizeDayActivities";
 import { normalizeQuests } from "../../core/data/normalizeQuests";
 import { createNewSave } from "../../core/save/GameState";
@@ -8,6 +9,7 @@ import {
   setDayActivitiesConfig,
 } from "../../content/dayActivitiesConfig";
 import { asScene, fakeScene } from "../../test/fakeScene";
+import { DG_THEME } from "../theme/dgTheme";
 import { DayPlannerOverlay } from "./DayPlannerOverlay";
 
 const DEFAULT_CFG = getDayActivitiesConfig();
@@ -183,6 +185,21 @@ const SHOP_CFG = normalizeDayActivities({
 
 const EMPTY_CFG = normalizeDayActivities({ activities: [] });
 
+const ALLIES_CFG: AlliesConfig = {
+  allies: [
+    {
+      id: "militia-captain",
+      displayName: "Captain Thess",
+      defenseSpawn: { lane: "north", offsetWu: 120 },
+      enemyTemplateId: "grunt_t3",
+      hpMul: 2.5,
+      damageMul: 0.8,
+      ai: "escortHold",
+      contractNightsDefault: 3,
+    },
+  ],
+};
+
 function withDay(
   day: Partial<SaveDay>,
   over: Partial<SaveGame> = {},
@@ -201,6 +218,8 @@ type OpenOpts = {
   onStartAdventure?: (id: string) => void;
   /** `null` passes no `onDismiss` callback (optional-chain branch). */
   onDismiss?: (() => void) | null;
+  allies?: AlliesConfig;
+  storeAllies?: AlliesConfig;
   quests?: typeof QUESTS_CFG;
   onTalentLecture?: () => void;
   onQuestTurnIn?: (questId: string) => void;
@@ -220,12 +239,17 @@ function open(start: SaveGame, cfg: typeof BASIC_CFG, opts: OpenOpts = {}) {
     opts.onDismiss === null ? undefined : (opts.onDismiss ?? vi.fn());
   const onDismiss = vi.fn(dismiss);
   const onStartNight = vi.fn();
+  if (opts.storeAllies !== undefined) {
+    scene.registry.set("dataStore", { allies: opts.storeAllies });
+  }
   const extra =
+    opts.allies !== undefined ||
     opts.quests !== undefined ||
     opts.onTalentLecture !== undefined ||
     opts.onQuestTurnIn !== undefined ||
     opts.onOpenShopSession !== undefined
       ? {
+          allies: opts.allies,
           quests: opts.quests,
           onTalentLecture: opts.onTalentLecture,
           onQuestTurnIn: opts.onQuestTurnIn,
@@ -379,6 +403,44 @@ describe("DayPlannerOverlay overview, tabs and commit", () => {
     panel.destroy();
     expect(onDismiss).toHaveBeenCalledTimes(1);
     expect(scene.made("text").length).toBeGreaterThan(0);
+  });
+
+  it("shows active contracts, marks a last-night contract, and falls back to the loaded store", () => {
+    const empty = open(withDay({}), BASIC_CFG);
+    expect(empty.texts()).toContain("No active contracts");
+
+    const expiring = open(
+      withDay({}, { allies: [{ allyId: "militia-captain", nightsLeft: 1 }] }),
+      BASIC_CFG,
+      { allies: ALLIES_CFG },
+    );
+    const line = "Contracts: Captain Thess (1 night left)";
+    expect(expiring.texts()).toContain(line);
+    const expiringText = expiring.scene
+      .made("text")
+      .find((t) => t.last("setText")?.[0] === line);
+    expect(expiringText?.last("setColor")?.[0]).toBe(DG_THEME.accentGoldBright);
+
+    const stored = open(
+      withDay(
+        {},
+        {
+          allies: [
+            { allyId: "militia-captain", nightsLeft: 3 },
+            { allyId: "west-road-scout", nightsLeft: 2 },
+          ],
+        },
+      ),
+      BASIC_CFG,
+      { storeAllies: ALLIES_CFG },
+    );
+    const storedLine =
+      "Contracts: Captain Thess (3 nights), West road scout (2 nights)";
+    expect(stored.texts()).toContain(storedLine);
+    const storedText = stored.scene
+      .made("text")
+      .find((t) => t.last("setText")?.[0] === storedLine);
+    expect(storedText?.last("setColor")?.[0]).toBe(DG_THEME.textSecondary);
   });
 
   it("handles a refused commit for a stale save (blocked result)", () => {

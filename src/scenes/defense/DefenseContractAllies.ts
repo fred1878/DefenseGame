@@ -18,9 +18,22 @@ import {
   type ContractAllyInstance,
   type ContractAllySpec,
 } from "../../entities/ContractAlly";
-import { enemyCollisionBodyRadius } from "../../entities/entityPhysics";
+import {
+  createSolidRectIndex,
+  settleSolidBody,
+  type CircleBody,
+  type SolidRect,
+} from "../../entities/allyBodySeparation";
+import {
+  enemyCollisionBodyRadius,
+  enemyPathClearancePx,
+  playerBodyRadiusPx,
+} from "../../entities/entityPhysics";
 import type { SaveGame } from "../../core/save/saveTypes";
+import type { NavGrid, NavPeerAgent } from "../../pathfinding/grid";
+import { NavPeerRowBuffer, followNavPath } from "../../pathfinding/navigation";
 import type { AllyHudDisposition } from "../../ui/hud/allyNameplate";
+import { tuning } from "../../tuning/gameTuning";
 
 /** World units: how far from itself a contract ally looks for a target. */
 export const CONTRACT_PICK_RANGE_WU = 320;
@@ -34,6 +47,9 @@ export type DefenseContractAlliesHost = {
   wu: (n: number) => number;
   player: () => { x: number; y: number };
   enemies: () => readonly EnemyInstance[];
+  navGrid: () => NavGrid;
+  /** Rocks and solid props: bodies never stand inside them. */
+  obstacles: () => readonly SolidRect[];
   bounds: () => { x: number; y: number; width: number; height: number };
 };
 
@@ -41,10 +57,18 @@ export type DefenseContractAlliesHost = {
  * Contracts (`save.allies`) fight beside the hero for their remaining nights:
  * escortHold follows the player and swings at the closest enemy in reach.
  * Death only removes the night's body; the contract is never lost here.
+ * Both movement and settling use the shared A* nav grid, so allies go around
+ * props, other allies, enemies and the hero instead of clipping through them.
  */
 export class DefenseContractAllies {
   private allies: ContractAllyInstance[] = [];
   private serial = 0;
+  private readonly livingScratch: ContractAllyInstance[] = [];
+  private readonly peerRows = new NavPeerRowBuffer();
+  private readonly peerAgents: NavPeerAgent[] = [];
+  private readonly settleBodies: CircleBody[] = [];
+  private readonly blockers: CircleBody[] = [];
+  private readonly heroBody: CircleBody = { x: 0, y: 0, radius: 0 };
 
   constructor(private readonly host: DefenseContractAlliesHost) {}
 
@@ -94,8 +118,9 @@ export class DefenseContractAllies {
   }
 
   tick(deltaMs: number): void {
-    for (const ally of this.allies) {
-      if (!ally.damageable.alive) continue;
+    this.refreshPeerRows();
+    this.refreshLiving();
+    for (const ally of this.livingScratch) {
       const target = this.pickClosest(
         ally,
         this.host.wu(CONTRACT_PICK_RANGE_WU),
@@ -106,25 +131,66 @@ export class DefenseContractAllies {
       }
       this.tickAttack(ally, target, deltaMs);
       if (ally.phase !== "idle") continue;
-      this.walkTo(
+      this.pathTo(
         ally,
         target.sprite.x,
         target.sprite.y,
         deltaMs,
         this.host.wu(ally.spec.rangeWu * 0.8),
+        target.id,
       );
     }
+    this.settleAllies();
     this.dropDead();
+  }
+
+  private refreshLiving(): void {
+    this.livingScratch.length = 0;
+    for (const ally of this.allies) {
+      if (ally.damageable.alive) this.livingScratch.push(ally);
+    }
+  }
+
+  private refreshPeerRows(): void {
+    this.peerRows.reset();
+    const margin = tuning("entityPhysics").enemyPathClearanceMarginWu;
+    const reg = this.host.scene.registry;
+    for (const enemy of this.host.enemies()) {
+      if (!enemy.damageable.alive) continue;
+      this.peerRows.add(
+        enemy.id,
+        enemy.sprite.x,
+        enemy.sprite.y,
+        worldUnit(enemyPathClearancePx(enemy.defId), reg),
+      );
+    }
+    for (const ally of this.allies) {
+      if (!ally.damageable.alive) continue;
+      this.peerRows.add(
+        ally.id,
+        ally.sprite.x,
+        ally.sprite.y,
+        this.host.wu(ally.spec.bodyRadiusWu + margin),
+      );
+    }
+    const p = this.host.player();
+    this.peerRows.add(
+      "hero",
+      p.x,
+      p.y,
+      this.host.wu(playerBodyRadiusPx() + margin),
+    );
   }
 
   private followPlayer(ally: ContractAllyInstance, deltaMs: number): void {
     const p = this.host.player();
-    this.walkTo(
+    this.pathTo(
       ally,
       p.x,
       p.y,
       deltaMs,
       this.host.wu(CONTRACT_FOLLOW_STANDOFF_WU),
+      "hero",
     );
   }
 
@@ -148,27 +214,114 @@ export class DefenseContractAllies {
     return best;
   }
 
-  private walkTo(
+  /**
+   * Walk to a goal along the shared A* grid. The ally avoids props and every
+   * other body (except the goal body itself), then the settle pass keeps
+   * bodies from overlapping after the move.
+   */
+  private pathTo(
     ally: ContractAllyInstance,
-    tx: number,
-    ty: number,
+    goalX: number,
+    goalY: number,
     deltaMs: number,
     stopPx: number,
+    goalId: string,
   ): void {
-    const dx = tx - ally.sprite.x;
-    const dy = ty - ally.sprite.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist <= stopPx || dist <= 0.001) return;
-    const step =
-      worldUnit(ally.spec.moveSpeedWu, this.host.scene.registry) *
-      (deltaMs / 1000);
-    const k = Math.min(1, step / dist);
-    ally.sprite.x += dx * k;
-    ally.sprite.y += dy * k;
-    const b = this.host.bounds();
-    ally.sprite.x = Math.min(b.x + b.width, Math.max(b.x, ally.sprite.x));
-    ally.sprite.y = Math.min(b.y + b.height, Math.max(b.y, ally.sprite.y));
-    faceContractAlly(ally, dx, dy);
+    if (Math.hypot(goalX - ally.sprite.x, goalY - ally.sprite.y) <= stopPx) {
+      return;
+    }
+    const peerAgents = this.peerAgents;
+    peerAgents.length = 0;
+    for (const row of this.peerRows.rows) {
+      // The ally itself and its goal stay reachable; every other body (props,
+      // allies, enemies and the hero) is a peer to route around.
+      if (row.id === ally.id || row.id === goalId) continue;
+      peerAgents.push(row);
+    }
+    const field = this.host.bounds();
+    const pathing = tuning("enemyAi").pathing;
+    const margin = tuning("entityPhysics").enemyPathClearanceMarginWu;
+    const move = followNavPath(
+      ally.nav,
+      this.host.navGrid(),
+      ally.sprite.x,
+      ally.sprite.y,
+      goalX,
+      goalY,
+      deltaMs,
+      {
+        bounds: {
+          minX: field.x,
+          minY: field.y,
+          maxX: field.x + field.width,
+          maxY: field.y + field.height,
+        },
+        waypointRadius: this.host.wu(pathing.waypointRadiusWu),
+        replanMs: pathing.replanMs,
+        stallMs: pathing.stallMs,
+        stallProgressPx: this.host.wu(pathing.stallProgressWu),
+        agentClearancePx: this.host.wu(ally.spec.bodyRadiusWu + margin),
+        peerAgents,
+        speedPxPerSec: this.host.wu(ally.spec.moveSpeedWu),
+        stopPx,
+      },
+    );
+    if (!move.moved) return;
+    ally.sprite.x = move.x;
+    ally.sprite.y = move.y;
+    faceContractAlly(ally, move.dx, move.dy);
+  }
+
+  private settleAllies(): void {
+    if (this.livingScratch.length === 0) return;
+    const field = this.host.bounds();
+    const p = this.host.player();
+    this.heroBody.x = p.x;
+    this.heroBody.y = p.y;
+    this.heroBody.radius = this.host.wu(playerBodyRadiusPx());
+    const obstacles = this.host.obstacles();
+    const rectIndex = createSolidRectIndex(obstacles);
+    for (let i = 0; i < this.livingScratch.length; i++) {
+      const ally = this.livingScratch[i]!;
+      let body = this.settleBodies[i];
+      if (!body) {
+        body = { x: 0, y: 0, radius: 0 };
+        this.settleBodies[i] = body;
+      }
+      body.x = ally.sprite.x;
+      body.y = ally.sprite.y;
+      body.radius = this.host.wu(ally.spec.bodyRadiusWu);
+    }
+    for (let i = 0; i < this.livingScratch.length; i++) {
+      const ally = this.livingScratch[i]!;
+      const body = this.settleBodies[i]!;
+      const radius = body.radius;
+      this.blockers.length = 0;
+      this.blockers.push(this.heroBody);
+      for (let j = 0; j < this.livingScratch.length; j++) {
+        if (j === i) continue;
+        this.blockers.push(this.settleBodies[j]!);
+      }
+      settleSolidBody(
+        body,
+        {
+          bounds: {
+            minX: field.x + radius,
+            minY: field.y + radius,
+            maxX: field.x + field.width - radius,
+            maxY: field.y + field.height - radius,
+          },
+          obstacles,
+          rectIndex,
+          blockers: this.blockers,
+        },
+        ally.safe,
+      );
+      if (body.x !== ally.sprite.x || body.y !== ally.sprite.y) {
+        ally.sprite.x = body.x;
+        ally.sprite.y = body.y;
+      }
+    }
   }
 
   private tickAttack(
@@ -274,5 +427,8 @@ export class DefenseContractAllies {
     for (const ally of this.allies) retireContractAlly(ally);
     this.allies = [];
     this.serial = 0;
+    this.livingScratch.length = 0;
+    this.peerRows.reset();
+    this.peerAgents.length = 0;
   }
 }

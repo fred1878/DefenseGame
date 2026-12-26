@@ -9,6 +9,10 @@ import {
 import type { Damageable, DamageType } from "../combat/rules/DamageSystem";
 import type { EnemyDef } from "../core/data/DataStore";
 import type { AllyDef } from "../core/data/normalizeAllies";
+import {
+  createNavPathState,
+  type NavPathState,
+} from "../pathfinding/navigation";
 
 export type ContractAllyPhase = "idle" | "windup" | "active" | "recovery";
 
@@ -41,6 +45,10 @@ export type ContractAllyInstance = {
   cooldownMs: number;
   hitThisSwing: boolean;
   facing: number;
+  /** Nav-grid path to the ally's current goal. */
+  nav: NavPathState;
+  /** Last clear position, used by the settling rescue fallback. */
+  safe: { x: number; y: number };
 };
 
 /** Build a contract ally's stats from its ally row and enemy template. */
@@ -108,6 +116,8 @@ export function createContractAlly(
     cooldownMs: 0,
     hitThisSwing: false,
     facing: Math.PI / 2,
+    nav: createNavPathState(),
+    safe: { x: opts.x, y: opts.y },
   };
 }
 

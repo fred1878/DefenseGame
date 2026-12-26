@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { AlliesConfig } from "../../core/data/normalizeAllies";
 import { normalizeDayActivities } from "../../core/data/normalizeDayActivities";
 import { normalizeQuests } from "../../core/data/normalizeQuests";
 import { createNewSave } from "../../core/save/GameState";
@@ -279,6 +280,21 @@ const QUESTS_CFG = normalizeQuests({
 });
 
 const EMPTY = normalizeDayActivities({ activities: [] });
+
+const ALLIES_CFG: AlliesConfig = {
+  allies: [
+    {
+      id: "militia-captain",
+      displayName: "Captain Thess",
+      defenseSpawn: { lane: "north", offsetWu: 120 },
+      enemyTemplateId: "grunt_t3",
+      hpMul: 2.5,
+      damageMul: 0.8,
+      ai: "escortHold",
+      contractNightsDefault: 3,
+    },
+  ],
+};
 
 function withDay(
   day: Partial<SaveDay>,
@@ -609,6 +625,28 @@ describe("dayPlannerView", () => {
     expect(v.emptyText).toBe("No quests yet.");
     expect(v.segments[0]?.current).toBe(true);
     expect(v.goldLabel).toBe("42g");
+  });
+
+  it("formats active contracts and marks one on its last night", () => {
+    const v = dayPlannerView(
+      withDay(
+        {},
+        {
+          allies: [
+            { allyId: "militia-captain", nightsLeft: 3 },
+            { allyId: "west-road-scout", nightsLeft: 1 },
+          ],
+        },
+      ),
+      CFG,
+      "activities",
+      undefined,
+      ALLIES_CFG,
+    );
+    expect(v.contracts.line).toBe(
+      "Contracts: Captain Thess (3 nights), West road scout (1 night left)",
+    );
+    expect(v.contracts.hasExpiring).toBe(true);
   });
 
   it("has an empty message when no activity is listed", () => {

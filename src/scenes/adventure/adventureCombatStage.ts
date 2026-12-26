@@ -80,13 +80,18 @@ import type { EnemyInstance } from "../../entities/Enemy";
 import { spawnEnemy, updateEnemySpriteFacing } from "../../entities/Enemy";
 import {
   enemyCollisionBodyRadius,
+  enemyPathClearancePx,
+  maxNavObstacleClearancePx,
   playerBodyRadiusPx,
+  playerPathClearancePx,
 } from "../../entities/entityPhysics";
 import {
   createSolidRectIndex,
   settleSolidBody,
   type CircleBody,
+  type SolidRectIndex,
 } from "../../entities/allyBodySeparation";
+import type { ContractAllyInstance } from "../../entities/ContractAlly";
 import { Player } from "../../entities/Player";
 import {
   destroyProjectilePool,
@@ -112,6 +117,7 @@ import {
   destroyEnemyNameplate,
   updateEnemyNameplate,
 } from "../../ui/hud/enemyNameplate";
+import { DefenseAllyNameplates } from "../defense/DefenseAllyNameplates";
 import { DefenseContractAllies } from "../defense/DefenseContractAllies";
 import { DefensePlayerCombat } from "../defense/DefensePlayerCombat";
 import {
@@ -131,19 +137,27 @@ import type { DefenseTotem } from "../defense/DefenseSpellResolve";
 import { applyPlayerDebuffsFromList } from "../defense/defensePlayerDebuffs";
 import { syncShadowformRuntime } from "../defense/DefenseSceneLifecycle";
 import {
+  buildNavGrid,
+  type NavGrid,
+  type NavPeerAgent,
+} from "../../pathfinding/grid";
+import {
+  NavPeerRowBuffer,
+  navPathTarget,
+  type NavBounds,
+} from "../../pathfinding/navigation";
+import {
   ADVENTURE_MAP_RECT,
+  ADVENTURE_NAV_BOUNDS,
+  ADVENTURE_NAV_CELL_PX,
+  ADVENTURE_PROPS,
   adventureEnemySpawnPosition,
   adventurePlayerStart,
 } from "./adventureLayout";
 import type { EncounterEnemySpawn } from "./adventureEncounterController";
-import {
-  steerAdventureEnemy,
-  type SteeringBounds,
-  type SteeringCircleBody,
-} from "./adventureEnemySteering";
 
 /** Stage bounds inset by one body radius, shared by steering and settling. */
-function adventureBounds(radius: number): SteeringBounds {
+function adventureBounds(radius: number): NavBounds {
   return {
     minX: ADVENTURE_MAP_RECT.x + radius,
     maxX: ADVENTURE_MAP_RECT.x + ADVENTURE_MAP_RECT.w - radius,
@@ -151,6 +165,8 @@ function adventureBounds(radius: number): SteeringBounds {
     maxY: ADVENTURE_MAP_RECT.y + ADVENTURE_MAP_RECT.h - radius,
   };
 }
+
+type EnemySettleEntry = { enemy: EnemyInstance; body: CircleBody };
 
 /** Scene callbacks for real combat outcomes. */
 export type AdventureCombatHooks = {
@@ -217,8 +233,12 @@ export class AdventureCombatStage
   readonly castBar: CastBar;
   readonly groundReticle: GroundTargetReticle;
   readonly obstacleGroup: Phaser.Physics.Arcade.StaticGroup;
-  readonly obstacleBlockers: DefenseObstacleRect[] = [];
+  readonly obstacleBlockers: DefenseObstacleRect[] = [...ADVENTURE_PROPS];
+  readonly navGrid: NavGrid;
+  private readonly navRectIndex: SolidRectIndex | undefined;
   readonly contractAllies: DefenseContractAllies;
+  private readonly allyNameplates = new DefenseAllyNameplates();
+  private readonly enemyTargetCommit = new Map<EnemyInstance, string | null>();
   readonly uiBlockers: Phaser.GameObjects.GameObject[] = [];
   spellChannelArea: { x: number; y: number } | null = null;
   spellGroundZones: SpellGroundZone[] = [];
@@ -259,6 +279,14 @@ export class AdventureCombatStage
     EnemyInstance,
     { x: number; y: number }
   >();
+  private readonly livingEnemies: EnemyInstance[] = [];
+  private readonly livingAllies: ContractAllyInstance[] = [];
+  private readonly peerRows = new NavPeerRowBuffer();
+  private readonly enemyPeers: NavPeerAgent[] = [];
+  private readonly enemySettleEntries: EnemySettleEntry[] = [];
+  private readonly enemySettleBlockers: CircleBody[] = [];
+  private readonly allySettleBodies: CircleBody[] = [];
+  private readonly heroSettleBody: CircleBody = { x: 0, y: 0, radius: 0 };
   private readonly spellDirector: DefenseSpellDirector;
   private readonly combat: DefensePlayerCombat;
   private readonly gearEnemyLookup = (id: string) =>
@@ -281,6 +309,15 @@ export class AdventureCombatStage
     });
     this.save = save;
     this.hooks = hooks;
+    this.navGrid = buildNavGrid(
+      this.obstacleBlockers,
+      ADVENTURE_NAV_CELL_PX,
+      worldUnit(maxNavObstacleClearancePx(), scene.registry),
+      scene.registry,
+      undefined,
+      ADVENTURE_NAV_BOUNDS,
+    );
+    this.navRectIndex = createSolidRectIndex(this.obstacleBlockers);
     scene.physics.world.setBounds(
       ADVENTURE_MAP_RECT.x,
       ADVENTURE_MAP_RECT.y,
@@ -303,6 +340,8 @@ export class AdventureCombatStage
         y: this.player.sprite.y,
       }),
       enemies: () => this.enemies,
+      navGrid: () => this.navGrid,
+      obstacles: () => this.obstacleBlockers,
       bounds: () => ({
         x: ADVENTURE_MAP_RECT.x,
         y: ADVENTURE_MAP_RECT.y,
@@ -311,6 +350,13 @@ export class AdventureCombatStage
       }),
     });
     this.obstacleGroup = scene.physics.add.staticGroup();
+    for (const prop of this.obstacleBlockers) {
+      const zone = scene.add
+        .rectangle(prop.x, prop.y, prop.w, prop.h, 0, 0)
+        .setVisible(false);
+      scene.physics.add.existing(zone, true);
+      this.obstacleGroup.add(zone);
+    }
     scene.physics.add.collider(this.player.sprite, this.enemyGroup);
     scene.physics.add.collider(this.enemyGroup, this.enemyGroup);
     scene.physics.add.collider(this.player.sprite, this.obstacleGroup);
@@ -475,6 +521,7 @@ export class AdventureCombatStage
       alliesCfg,
       enemyDefs,
     );
+    this.syncAllyNameplates();
   }
 
   // --- Stage surface --------------------------------------------------------
@@ -662,15 +709,19 @@ export class AdventureCombatStage
   private updateEnemies(delta: number): void {
     const registry = this.scene.registry;
     const playerRadius = worldUnit(playerBodyRadiusPx(), registry);
-    for (const enemy of this.enemies) {
-      if (!enemy.damageable.alive) continue;
+    this.refreshLivingFrame();
+    this.refreshPeerRows();
+    const pathing = tuning("enemyAi").pathing;
+    const waypointRadius = worldUnit(pathing.waypointRadiusWu, registry);
+    const stallProgressPx = worldUnit(pathing.stallProgressWu, registry);
+    for (const enemy of this.livingEnemies) {
       if (this.enemySpellStatus.isStunned(enemy.id)) {
         setEnemyChaseVelocity(enemy, 0, 0);
         decayEnemyKnockback(enemy, delta);
         continue;
       }
       const target = this.pickEnemyTarget(enemy);
-      this.steerEnemy(enemy, target);
+      this.steerEnemy(enemy, target, delta, waypointRadius, stallProgressPx);
       const hit = enemyCombatTick(enemy.behavior)({
         scene: this.scene,
         enemy,
@@ -684,13 +735,95 @@ export class AdventureCombatStage
         maskWorldObject: this.maskWorldObject,
       });
       if (hit.damage > 0) this.landEnemyHit(enemy, hit, target.allyId);
+      if (enemy.combat.phase === "idle") {
+        this.enemyTargetCommit.delete(enemy);
+      } else {
+        this.enemyTargetCommit.set(enemy, target.allyId);
+      }
       decayEnemyKnockback(enemy, delta);
     }
     this.settleEnemies(playerRadius);
   }
 
-  /** Nearest living body: the hero or a contract ally. */
+  private refreshLivingFrame(): void {
+    this.livingEnemies.length = 0;
+    for (const enemy of this.enemies) {
+      if (enemy.damageable.alive) this.livingEnemies.push(enemy);
+    }
+    this.livingAllies.length = 0;
+    for (const ally of this.contractAllies.targetableAllies()) {
+      this.livingAllies.push(ally);
+    }
+  }
+
+  private refreshPeerRows(): void {
+    this.peerRows.reset();
+    const reg = this.scene.registry;
+    const margin = tuning("entityPhysics").enemyPathClearanceMarginWu;
+    for (const enemy of this.livingEnemies) {
+      this.peerRows.add(
+        enemy.id,
+        enemy.sprite.x,
+        enemy.sprite.y,
+        worldUnit(enemyPathClearancePx(enemy.defId), reg),
+      );
+    }
+    for (const ally of this.livingAllies) {
+      this.peerRows.add(
+        ally.id,
+        ally.sprite.x,
+        ally.sprite.y,
+        worldUnit(ally.spec.bodyRadiusWu + margin, reg),
+      );
+    }
+    this.peerRows.add(
+      "hero",
+      this.player.sprite.x,
+      this.player.sprite.y,
+      worldUnit(playerPathClearancePx(), reg),
+    );
+  }
+
+  private enemyTargetBody(allyId: string | null): AdventureEnemyTarget | null {
+    const registry = this.scene.registry;
+    if (allyId === null) {
+      return {
+        allyId: null,
+        kind: "player",
+        x: this.player.sprite.x,
+        y: this.player.sprite.y,
+        radius: worldUnit(playerBodyRadiusPx(), registry),
+        damageable: this.player.damageable,
+      };
+    }
+    const ally = this.contractAllies
+      .targetableAllies()
+      .find((entry) => entry.id === allyId);
+    if (!ally) return null;
+    return {
+      allyId: ally.id,
+      kind: "player",
+      x: ally.sprite.x,
+      y: ally.sprite.y,
+      radius: worldUnit(ally.spec.bodyRadiusWu, registry),
+      damageable: ally.damageable,
+    };
+  }
+
+  /**
+   * Nearest living body: the hero or a contract ally. An enemy that is mid
+   * swing or cast keeps the target it committed to until the attack ends, so
+   * close hero/ally pairs cannot make it flip every frame.
+   */
   private pickEnemyTarget(enemy: EnemyInstance): AdventureEnemyTarget {
+    const commit = this.enemyTargetCommit.get(enemy);
+    if (commit !== undefined) {
+      if (enemy.combat.phase !== "idle") {
+        const locked = this.enemyTargetBody(commit);
+        if (locked) return locked;
+      }
+      this.enemyTargetCommit.delete(enemy);
+    }
     const registry = this.scene.registry;
     let best: AdventureEnemyTarget = {
       allyId: null,
@@ -721,7 +854,13 @@ export class AdventureCombatStage
     return best;
   }
 
-  private steerEnemy(enemy: EnemyInstance, target: AdventureEnemyTarget): void {
+  private steerEnemy(
+    enemy: EnemyInstance,
+    target: AdventureEnemyTarget,
+    delta: number,
+    waypointRadius: number,
+    stallProgressPx: number,
+  ): void {
     const registry = this.scene.registry;
     const melee = enemy.combatTuning.melee;
     if (!melee || this.enemySpellStatus.isRooted(enemy.id)) {
@@ -738,73 +877,92 @@ export class AdventureCombatStage
       return;
     }
     const radius = worldUnit(enemyCollisionBodyRadius(enemy.defId), registry);
-    const peers: SteeringCircleBody[] = [];
-    for (const other of this.enemies) {
-      if (other === enemy || !other.damageable.alive) continue;
-      peers.push({
-        x: other.sprite.x,
-        y: other.sprite.y,
-        radius: worldUnit(enemyCollisionBodyRadius(other.defId), registry),
-      });
-    }
-    for (const ally of this.contractAllies
-      .targetableAllies()
-      .filter((a) => a.id !== target.allyId)) {
-      peers.push({
-        x: ally.sprite.x,
-        y: ally.sprite.y,
-        radius: worldUnit(ally.spec.bodyRadiusWu, registry),
-      });
-    }
+    this.fillEnemyPeers(enemy, target.allyId);
+    const pathing = tuning("enemyAi").pathing;
+    const point = navPathTarget(
+      enemy.nav,
+      this.navGrid,
+      enemy.sprite.x,
+      enemy.sprite.y,
+      target.x,
+      target.y,
+      delta,
+      {
+        bounds: adventureBounds(radius),
+        waypointRadius,
+        replanMs: pathing.replanMs,
+        stallMs: pathing.stallMs,
+        stallProgressPx,
+        agentClearancePx: worldUnit(
+          enemyPathClearancePx(enemy.defId),
+          registry,
+        ),
+        peerAgents: this.enemyPeers,
+      },
+    );
+    const dx = point.x - enemy.sprite.x;
+    const dy = point.y - enemy.sprite.y;
+    const len = Math.max(Math.hypot(dx, dy), 0.001);
     const speed = worldUnit(enemy.speedWu, registry) * enemy.statusSpeedMul;
-    const steer = steerAdventureEnemy({
-      from: { x: enemy.sprite.x, y: enemy.sprite.y },
-      to: target,
-      radius,
-      speed,
-      bounds: adventureBounds(radius),
-      obstacles: this.obstacleBlockers,
-      peers,
-    });
-    setEnemyChaseVelocity(enemy, steer.vx, steer.vy);
+    setEnemyChaseVelocity(enemy, (dx / len) * speed, (dy / len) * speed);
+  }
+
+  private fillEnemyPeers(enemy: EnemyInstance, allyId: string | null): void {
+    this.enemyPeers.length = 0;
+    const excludeId = allyId ?? "hero";
+    for (const row of this.peerRows.rows) {
+      if (row.id === enemy.id || row.id === excludeId) continue;
+      this.enemyPeers.push(row);
+    }
   }
 
   /** Push bodies out of props and apart from the hero and each other. */
   private settleEnemies(playerRadius: number): void {
     const registry = this.scene.registry;
-    const living = this.enemies.filter((enemy) => enemy.damageable.alive);
-    const bodies = living.map((enemy) => ({
-      enemy,
-      radius: worldUnit(enemyCollisionBodyRadius(enemy.defId), registry),
-    }));
-    const allyBodies = this.contractAllies.targetableAllies().map((ally) => ({
-      x: ally.sprite.x,
-      y: ally.sprite.y,
-      radius: worldUnit(ally.spec.bodyRadiusWu, registry),
-    }));
-    const rectIndex = createSolidRectIndex(this.obstacleBlockers);
-    for (const entry of bodies) {
+    const enemyCount = this.livingEnemies.length;
+    for (let i = 0; i < enemyCount; i++) {
+      const enemy = this.livingEnemies[i]!;
+      let entry = this.enemySettleEntries[i];
+      if (!entry) {
+        entry = { enemy, body: { x: 0, y: 0, radius: 0 } };
+        this.enemySettleEntries[i] = entry;
+      }
+      entry.enemy = enemy;
+      entry.body.x = enemy.sprite.x;
+      entry.body.y = enemy.sprite.y;
+      entry.body.radius = worldUnit(
+        enemyCollisionBodyRadius(enemy.defId),
+        registry,
+      );
+    }
+    const allyCount = this.livingAllies.length;
+    for (let i = 0; i < allyCount; i++) {
+      const ally = this.livingAllies[i]!;
+      let body = this.allySettleBodies[i];
+      if (!body) {
+        body = { x: 0, y: 0, radius: 0 };
+        this.allySettleBodies[i] = body;
+      }
+      body.x = ally.sprite.x;
+      body.y = ally.sprite.y;
+      body.radius = worldUnit(ally.spec.bodyRadiusWu, registry);
+    }
+    this.heroSettleBody.x = this.player.sprite.x;
+    this.heroSettleBody.y = this.player.sprite.y;
+    this.heroSettleBody.radius = playerRadius;
+    for (let i = 0; i < enemyCount; i++) {
+      const entry = this.enemySettleEntries[i]!;
       const enemy = entry.enemy;
-      const body = {
-        x: enemy.sprite.x,
-        y: enemy.sprite.y,
-        radius: entry.radius,
-      };
-      const blockers: CircleBody[] = [
-        {
-          x: this.player.sprite.x,
-          y: this.player.sprite.y,
-          radius: playerRadius,
-        },
-        ...allyBodies,
-        ...bodies
-          .filter((other) => other !== entry)
-          .map((other) => ({
-            x: other.enemy.sprite.x,
-            y: other.enemy.sprite.y,
-            radius: other.radius,
-          })),
-      ];
+      const body = entry.body;
+      const blockers = this.enemySettleBlockers;
+      blockers.length = 0;
+      blockers.push(this.heroSettleBody);
+      for (let j = 0; j < allyCount; j++) {
+        blockers.push(this.allySettleBodies[j]!);
+      }
+      for (let j = 0; j < enemyCount; j++) {
+        if (j !== i) blockers.push(this.enemySettleEntries[j]!.body);
+      }
       let safe = this.enemySafeSpots.get(enemy);
       if (!safe) {
         safe = { x: body.x, y: body.y };
@@ -813,9 +971,9 @@ export class AdventureCombatStage
       settleSolidBody(
         body,
         {
-          bounds: adventureBounds(entry.radius),
+          bounds: adventureBounds(body.radius),
           obstacles: this.obstacleBlockers,
-          rectIndex,
+          rectIndex: this.navRectIndex,
           blockers,
         },
         safe,
@@ -966,6 +1124,7 @@ export class AdventureCombatStage
       const index = this.enemies.indexOf(enemy);
       if (index < 0) continue;
       this.enemies.splice(index, 1);
+      this.enemyTargetCommit.delete(enemy);
       this.enemyGroup.remove(enemy.sprite);
       stopEnemyMeleeFx(enemy.combat);
       this.scene.tweens.killTweensOf(enemy.nameplate.container);
@@ -993,6 +1152,14 @@ export class AdventureCombatStage
         enemy.damageable,
       );
     }
+    this.syncAllyNameplates();
+  }
+
+  private syncAllyNameplates(): void {
+    this.allyNameplates.sync({
+      scene: this.scene,
+      contractAllies: this.contractAllies,
+    });
   }
 
   destroy(): void {
@@ -1010,6 +1177,8 @@ export class AdventureCombatStage
       totem.sprite.destroy();
     }
     this.totems.length = 0;
+    this.allyNameplates.clear();
+    this.enemyTargetCommit.clear();
     this.contractAllies.clear();
     this.obstacleGroup.destroy(true, true);
     this.targetIndicator.destroy();

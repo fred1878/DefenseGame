@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type Phaser from "phaser";
 import type { EnemyInstance } from "../../entities/Enemy";
-import type { NavGrid } from "../../pathfinding/grid";
+import { buildNavGrid } from "../../pathfinding/grid";
 import type { TalentAbilities } from "../../talents/talentAbilities";
 import { emptyAbilities } from "../../talents/talentAbilities";
 import {
@@ -52,26 +52,6 @@ vi.mock("../../gear/gearRuntime", () => ({
 vi.mock("../../pathfinding/los", () => ({
   hasLineOfSight: () => state.los,
 }));
-
-vi.mock("../../ai/brainShared", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../ai/brainShared")>();
-  return {
-    ...actual,
-    // A straight-line plan: one waypoint at the goal, like an open field.
-    replanEnemyPath: (
-      nav: { path: Array<{ x: number; y: number }>; pathIndex: number },
-      _grid: unknown,
-      _sx: number,
-      _sy: number,
-      goalX: number,
-      goalY: number,
-    ) => {
-      // A blocked alley plans nothing, so the ally walks straight at the goal.
-      nav.path = state.blocked ? [] : [{ x: goalX, y: goalY }];
-      nav.pathIndex = 0;
-    },
-  };
-});
 
 type Enemy = EnemyInstance & { damageable: EnemyInstance["damageable"] };
 
@@ -134,13 +114,19 @@ function setUp(
     onBodyRescue: vi.fn(),
     onWraithRetarget: vi.fn(),
   };
+  const navGrid = buildNavGrid([], 16, 0, undefined, undefined, {
+    minX: 0,
+    minY: 0,
+    maxX: 1000,
+    maxY: 1000,
+  });
   const host: DefenseAlliesHost = {
     scene: asScene(scene),
     wu: (n) => n,
     timeNow: () => now,
     player: () => player,
     enemies: () => enemies,
-    navGrid: () => ({}) as NavGrid,
+    navGrid: () => navGrid,
     obstacles: () => obstacles,
     applySlow: spies.applySlow,
     healPlayer: spies.healPlayer,
@@ -793,6 +779,15 @@ describe("hooks", () => {
 });
 
 describe("Gravecall's raise", () => {
+  it("counts only living zombies for the revive cap", () => {
+    const { allies } = setUp();
+    allies.summon("wraith", 100, 100);
+    const dead = allies.summon("zombie", 120, 100);
+    dead.damageable.alive = false;
+    const state = allies.reviveState();
+    expect(state.zombies).toBe(0);
+  });
+
   it("refuses without a charge, and reports what is missing", () => {
     install({
       zombieRevive: { kills: 5, allyKillsCount: 1, reductionPerRank: 0 },
@@ -932,8 +927,7 @@ describe("chase and phase bookkeeping", () => {
     ]);
   });
 
-  it("walks straight at the goal when the plan has no waypoints", () => {
-    state.blocked = true;
+  it("keeps moving toward the goal on later ticks", () => {
     const { allies } = setUp();
     const zombie = allies.summon("zombie", 100, 100);
     allies.tick(16);
@@ -959,6 +953,8 @@ describe("leash disposition labels", () => {
     enemies.push(makeEnemy("e2", player.x + 200, player.y));
     expect(allies.dispositionFor(zombie)).toBe("attacking");
     enemies.length = 0;
+    zombie.sprite.x = player.x + 40;
+    expect(allies.dispositionFor(zombie)).toBe("idle_follow");
     zombie.sprite.x = player.x + 500;
     expect(allies.dispositionFor(zombie)).toBe("leash_recall");
   });

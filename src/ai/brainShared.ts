@@ -12,11 +12,7 @@ import {
   defenseWallTargetsGate,
 } from "../config/defense";
 import { worldUnit } from "../config/worldScale";
-import {
-  findPath,
-  type PathFindResult,
-  type PathPoint,
-} from "../pathfinding/astar";
+import type { PathFindResult } from "../pathfinding/astar";
 import { hasLineOfSight } from "../pathfinding/los";
 import {
   nearestPointOnRect,
@@ -24,6 +20,13 @@ import {
   type NavGrid,
   type NavPeerAgent,
 } from "../pathfinding/grid";
+import {
+  createNavPathState,
+  findNavPath,
+  noteNavPathProgress,
+  replanNavPath,
+  type NavPathState,
+} from "../pathfinding/navigation";
 import type {
   SapperTurretPick,
   SapperTurretTarget,
@@ -41,21 +44,12 @@ export type EnemyTargetKind = "wall" | "player";
 /** Night defense protects the wall; endless training hunts the player only. */
 export type EnemyObjectiveMode = "defendWall" | "huntPlayer";
 
-export type EnemyNavState = {
+export type EnemyNavState = NavPathState & {
   targetKind: EnemyTargetKind;
-  path: PathPoint[];
-  pathIndex: number;
-  replanMs: number;
   lastKnownPlayerX: number;
   lastKnownPlayerY: number;
   chaseMemoryMs: number;
   wallTransitionMs: number;
-  /** Accumulated ms while not gaining on the active path waypoint (physics stuck). */
-  pathStallMs: number;
-  /** Closest distance to the active waypoint since last replan / advance. */
-  pathStallBestDist: number;
-  /** Whether the last A* replan reached the goal cell (false = nearest-walkable fallback only). */
-  pathGoalReached: boolean;
   /** Sticky pack/hold frame while the player cell is unreachable (small knockback ignored). */
   meleePackAnchorX?: number | undefined;
   meleePackAnchorY?: number | undefined;
@@ -85,17 +79,12 @@ export type EnemyTargetResolution = {
 
 export function createEnemyNav(): EnemyNavState {
   return {
+    ...createNavPathState(),
     targetKind: "wall",
-    path: [],
-    pathIndex: 0,
-    replanMs: 0,
     lastKnownPlayerX: 0,
     lastKnownPlayerY: 0,
     chaseMemoryMs: 0,
     wallTransitionMs: 0,
-    pathStallMs: 0,
-    pathStallBestDist: Infinity,
-    pathGoalReached: false,
     breach: null,
     stuckMs: 0,
     stuckX: Number.NaN,
@@ -138,29 +127,27 @@ export function noteEnemyPathProgress(
   stallThresholdMs = DEFENSE_MAP.pathStallMs,
   minProgressPx = 3,
 ): void {
-  if (nav.path.length === 0 || nav.pathIndex >= nav.path.length) {
-    nav.pathStallMs = 0;
-    nav.pathStallBestDist = Infinity;
-    return;
-  }
-  const wp = nav.path[nav.pathIndex]!;
-  const d = Math.hypot(wp.x - ex, wp.y - ey);
-  if (d <= waypointRadius) {
-    nav.pathStallMs = 0;
-    nav.pathStallBestDist = Infinity;
-    return;
-  }
-  if (d < nav.pathStallBestDist - minProgressPx) {
-    nav.pathStallBestDist = d;
-    nav.pathStallMs = 0;
-    return;
-  }
-  nav.pathStallMs += deltaMs;
-  if (nav.pathStallMs >= stallThresholdMs) {
-    nav.replanMs = 0;
-    nav.pathStallMs = 0;
-    nav.pathStallBestDist = d;
-  }
+  noteNavPathProgress(
+    nav,
+    ex,
+    ey,
+    deltaMs,
+    waypointRadius,
+    stallThresholdMs,
+    minProgressPx,
+  );
+}
+
+/** World bounds used to clamp Defense path starts to the field. */
+function defenseNavBounds(registry?: Phaser.Data.DataManager): {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+} {
+  const halfW = defenseHalfWidth(registry);
+  const halfH = defenseHalfHeight(registry);
+  return { minX: -halfW, minY: -halfH, maxX: halfW, maxY: halfH };
 }
 
 /**
@@ -665,21 +652,12 @@ export function enemyGoalPathFind(
 ): PathFindResult {
   const reg = enemy.sprite.scene.registry;
   const agentClearancePx = worldUnit(enemyPathClearancePx(enemy.defId), reg);
-  const breach = breachOptionsFor(nav, grid, enemy);
-  const halfW = defenseHalfWidth(reg);
-  const halfH = defenseHalfHeight(reg);
-  const fromX = Math.min(halfW - 1, Math.max(-halfW + 1, ex));
-  const fromY = Math.min(halfH - 1, Math.max(-halfH + 1, ey));
-  return findPath(
-    grid,
-    fromX,
-    fromY,
-    goalX,
-    goalY,
-    peerAgents,
+  return findNavPath(grid, ex, ey, goalX, goalY, {
+    bounds: defenseNavBounds(reg),
     agentClearancePx,
-    breach,
-  );
+    peerAgents,
+    breach: breachOptionsFor(nav, grid, enemy),
+  });
 }
 
 /**
@@ -751,35 +729,12 @@ export function replanEnemyPath(
     enemy && reg
       ? worldUnit(enemyPathClearancePx(enemy.defId), reg)
       : grid.clearancePx;
-  const breach = allowBreach ? breachOptionsFor(nav, grid, enemy) : undefined;
-  const found =
-    enemy && allowBreach
-      ? enemyGoalPathFind(nav, grid, enemy, ex, ey, goalX, goalY, peerAgents)
-      : (() => {
-          const halfW = defenseHalfWidth(reg);
-          const halfH = defenseHalfHeight(reg);
-          const fromX = Math.min(halfW - 1, Math.max(-halfW + 1, ex));
-          const fromY = Math.min(halfH - 1, Math.max(-halfH + 1, ey));
-          return findPath(
-            grid,
-            fromX,
-            fromY,
-            goalX,
-            goalY,
-            peerAgents,
-            agentClearancePx,
-            breach,
-          );
-        })();
-  const { path, reachedGoal, firstBreakId } = found;
-  nav.breach = nextBreachTarget(nav.breach, grid, firstBreakId);
-  nav.path = path;
-  nav.pathGoalReached = reachedGoal;
-  nav.pathIndex = 0;
-  nav.pathStallMs = 0;
-  nav.pathStallBestDist = Infinity;
-  const first = path[0];
-  if (first && Math.hypot(first.x - ex, first.y - ey) < waypointRadius) {
-    nav.pathIndex = 1;
-  }
+  const found = replanNavPath(nav, grid, ex, ey, goalX, goalY, {
+    bounds: defenseNavBounds(reg),
+    agentClearancePx,
+    peerAgents,
+    waypointRadius,
+    breach: allowBreach ? breachOptionsFor(nav, grid, enemy) : undefined,
+  });
+  nav.breach = nextBreachTarget(nav.breach, grid, found.firstBreakId);
 }

@@ -137,6 +137,53 @@ describe("createAdventureHudController", () => {
     expect(hud.uiBlockers.length).toBeGreaterThan(0);
   });
 
+  it("scales the adventure HUD buttons and spell slots to fit a narrow screen", () => {
+    const scene = fakeScene({ width: 360, height: 640 });
+    Object.assign(scene.textures, { createCanvas: () => null });
+    const hud = buildAdventure(
+      [ability("rally", "Rally"), ability("bombard", "Bombard")],
+      { scene },
+    );
+    const attack = hud.attackButton as unknown as FakeGameObject;
+    expect(attack.scaleX).toBeLessThan(1);
+    expect(attack.scaleY).toBe(attack.scaleX);
+    expect(attack.x).toBeGreaterThan(0);
+    expect(attack.x).toBeLessThan(360);
+    expect(attack.y).toBeGreaterThan(0);
+    expect(attack.y).toBeLessThan(640);
+
+    const controls = [
+      attack,
+      hud.autoToggle.container as unknown as FakeGameObject,
+      hud.fleeBtn.container as unknown as FakeGameObject,
+      hud.potionBtn.container as unknown as FakeGameObject,
+      hud.bombBtn.container as unknown as FakeGameObject,
+      ...hud.activeAbilityBtns.map(
+        (btn) => btn.container as unknown as FakeGameObject,
+      ),
+    ];
+    for (const control of controls) {
+      expect(control.scaleX).toBe(attack.scaleX);
+      expect(control.x).toBeGreaterThan(0);
+      expect(control.x).toBeLessThan(360);
+      expect(control.y).toBeGreaterThan(0);
+      expect(control.y).toBeLessThan(640);
+    }
+
+    const slots = hud.uiBlockers.slice(0, 8) as unknown as FakeGameObject[];
+    expect(slots).toHaveLength(8);
+    for (const slot of slots) {
+      expect(slot.scaleX).toBe(attack.scaleX);
+      expect(slot.x).toBeGreaterThan(0);
+      expect(slot.x).toBeLessThan(360);
+      expect(slot.y).toBeGreaterThan(0);
+      expect(slot.y).toBeLessThan(640);
+    }
+    // 4×2 grid: slot 4 starts the second row under slot 0.
+    expect(slots[4]!.x).toBeCloseTo(slots[0]!.x);
+    expect(slots[4]!.y).toBeGreaterThan(slots[0]!.y);
+  });
+
   it("creates adventure active ability buttons", () => {
     const used: string[] = [];
     const scene = fakeScene();

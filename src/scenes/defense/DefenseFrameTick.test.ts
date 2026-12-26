@@ -265,6 +265,12 @@ describe("tickDefensePlayer", () => {
     expect(castBar.setVisible).toHaveBeenCalledWith(false);
     const sprite = (run.player as { sprite: { setVelocity: Mock } }).sprite;
     expect(sprite.setVelocity).toHaveBeenCalledWith(0, 0);
+    // The settled-night status step stops the rest of the player frame.
+    expect(host.combat.tryAutoAttack).not.toHaveBeenCalled();
+    expect(
+      (run.player as { setVelocityFromStick: Mock }).setVelocityFromStick,
+    ).not.toHaveBeenCalled();
+    expect(host.spellDirector.tryFlushQueuedSpellCast).not.toHaveBeenCalled();
   });
 
   it("drops a finished channel FX and skips movement", () => {
@@ -400,6 +406,37 @@ describe("tickDefensePlayer", () => {
     expect(host.spellDirector.tryAutoCastSpells).not.toHaveBeenCalled();
     const castBar = run.castBar as { setVisible: Mock };
     expect(castBar.setVisible).toHaveBeenCalledWith(false);
+  });
+
+  it("runs status, move, attack and spell through the shared tick order", () => {
+    const run = makeRun();
+    const order: string[] = [];
+    mocks.gearNotePlayerMotion.mockImplementationOnce(() => {
+      order.push("status");
+    });
+    const player = run.player as {
+      setVelocityFromStick: Mock;
+      tickDash: Mock;
+      isDashing: Mock;
+    };
+    player.tickDash.mockReturnValueOnce(false);
+    player.isDashing.mockReturnValueOnce(false);
+    player.setVelocityFromStick.mockImplementationOnce(() => {
+      order.push("move");
+    });
+    const host = makeHost(run);
+    (host.combat.tryAutoAttack as Mock).mockImplementationOnce(() => {
+      order.push("attack");
+    });
+    (host.spellDirector.tryFlushQueuedSpellCast as Mock).mockImplementationOnce(
+      () => {
+        order.push("spell");
+      },
+    );
+
+    tickDefensePlayer(host, 16);
+
+    expect(order).toEqual(["status", "move", "attack", "spell"]);
   });
 });
 
