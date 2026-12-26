@@ -180,7 +180,7 @@ Loaded at runtime in `BootScene` via `DataStore`:
 | `buildings.json` | Upgrade defs: `wall`, `blacksmith` (`costByLevel`, effects) |
 | `town_buildings.json` | Town menu labels, textures, `upgradeId` / `opensDayPlanner` / `opensSpellBar` / `opensShop` / `opensEndlessMode` / `opensWavePlanner` |
 | `day_activities.json` | Day planner activity rows: segment cost, night window and reward lines |
-| `adventure-maps.json` | Adventure map ids, place names and spawn zones (WP0 stubs) |
+| `adventure-maps.json` | Adventure map ids, place names, spawn zones, stage layout and optional backdrop art |
 | `adventure_routes.json` | Multi-map route legs and travel beats |
 | `adventure_encounters.json` | Per-map encounter objectives, spawn groups and loot |
 | `adventure_random_events.json` | Random event pool gated by activity id |

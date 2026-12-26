@@ -1,27 +1,319 @@
 {
   "maps": [
-    { "id": "adv-mist-grove", "locationLabel": "Morrow Copse", "spawnZones": ["north_thicket"] },
-    { "id": "adv-pine-edge", "locationLabel": "Lantern Pine Ridge", "spawnZones": [] },
-    { "id": "adv-churchyard", "locationLabel": "Saint Vey's Outer Yard", "spawnZones": [] },
-    { "id": "adv-west-path", "locationLabel": "West Debt Road", "spawnZones": ["west_road_ambush"] },
-    { "id": "adv-shanty-culvert", "locationLabel": "Shanty Culvert", "spawnZones": ["culvert_ambush"] },
-    { "id": "adv-trade-road-02", "locationLabel": "Salt Ell Road (west bend)", "spawnZones": [] },
-    { "id": "adv-copper-ford", "locationLabel": "Copper Ford", "spawnZones": [] },
-    { "id": "adv-quarry-pit", "locationLabel": "Broken Tooth Quarry", "spawnZones": [] },
-    { "id": "adv-pit-circle", "locationLabel": "Back Pit", "spawnZones": [] },
-    { "id": "adv-smuggler-cellars", "locationLabel": "Market Undercellars", "spawnZones": [] },
-    { "id": "adv-smuggler-tunnels", "locationLabel": "Undercroft Slip", "spawnZones": [] },
-    { "id": "adv-smuggler-jetty", "locationLabel": "Blackwater Jetty", "spawnZones": [] },
-    { "id": "adv-witching-crypt", "locationLabel": "Widow's Walk Crypt", "spawnZones": [] },
-    { "id": "adv-barrow-approach", "locationLabel": "Kings' Sleeve", "spawnZones": [] },
-    { "id": "adv-barrow-deep", "locationLabel": "Barrow Deep", "spawnZones": [] },
-    { "id": "adv-hive-rim", "locationLabel": "Resin Hive Rim", "spawnZones": [] },
-    { "id": "adv-hive-hollow", "locationLabel": "Brood Hollow", "spawnZones": [] },
-    { "id": "adv-hamlet-gate", "locationLabel": "Cinderford Gate", "spawnZones": [] },
-    { "id": "adv-lost-hamlet", "locationLabel": "Cinderford Forum", "spawnZones": [] },
-    { "id": "adv-hamlet-reliquary", "locationLabel": "Cinderford Reliquary", "spawnZones": [] },
-    { "id": "adv-rehearsal-field", "locationLabel": "Mustermead", "spawnZones": [] },
-    { "id": "adv-waystone-heath", "locationLabel": "Waystone Heath", "spawnZones": [] },
-    { "id": "adv-sunken-chapel", "locationLabel": "Sunken Chapel of Kairos", "spawnZones": [] }
+    {
+      "id": "adv-mist-grove",
+      "locationLabel": "Morrow Copse",
+      "spawnZones": ["north_thicket"],
+      "zonePositions": { "north_thicket": { "x": 0.5, "y": 0.12 } },
+      "playerStart": { "x": 0.16, "y": 0.86 },
+      "props": [
+        { "x": 0.6, "y": 0.45, "w": 0.12, "h": 0.08 },
+        { "x": 0.3, "y": 0.58, "w": 0.1, "h": 0.07 },
+        { "x": 0.75, "y": 0.72, "w": 0.11, "h": 0.07 }
+      ],
+      "ground": "#14231b",
+      "accent": "#3f6b52",
+      "artImage": "assets/adventure/mist_hunt_map.jpg"
+    },
+    {
+      "id": "adv-pine-edge",
+      "locationLabel": "Lantern Pine Ridge",
+      "spawnZones": ["pine_track"],
+      "zonePositions": { "pine_track": { "x": 0.55, "y": 0.13 } },
+      "playerStart": { "x": 0.16, "y": 0.86 },
+      "props": [
+        { "x": 0.38, "y": 0.42, "w": 0.1, "h": 0.08 },
+        { "x": 0.7, "y": 0.5, "w": 0.12, "h": 0.08 },
+        { "x": 0.55, "y": 0.72, "w": 0.1, "h": 0.06 }
+      ],
+      "ground": "#122018",
+      "accent": "#4d7a5a"
+    },
+    {
+      "id": "adv-churchyard",
+      "locationLabel": "Saint Vey's Outer Yard",
+      "spawnZones": ["yard_shadow"],
+      "zonePositions": { "yard_shadow": { "x": 0.6, "y": 0.14 } },
+      "playerStart": { "x": 0.16, "y": 0.86 },
+      "props": [
+        { "x": 0.38, "y": 0.55, "w": 0.1, "h": 0.12 },
+        { "x": 0.72, "y": 0.62, "w": 0.1, "h": 0.1 }
+      ],
+      "ground": "#1c1c22",
+      "accent": "#6b6b7a"
+    },
+    {
+      "id": "adv-west-path",
+      "locationLabel": "West Debt Road",
+      "spawnZones": ["west_road_ambush"],
+      "zonePositions": { "west_road_ambush": { "x": 0.55, "y": 0.13 } },
+      "playerStart": { "x": 0.15, "y": 0.87 },
+      "props": [
+        { "x": 0.35, "y": 0.46, "w": 0.12, "h": 0.07 },
+        { "x": 0.7, "y": 0.6, "w": 0.12, "h": 0.07 },
+        { "x": 0.5, "y": 0.74, "w": 0.1, "h": 0.06 }
+      ],
+      "ground": "#1b1d14",
+      "accent": "#7a6a45"
+    },
+    {
+      "id": "adv-shanty-culvert",
+      "locationLabel": "Shanty Culvert",
+      "spawnZones": ["culvert_ambush"],
+      "zonePositions": { "culvert_ambush": { "x": 0.58, "y": 0.12 } },
+      "playerStart": { "x": 0.16, "y": 0.86 },
+      "props": [
+        { "x": 0.36, "y": 0.5, "w": 0.1, "h": 0.08 },
+        { "x": 0.73, "y": 0.68, "w": 0.12, "h": 0.07 }
+      ],
+      "ground": "#171a1e",
+      "accent": "#5f6b78"
+    },
+    {
+      "id": "adv-trade-road-02",
+      "locationLabel": "Salt Ell Road (west bend)",
+      "spawnZones": ["salt_ell_ambush"],
+      "zonePositions": { "salt_ell_ambush": { "x": 0.58, "y": 0.13 } },
+      "playerStart": { "x": 0.15, "y": 0.87 },
+      "props": [
+        { "x": 0.34, "y": 0.42, "w": 0.11, "h": 0.08 },
+        { "x": 0.68, "y": 0.55, "w": 0.1, "h": 0.08 },
+        { "x": 0.5, "y": 0.75, "w": 0.1, "h": 0.06 }
+      ],
+      "ground": "#221d14",
+      "accent": "#8a7246"
+    },
+    {
+      "id": "adv-copper-ford",
+      "locationLabel": "Copper Ford",
+      "spawnZones": ["copper_ford_north"],
+      "zonePositions": { "copper_ford_north": { "x": 0.55, "y": 0.12 } },
+      "playerStart": { "x": 0.17, "y": 0.87 },
+      "props": [
+        { "x": 0.36, "y": 0.48, "w": 0.11, "h": 0.1 },
+        { "x": 0.72, "y": 0.58, "w": 0.11, "h": 0.09 }
+      ],
+      "ground": "#12201f",
+      "accent": "#4f8a83"
+    },
+    {
+      "id": "adv-quarry-pit",
+      "locationLabel": "Broken Tooth Quarry",
+      "spawnZones": ["quarry_nests"],
+      "zonePositions": { "quarry_nests": { "x": 0.58, "y": 0.13 } },
+      "playerStart": { "x": 0.16, "y": 0.86 },
+      "props": [
+        { "x": 0.35, "y": 0.44, "w": 0.13, "h": 0.09 },
+        { "x": 0.7, "y": 0.66, "w": 0.14, "h": 0.1 },
+        { "x": 0.48, "y": 0.74, "w": 0.11, "h": 0.07 }
+      ],
+      "ground": "#24211c",
+      "accent": "#9a845e"
+    },
+    {
+      "id": "adv-pit-circle",
+      "locationLabel": "Back Pit",
+      "spawnZones": ["pit_floor"],
+      "zonePositions": { "pit_floor": { "x": 0.5, "y": 0.2 } },
+      "playerStart": { "x": 0.17, "y": 0.87 },
+      "props": [
+        { "x": 0.28, "y": 0.55, "w": 0.1, "h": 0.08 },
+        { "x": 0.72, "y": 0.55, "w": 0.1, "h": 0.08 }
+      ],
+      "ground": "#211a16",
+      "accent": "#8c5a45"
+    },
+    {
+      "id": "adv-smuggler-cellars",
+      "locationLabel": "Market Undercellars",
+      "spawnZones": ["cellar_shadow"],
+      "zonePositions": { "cellar_shadow": { "x": 0.58, "y": 0.13 } },
+      "playerStart": { "x": 0.16, "y": 0.86 },
+      "props": [
+        { "x": 0.35, "y": 0.46, "w": 0.11, "h": 0.09 },
+        { "x": 0.72, "y": 0.64, "w": 0.11, "h": 0.08 },
+        { "x": 0.5, "y": 0.76, "w": 0.12, "h": 0.06 }
+      ],
+      "ground": "#18161b",
+      "accent": "#665a78"
+    },
+    {
+      "id": "adv-smuggler-tunnels",
+      "locationLabel": "Undercroft Slip",
+      "spawnZones": ["tunnel_bend"],
+      "zonePositions": { "tunnel_bend": { "x": 0.6, "y": 0.12 } },
+      "playerStart": { "x": 0.16, "y": 0.87 },
+      "props": [
+        { "x": 0.38, "y": 0.44, "w": 0.1, "h": 0.1 },
+        { "x": 0.7, "y": 0.7, "w": 0.13, "h": 0.08 }
+      ],
+      "ground": "#14171a",
+      "accent": "#5a6a72"
+    },
+    {
+      "id": "adv-smuggler-jetty",
+      "locationLabel": "Blackwater Jetty",
+      "spawnZones": ["jetty_ambush", "blackwater_jetty"],
+      "zonePositions": {
+        "jetty_ambush": { "x": 0.55, "y": 0.13 },
+        "blackwater_jetty": { "x": 0.82, "y": 0.2 }
+      },
+      "playerStart": { "x": 0.17, "y": 0.86 },
+      "props": [
+        { "x": 0.35, "y": 0.48, "w": 0.11, "h": 0.08 },
+        { "x": 0.62, "y": 0.68, "w": 0.12, "h": 0.08 }
+      ],
+      "ground": "#121b20",
+      "accent": "#4b7d8c"
+    },
+    {
+      "id": "adv-witching-crypt",
+      "locationLabel": "Widow's Walk Crypt",
+      "spawnZones": ["crypt_shadow"],
+      "zonePositions": { "crypt_shadow": { "x": 0.6, "y": 0.13 } },
+      "playerStart": { "x": 0.16, "y": 0.86 },
+      "props": [
+        { "x": 0.35, "y": 0.48, "w": 0.1, "h": 0.12 },
+        { "x": 0.7, "y": 0.62, "w": 0.1, "h": 0.1 }
+      ],
+      "ground": "#1a1420",
+      "accent": "#7d5c8f"
+    },
+    {
+      "id": "adv-barrow-approach",
+      "locationLabel": "Kings' Sleeve",
+      "spawnZones": ["barrow_mound"],
+      "zonePositions": { "barrow_mound": { "x": 0.55, "y": 0.12 } },
+      "playerStart": { "x": 0.16, "y": 0.86 },
+      "props": [
+        { "x": 0.36, "y": 0.44, "w": 0.12, "h": 0.09 },
+        { "x": 0.7, "y": 0.62, "w": 0.11, "h": 0.09 }
+      ],
+      "ground": "#1a2018",
+      "accent": "#6f7d58"
+    },
+    {
+      "id": "adv-barrow-deep",
+      "locationLabel": "Barrow Deep",
+      "spawnZones": ["ossuary_hall"],
+      "zonePositions": { "ossuary_hall": { "x": 0.55, "y": 0.12 } },
+      "playerStart": { "x": 0.16, "y": 0.86 },
+      "props": [
+        { "x": 0.35, "y": 0.46, "w": 0.1, "h": 0.1 },
+        { "x": 0.72, "y": 0.62, "w": 0.11, "h": 0.09 },
+        { "x": 0.52, "y": 0.74, "w": 0.12, "h": 0.07 }
+      ],
+      "ground": "#151a1d",
+      "accent": "#77808f"
+    },
+    {
+      "id": "adv-hive-rim",
+      "locationLabel": "Resin Hive Rim",
+      "spawnZones": ["hive_rim_swarm"],
+      "zonePositions": { "hive_rim_swarm": { "x": 0.58, "y": 0.13 } },
+      "playerStart": { "x": 0.16, "y": 0.86 },
+      "props": [
+        { "x": 0.35, "y": 0.46, "w": 0.11, "h": 0.08 },
+        { "x": 0.72, "y": 0.66, "w": 0.12, "h": 0.08 }
+      ],
+      "ground": "#221b12",
+      "accent": "#b07a3c"
+    },
+    {
+      "id": "adv-hive-hollow",
+      "locationLabel": "Brood Hollow",
+      "spawnZones": ["hive_hollow_core"],
+      "zonePositions": { "hive_hollow_core": { "x": 0.55, "y": 0.13 } },
+      "playerStart": { "x": 0.17, "y": 0.86 },
+      "props": [
+        { "x": 0.34, "y": 0.5, "w": 0.12, "h": 0.11 },
+        { "x": 0.7, "y": 0.62, "w": 0.12, "h": 0.09 }
+      ],
+      "ground": "#20150f",
+      "accent": "#a35f32"
+    },
+    {
+      "id": "adv-hamlet-gate",
+      "locationLabel": "Cinderford Gate",
+      "spawnZones": ["gate_ruins"],
+      "zonePositions": { "gate_ruins": { "x": 0.58, "y": 0.12 } },
+      "playerStart": { "x": 0.16, "y": 0.86 },
+      "props": [
+        { "x": 0.35, "y": 0.46, "w": 0.12, "h": 0.1 },
+        { "x": 0.72, "y": 0.62, "w": 0.11, "h": 0.09 }
+      ],
+      "ground": "#1c1a18",
+      "accent": "#7f776d"
+    },
+    {
+      "id": "adv-lost-hamlet",
+      "locationLabel": "Cinderford Forum",
+      "spawnZones": ["forum_ruins"],
+      "zonePositions": { "forum_ruins": { "x": 0.55, "y": 0.13 } },
+      "playerStart": { "x": 0.16, "y": 0.86 },
+      "props": [
+        { "x": 0.34, "y": 0.46, "w": 0.11, "h": 0.1 },
+        { "x": 0.7, "y": 0.64, "w": 0.13, "h": 0.09 },
+        { "x": 0.5, "y": 0.75, "w": 0.1, "h": 0.06 }
+      ],
+      "ground": "#1d1916",
+      "accent": "#877058"
+    },
+    {
+      "id": "adv-hamlet-reliquary",
+      "locationLabel": "Cinderford Reliquary",
+      "spawnZones": ["reliquary_vault"],
+      "zonePositions": { "reliquary_vault": { "x": 0.55, "y": 0.12 } },
+      "playerStart": { "x": 0.16, "y": 0.86 },
+      "props": [
+        { "x": 0.34, "y": 0.48, "w": 0.1, "h": 0.11 },
+        { "x": 0.72, "y": 0.62, "w": 0.11, "h": 0.1 }
+      ],
+      "ground": "#1a1715",
+      "accent": "#9a865f"
+    },
+    {
+      "id": "adv-rehearsal-field",
+      "locationLabel": "Mustermead",
+      "spawnZones": ["mustermead_north", "mustermead_east"],
+      "zonePositions": {
+        "mustermead_north": { "x": 0.5, "y": 0.12 },
+        "mustermead_east": { "x": 0.82, "y": 0.35 }
+      },
+      "playerStart": { "x": 0.16, "y": 0.86 },
+      "props": [
+        { "x": 0.34, "y": 0.56, "w": 0.1, "h": 0.08 },
+        { "x": 0.64, "y": 0.72, "w": 0.12, "h": 0.07 }
+      ],
+      "ground": "#1d2316",
+      "accent": "#7c8a55"
+    },
+    {
+      "id": "adv-waystone-heath",
+      "locationLabel": "Waystone Heath",
+      "spawnZones": ["heath_stones"],
+      "zonePositions": { "heath_stones": { "x": 0.6, "y": 0.13 } },
+      "playerStart": { "x": 0.16, "y": 0.86 },
+      "props": [
+        { "x": 0.35, "y": 0.5, "w": 0.1, "h": 0.12 },
+        { "x": 0.7, "y": 0.62, "w": 0.11, "h": 0.1 },
+        { "x": 0.5, "y": 0.75, "w": 0.1, "h": 0.06 }
+      ],
+      "ground": "#1a1f18",
+      "accent": "#7c8a6a"
+    },
+    {
+      "id": "adv-sunken-chapel",
+      "locationLabel": "Sunken Chapel of Kairos",
+      "spawnZones": ["chapel_steps"],
+      "zonePositions": { "chapel_steps": { "x": 0.58, "y": 0.12 } },
+      "playerStart": { "x": 0.16, "y": 0.86 },
+      "props": [
+        { "x": 0.35, "y": 0.5, "w": 0.1, "h": 0.12 },
+        { "x": 0.7, "y": 0.62, "w": 0.12, "h": 0.1 }
+      ],
+      "ground": "#141a1c",
+      "accent": "#5d7f86"
+    }
   ]
 }

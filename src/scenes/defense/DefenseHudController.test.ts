@@ -57,6 +57,7 @@ const buildAdventure = (
     spellBar,
     onManualAttack: () => undefined,
     onFlee: () => undefined,
+    onPause: () => undefined,
     onUsePotion: () => undefined,
     onUseBomb: () => undefined,
     onUseActive: opts.onUseActive ?? (() => undefined),

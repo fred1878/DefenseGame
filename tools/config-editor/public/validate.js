@@ -1355,6 +1355,16 @@ window.CONFIG_VALIDATE = (() => {
     const adventureMaps = listOf("adventure-maps.json", "maps");
     const adventureMapIds = new Set(adventureMaps.map((m) => m?.id).filter(Boolean));
     const zonesByMap = new Map(adventureMaps.map((m) => [m?.id, new Set(Array.isArray(m?.spawnZones) ? m.spawnZones : [])]));
+    adventureMaps.forEach((map, mi) => {
+      const at = `maps.${mi}.zonePositions`;
+      if (!map?.zonePositions || typeof map.zonePositions !== "object") return;
+      const zones = zonesByMap.get(map.id) || new Set();
+      Object.keys(map.zonePositions).forEach((zone) => {
+        if (!zones.has(zone)) {
+          add("adventure-maps.json", `${at}.${zone}`, `unknown spawn zone "${zone}" on map "${map.id}"`);
+        }
+      });
+    });
     const refSet = (file, key) => new Set(listOf(file, key).map((row) => row?.id).filter(Boolean));
     const requireRef = (file, path, value, known, label) => {
       if (typeof value === "string" && value && !known.has(value)) {
@@ -1445,6 +1455,10 @@ window.CONFIG_VALIDATE = (() => {
         }
       });
       if (encounter?.objective?.bossEnemyId) requireRef("adventure_encounters.json", `${at}.objective.bossEnemyId`, encounter.objective.bossEnemyId, enemies, "enemy");
+      const exitZone = encounter?.objective?.exitZone;
+      if (exitZone && zones && !zones.has(exitZone)) {
+        add("adventure_encounters.json", `${at}.objective.exitZone`, `unknown exit zone "${exitZone}" on map "${encounter.adventureMapId}"`);
+      }
       (Array.isArray(encounter?.chests) ? encounter.chests : []).forEach((chest, ci) => {
         requireLootTable("adventure_encounters.json", `${at}.chests.${ci}.loot.tableId`, chest?.loot);
       });

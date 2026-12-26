@@ -152,6 +152,7 @@ export type AdventureHudControllerDeps = {
   spellBar: SpellBar;
   onManualAttack: () => void;
   onFlee: () => void;
+  onPause: () => void;
   onUsePotion: () => void;
   onUseBomb: () => void;
   /** Gear-granted active ability tapped (one button per ability). */
@@ -163,6 +164,7 @@ export type AdventureHudControllerDeps = {
 export type AdventureHudBuild = {
   attackButton: Phaser.GameObjects.Container;
   fleeBtn: TouchButtonHandle;
+  pauseBtn: TouchButtonHandle;
   /** Auto-attack toggle (ON/OFF). */
   autoToggle: TouchButtonHandle;
   potionBtn: TouchButtonHandle;
@@ -277,6 +279,27 @@ function buildAdventureHudController(
   registerUi(flee.container);
   addBlocker(flee.container);
 
+  const pause = createTouchButton(
+    scene,
+    layout.pause.x,
+    layout.pause.y,
+    "Pause",
+    deps.onPause,
+    {
+      width: metrics.pauseWidth,
+      height: metrics.toggleHeight,
+      depth: DEFENSE_UI_DEPTH.hudOverlayButton,
+      fontSize: "13px",
+      fillColor: 0x3f3f46,
+      strokeColor: 0xa1a1aa,
+      tapPadding: scaleUiX(2),
+    },
+  );
+  pause.container.setData("testid", "adventure-pause");
+  scaleAdventureControl(pause.container, scale);
+  registerUi(pause.container);
+  addBlocker(pause.container);
+
   const activeAbilityBtns = activeAbilities.map((ability, index) => {
     const box = layout.actives[index]!;
     const btn = new ActiveAbilityButton(
@@ -321,6 +344,7 @@ function buildAdventureHudController(
   return {
     attackButton,
     fleeBtn: flee,
+    pauseBtn: pause,
     autoToggle,
     potionBtn,
     bombBtn,

@@ -18,8 +18,8 @@
       "adventureMapId": "adv-pine-edge",
       "objective": { "kind": "clearGroups" },
       "groups": [
-        { "atSec": 0, "enemyId": "grunt" },
-        { "atSec": 0, "enemyId": "ward" }
+        { "atSec": 0, "enemyId": "grunt", "spawn": { "zone": "pine_track" } },
+        { "atSec": 0, "enemyId": "ward", "spawn": { "zone": "pine_track" } }
       ]
     },
     {
@@ -27,7 +27,7 @@
       "adventureMapId": "adv-churchyard",
       "objective": { "kind": "clearGroups" },
       "groups": [
-        { "atSec": 0, "enemyId": "grunt_t2", "count": 1 }
+        { "atSec": 0, "enemyId": "grunt_t2", "count": 1, "spawn": { "zone": "yard_shadow" } }
       ]
     },
     {
@@ -54,8 +54,8 @@
       "adventureMapId": "adv-smuggler-cellars",
       "objective": { "kind": "clearGroups" },
       "groups": [
-        { "atSec": 0, "enemyId": "grunt_t2", "count": 2 },
-        { "atSec": 0, "enemyId": "skirmisher" }
+        { "atSec": 0, "enemyId": "grunt_t2", "count": 2, "spawn": { "zone": "cellar_shadow" } },
+        { "atSec": 0, "enemyId": "skirmisher", "spawn": { "zone": "cellar_shadow" } }
       ]
     },
     {
@@ -63,17 +63,17 @@
       "adventureMapId": "adv-smuggler-tunnels",
       "objective": { "kind": "clearGroups" },
       "groups": [
-        { "atSec": 0, "enemyId": "sentry_archer" },
-        { "atSec": 0, "enemyId": "bruiser" }
+        { "atSec": 0, "enemyId": "sentry_archer", "spawn": { "zone": "tunnel_bend" } },
+        { "atSec": 0, "enemyId": "bruiser", "spawn": { "zone": "tunnel_bend" } }
       ]
     },
     {
       "id": "enc_smuggler_jetty",
       "adventureMapId": "adv-smuggler-jetty",
-      "objective": { "kind": "clearGroups" },
+      "objective": { "kind": "reachExit", "exitZone": "blackwater_jetty" },
       "groups": [
-        { "atSec": 0, "enemyId": "fast_sapper" },
-        { "atSec": 0, "enemyId": "bruiser_t2" }
+        { "atSec": 0, "enemyId": "fast_sapper", "spawn": { "zone": "jetty_ambush" } },
+        { "atSec": 0, "enemyId": "bruiser_t2", "spawn": { "zone": "jetty_ambush" } }
       ],
       "lootOnComplete": { "tableId": "adventure-escort-t2", "rolls": 1, "level": 12, "trigger": "objectiveComplete" }
     },
@@ -82,8 +82,8 @@
       "adventureMapId": "adv-hamlet-gate",
       "objective": { "kind": "clearGroups" },
       "groups": [
-        { "atSec": 0, "enemyId": "ward_t2" },
-        { "atSec": 0, "enemyId": "grunt_t3" }
+        { "atSec": 0, "enemyId": "ward_t2", "spawn": { "zone": "gate_ruins" } },
+        { "atSec": 0, "enemyId": "grunt_t3", "spawn": { "zone": "gate_ruins" } }
       ]
     },
     {
@@ -91,8 +91,8 @@
       "adventureMapId": "adv-lost-hamlet",
       "objective": { "kind": "clearGroups" },
       "groups": [
-        { "atSec": 0, "enemyId": "bruiser_t3" },
-        { "atSec": 0, "enemyId": "herald_t2" }
+        { "atSec": 0, "enemyId": "bruiser_t3", "spawn": { "zone": "forum_ruins" } },
+        { "atSec": 0, "enemyId": "herald_t2", "spawn": { "zone": "forum_ruins" } }
       ]
     },
     {
@@ -100,8 +100,8 @@
       "adventureMapId": "adv-hamlet-reliquary",
       "objective": { "kind": "boss", "bossEnemyId": "shaman_t3" },
       "groups": [
-        { "atSec": 0, "enemyId": "splitter_t2" },
-        { "atSec": 0, "enemyId": "shaman_t3" }
+        { "atSec": 0, "enemyId": "splitter_t2", "spawn": { "zone": "reliquary_vault" } },
+        { "atSec": 0, "enemyId": "shaman_t3", "spawn": { "zone": "reliquary_vault" } }
       ],
       "lootOnComplete": { "tableId": "adventure-delve-t3", "rolls": 1, "level": 18, "trigger": "objectiveComplete" }
     },
@@ -110,8 +110,8 @@
       "adventureMapId": "adv-waystone-heath",
       "objective": { "kind": "clearGroups" },
       "groups": [
-        { "atSec": 0, "enemyId": "skirmisher_t2" },
-        { "atSec": 0, "enemyId": "charger" }
+        { "atSec": 0, "enemyId": "skirmisher_t2", "spawn": { "zone": "heath_stones" } },
+        { "atSec": 0, "enemyId": "charger", "spawn": { "zone": "heath_stones" } }
       ]
     },
     {
@@ -119,8 +119,8 @@
       "adventureMapId": "adv-sunken-chapel",
       "objective": { "kind": "clearGroups" },
       "groups": [
-        { "atSec": 0, "enemyId": "herald_t2" },
-        { "atSec": 0, "enemyId": "ward_t2" }
+        { "atSec": 0, "enemyId": "herald_t2", "spawn": { "zone": "chapel_steps" } },
+        { "atSec": 0, "enemyId": "ward_t2", "spawn": { "zone": "chapel_steps" } }
       ],
       "lootOnComplete": { "tableId": "adventure-hunt-t2", "rolls": 1, "level": 10, "trigger": "objectiveComplete" }
     },
@@ -129,17 +129,17 @@
       "adventureMapId": "adv-trade-road-02",
       "objective": { "kind": "clearGroups" },
       "groups": [
-        { "atSec": 0, "enemyId": "skirmisher" },
-        { "atSec": 0, "enemyId": "sentry_archer" }
+        { "atSec": 0, "enemyId": "skirmisher", "spawn": { "zone": "salt_ell_ambush" } },
+        { "atSec": 0, "enemyId": "sentry_archer", "spawn": { "zone": "salt_ell_ambush" } }
       ]
     },
     {
       "id": "enc_copper_ford",
       "adventureMapId": "adv-copper-ford",
-      "objective": { "kind": "clearGroups" },
+      "objective": { "kind": "escortHp", "escortHp": 80, "durationSec": 25 },
       "groups": [
-        { "atSec": 0, "enemyId": "grunt_t2" },
-        { "atSec": 0, "enemyId": "bruiser" }
+        { "atSec": 0, "enemyId": "grunt_t2", "spawn": { "zone": "copper_ford_north" } },
+        { "atSec": 0, "enemyId": "bruiser", "spawn": { "zone": "copper_ford_north" } }
       ]
     },
     {
@@ -147,8 +147,8 @@
       "adventureMapId": "adv-quarry-pit",
       "objective": { "kind": "clearGroups" },
       "groups": [
-        { "atSec": 0, "enemyId": "ward" },
-        { "atSec": 0, "enemyId": "grunt_t2" }
+        { "atSec": 0, "enemyId": "ward", "spawn": { "zone": "quarry_nests" } },
+        { "atSec": 0, "enemyId": "grunt_t2", "spawn": { "zone": "quarry_nests" } }
       ]
     },
     {
@@ -156,16 +156,16 @@
       "adventureMapId": "adv-pit-circle",
       "objective": { "kind": "clearGroups" },
       "groups": [
-        { "atSec": 0, "enemyId": "bruiser" }
+        { "atSec": 0, "enemyId": "bruiser", "spawn": { "zone": "pit_floor" } }
       ]
     },
     {
       "id": "enc_witching_crypt",
       "adventureMapId": "adv-witching-crypt",
-      "objective": { "kind": "clearGroups" },
+      "objective": { "kind": "interact", "interactables": ["crypt_ward", "witch_seal"] },
       "groups": [
-        { "atSec": 0, "enemyId": "herald" },
-        { "atSec": 0, "enemyId": "shaman" }
+        { "atSec": 0, "enemyId": "herald", "spawn": { "zone": "crypt_shadow" } },
+        { "atSec": 0, "enemyId": "shaman", "spawn": { "zone": "crypt_shadow" } }
       ]
     },
     {
@@ -173,18 +173,18 @@
       "adventureMapId": "adv-barrow-approach",
       "objective": { "kind": "clearGroups" },
       "groups": [
-        { "atSec": 0, "enemyId": "ward" },
-        { "atSec": 0, "enemyId": "skirmisher" }
+        { "atSec": 0, "enemyId": "ward", "spawn": { "zone": "barrow_mound" } },
+        { "atSec": 0, "enemyId": "skirmisher", "spawn": { "zone": "barrow_mound" } }
       ]
     },
     {
       "id": "enc_barrow_deep",
       "adventureMapId": "adv-barrow-deep",
-      "objective": { "kind": "clearGroups" },
+      "objective": { "kind": "boss", "bossEnemyId": "herald_t3" },
       "groups": [
-        { "atSec": 0, "enemyId": "bruiser" },
-        { "atSec": 0, "enemyId": "splitter" },
-        { "atSec": 0, "enemyId": "herald_t3" }
+        { "atSec": 0, "enemyId": "bruiser", "spawn": { "zone": "ossuary_hall" } },
+        { "atSec": 0, "enemyId": "splitter", "spawn": { "zone": "ossuary_hall" } },
+        { "atSec": 0, "enemyId": "herald_t3", "spawn": { "zone": "ossuary_hall" } }
       ]
     },
     {
@@ -192,8 +192,8 @@
       "adventureMapId": "adv-hive-rim",
       "objective": { "kind": "clearGroups" },
       "groups": [
-        { "atSec": 0, "enemyId": "fast_sapper" },
-        { "atSec": 0, "enemyId": "grunt_t2" }
+        { "atSec": 0, "enemyId": "fast_sapper", "spawn": { "zone": "hive_rim_swarm" } },
+        { "atSec": 0, "enemyId": "grunt_t2", "spawn": { "zone": "hive_rim_swarm" } }
       ]
     },
     {
@@ -201,15 +201,20 @@
       "adventureMapId": "adv-hive-hollow",
       "objective": { "kind": "boss", "bossEnemyId": "shaman" },
       "groups": [
-        { "atSec": 0, "enemyId": "splitter" },
-        { "atSec": 0, "enemyId": "shaman" }
+        { "atSec": 0, "enemyId": "splitter", "spawn": { "zone": "hive_hollow_core" } },
+        { "atSec": 0, "enemyId": "shaman", "spawn": { "zone": "hive_hollow_core" } }
       ]
     },
     {
       "id": "enc_mustermead",
       "adventureMapId": "adv-rehearsal-field",
-      "objective": { "kind": "clearGroups" },
-      "groups": []
+      "objective": { "kind": "surviveSec", "durationSec": 40 },
+      "groups": [
+        { "atSec": 0, "enemyId": "grunt", "count": 3, "spawn": { "zone": "mustermead_north" } },
+        { "atSec": 10, "enemyId": "skirmisher", "count": 3, "spawn": { "zone": "mustermead_east" } },
+        { "atSec": 22, "enemyId": "grunt_t2", "count": 2, "spawn": { "zone": "mustermead_north" } },
+        { "atSec": 32, "enemyId": "bruiser", "spawn": { "zone": "mustermead_east" } }
+      ]
     }
   ]
 }
