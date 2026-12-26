@@ -52,6 +52,7 @@ import {
   setDebugInfiniteGold,
   setDebugInfiniteTalentPoints,
 } from "../debug/debugEconomy";
+import { refreshMusicVolume } from "../audio/music";
 import {
   getSfxVolumePercent,
   SFX_VOLUME_STEPS,
@@ -290,7 +291,10 @@ export class DebugMenuScene extends Phaser.Scene {
       "SFX volume",
       SFX_VOLUME_STEPS.map((n) => ({ label: String(n), value: String(n) })),
       () => String(getSfxVolumePercent()),
-      (v) => setSfxVolumePercent(Number(v)),
+      (v) => {
+        setSfxVolumePercent(Number(v));
+        refreshMusicVolume();
+      },
       34,
     );
     // Read-only: the seed this run's gameplay rolls come from (`?seed=` replays it).

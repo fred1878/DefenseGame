@@ -9,7 +9,9 @@ import {
   gearUseActiveAbility,
 } from "../gear/gearRuntime";
 import { foundUniqueIds } from "../gear/uniqueCodex";
+import { playMusic, stopMusic } from "../audio/music";
 import { configureSceneInput } from "../input/inputTuning";
+import { applySaveLoadout } from "../talents/talentRuntime";
 import { resolveAdventureEndSave } from "../systems/adventureEndRules";
 import type { AdventureBootstrapOk } from "../systems/adventureBootstrap";
 import {
@@ -95,6 +97,7 @@ export class AdventureScene extends Phaser.Scene {
       : null;
     const save = getSave(this.registry);
     ensureDefenseSaveSpellBar(save);
+    applySaveLoadout(save);
     this.encounter = new AdventureEncounterController({
       encounter: this.boot.encounter,
       activityId: this.boot.activityId,
@@ -125,6 +128,8 @@ export class AdventureScene extends Phaser.Scene {
       },
       save,
     );
+    this.stage.spawnContractAllies(this.store.allies, this.store.enemies);
+    playMusic(this, "adventure");
     this.combatHud = createAdventureHudController({
       scene: this,
       registerUiDraw: () => undefined,
@@ -134,6 +139,10 @@ export class AdventureScene extends Phaser.Scene {
       onUseBomb: () => this.consumables.use("bomb"),
       onUseActive: (id) => this.onUseActiveAbility(id),
       onFlee: () => this.onFlee(),
+      getAutoAttackEnabled: () => this.stage.autoAttackEnabled,
+      setAutoAttackEnabled: (on) => {
+        this.stage.autoAttackEnabled = on;
+      },
     });
     for (const go of this.combatHud.uiBlockers) {
       this.stage.addUiBlocker(go);
@@ -159,7 +168,9 @@ export class AdventureScene extends Phaser.Scene {
       for (const btn of this.combatHud.activeAbilityBtns) btn.destroy();
       this.combatHud.attackButton.destroy();
       this.combatHud.fleeBtn.container.destroy();
+      this.combatHud.autoToggle.container.destroy();
       this.stage.destroy();
+      stopMusic(this);
     });
     this.playerHpText = mapView.playerHpText;
     this.finished = false;
@@ -335,6 +346,28 @@ export class AdventureScene extends Phaser.Scene {
   }
 
   e2eGetUiTapTargets(): Record<string, { x: number; y: number }> {
-    return adventureSceneE2eTapTargets(this);
+    const out = adventureSceneE2eTapTargets(this);
+    for (const slot of this.stage.spellBar.e2eSlotTapCenters()) {
+      out[`spell-slot-${slot.index}`] = { x: slot.x, y: slot.y };
+    }
+    return out;
+  }
+
+  e2ePlayerHp(): number {
+    return Math.floor(this.stage.playerHp);
+  }
+
+  e2eLivingEnemyHps(): number[] {
+    return this.stage.enemies
+      .filter((enemy) => enemy.damageable.alive)
+      .map((enemy) => enemy.damageable.hp);
+  }
+
+  e2eAutoAttackEnabled(): boolean {
+    return this.stage.autoAttackEnabled;
+  }
+
+  e2eSetAutoAttackEnabled(on: boolean): void {
+    this.stage.autoAttackEnabled = on;
   }
 }

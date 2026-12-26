@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { playMusic, stopMusic } from "../../audio/music";
 import { playUiSfx } from "../../audio/uiSfx";
 import type { QuestsConfig } from "../../core/data/normalizeQuests";
 import type { DaySegment, SaveGame } from "../../core/save/saveTypes";
@@ -144,6 +145,7 @@ export class DayPlannerOverlay {
     const o = createOverlayRoot(scene, INPUT_MODALITY.townDayPlanner);
     this.quests = options.quests ?? { quests: [] };
     playUiSfx(scene, "panelOpen");
+    playMusic(scene, "day_planner");
     this.root = o.root;
     this.kit = o.kit;
     this.lease = o.lease;
@@ -615,6 +617,7 @@ export class DayPlannerOverlay {
     if (this.tornDown) return;
     this.tornDown = true;
     playUiSfx(this.kit.scene, "panelClose");
+    stopMusic(this.kit.scene);
     this.lease.release();
     if (this.root.active) this.root.destroy();
     this.onDismiss?.();
