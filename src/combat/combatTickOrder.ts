@@ -1,7 +1,7 @@
 /**
  * Canonical order of one combat frame's steps. Adventure runs all six phases
- * through this list; Defense runs its player move, attack and spell phases
- * through it after its status setup, so like-named steps keep one order.
+ * through this list; Defense runs its player status, move, attack and spell
+ * phases through it, so like-named steps keep one order.
  */
 export const COMBAT_TICK_PHASES = [
   "status",
@@ -14,11 +14,20 @@ export const COMBAT_TICK_PHASES = [
 
 export type CombatTickPhase = (typeof COMBAT_TICK_PHASES)[number];
 
-export type CombatTickSteps = Partial<Record<CombatTickPhase, () => void>>;
+/** Steps may return any value; only `false` stops the rest of the frame. */
+export type CombatTickStep = () => unknown;
 
-/** Run the steps that are present, in the shared combat order. */
-export function runCombatTickOrder(steps: CombatTickSteps): void {
+export type CombatTickSteps = Partial<Record<CombatTickPhase, CombatTickStep>>;
+
+/**
+ * Run the steps that are present, in the shared combat order. A step that
+ * returns `false` stops the rest of the frame: Defense uses this for its
+ * settled-night status phase, which cancels the channel and returns early.
+ * Returns false when a step stopped the frame, true when it ran in full.
+ */
+export function runCombatTickOrder(steps: CombatTickSteps): boolean {
   for (const phase of COMBAT_TICK_PHASES) {
-    steps[phase]?.();
+    if (steps[phase]?.() === false) return false;
   }
+  return true;
 }

@@ -80,6 +80,10 @@ import {
   publishHudDebug,
 } from "./DefenseHudButtons";
 import { AllyReviveButton } from "../../ui/hud/AllyReviveButton";
+import {
+  adventureHudLayout,
+  ADVENTURE_HUD_METRICS,
+} from "../../ui/hud/adventureHudLayout";
 import { adventureActiveAbilityTestId } from "../adventure/adventureCombatHudIds";
 
 export type DefenseHudControllerDeps = {
@@ -148,6 +152,7 @@ export type AdventureHudControllerDeps = {
   spellBar: SpellBar;
   onManualAttack: () => void;
   onFlee: () => void;
+  onPause: () => void;
   onUsePotion: () => void;
   onUseBomb: () => void;
   /** Gear-granted active ability tapped (one button per ability). */
@@ -159,6 +164,7 @@ export type AdventureHudControllerDeps = {
 export type AdventureHudBuild = {
   attackButton: Phaser.GameObjects.Container;
   fleeBtn: TouchButtonHandle;
+  pauseBtn: TouchButtonHandle;
   /** Auto-attack toggle (ON/OFF). */
   autoToggle: TouchButtonHandle;
   potionBtn: TouchButtonHandle;
@@ -184,8 +190,16 @@ export function createAdventureHudController(
   );
 }
 
-const ACTIVE_ROW_START_DESIGN_X = 148;
-const ACTIVE_ROW_STEP_DESIGN_X = 96;
+function scaleAdventureControl(
+  go: Phaser.GameObjects.GameObject,
+  scale: number,
+): void {
+  (
+    go as Phaser.GameObjects.GameObject & {
+      setScale: (x: number, y?: number) => unknown;
+    }
+  ).setScale(scale);
+}
 
 function buildAdventureHudController(
   deps: AdventureHudControllerDeps,
@@ -193,10 +207,8 @@ function buildAdventureHudController(
   const { scene } = deps;
   const registerUi = deps.registerUiDraw;
   const safe = readSafeInsets();
-  const chrome = combatChromeLayout(scene, safe);
   const hudChrome = createCombatHudChrome(scene, safe);
   for (const root of hudChrome.roots) registerUi(root);
-  const strip = bottomHudStripLayout(scene, safe);
 
   const uiBlockers: Phaser.GameObjects.GameObject[] = [];
   const addBlocker = (go: Phaser.GameObjects.GameObject) => {
@@ -205,27 +217,33 @@ function buildAdventureHudController(
 
   for (const slot of deps.spellBar.getUiContainers()) addBlocker(slot);
 
+  const activeAbilities = gearActiveAbilities();
+  const layout = adventureHudLayout(scene, safe, activeAbilities.length);
+  const scale = layout.scale;
+  const metrics = ADVENTURE_HUD_METRICS;
+
   const attackButton = createTouchCircleButton(
     scene,
-    chrome.atkX,
-    chrome.btnY,
+    layout.attack.x,
+    layout.attack.y,
     "Attack",
-    chrome.atkRadius,
+    metrics.attackRadius,
     deps.onManualAttack,
     DEFENSE_UI_DEPTH.hudOverlayButton,
     UI_TEXTURE.atkCircle,
   );
   attackButton.setData("testid", "adventure-attack");
+  scaleAdventureControl(attackButton, scale);
   registerUi(attackButton);
   addBlocker(attackButton);
 
   const autoToggle = createTouchToggleButton(
     scene,
-    chrome.autoX,
-    chrome.modeY,
+    layout.auto.x,
+    layout.auto.y,
     deps.getAutoAttackEnabled() ? "AUTO ON" : "AUTO OFF",
-    chrome.toggleW,
-    chrome.toggleH,
+    metrics.toggleWidth,
+    metrics.toggleHeight,
     () => {
       deps.setAutoAttackEnabled(!deps.getAutoAttackEnabled());
       const on = deps.getAutoAttackEnabled();
@@ -236,18 +254,19 @@ function buildAdventureHudController(
   );
   autoToggle.setOn(deps.getAutoAttackEnabled());
   autoToggle.container.setData("testid", "adventure-auto-attack");
+  scaleAdventureControl(autoToggle.container, scale);
   registerUi(autoToggle.container);
   addBlocker(autoToggle.container);
 
   const flee = createTouchButton(
     scene,
-    chrome.modeX,
-    chrome.modeY,
+    layout.flee.x,
+    layout.flee.y,
     "Flee",
     deps.onFlee,
     {
-      width: chrome.toggleW,
-      height: chrome.toggleH,
+      width: metrics.toggleWidth,
+      height: metrics.toggleHeight,
       depth: DEFENSE_UI_DEPTH.hudOverlayButton,
       fontSize: "16px",
       fillColor: 0x3f3f46,
@@ -256,24 +275,44 @@ function buildAdventureHudController(
     },
   );
   flee.container.setData("testid", "adventure-flee");
+  scaleAdventureControl(flee.container, scale);
   registerUi(flee.container);
   addBlocker(flee.container);
 
-  const activeAbilities = gearActiveAbilities();
-  // Keep the ornate plate clear of the bottom strip's top border (debugY sits
-  // on it, which clips the plate's lower rim at 540x1200).
-  const activeRowY = chrome.debugY - scaleUiY(8);
+  const pause = createTouchButton(
+    scene,
+    layout.pause.x,
+    layout.pause.y,
+    "Pause",
+    deps.onPause,
+    {
+      width: metrics.pauseWidth,
+      height: metrics.toggleHeight,
+      depth: DEFENSE_UI_DEPTH.hudOverlayButton,
+      fontSize: "13px",
+      fillColor: 0x3f3f46,
+      strokeColor: 0xa1a1aa,
+      tapPadding: scaleUiX(2),
+    },
+  );
+  pause.container.setData("testid", "adventure-pause");
+  scaleAdventureControl(pause.container, scale);
+  registerUi(pause.container);
+  addBlocker(pause.container);
+
   const activeAbilityBtns = activeAbilities.map((ability, index) => {
+    const box = layout.actives[index]!;
     const btn = new ActiveAbilityButton(
       scene,
-      scaleUiX(ACTIVE_ROW_START_DESIGN_X + index * ACTIVE_ROW_STEP_DESIGN_X),
-      activeRowY,
+      box.x,
+      box.y,
       ability.name,
       () => deps.onUseActive(ability.id),
       adventureActiveAbilityTestId(activeAbilities.length, ability.id),
     );
     btn.abilityId = ability.id;
     btn.setVisible(true);
+    scaleAdventureControl(btn.container, scale);
     registerUi(btn.container);
     addBlocker(btn.container);
     return btn;
@@ -283,7 +322,7 @@ function buildAdventureHudController(
     {
       scene,
       safe,
-      rowY: strip.stripTop - scaleUiY(8) - DEFENSE_CONSUMABLE_BUTTON.height / 2,
+      rowY: layout.potion.y,
       showLeave: false,
       onUsePotion: deps.onUsePotion,
       onUseBomb: deps.onUseBomb,
@@ -295,10 +334,17 @@ function buildAdventureHudController(
   );
   potionBtn.container.setData("testid", "adventure-potion");
   bombBtn.container.setData("testid", "adventure-bomb");
+  potionBtn.container.setPosition(layout.potion.x, layout.potion.y);
+  bombBtn.container.setPosition(layout.bomb.x, layout.bomb.y);
+  scaleAdventureControl(potionBtn.container, scale);
+  scaleAdventureControl(bombBtn.container, scale);
+
+  deps.spellBar.applyViewportLayout(layout.spell.centers, layout.spell.scale);
 
   return {
     attackButton,
     fleeBtn: flee,
+    pauseBtn: pause,
     autoToggle,
     potionBtn,
     bombBtn,

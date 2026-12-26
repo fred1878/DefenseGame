@@ -6,15 +6,21 @@ import {
 import { gotoE2E } from "./helpers/game";
 import { tapGameButton, waitForTapTargets } from "./helpers/touch";
 
-async function stageCombatMorning(page: Page) {
+async function stageCombatMorning(
+  page: Page,
+  allies: Array<{ allyId: string; nightsLeft: number }> = [],
+) {
   await gotoE2E(page);
-  await page.evaluate(() => {
+  await page.evaluate((allies) => {
     const api = window.__DEFENSEGAME_E2E__?.api;
     api?.setSave({
       night: 6,
       gold: 50,
       day: { segment: "morning", spent: [] },
-      player: { hp: 1000, hpMax: 1000 },
+      // A small HP pool makes the enemy hits fast; enough remains for both
+      // heals below to show a real gain.
+      player: { hp: 320, hpMax: 320 },
+      allies,
       spellBar: {
         slots: ["lightning_shield", "", "", "", "", "", "", ""],
         autoCastSpellIds: [],
@@ -37,7 +43,7 @@ async function stageCombatMorning(page: Page) {
       },
     });
     api?.setGodMode(true);
-  });
+  }, allies);
 }
 
 /**
@@ -100,9 +106,9 @@ test("adventure combat taps cast a spell, use potion, bomb and active ability", 
   await expect
     .poll(
       () => page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.getPlayerHp()),
-      { timeout: 90_000 },
+      { timeout: 45_000 },
     )
-    .toBeLessThan(hpBeforeHits - 250);
+    .toBeLessThan(hpBeforeHits - 180);
   await page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.setGodMode(true));
   const hpBeforePotion = await page.evaluate(
     () => window.__DEFENSEGAME_E2E__?.api?.getPlayerHp() ?? 0,
@@ -167,4 +173,55 @@ test("adventure combat taps cast a spell, use potion, bomb and active ability", 
   expect(save?.day?.spent).toEqual(["morning"]);
   expect(save?.consumables?.healing_potion).toBe(1);
   expect(save?.consumables?.thunder_bomb).toBeUndefined();
+});
+
+test("adventure contract allies spawn, fight, and keep the contract after Flee", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await stageCombatMorning(page, [
+    { allyId: "militia-captain", nightsLeft: 2 },
+  ]);
+  await commitMistHuntFromPlanner(page);
+  await waitForTapTargets(page, ["adventure-auto-attack", "adventure-flee"]);
+
+  // The contract spawns with full HP beside the hero and renders its plate.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.__DEFENSEGAME_E2E__?.api?.getAdventureAllyHps() ?? [],
+      ),
+    )
+    .toHaveLength(1);
+  expect(
+    await page.evaluate(
+      () => window.__DEFENSEGAME_E2E__?.api?.getAdventureAllyNames() ?? [],
+    ),
+  ).toEqual(["Captain Thess"]);
+
+  // With the hero's auto-attack off, the ally must close and land a hit.
+  await tapGameButton(page, "adventure-auto-attack");
+  const enemyHpBefore = await page.evaluate(() => {
+    const hps = window.__DEFENSEGAME_E2E__?.api?.getLivingEnemyHps() ?? [];
+    return hps.reduce((sum, hp) => sum + hp, 0);
+  });
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const hps =
+            window.__DEFENSEGAME_E2E__?.api?.getLivingEnemyHps() ?? [];
+          return hps.reduce((sum, hp) => sum + hp, 0);
+        }),
+      { timeout: 45_000 },
+    )
+    .toBeLessThan(enemyHpBefore);
+
+  await tapGameButton(page, "adventure-flee");
+  await waitForActiveRunCleared(page);
+  const save = await page.evaluate(() =>
+    window.__DEFENSEGAME_E2E__?.api?.getSave(),
+  );
+  expect(save?.day?.activeRun).toBeUndefined();
+  expect(save?.allies).toEqual([{ allyId: "militia-captain", nightsLeft: 2 }]);
 });

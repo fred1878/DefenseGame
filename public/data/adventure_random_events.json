@@ -1,6 +1,19 @@
 {
   "events": [
     { "id": "ambush", "activityId": "mist_hunt" },
-    { "id": "shrine_choice", "activityId": "mist_hunt" }
+    { "id": "shrine_choice", "activityId": "mist_hunt" },
+    { "id": "pine_ambush", "activityId": "heartwood_cutting" },
+    { "id": "grave_shrine", "activityId": "grave_plot_survey" },
+    { "id": "refugee_ambush", "activityId": "refugee_column" },
+    { "id": "caravan_ambush", "activityId": "caravan_escort" },
+    { "id": "smuggler_shrine", "activityId": "smugglers_crawl" },
+    { "id": "quarry_ambush", "activityId": "quarry_run" },
+    { "id": "pit_ambush", "activityId": "duelling_pit" },
+    { "id": "crypt_shrine", "activityId": "witching_hour_delve" },
+    { "id": "barrow_shrine", "activityId": "barrow_descent" },
+    { "id": "hive_ambush", "activityId": "burn_the_hive" },
+    { "id": "cinderford_shrine", "activityId": "lost_settlement" },
+    { "id": "pilgrimage_shrine", "activityId": "pilgrimage_loop" },
+    { "id": "mustermead_ambush", "activityId": "siege_rehearsal" }
   ]
 }

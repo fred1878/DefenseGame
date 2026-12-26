@@ -7,6 +7,7 @@ import {
   faceContractAlly,
 } from "../../entities/ContractAlly";
 import type { EnemyInstance } from "../../entities/Enemy";
+import { buildNavGrid, type NavGrid } from "../../pathfinding/grid";
 import { asScene, fakeGameObject, fakeScene } from "../../test/fakeScene";
 import {
   DefenseContractAllies,
@@ -86,7 +87,18 @@ const ENEMY_DEFS: Record<string, EnemyDef> = {
   south: enemyDef({ hp: 40, damage: 5, speedWu: 80 }),
 };
 
-function setUp() {
+function openNavGrid(size = 1000): NavGrid {
+  return buildNavGrid([], 16, 0, undefined, undefined, {
+    minX: 0,
+    minY: 0,
+    maxX: size,
+    maxY: size,
+  });
+}
+
+function setUp(
+  obstacles: Array<{ x: number; y: number; w: number; h: number }> = [],
+) {
   const scene = fakeScene();
   const sprites: Array<ReturnType<typeof fakeGameObject>> = [];
   const sprite = (x: number, y: number, key: string) => {
@@ -100,11 +112,22 @@ function setUp() {
   (scene as unknown as { physics: unknown }).physics = { add: { sprite } };
   const player = { x: 500, y: 500 };
   const enemies: FakeEnemy[] = [];
+  const grid =
+    obstacles.length > 0
+      ? buildNavGrid(obstacles, 16, 18, undefined, undefined, {
+          minX: 0,
+          minY: 0,
+          maxX: 1000,
+          maxY: 1000,
+        })
+      : openNavGrid();
   const host: DefenseContractAlliesHost = {
     scene: asScene(scene),
     wu: (n) => n,
     player: () => player,
     enemies: () => enemies,
+    navGrid: () => grid,
+    obstacles: () => obstacles,
     bounds: () => ({ x: 0, y: 0, width: 1000, height: 1000 }),
   };
   const allies = new DefenseContractAllies(host);
@@ -162,6 +185,8 @@ describe("ContractAlly", () => {
       wu: (n) => n,
       player: () => ({ x: 100, y: 100 }),
       enemies: () => [],
+      navGrid: () => openNavGrid(500),
+      obstacles: () => [],
       bounds: () => ({ x: 0, y: 0, width: 500, height: 500 }),
     });
     allies.spawnNight(
@@ -216,18 +241,22 @@ describe("DefenseContractAllies", () => {
       ENEMY_DEFS,
     );
     const ally = allies.livingAllies()[0]!;
-    // Inside the 60wu standoff: no movement.
-    ally.sprite.x = player.x + 30;
+    // Inside the 60wu standoff: no movement (and clear of the hero body).
+    ally.sprite.x = player.x + 50;
     ally.sprite.y = player.y;
     allies.tick(100);
-    expect(ally.sprite.x).toBe(player.x + 30);
+    expect(ally.sprite.x).toBe(player.x + 50);
     expect(ally.sprite.y).toBe(player.y);
 
     // Outside it: walks toward the hero and flips toward the move.
     ally.sprite.x = player.x + 200;
     ally.sprite.y = player.y;
+    // A zero-length tick plans but does not move the body.
+    allies.tick(0);
+    expect(ally.sprite.x).toBe(player.x + 200);
     allies.tick(100);
-    expect(ally.sprite.x).toBeCloseTo(player.x + 190);
+    expect(ally.sprite.x).toBeLessThan(player.x + 200);
+    expect(ally.sprite.x).toBeGreaterThan(player.x + 180);
     expect(sprites[0]!.last("setFlipX")?.[0]).toBe(true);
 
     // Small field bounds keep the body inside it.
@@ -257,7 +286,8 @@ describe("DefenseContractAllies", () => {
       ENEMY_DEFS,
     );
     const ally = allies.livingAllies()[0]!;
-    ally.sprite.x = player.x;
+    const startX = player.x + 40;
+    ally.sprite.x = startX;
     ally.sprite.y = player.y;
     const dead = makeEnemy("dead", player.x + 5, player.y);
     dead.damageable.alive = false;
@@ -268,7 +298,7 @@ describe("DefenseContractAllies", () => {
 
     // Out of melee range: walks toward the target.
     allies.tick(100);
-    expect(ally.sprite.x).toBeGreaterThan(player.x);
+    expect(ally.sprite.x).toBeGreaterThan(startX);
     expect(ally.phase).toBe("idle");
 
     // Within reach: starts and lands one swing.
@@ -313,6 +343,36 @@ describe("DefenseContractAllies", () => {
     expect(ally.phase).toBe("active");
     expect(ally.hitThisSwing).toBe(false);
     expect(enemy.damageable.hp).toBe(100);
+  });
+
+  it("spawns two living allies, keeps them apart and detours around a prop", () => {
+    const { allies, enemies, player } = setUp([
+      { x: 500, y: 400, w: 80, h: 80 },
+    ]);
+    allies.spawnNight(
+      [
+        { allyId: "militia-captain", nightsLeft: 1 },
+        { allyId: "south-guard", nightsLeft: 1 },
+      ],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    const living = allies.livingAllies();
+    expect(living).toHaveLength(2);
+    for (const ally of living) {
+      ally.sprite.x = player.x;
+      ally.sprite.y = player.y - 100;
+    }
+    enemies.push(makeEnemy("far", player.x - 300, player.y - 100, 5000));
+    allies.tick(100);
+    expect(
+      Math.hypot(
+        living[0]!.sprite.x - living[1]!.sprite.x,
+        living[0]!.sprite.y - living[1]!.sprite.y,
+      ),
+    ).toBeGreaterThanOrEqual(23.99);
+    const paths = living.map((ally) => ally.nav.path.length);
+    expect(paths.some((length) => length > 2)).toBe(true);
   });
 
   it("takes damage, dies without touching its contract and clears cleanly", () => {

@@ -3,7 +3,7 @@ import type { EncounterDef } from "../core/data/normalizeAdventureEncounters";
 import type { AdventureRandomEventsConfig } from "../core/data/normalizeAdventureRandomEvents";
 import type { Rng } from "../core/rng";
 import {
-  MIST_RANDOM_EVENT_CHANCE,
+  ADVENTURE_RANDOM_EVENT_CHANCE,
   createEncounterRunner,
   damageEncounterEscort,
   encounterObjectiveLabel,
@@ -448,9 +448,11 @@ describe("rollAdventureRandomEvent", () => {
     ],
   };
 
-  it("never rolls for another activity or an empty pool", () => {
+  it("never rolls for an activity with no events or an empty pool", () => {
     const rng = vi.fn(() => 0);
-    expect(rollAdventureRandomEvent("quarry_run", CFG, rng)).toBeUndefined();
+    expect(
+      rollAdventureRandomEvent("heartwood_cutting", CFG, rng),
+    ).toBeUndefined();
     expect(rng).not.toHaveBeenCalled();
     expect(
       rollAdventureRandomEvent("mist_hunt", { events: [] }, rng),
@@ -462,7 +464,7 @@ describe("rollAdventureRandomEvent", () => {
       rollAdventureRandomEvent(
         "mist_hunt",
         CFG,
-        rngFrom([MIST_RANDOM_EVENT_CHANCE]),
+        rngFrom([ADVENTURE_RANDOM_EVENT_CHANCE]),
       ),
     ).toBeUndefined();
     expect(
@@ -470,12 +472,15 @@ describe("rollAdventureRandomEvent", () => {
     ).toBeUndefined();
   });
 
-  it("picks one mist event when the roll hits", () => {
+  it("picks one event when the roll hits for any activity with a pool", () => {
     expect(
       rollAdventureRandomEvent("mist_hunt", CFG, rngFrom([0.1, 0])),
     ).toEqual({ id: "ambush", activityId: "mist_hunt" });
     expect(
       rollAdventureRandomEvent("mist_hunt", CFG, rngFrom([0.1, 0.9])),
     ).toEqual({ id: "shrine_choice", activityId: "mist_hunt" });
+    expect(
+      rollAdventureRandomEvent("quarry_run", CFG, rngFrom([0.1, 0])),
+    ).toEqual({ id: "other", activityId: "quarry_run" });
   });
 });

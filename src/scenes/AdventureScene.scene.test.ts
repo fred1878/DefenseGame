@@ -21,7 +21,10 @@ import {
   waitForScene,
 } from "../test/scene/sceneFlow";
 import { applySaveLoadout } from "../talents/talentRuntime";
-import { drawAdventureMap } from "./adventure/adventureMapView";
+import {
+  adventureMapArtKey,
+  drawAdventureMap,
+} from "./adventure/adventureMapView";
 
 describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
   let boot: TownBoot;
@@ -167,6 +170,122 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
       store.adventureEncounters = original;
     }
   }
+
+  function tapAdventure(adv: AdventureScene, id: string): void {
+    const target = adv.e2eGetUiTapTargets()[id];
+    if (!target) throw new Error(`no Adventure tap target ${id}`);
+    h().tap(target.x, target.y);
+  }
+
+  it("pauses the run, opens Settings, resumes and abandons with the day restored", async () => {
+    stageCommittedMistHunt(1000);
+    const adv = await enterMistHunt();
+    await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
+      maxFrames: 600,
+    });
+    const stage = (
+      adv as unknown as {
+        stage: {
+          player: { sprite: { x: number; y: number } };
+          requestAttack(): void;
+        };
+        openPause(): void;
+        onUseActiveAbility(id: string): void;
+      }
+    ).stage;
+    const x = stage.player.sprite.x;
+    const y = stage.player.sprite.y;
+    expect(adv.e2eGetUiTapTargets()["adventure-pause"]).toBeDefined();
+
+    tapAdventure(adv, "adventure-pause");
+    expect(adv.e2eGetUiTapTargets()["adventure-resume"]).toBeDefined();
+    expect(adv.e2eGetUiTapTargets()["adventure-settings"]).toBeDefined();
+    // Paused: a direct action call is refused and the fight does not advance.
+    stage.requestAttack();
+    (
+      adv as unknown as {
+        onUseActiveAbility(id: string): void;
+        openPause(): void;
+      }
+    ).onUseActiveAbility("warbanner_rally");
+    (adv as unknown as { openPause(): void }).openPause();
+    h().step(1200);
+    expect(stage.player.sprite.x).toBe(x);
+    expect(stage.player.sprite.y).toBe(y);
+
+    // Settings opens over a covered pause menu and closes back to it.
+    tapAdventure(adv, "adventure-settings");
+    expect(adv.e2eGetUiTapTargets()["settings-close-button"]).toBeDefined();
+    tapAdventure(adv, "settings-close");
+    expect(adv.e2eGetUiTapTargets()["adventure-resume"]).toBeDefined();
+
+    tapAdventure(adv, "adventure-resume");
+    expect(adv.e2eGetUiTapTargets()["adventure-resume"]).toBeUndefined();
+    h().step(200);
+
+    tapAdventure(adv, "adventure-pause");
+    tapAdventure(adv, "adventure-abandon");
+    expect(adv.e2eGetUiTapTargets()["adventure-abandon-stay"]).toBeDefined();
+    expect(adv.e2eGetUiTapTargets()["adventure-abandon-confirm"]).toBeDefined();
+    tapAdventure(adv, "adventure-abandon-stay");
+    tapAdventure(adv, "adventure-abandon");
+    tapAdventure(adv, "adventure-abandon-confirm");
+    await h().stepUntil(() => h().game.scene.isActive("Town"), {
+      maxFrames: 600,
+    });
+    const after = peekSave(town.registry)!;
+    expect(after.day?.activeRun).toBeUndefined();
+    expect(after.day?.segment).toBe("morning");
+    expect(after.day?.spent).toEqual([]);
+    expect(after.day?.activityCooldownAnchor).toBeUndefined();
+  });
+
+  it("keeps playing when Abandon is called with no active outing", async () => {
+    stageCommittedMistHunt(1000);
+    const adv = await enterMistHunt();
+    await h().stepUntil(() => findText(adv, "Morrow Copse") !== null, {
+      maxFrames: 600,
+    });
+    tapAdventure(adv, "adventure-pause");
+    const save = getSave(town.registry);
+    const day = { ...save.day! };
+    delete day.activeRun;
+    setSave(town.registry, { ...save, day });
+    (adv as unknown as { abandonOuting(): void }).abandonOuting();
+    await h().step(200);
+    expect(h().game.scene.isActive("Adventure")).toBe(true);
+    expect(adv.e2eGetUiTapTargets()["adventure-resume"]).toBeUndefined();
+    tapAdventure(adv, "adventure-flee");
+    await h().stepUntil(() => h().game.scene.isActive("Town"), {
+      maxFrames: 600,
+    });
+  });
+
+  it("loads a map with no backdrop art", async () => {
+    const current = getSave(town.registry);
+    setSave(town.registry, {
+      ...current,
+      night: 6,
+      player: { ...current.player, hp: 1000, hpMax: 1000 },
+      day: { segment: "morning", spent: [] },
+    });
+    tapTown(h(), town, "town-building-town_special_gallows_square");
+    await h().stepUntil(
+      () =>
+        town.e2eGetUiTapTargets()["day-activity-commit-heartwood_cutting"] !==
+        undefined,
+      { maxFrames: 600 },
+    );
+    tapTown(h(), town, "day-activity-commit-heartwood_cutting");
+    const adv = await waitForScene<AdventureScene>(h(), "Adventure");
+    await h().stepUntil(() => findText(adv, "Lantern Pine Ridge") !== null, {
+      maxFrames: 600,
+    });
+    tapAdventure(adv, "adventure-flee");
+    await h().stepUntil(() => h().game.scene.isActive("Town"), {
+      maxFrames: 600,
+    });
+  });
 
   async function attackUntil(
     adv: AdventureScene,
@@ -376,9 +495,13 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
         } | null;
       };
       damageable: { hp: number; maxHp: number };
+      combat: {
+        phase: "idle" | "windup" | "active" | "recovery";
+        phaseMs: number;
+      };
     }>;
     player: {
-      sprite: { x: number; y: number };
+      sprite: { x: number; y: number; setPosition(x: number, y: number): void };
       damageable: { hp: number; maxHp: number };
     };
     spellDirector: {
@@ -839,12 +962,26 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
               stage: StageDebug & {
                 pickEnemyTarget(enemy: unknown): { allyId: string | null };
                 allyBodies(): unknown[];
+                enemyTargetCommit: Map<unknown, string | null>;
+                allyNameplates: {
+                  plates: Map<
+                    string,
+                    {
+                      lastHpLabel: string;
+                      lastDisplayName: string;
+                    }
+                  >;
+                };
                 contractAllies: {
                   aliveCount(): number;
                   livingAllies(): Array<{
                     id: string;
                     spec: { bodyRadiusWu: number };
-                    sprite: { x: number; y: number };
+                    sprite: {
+                      x: number;
+                      y: number;
+                      setPosition(x: number, y: number): void;
+                    };
                     damageable: {
                       hp: number;
                       maxHp: number;
@@ -857,7 +994,18 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
           ).stage;
           expect(stage.contractAllies.aliveCount()).toBe(1);
           const ally = stage.contractAllies.livingAllies()[0]!;
+          expect(adv.e2eLivingAllyHps()).toEqual([
+            Math.floor(ally.damageable.hp),
+          ]);
+          expect(adv.e2eLivingAllyNames()).toEqual(["Captain Thess"]);
           expect(stage.allyBodies()).toHaveLength(1);
+          h().step(2);
+          const plate = stage.allyNameplates.plates.get(ally.id);
+          expect(plate).toBeDefined();
+          expect(plate!.lastDisplayName).toBe("Captain Thess");
+          expect(plate!.lastHpLabel).toBe(
+            `${ally.damageable.hp}/${ally.damageable.maxHp}`,
+          );
           const enemy = stage.enemies[0]!;
           enemy.sprite.setPosition(
             stage.player.sprite.x + 4,
@@ -884,16 +1032,54 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
             maxFrames: 1200,
           });
           expect(enemy.damageable.hp).toBeLessThan(enemyHp);
+          const hpLabelBefore = plate!.lastHpLabel;
           stage.landEnemyHit(
             enemy,
             { damage: 10, critChancePct: 0, critDamagePct: 0 },
             ally.id,
           );
           expect(ally.damageable.hp).toBeLessThan(allyHp);
+          h().step(2);
+          expect(plate!.lastHpLabel).not.toBe(hpLabelBefore);
+
+          // Sticky target: a swing locks onto the hero even when the ally is closer.
+          stage.enemyTargetCommit.delete(enemy);
+          enemy.sprite.setPosition(
+            stage.player.sprite.x,
+            stage.player.sprite.y,
+          );
+          enemy.combat.phase = "windup";
+          enemy.combat.phaseMs = 0;
+          stage.updateEnemies(0);
+          expect(stage.enemyTargetCommit.get(enemy)).toBeNull();
+          ally.sprite.setPosition(enemy.sprite.x, enemy.sprite.y - 1);
+          expect(stage.pickEnemyTarget(enemy).allyId).toBeNull();
+          // Once the swing is idle the lock drops and the nearer ally wins.
+          enemy.combat.phase = "idle";
+          expect(stage.pickEnemyTarget(enemy).allyId).toBe(ally.id);
+
+          // A swing on an ally stays on it when the hero steps closer; if the
+          // ally dies mid-swing the enemy falls back to the hero.
+          const heroX = stage.player.sprite.x;
+          const heroY = stage.player.sprite.y;
+          enemy.sprite.setPosition(ally.sprite.x, ally.sprite.y);
+          enemy.combat.phase = "windup";
+          enemy.combat.phaseMs = 0;
+          stage.updateEnemies(0);
+          expect(stage.enemyTargetCommit.get(enemy)).toBe(ally.id);
+          stage.player.sprite.setPosition(enemy.sprite.x, enemy.sprite.y - 1);
+          expect(stage.pickEnemyTarget(enemy).allyId).toBe(ally.id);
+          ally.damageable.alive = false;
+          expect(stage.pickEnemyTarget(enemy).allyId).toBeNull();
+          expect(stage.enemyTargetCommit.has(enemy)).toBe(false);
+          ally.damageable.alive = true;
+          stage.player.sprite.setPosition(heroX, heroY);
+
           tapText(h(), adv, "Flee");
           await h().stepUntil(() => h().game.scene.isActive("Town"), {
             maxFrames: 600,
           });
+          expect(stage.allyNameplates.plates.size).toBe(0);
         } finally {
           setSave(town.registry, before);
         }
@@ -917,8 +1103,12 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
           boot: Parameters<typeof drawAdventureMap>[1];
         }
       ).boot;
-      adv.textures.remove("adv_mist_hunt_map");
+      adv.textures.remove(adventureMapArtKey(bootData.map.id));
       drawAdventureMap(adv, bootData);
+      drawAdventureMap(adv, {
+        ...bootData,
+        map: { ...bootData.map, spawnZones: [] },
+      });
       tapText(h(), adv, "Flee");
       await h().stepUntil(() => h().game.scene.isActive("Town"), {
         maxFrames: 600,

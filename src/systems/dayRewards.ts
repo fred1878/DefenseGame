@@ -146,6 +146,15 @@ function applyUnlockShop(save: SaveGame, reward: DayReward): SaveGame {
   };
 }
 
+function applyTalentPoint(save: SaveGame, reward: DayReward): SaveGame {
+  const amount = positiveFloor(reward.amount);
+  if (amount === undefined) return save;
+  return {
+    ...save,
+    talents: { ...save.talents, earned: save.talents.earned + amount },
+  };
+}
+
 const REWARD_HANDLERS: Record<string, RewardHandler> = {
   gold: applyGold,
   nightBuff: applyNightBuff,
@@ -155,6 +164,7 @@ const REWARD_HANDLERS: Record<string, RewardHandler> = {
   allyContract: applyAllyContract,
   unlockArea: applyAreaUnlock,
   unlockShop: applyUnlockShop,
+  talentPoint: applyTalentPoint,
 };
 
 /** Roll one `loot` line into the bag; overflow sells like a night drop. */

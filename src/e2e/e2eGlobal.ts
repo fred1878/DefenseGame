@@ -92,6 +92,10 @@ export type DefenseGameE2EApi = {
   getAttackMode(): string | null;
   /** HP of each living enemy in the active Defense scene. */
   getLivingEnemyHps(): number[];
+  /** HP of each living contract ally in the active Adventure scene. */
+  getAdventureAllyHps(): number[];
+  /** Display names of each living contract ally in the active Adventure scene. */
+  getAdventureAllyNames(): string[];
   /** Set melee / ranged / auto without attacking (validation bot). */
   setAttackMode(mode: import("../config").AttackMode): void;
   /** Living enemies' world positions and HP (win-model validation bot). */

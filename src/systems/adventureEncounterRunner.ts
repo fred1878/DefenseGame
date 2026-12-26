@@ -11,8 +11,8 @@ import type {
 } from "../core/data/normalizeAdventureRandomEvents";
 import { pickWeighted, type Rng } from "../core/rng";
 
-/** One optional mist event roll per run (`docs/ADVENTURE.md`). */
-export const MIST_RANDOM_EVENT_CHANCE = 0.25;
+/** One optional random-event roll per run when the activity has a pool. */
+export const ADVENTURE_RANDOM_EVENT_CHANCE = 0.25;
 
 export type EncounterStatus = "running" | "won" | "lost";
 
@@ -352,17 +352,16 @@ export function encounterObjectiveLabel(state: EncounterRunnerState): string {
 }
 
 /**
- * One Bernoulli roll (~25%) for `mist_hunt`; on a hit, pick one event from
- * that activity's pool. All other activities never roll (`docs/ADVENTURE.md`).
+ * One Bernoulli roll (~25%) for any activity with a random-event pool; on a
+ * hit, pick one event from that activity's pool (`docs/ADVENTURE.md`).
  */
 export function rollAdventureRandomEvent(
   activityId: string,
   cfg: AdventureRandomEventsConfig,
   rng: Rng,
 ): AdventureRandomEventDef | undefined {
-  if (activityId !== "mist_hunt") return undefined;
   const pool = cfg.events.filter((event) => event.activityId === activityId);
   if (pool.length === 0) return undefined;
-  if (rng() >= MIST_RANDOM_EVENT_CHANCE) return undefined;
+  if (rng() >= ADVENTURE_RANDOM_EVENT_CHANCE) return undefined;
   return pickWeighted(rng, pool, () => 1);
 }

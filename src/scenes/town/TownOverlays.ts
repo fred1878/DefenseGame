@@ -42,6 +42,7 @@ import { getDataStore } from "../../core/registryKeys";
 import { turnInEveningQuest } from "../../systems/questRules";
 import { debugEconomyPolicy } from "../../debug/debugEconomy";
 import { WallUpgradePanel } from "../../ui/panels/WallUpgradePanel";
+import { SettingsOverlay } from "../../ui/panels/SettingsOverlay";
 
 /** Scene callbacks the Town overlays need (save access + run launch). */
 export type TownOverlaysHost = {
@@ -98,6 +99,8 @@ export class TownOverlays {
   dayShopPanel: DayShopPanel | null = null;
   /** The Witchlight Beacon's wall upgrade confirmation sheet. */
   wallUpgradePanel: WallUpgradePanel | null = null;
+  /** Player-facing sound settings overlay, opened from the Town header. */
+  settingsPanel: SettingsOverlay | null = null;
   private defenseLoadingOverlay: TownDefenseLoadingOverlay | null = null;
 
   constructor(
@@ -343,6 +346,14 @@ export class TownOverlays {
     );
   }
 
+  /** Player-facing sound settings (separate SFX and music volume). */
+  openSettingsPanel(): void {
+    if (this.settingsPanel) return;
+    this.settingsPanel = new SettingsOverlay(this.scene, () => {
+      this.settingsPanel = null;
+    });
+  }
+
   openEndlessPanel(): void {
     if (isEndlessModeSetupActive(this.scene.game)) return;
     openEndlessModeSetupScene(this.scene, {
@@ -413,6 +424,8 @@ export class TownOverlays {
     this.dayShopPanel = null;
     this.wallUpgradePanel?.destroy();
     this.wallUpgradePanel = null;
+    this.settingsPanel?.destroy();
+    this.settingsPanel = null;
     this.clearSaveMenu();
     this.spellSortPanel?.destroy();
     this.spellSortPanel = null;
@@ -475,6 +488,9 @@ export class TownOverlays {
     }
     if (this.wallUpgradePanel) {
       Object.assign(out, this.wallUpgradePanel.e2eTapTargets());
+    }
+    if (this.settingsPanel) {
+      Object.assign(out, this.settingsPanel.e2eTapTargets());
     }
   }
 }

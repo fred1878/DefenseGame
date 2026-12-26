@@ -46,14 +46,14 @@ export class DefenseAllyNameplates {
 
   sync(opts: {
     scene: Phaser.Scene;
-    allies: DefenseAllies;
+    allies?: DefenseAllies | undefined;
     contractAllies?: DefenseContractAllies | undefined;
     maskWorldObject?: (go: Phaser.GameObjects.GameObject) => void;
   }): void {
     const { scene, allies, contractAllies, maskWorldObject } = opts;
     this.ensureIconLoadListener(scene);
 
-    const choir = allies.livingAllies();
+    const choir = allies?.livingAllies() ?? [];
     const contracts = contractAllies?.livingAllies() ?? [];
     const entries: PlateEntry[] = [
       ...choir.map((ally) => ({
@@ -62,7 +62,7 @@ export class DefenseAllyNameplates {
         y: ally.sprite.y,
         damageable: ally.damageable,
         displayName: allyPlateDisplayName(ally, choir),
-        disposition: allies.dispositionFor(ally),
+        disposition: allies!.dispositionFor(ally),
       })),
       ...contracts.map((ally) => ({
         id: ally.id,
