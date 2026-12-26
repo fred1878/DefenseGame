@@ -13,6 +13,10 @@ import { playMusic, stopMusic } from "../audio/music";
 import { configureSceneInput } from "../input/inputTuning";
 import { applySaveLoadout } from "../talents/talentRuntime";
 import { resolveAdventureEndSave } from "../systems/adventureEndRules";
+import { abandonRun } from "../systems/dayRules";
+import { clearInputModalities } from "../input/inputModality";
+import { AdventurePauseOverlay } from "../ui/panels/AdventurePauseOverlay";
+import { SettingsOverlay } from "../ui/panels/SettingsOverlay";
 import type { AdventureBootstrapOk } from "../systems/adventureBootstrap";
 import {
   advanceRouteRunner,
@@ -40,6 +44,7 @@ import {
 } from "./adventure/adventureLayout";
 import {
   ADVENTURE_TOP_HUD_Y,
+  adventureMapArtKey,
   drawAdventureMap,
 } from "./adventure/adventureMapView";
 import { continueAdventureRoute } from "./adventure/adventureRouteContinuation";
@@ -69,6 +74,9 @@ export class AdventureScene extends Phaser.Scene {
   private lootText!: Phaser.GameObjects.Text;
   private playerHpText!: Phaser.GameObjects.Text;
   private finished = false;
+  private paused = false;
+  private pauseOverlay: AdventurePauseOverlay | null = null;
+  private settingsOverlay: SettingsOverlay | null = null;
 
   constructor() {
     super({ key: "Adventure" });
@@ -76,11 +84,10 @@ export class AdventureScene extends Phaser.Scene {
 
   preload(): void {
     this.load.setBaseURL(import.meta.env.BASE_URL);
-    if (!this.textures.exists("adv_mist_hunt_map")) {
-      this.load.image(
-        "adv_mist_hunt_map",
-        "assets/adventure/mist_hunt_map.jpg",
-      );
+    const art = this.boot.map.artImage;
+    const key = adventureMapArtKey(this.boot.map.id);
+    if (art && !this.textures.exists(key)) {
+      this.load.image(key, art);
     }
   }
 
@@ -108,7 +115,7 @@ export class AdventureScene extends Phaser.Scene {
       loot: this.store.loot,
       claimedUniques: foundUniqueIds(save),
     });
-    const canAct = () => this.encounter.status === "running";
+    const canAct = () => !this.paused && this.encounter.status === "running";
     this.stage = new AdventureCombatStage(
       this,
       this.boot.playerHp,
@@ -127,6 +134,7 @@ export class AdventureScene extends Phaser.Scene {
         canAct,
       },
       save,
+      this.boot.map,
     );
     this.stage.spawnContractAllies(this.store.allies, this.store.enemies);
     playMusic(this, "adventure");
@@ -139,6 +147,7 @@ export class AdventureScene extends Phaser.Scene {
       onUseBomb: () => this.consumables.use("bomb"),
       onUseActive: (id) => this.onUseActiveAbility(id),
       onFlee: () => this.onFlee(),
+      onPause: () => this.openPause(),
       getAutoAttackEnabled: () => this.stage.autoAttackEnabled,
       setAutoAttackEnabled: (on) => {
         this.stage.autoAttackEnabled = on;
@@ -168,7 +177,13 @@ export class AdventureScene extends Phaser.Scene {
       for (const btn of this.combatHud.activeAbilityBtns) btn.destroy();
       this.combatHud.attackButton.destroy();
       this.combatHud.fleeBtn.container.destroy();
+      this.combatHud.pauseBtn.container.destroy();
       this.combatHud.autoToggle.container.destroy();
+      this.settingsOverlay?.destroy();
+      this.settingsOverlay = null;
+      this.pauseOverlay?.destroy();
+      this.pauseOverlay = null;
+      clearInputModalities(this);
       this.stage.destroy();
       stopMusic(this);
     });
@@ -245,6 +260,7 @@ export class AdventureScene extends Phaser.Scene {
   }
 
   override update(time: number, delta: number): void {
+    if (this.paused) return;
     this.encounter.tick(delta);
     this.syncSpawns();
     if (this.encounter.status === "running") {
@@ -276,13 +292,65 @@ export class AdventureScene extends Phaser.Scene {
   }
 
   private onUseActiveAbility(abilityId: string): void {
-    if (this.encounter.status !== "running") return;
+    if (!this.canAct()) return;
     gearUseActiveAbility(
       this.time.now,
       this.stage.player.damageable,
       abilityId,
     );
     this.syncEncounterView();
+  }
+
+  private canAct(): boolean {
+    return !this.paused && this.encounter.status === "running";
+  }
+
+  private openPause(): void {
+    if (this.paused || this.finished) return;
+    this.paused = true;
+    this.physics.world.pause();
+    this.tweens.pauseAll();
+    this.stage.setStickBlocked(true);
+    this.pauseOverlay = new AdventurePauseOverlay(this, {
+      locationLabel: this.boot.map.locationLabel,
+      onResume: () => this.closePauseAndResume(),
+      onAbandon: () => this.abandonOuting(),
+      onSettings: () => this.openSettingsFromPause(),
+    });
+  }
+
+  private closePauseAndResume(): void {
+    this.pauseOverlay = null;
+    this.paused = false;
+    this.stage.setStickBlocked(false);
+    this.physics.world.resume();
+    this.tweens.resumeAll();
+  }
+
+  private openSettingsFromPause(): void {
+    this.pauseOverlay?.setCovered(true);
+    this.settingsOverlay = new SettingsOverlay(this, () => {
+      this.settingsOverlay = null;
+      this.pauseOverlay?.setCovered(false);
+    });
+  }
+
+  private abandonOuting(): void {
+    this.pauseOverlay?.destroy();
+    this.pauseOverlay = null;
+    const current = getSave(this.registry);
+    const result = abandonRun(current);
+    if (!result.ok) {
+      this.closePauseAndResume();
+      return;
+    }
+    saveProgress(result.save);
+    setSave(this.registry, result.save);
+    this.finished = true;
+    this.closePauseAndResume();
+    this.scene.start("Town", {
+      statusMessage: "Outing abandoned. No time spent.",
+    });
   }
 
   private onUseInteraction(
@@ -349,6 +417,12 @@ export class AdventureScene extends Phaser.Scene {
     const out = adventureSceneE2eTapTargets(this);
     for (const slot of this.stage.spellBar.e2eSlotTapCenters()) {
       out[`spell-slot-${slot.index}`] = { x: slot.x, y: slot.y };
+    }
+    if (this.pauseOverlay) {
+      Object.assign(out, this.pauseOverlay.e2eTapTargets());
+    }
+    if (this.settingsOverlay) {
+      Object.assign(out, this.settingsOverlay.e2eTapTargets());
     }
     return out;
   }

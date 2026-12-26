@@ -49,10 +49,10 @@ Cross-links: [docs/AGENTS.md](./AGENTS.md) (scene invariants), [ITEMS.md](./ITEM
 | **Adventure HP** | **Full heal** at adventure start (Commit → `AdventureScene` bootstrap). |
 | **Rumour teaser** | “Coming tomorrow” row only when data sets a `rumour_*` or `activity_*` teaser flag — not global for all `nightMin`. |
 | **`deliverMaterial` in G4** | Allowed in G4 quest data **only after WP21** merges; courier chain stays item/gold until caps exist. |
-| **Abandon UI** | Pause menu / gear panel: **“Abandon outing”** for any committed run (single-map or route). |
+| **Abandon UI** | Adventure HUD **Pause** → pause menu → **“Abandon outing”** (two-step confirm) for any committed run. |
 | **WP21 proof** | **Vitest** scene/unit test for cap spend + `save.caps` (no new Playwright for G3). |
 | **`relic_slot`** | **In MVP:** `permanents.json` + validator hook in WP6; grant can be barrow capstone (WP17) or test grant — type must work before post-MVP content. |
-| **Random events** | **G2:** at most **one** optional random roll per `mist_hunt` run (data in `adventure_encounters` or `adventure_random_events.json`); no full random table until post-G4. |
+| **Random events** | At most **one** optional roll (~25%) per adventure run from `adventure_random_events.json` entries matching its `activityId`; activities without entries get none. |
 | **`kind: town` planner** | **G3:** ship **one** row (default `talent_lecture` afternoon); other `town` rows stay backlog. |
 | **Evening turn-in** | **Free** (no segment); must be current **evening** segment; quest step or board UI only. |
 | **Quest expiry** | Always `status: "expired"` (never `failed`). |
@@ -60,7 +60,7 @@ Cross-links: [docs/AGENTS.md](./AGENTS.md) (scene invariants), [ITEMS.md](./ITEM
 | **Flee vs Abandon** | **Flee** button → **wipe** (time spent, cooldown anchor kept, no rollback). **Abandon** → rollback snapshot. |
 | **Combat code** | **Incremental extract** to `src/combat/` during WP7–WP8; `AdventureScene` imports shared modules (no big-bang pre-scene). |
 | **`relic_slot` UX** | New **Relic** row on gear panel (separate from rings/amulet). |
-| **Mist random** | **~25%** per `mist_hunt` run — one weighted roll from pool, else no event. |
+| **Adventure random** | **~25%** per run — one roll from the activity's event pool, else no event. |
 | **`talent_lecture`** | Planner **Commit** (`durationSegments: 1`) → opens the talent panel. |
 | **`unlockArea` UX** | Rows with `requiresAreaId` appear only after `save.adventure.unlockedAreaIds` contains that id; no cutscene/toast required in MVP. |
 | **Evening turn-in UI** | **Quests** tab: pin active step + **Turn in** (`evening-board-turn-in`). |
@@ -983,7 +983,7 @@ Planner row `kind: shopSession` (or activity linked to `shopId`) uses the same *
 | Loadout | Same bag and spell bar as Defense (cooldowns apply as in night) |
 | Consumables | **Shared** `save.consumables` — bombing/potion uses in adventure **deplete** the same charges as the next defense night |
 | Player HP | **Full heal** at adventure start (each Commit → scene load); town HP unchanged until next night |
-| Abandon UI | Pause / gear menu → **Abandon outing** → `dayRules.abandonRun` (rollback when snapshot exists) |
+| Abandon UI | HUD **Pause** button → pause menu → **Abandon outing** → `dayRules.abandonRun` (rollback when snapshot exists) |
 | Structures / breach | Not loaded in adventure |
 
 ### Night integration (`prepareDefenseNight` / night end)
@@ -1254,7 +1254,9 @@ Ship **all** of these in **WP8** before **G2** sign-off. `encounter.objective` (
 
 **G2 content expectation:** `enc_mist_grove` exercises `clearGroups` + `interact` (chest); refugee leg 2 uses at least one of `escortHp` / `reachExit` / `clearGroups` per authored JSON.
 
-**G2 random (mist only):** after encounter load, **one Bernoulli roll ~25%**; on success pick **one** entry from `adventure_random_events.json` tagged `activityId: mist_hunt` (else no event). No random on refugee route in MVP.
+**Random events:** after encounter load, **one Bernoulli roll ~25%**; on success pick **one** entry from `adventure_random_events.json` tagged with the run's `activityId` (else no event).
+
+**Map layout:** every row in `adventure-maps.json` supplies `spawnZones`, normalized `zonePositions`, `playerStart`, `props`, `ground`/`accent` colors, and optional `artImage`. Maps without layout fields fall back to the legacy stage geometry.
 
 ### Map / leg → encounter → enemies → loot
 
@@ -1266,16 +1268,16 @@ Ship **all** of these in **WP8** before **G2** sign-off. `encounter.objective` (
 | West Debt Road | leg 1 refugee | `enc_west_debt_1` | `skirmisher`, `grunt` | — (quest step) |
 | Shanty Culvert | leg 2 refugee | `enc_shanty_culvert` | `grunt_t2`, `bruiser` (1) | `adventure-escort-t2` |
 | Salt Ell Road | caravan leg 1 | `enc_salt_ell` | `skirmisher`, archer line `sentry` | — |
-| Copper Ford | caravan leg 2 | `enc_copper_ford` | `grunt_t2` waves + `bruiser` | `adventure-escort-t2` |
+| Copper Ford | caravan leg 2 | `enc_copper_ford` | `grunt_t2` waves + `bruiser`; `escortHp` (80 HP, 25 s) | `adventure-escort-t2` |
 | Broken Tooth Quarry | `adv-quarry-pit` | `enc_quarry_pit` | `ward`, `grunt_t2` nests | `adventure-materials-t2` |
 | Back Pit | `adv-pit-circle` | `enc_duel_pit` | single `bruiser` or `champion` row | `adventure-weapons-bias` |
-| Widow's Walk Crypt | `adv-witching-crypt` | `enc_witching_crypt` | `herald`, `shaman` (spell kits) | `adventure-spell-risk` |
+| Widow's Walk Crypt | `adv-witching-crypt` | `enc_witching_crypt` | `herald`, `shaman` (spell kits); `interact` (`crypt_ward`, `witch_seal`) | `adventure-spell-risk` |
 | Kings' Sleeve | barrow leg 1 | `enc_barrow_approach` | `ward`, `skirmisher` | — |
-| Barrow Deep | barrow leg 2 | `enc_barrow_deep` | `bruiser`, `splitter`, miniboss `herald_t3` | `adventure-delve-t3` ×2 |
+| Barrow Deep | barrow leg 2 | `enc_barrow_deep` | `bruiser`, `splitter`, `boss` (`herald_t3`) | `adventure-delve-t3` ×2 |
 | Resin Hive Rim | hive leg 1 | `enc_hive_rim` | `fast_sapper`, `grunt_t2` | — |
 | Brood Hollow | hive leg 2 | `enc_hive_brood` | `splitter`, `shaman`, boss objective | `adventure-delve-t3` + `resin` material |
 | Cinderford Gate / Forum / Reliquary | `route_cinderford` legs | `enc_cinderford_*` | tiered_mix per leg | `adventure-delve-t3`, unique deed item |
-| Mustermead | `adv-rehearsal-field` | `enc_mustermead` | large mixed waves (score timer) | score-tier materials (no table) |
+| Mustermead | `adv-rehearsal-field` | `enc_mustermead` | 4 mixed waves, `surviveSec` 40 s | score-tier materials (no table) |
 
 ### `loot.json` keys to add (campaign adventure tables)
 
@@ -1492,6 +1494,10 @@ Additional content knobs (post-v1): rumour flags rotating evening vendors; seaso
 ## Open follow-ups (not blocking P0)
 
 - **Evening after whole-day:** confirmed and tested (`dayRules.test.ts`): a whole-day activity consumes morning+afternoon, so an evening activity still fits.
+- Map layouts: all 23 `adventure-maps.json` rows define `spawnZones`, `zonePositions`, `playerStart`, `props`, `ground`/`accent` colors, and optional `artImage`; each map has its own stage geometry.
+- Encounters: all six objective kinds are used; `enc_mustermead`, `enc_witching_crypt`, `enc_smuggler_jetty`, `enc_copper_ford` and `enc_barrow_deep` have non-empty groups and carried objectives.
+- Random events: `adventure_random_events.json` covers 15 activities; any activity with pool entries gets the 25% roll.
+- Pause menu: Adventure HUD **Pause** opens Resume, Settings and **Abandon outing** (two-step confirm, rollback via `abandonRun`).
 - Music: Town, the day planner, Adventure and Defense each loop their own track through `src/audio/music.ts`. The player Settings panel in Town (and the debug menu) sets separate SFX and music volumes; the music level persists on the device.
 - Contracts: the Day Planner shows active support contracts and nights left. In Adventure, contract allies and enemies follow the shared A* nav grid around stage props, peers and each other, and contract allies show nameplates with HP.
 - Talent rewards: day rewards handle `talentPoint`; `talent_lecture`, `evening_vigil`, `pilgrimage_loop` and the lecture/waystone quests grant points.

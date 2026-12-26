@@ -73,6 +73,7 @@ import { worldDisplayPx, worldUnit } from "../../config/worldScale";
 import { playerTuning } from "../../config/player";
 import { SPRITE_DISPLAY } from "../../content/assets";
 import type { EnemyDef } from "../../core/data/DataStore";
+import type { AdventureMapDef } from "../../core/data/normalizeAdventureMaps";
 import type { AlliesConfig } from "../../core/data/normalizeAllies";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { debugZeroSpellCooldown } from "../../debug/debugCombat";
@@ -150,9 +151,8 @@ import {
   ADVENTURE_MAP_RECT,
   ADVENTURE_NAV_BOUNDS,
   ADVENTURE_NAV_CELL_PX,
-  ADVENTURE_PROPS,
-  adventureEnemySpawnPosition,
-  adventurePlayerStart,
+  adventureMapLayout,
+  type AdventureMapLayout,
 } from "./adventureLayout";
 import type { EncounterEnemySpawn } from "./adventureEncounterController";
 
@@ -233,8 +233,9 @@ export class AdventureCombatStage
   readonly castBar: CastBar;
   readonly groundReticle: GroundTargetReticle;
   readonly obstacleGroup: Phaser.Physics.Arcade.StaticGroup;
-  readonly obstacleBlockers: DefenseObstacleRect[] = [...ADVENTURE_PROPS];
+  readonly obstacleBlockers: DefenseObstacleRect[];
   readonly navGrid: NavGrid;
+  private readonly layout: AdventureMapLayout;
   private readonly navRectIndex: SolidRectIndex | undefined;
   readonly contractAllies: DefenseContractAllies;
   private readonly allyNameplates = new DefenseAllyNameplates();
@@ -300,6 +301,7 @@ export class AdventureCombatStage
     playerHp: number,
     hooks: AdventureCombatHooks,
     save: SaveGame,
+    map?: AdventureMapDef,
   ) {
     super(scene, {
       minX: ADVENTURE_MAP_RECT.x,
@@ -307,6 +309,8 @@ export class AdventureCombatStage
       minY: ADVENTURE_MAP_RECT.y,
       maxY: ADVENTURE_MAP_RECT.y + ADVENTURE_MAP_RECT.h,
     });
+    this.layout = adventureMapLayout(map);
+    this.obstacleBlockers = this.layout.props;
     this.save = save;
     this.hooks = hooks;
     this.navGrid = buildNavGrid(
@@ -324,7 +328,7 @@ export class AdventureCombatStage
       ADVENTURE_MAP_RECT.w,
       ADVENTURE_MAP_RECT.h,
     );
-    const start = adventurePlayerStart();
+    const start = this.layout.playerStart;
     this.player = new Player(scene, start.x, start.y, playerHp);
     this.player.sprite.body!.immovable = true;
     this.player.damageable.onDamaged = (_amount, hit: DamageHit) => {
@@ -530,6 +534,11 @@ export class AdventureCombatStage
     this.uiBlockers.push(go);
   }
 
+  /** Block or restore the movement stick while a modal covers the stage. */
+  setStickBlocked(blocked: boolean): void {
+    this.stick.setExternalBlock(blocked ? () => true : null);
+  }
+
   get playerHp(): number {
     return this.player.damageable.hp;
   }
@@ -540,7 +549,7 @@ export class AdventureCombatStage
 
   /** Spawn one real Enemy entity for a runner spawn descriptor. */
   spawn(spawn: EncounterEnemySpawn, def: EnemyDef): void {
-    const pos = adventureEnemySpawnPosition(spawn.slot);
+    const pos = this.layout.enemySpawn(spawn.slot, spawn.spawnZone);
     const spawnDef = spawn.maxHp === def.hp ? def : { ...def, hp: spawn.maxHp };
     let enemy!: EnemyInstance;
     enemy = spawnEnemy(

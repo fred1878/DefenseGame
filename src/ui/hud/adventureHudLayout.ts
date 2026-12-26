@@ -18,6 +18,7 @@ export const ADVENTURE_HUD_METRICS = {
   consumableGap: scaleUiX(16),
   activeWidth: scaleUiX(88),
   activeHeight: scaleUiX(36),
+  pauseWidth: scaleUiX(58),
 } as const;
 
 const EDGE_X = scaleUiX(6);
@@ -41,6 +42,7 @@ export type AdventureHudLayout = {
   attack: { x: number; y: number; radius: number };
   auto: AdventureHudBox;
   flee: AdventureHudBox;
+  pause: AdventureHudBox;
   potion: AdventureHudBox;
   bomb: AdventureHudBox;
   actives: AdventureHudBox[];
@@ -116,6 +118,13 @@ export function adventureHudLayout(
     toggleWidth,
     toggleHeight,
   );
+  const pauseWidth = ADVENTURE_HUD_METRICS.pauseWidth * scale;
+  const pause = rectAt(
+    left + edgeX + pauseWidth / 2,
+    safe.top + 40 * scale,
+    pauseWidth,
+    toggleHeight,
+  );
 
   const slotSize = DEFENSE_SPELL_BAR.slotSizePx * scale;
   const slotGap = DEFENSE_SPELL_BAR.slotGapPx * scale;
@@ -183,6 +192,7 @@ export function adventureHudLayout(
     attack,
     auto,
     flee,
+    pause,
     potion,
     bomb,
     actives,
