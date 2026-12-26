@@ -33,6 +33,7 @@ import {
 } from "../talents/talentCombatState";
 import { setE2EStorageIsolation } from "../core/save/storageKeys";
 import { resetNetworkDebugForTests } from "../debug/networkDebug";
+import { resetErrorPanelForTests } from "../debug/errorPanel";
 import { resetBootScreenForTests } from "../core/loading/bootScreen";
 import { resetSaveRecoveryForTests } from "../core/save/saveRecovery";
 import { forgetTabChoices } from "../ui/gearPanel/gearPanelState";
@@ -126,6 +127,7 @@ function resetSharedModuleState(): void {
   resetCombatTally();
   resetEnemyTally();
   resetNetworkDebugForTests();
+  resetErrorPanelForTests();
   resetBootScreenForTests();
   resetSaveRecoveryForTests();
   stopMusic();
