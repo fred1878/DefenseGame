@@ -5,10 +5,10 @@
 
 export const ERROR_PANEL_PARAM = "errpanel";
 
-/** True when the query string turns the error panel on (`?errpanel=1` or bare `?errpanel`). */
+/** True by default; the query string turns the error panel off (`?errpanel=0`, `false` or `off`). */
 export function errorPanelEnabledFromSearch(search: string): boolean {
   const params = new URLSearchParams(search);
-  if (!params.has(ERROR_PANEL_PARAM)) return false;
+  if (!params.has(ERROR_PANEL_PARAM)) return true;
   const value = (params.get(ERROR_PANEL_PARAM) ?? "").toLowerCase();
-  return value === "" || value === "1" || value === "true" || value === "on";
+  return !(value === "0" || value === "false" || value === "off");
 }

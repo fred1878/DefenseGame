@@ -1,13 +1,14 @@
 /**
- * `?errpanel=1`: a small on-screen error panel for phone testers.
+ * A small on-screen error panel, on by default for players and phone testers.
  *
  * Captures `console.error`, `console.warn`, uncaught errors and unhandled
  * promise rejections into a plain DOM overlay. The overlay does not depend on
  * Phaser or the game loop, so its last lines stay readable when the game
  * freezes. A heartbeat row also records a main-thread stall when it ends.
  *
- * Loaded lazily from `bootstrap.ts` only when the flag is set; with the flag
- * off none of this code is downloaded, console is not patched, no DOM is made.
+ * Loaded lazily from `bootstrap.ts`. `?errpanel=0` (or `false` / `off`) turns
+ * it off: then none of this code is downloaded, console is not patched and no
+ * DOM is made.
  */
 
 export const ERROR_PANEL_ID = "error-panel-overlay";

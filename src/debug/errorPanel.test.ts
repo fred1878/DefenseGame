@@ -30,18 +30,19 @@ function panel(selector: string): HTMLElement {
 }
 
 describe("errorPanelEnabledFromSearch", () => {
-  it("is on for errpanel=1, bare errpanel, true and on", () => {
+  it("is on by default, and for errpanel=1, bare errpanel, true and on", () => {
+    expect(errorPanelEnabledFromSearch("")).toBe(true);
+    expect(errorPanelEnabledFromSearch("?e2e=1")).toBe(true);
     expect(errorPanelEnabledFromSearch("?errpanel=1")).toBe(true);
     expect(errorPanelEnabledFromSearch("?e2e=1&errpanel")).toBe(true);
     expect(errorPanelEnabledFromSearch("?errpanel=true")).toBe(true);
     expect(errorPanelEnabledFromSearch("?errpanel=ON")).toBe(true);
   });
 
-  it("is off without the flag or with a falsy value", () => {
-    expect(errorPanelEnabledFromSearch("")).toBe(false);
-    expect(errorPanelEnabledFromSearch("?e2e=1")).toBe(false);
+  it("is off for errpanel=0, false and off", () => {
     expect(errorPanelEnabledFromSearch("?errpanel=0")).toBe(false);
     expect(errorPanelEnabledFromSearch("?errpanel=false")).toBe(false);
+    expect(errorPanelEnabledFromSearch("?e2e=1&errpanel=OFF")).toBe(false);
   });
 
   it("treats a present flag with no value as on", () => {

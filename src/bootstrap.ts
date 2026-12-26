@@ -27,9 +27,10 @@ function checkFreshBuild(): void {
 }
 
 /**
- * `?errpanel=1`: load the on-screen error panel before anything else, so
- * errors from the first fetches and the boot path are captured too. Without
- * the flag the panel chunk is never requested.
+ * The on-screen error panel is on by default: load it before anything else,
+ * so errors from the first fetches and the boot path are captured too.
+ * `?errpanel=0` (or `false` / `off`) turns it off and the panel chunk is never
+ * requested.
  */
 async function installErrorPanelIfRequested(): Promise<void> {
   if (!errorPanelEnabledFromSearch(window.location.search)) return;
