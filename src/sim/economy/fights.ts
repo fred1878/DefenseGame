@@ -12,6 +12,7 @@ import {
   type PowerModel,
 } from "./power";
 import type { NightDifficulty, SimData } from "./simData";
+import { applyProfilePower, profileNoMelee } from "./simulate";
 import {
   DEFAULT_WALL_DEFENSE_MODEL,
   wallDefensePower,
@@ -61,7 +62,7 @@ export function savePressure(
   model: PowerModel,
   strategy?: string,
 ): NightPressure {
-  const power = playerPower(
+  const base = playerPower(
     data.catalog,
     save.gear,
     model,
@@ -70,6 +71,7 @@ export function savePressure(
     save.spellBar.slots,
     save.night,
   );
+  const power = applyProfilePower(base, profileNoMelee(strategy ?? ""));
   const night = nightFor(data, save.night);
   return nightPressure(
     power,
@@ -90,8 +92,9 @@ export function saveBarPower(
   data: SimData,
   save: SaveGame,
   model: PowerModel = DEFAULT_POWER_MODEL,
+  strategy?: string,
 ): PlayerPower {
-  return playerPower(
+  const base = playerPower(
     data.catalog,
     save.gear,
     model,
@@ -100,6 +103,7 @@ export function saveBarPower(
     save.spellBar.slots,
     save.night,
   );
+  return applyProfilePower(base, profileNoMelee(strategy ?? ""));
 }
 
 /**
@@ -1007,16 +1011,17 @@ export function fightSample(
   strategy?: string,
 ): FightSample {
   const night = nightFor(data, save.night);
+  const base = playerPower(
+    data.catalog,
+    save.gear,
+    DEFAULT_POWER_MODEL,
+    talentBonus(data.talents, save.talents),
+    talentAbilities(data.talents, save.talents),
+    save.spellBar.slots,
+    save.night,
+  );
   return {
-    power: playerPower(
-      data.catalog,
-      save.gear,
-      DEFAULT_POWER_MODEL,
-      talentBonus(data.talents, save.talents),
-      talentAbilities(data.talents, save.talents),
-      save.spellBar.slots,
-      save.night,
-    ),
+    power: applyProfilePower(base, profileNoMelee(strategy ?? "")),
     night,
     wallHpMax: save.townWallHpMax,
     boost: withWallDefense(data, save, carriedBoost(data, save), night),

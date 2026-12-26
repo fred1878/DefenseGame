@@ -867,6 +867,32 @@ export const PROFILES: Record<AnyStrategyId, Profile> = {
   ...PACT_PROFILES,
 };
 
+/**
+ * Apply a profile's `noMelee` flag to player power: drop the player's own
+ * weapon and procs, keep spells and risen allies' damage.
+ */
+export function applyProfilePower(
+  power: PlayerPower,
+  noMelee: boolean,
+): PlayerPower {
+  if (!noMelee) return power;
+  return {
+    ...power,
+    meleeDps: 0,
+    rangedDps: 0,
+    weaponDps: 0,
+    procDps: 0,
+    meleeBest: false,
+    offenceDps: power.spellDps + power.allyDps,
+  };
+}
+
+/** Whether a strategy label (suffix stripped) belongs to a spell-only profile. */
+export function profileNoMelee(strategy: string): boolean {
+  const base = strategy.split("/")[0] as AnyStrategyId;
+  return PROFILES[base]?.noMelee === true;
+}
+
 /** Night each Yard level is bought at the earliest (level 1 is `yardUnlockNight`). */
 const YARD_LEVEL_NIGHTS = [0, 6, 11];
 
@@ -1211,19 +1237,9 @@ class Run {
       this.bar,
       night,
     );
-    // Spell-only builds deal no weapon/melee damage: drop it from the power
-    // the model prices, so the fight reads as casts rather than swings.
-    const power = this.profile.noMelee
-      ? {
-          ...basePower,
-          meleeDps: 0,
-          rangedDps: 0,
-          weaponDps: 0,
-          procDps: 0,
-          meleeBest: false,
-          offenceDps: basePower.spellDps,
-        }
-      : basePower;
+    // Spell-only builds deal no weapon/melee damage: drop the player's own
+    // swings and procs, but keep risen allies' damage in the model.
+    const power = applyProfilePower(basePower, this.profile.noMelee === true);
     this.powerCache.set(gear, { talents, night, power });
     return power;
   }

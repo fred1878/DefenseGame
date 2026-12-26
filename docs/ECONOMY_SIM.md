@@ -661,14 +661,32 @@ uptime, so a swingy build reads a little better here than it plays.
 
 Bone Choir's rebuild prices its stat modifiers through the same stat path as
 gear: spell power, frost element damage, armour, max HP, cooldown and
-`attackSpeedPct` receive their ordinary stat values. **Its spell vamp, summon
-HP, ally stat bonuses and risen roster are not modelled in
-`sim/economy/power.ts`.** The zombie and wraith add damage and a second body,
-Choir Initiate adds max HP per summon, and spell vamp turns spell damage into
-sustain; none of them has a term in the power model. The four profiles that spend in that tree
-(`spell-caster`, `fire-caster`, `frost-caster`, `lightning-caster`) therefore
-read a little weaker here than they play, and their bands need a refit with
-`sim.yml` (`strategy=all`) once the minion and spell-vamp terms land.
+`attackSpeedPct` receive their ordinary stat values. Its risen roster is
+priced in `sim/economy/power.ts` from the same inheritance `DefenseAllies`
+uses: each zombie takes half the player's weapon stats and each wraith takes
+them whole; both scale attack speed and crit from the shared player tuning and
+their own ally stats, and hit single-target on the player's swing timings.
+Ally damage stays in `offenceDps` and in `nightPressure` as flat DPS at the
+melee uptime (and is kept when a profile's `noMelee` flag drops the player's
+own weapon and procs). Zombie body HP and armour give extra effective HP;
+their lifesteal and Bone Wall's flat cut extend it, and the wraith's
+Deathless Vow lifesteal is not priced because wraiths are not targetable.
+Choir Initiate and Undying add max HP per summon, Chorus Master adds attack
+speed per living ally, Chorus speed is also included in the player's swing
+cycle, and Cold Hands' on-hit slow and Grave Hour's aura add crowd-control
+uptime. Spell vamp (Marrow Gift, Kindred Bones, gear), Requiem's ally-hit
+windows, Roll the Bones' coin-heads windows and Undying's low-HP ramp feed
+sustain from magic DPS; Deathless Vow's wraith heal feeds it from wraith
+damage. Necrotic Bloom adds its shadow rider to frost spells, Deathless's
+Shadowform window adds shadow spell damage, its fireball and shadow bolt
+(two bolts when a second body is alive), move speed and damage reduction,
+and Grave Pact prices its ally-death heal and incoming-damage window.
+Gravecall's and Kindred Bones' revive charge is not priced: it is a manual
+HUD action, not a bot action, so the second starting zombie is counted and a
+mid-fight replacement is not. Shadowform's aggro-radius cut is also not
+priced. The four profiles that spend in that tree (`spell-caster`,
+`fire-caster`, `frost-caster`, `lightning-caster`) now read closer to their
+real fights; `spell-caster`'s offset was refitted after these terms land.
 
 ### Gear vs talents on one save
 
@@ -1454,24 +1472,19 @@ spell-caster; run 51572771774/51572771340/51572771500, 372 fights) showed
 spell-caster overpredicting by +9 pts overall (86% predicted vs 20% real on
 night 7, all losses player deaths), so `spell-caster` gained a strategy
 offset of −0.5 in `DEFAULT_POWER_MODEL`. balanced and melee-dps generalise
-(0 and −2 pts).
+(0 and −2 pts). That holdout was taken before the report path applied the
+profile's `noMelee` flag and before Bone Choir's allies, summon HP, attack
+speed and spell vamp were priced, so the old offset is superseded.
 
-The spell-caster holdout fights carry **no reflected damage and no bombs**:
-its bar is `fire_nova, flash_heal, lightning_bolt, heal, fire_bolt`, it has no
-De-sync or Stolen Frame, and it carries no consumables. Its real damage is
-93.7% weapon (which includes the risen allies' hits), 3.3% `fire_nova`, 0.4%
-`lightning_bolt`, 1.1% gear, 0.9% procs and 0.6% thorns. The wrong terms
-fixed in `power.ts` (bombs priced off the bar's average `spellMult` and a
-fixed 90 wu radius; reflect priced off `spellMult`) therefore do not move
-these fights; they change bomb builds and Stolen Frame only. Bone Choir's
-unpriced abilities also bias the other way at these ranks: Marrow Gift's 2%
-spell vamp applies to about 4% of the fight's damage, Choir Initiate adds 18
-max HP from three summons, and Chorus Master adds attack speed. The −0.5
-offset fits a residual the power terms do not explain: the model gives
-night-7 spell-caster a defence ratio of 0.52 against balanced's 0.95, while
-the recorded hits landed per fight were 46–89 against 4–16 (EHP is nearly
-identical), so the exposure/defence terms and the night offset, not
-spell-derived defence, hold the error.
+The report path now applies `noMelee` in `savePressure`, `saveBarPower` and
+`fightSample` (and `Run.power`), dropping only the player's own weapon and
+proc damage while keeping `allyDps`. `spell-caster`'s offset was refitted on
+the 125 spell-caster fights of sweep 51941053650 (26 Dec 2026, nights 1–25,
+five tiers each): with the night offsets held fixed and ridge 1, the fit is
+−0.823, giving 36.7% predicted against 36.0% real and log loss 0.4939 (from
+42.9% and 0.5061 at the old −0.5). The frames still carry no reflected
+damage or bombs and its bar has no De-sync or Stolen Frame, so the offset
+absorbs only the remaining spell-caster residual.
 
 ### The `crowdControl` 0
 

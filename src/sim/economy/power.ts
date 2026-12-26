@@ -1,4 +1,4 @@
-import { basePlayerTuning } from "../../config/player";
+import { basePlayerTuning, type PlayerTuning } from "../../config/player";
 import { pickAutoCastSpell } from "../../combat/rules/spellAutoCast";
 import { DAMAGE_TYPES, type DamageType } from "../../combat/rules/damageTypes";
 import { everySpellBar } from "./spellBars";
@@ -258,13 +258,12 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   // Strategy offsets: fitted level-only (additive log-odds, no per-build
   // steepness) on the 1,000-fight tuned sweep of run 51352990644 (23 Dec 2026)
   // with the own-bar and bonus-uptime fixes in place. Both maps are calibrated
-  // log-odds offsets; the eight corpus builds carry a strategy offset, plus
-  // `spell-caster` added from the holdout run 51572771500 (24 Dec 2026),
-  // which overpredicted by +9 pts (86% predicted vs 20% real on night 7).
-  // Those fights have no reflected damage and no bombs, and Bone Choir's
-  // spell vamp, summon HP and allies are unpriced, so this offset covers a
-  // residual the current power terms do not explain (docs/ECONOMY_SIM.md).
-  // Other strategies use 0.
+  // log-odds offsets; the eight corpus builds carry a strategy offset.
+  // `spell-caster` was refitted on its 125 fights in sweep 51941053650
+  // (26 Dec 2026) after noMelee, Bone Choir ally damage, summon HP, spell vamp
+  // and the rest of the tree were priced in power.ts: ridge 1 with the night
+  // offsets held fixed gives -0.823, 36.7% predicted against 36.0% real and
+  // log loss 0.4939 (docs/ECONOMY_SIM.md). Other strategies use 0.
   nightOffsets: {
     "1": 1.613,
     "2": 1.497,
@@ -298,7 +297,7 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
     kairos: 2.95,
     "no-spend": -0.866,
     ranged: -1.275,
-    "spell-caster": -0.5,
+    "spell-caster": -0.823,
     survivor: 2.92,
     tank: 0.997,
     "walls-first": 0.064,
@@ -392,7 +391,13 @@ export type PlayerPower = {
   /** Still / moving shares this build's own bar casts at (over the model's). */
   castStillShare: number;
   castMovingShare: number;
-  /** weaponDps + spellDps (single target, no crowd). */
+  /** Risen allies' single-target DPS (calibrated, crit and rider included). */
+  allyDps: number;
+  /** Zombie share of `allyDps` (the bodies enemies can target). */
+  zombieDps: number;
+  /** Wraith share of `allyDps` (Deathless Vow heals off it). */
+  wraithDps: number;
+  /** weaponDps + spellDps + allyDps (single target, no crowd). */
   offenceDps: number;
   /** Expected crit chance / bonus damage on weapon swings (Combustion excluded). */
   weaponCritChancePct: number;
@@ -435,6 +440,18 @@ export type PlayerPower = {
   ehp: number;
   /** HP the threshold heals give back over a night (already inside `ehp`). */
   windHp: number;
+  /** Targetable zombies' effective HP (max HP, ally bonuses and armour). */
+  allyEhp: number;
+  /** Zombies' lifesteal share, in percent (heals the body between hits). */
+  zombieLifeStealPct: number;
+  /** Ally flat damage reduction (zombies' flat reduction per rank of Bone Wall). */
+  allyFlatReduction: number;
+  /** Effective spell vamp rate, in percent (gear, Requiem, coin, low HP). */
+  spellVampPct: number;
+  /** Deathless twin bolts' single-target paper DPS (one bolt per cast). */
+  deathlessBoltDps: number;
+  /** Incoming-damage multiplier (Deathless Shadowform's damage reduction). */
+  incomingMult: number;
   /** Damage of one melee weapon hit, for per-hit procs (Thunderous Rebuke). */
   meleeHitDamage: number;
   /** Every armour slot holds mail (Shieldwall's gate). */
@@ -1152,6 +1169,385 @@ function survivorIncomingMult(
   return critMult * (1 - guardShare);
 }
 
+/** Chorus Master: player attack speed from each living ally. */
+function chorusSpeedPct(abilities: TalentAbilities, allyCount: number): number {
+  return abilities.chorusSpeed
+    ? abilities.chorusSpeed.pctPerAlly * allyCount
+    : 0;
+}
+
+/** Choir Initiate and Undying: max HP added per initial summon. */
+function summonHpBonus(
+  t: PlayerTuning,
+  abilities: TalentAbilities,
+  allyCount: number,
+): number {
+  return (
+    (abilities.summonMaxHp +
+      (t.maxHp * (abilities.summonedMaxHp?.pctPerAlly ?? 0)) / 100) *
+    allyCount
+  );
+}
+
+type AllyKindPower = {
+  dps: number;
+  hitRate: number;
+  lifeStealPct: number;
+};
+
+/**
+ * Paper DPS, hit rate and lifesteal of one risen ally kind, using the game's
+ * `DefenseAllies.specFor` stat inheritance: zombies take half the player's
+ * weapon stats, wraiths take them whole, both scale their own attack speed and
+ * crit, and every hit is a single-target melee swing. `dps` carries the
+ * model's damage calibration (it is recorded as weapon damage in fights).
+ */
+function allyKindPower(
+  share: number,
+  count: number,
+  tMelee: PlayerTuning,
+  stats: GearStats,
+  abilities: TalentAbilities,
+  model: PowerModel,
+  lifeStealExtraPct: number,
+): AllyKindPower {
+  const speedMult =
+    1 +
+    (share * stats.flat.attackSpeedPct + stats.flat.allyAttackSpeedPct) / 100;
+  const cycle = cycleSec(
+    tMelee.meleeWindupMs / speedMult,
+    tMelee.meleeActiveMs,
+    tMelee.meleeRecoveryMs / speedMult,
+  );
+  const hit =
+    tMelee.meleeDamage *
+    share *
+    (1 + (share * stats.flat.damagePct) / 100) *
+    (1 + stats.flat.allyDamagePct / 100);
+  const critChance = Math.min(
+    100,
+    Math.max(
+      0,
+      share * tMelee.critChancePct + (abilities.allyCrit?.chancePct ?? 0),
+    ),
+  );
+  const critDamage = Math.max(
+    0,
+    share * tMelee.critDamagePct + (abilities.allyCrit?.damagePct ?? 0),
+  );
+  const critMult = 1 + (critChance / 100) * (critDamage / 100);
+  const rider = 1 + Math.max(0, stats.flat.allyFrostRiderPct) / 100;
+  return {
+    dps:
+      ((hit * critMult * rider) / cycle) *
+      Math.max(0, model.damageCalibration) *
+      count,
+    hitRate: count / cycle,
+    lifeStealPct:
+      share * stats.flat.lifestealPct +
+      stats.flat.allyLifeStealPct +
+      lifeStealExtraPct,
+  };
+}
+
+type AllyPower = {
+  dps: number;
+  zombieDps: number;
+  wraithDps: number;
+  zombieHitRate: number;
+  wraithHitRate: number;
+  zombieEhp: number;
+  zombieLifeStealPct: number;
+};
+
+/** Bone Choir's risen roster: per-kind damage, hit rate and zombie body HP. */
+function allyPower(
+  t: PlayerTuning,
+  tMelee: PlayerTuning,
+  stats: GearStats,
+  abilities: TalentAbilities,
+  catalog: GearCatalog,
+  armourNight: number,
+  model: PowerModel,
+): AllyPower {
+  const zombie = allyKindPower(
+    0.5,
+    abilities.zombies,
+    tMelee,
+    stats,
+    abilities,
+    model,
+    0,
+  );
+  const wraith = allyKindPower(
+    1,
+    abilities.wraiths,
+    tMelee,
+    stats,
+    abilities,
+    model,
+    abilities.wraithLifeStealPct,
+  );
+  // HP and armour are snapshotted at summon, before Choir Initiate's bonus.
+  const zombieMaxHp = Math.max(
+    1,
+    Math.round(t.maxHp * 0.5 * (1 + stats.flat.allyMaxHpPct / 100)),
+  );
+  const zombieArmour = Math.max(
+    0,
+    (stats.flat.armour * 0.5 + stats.flat.allyArmour) *
+      (1 + stats.flat.allyArmourPct / 100),
+  );
+  return {
+    dps: zombie.dps + wraith.dps,
+    zombieDps: zombie.dps,
+    wraithDps: wraith.dps,
+    zombieHitRate: zombie.hitRate,
+    wraithHitRate: wraith.hitRate,
+    zombieEhp:
+      (abilities.zombies * zombieMaxHp) /
+      (1 - armourReduction(catalog, zombieArmour, armourNight)),
+    zombieLifeStealPct: zombie.lifeStealPct,
+  };
+}
+
+/** Effective spell vamp: gear/talent stats, Requiem, coin heads and low HP. */
+function talentSpellVampPct(
+  abilities: TalentAbilities,
+  gearVampPct: number,
+  zombieHitRate: number,
+  wraithHitRate: number,
+  coinHeadsUptime: number,
+): number {
+  let pct = gearVampPct;
+  const requiem = abilities.allySpellVamp;
+  if (requiem) {
+    const window = requiem.ms / 1000;
+    pct +=
+      requiem.pct *
+      (Math.min(abilities.zombies, zombieHitRate * window) +
+        Math.min(abilities.wraiths, wraithHitRate * window));
+  }
+  pct += abilities.coinHeadsSpellVampPct * coinHeadsUptime;
+  const low = abilities.lowHpSpellVamp;
+  // Low-HP ramp: average half its cap over the low-HP share of the fight.
+  if (low) pct += low.maxPct * (low.fromHpPct / 100) * 0.5;
+  return pct;
+}
+
+type DeathlessState = {
+  uptime: number;
+  shadowDamagePct: number;
+  boltPowerPct: number;
+  moveSpeedMult: number;
+  incomingMult: number;
+};
+
+const NO_DEATHLESS: DeathlessState = {
+  uptime: 0,
+  shadowDamagePct: 0,
+  boltPowerPct: 0,
+  moveSpeedMult: 1,
+  incomingMult: 1,
+};
+
+/** Deathless's Shadowform window: only while shadowform is on the bar. */
+function deathlessState(
+  abilities: TalentAbilities,
+  bar: readonly SpellId[],
+): DeathlessState {
+  const deathless = abilities.deathlessShadowform;
+  if (!deathless || !bar.includes("shadowform")) return NO_DEATHLESS;
+  const def = spellById("shadowform")!;
+  const uptime = Math.min(1, deathless.durationMs / def.cooldownMs);
+  return {
+    uptime,
+    shadowDamagePct: deathless.shadowDamagePct,
+    boltPowerPct: deathless.boltPowerPct,
+    moveSpeedMult:
+      1 +
+      (def.shadowformMoveSpeedMult! * (1 + deathless.moveSpeedPct / 100) - 1) *
+        uptime,
+    incomingMult: 1 - (1 - def.shadowformDamageTakenMult!) * uptime,
+  };
+}
+
+/** Spell multiplier from Necrotic Bloom's frost rider and Deathless's shadow bonus. */
+function spellTalentMult(
+  def: SpellDefinition,
+  abilities: TalentAbilities,
+  deathless: DeathlessState,
+): number {
+  const frostRider =
+    def.damageType === "frost"
+      ? (abilities.frostShadowRiderPct / 100) *
+        gearDamageTypeMult("shadow", "spell")
+      : 0;
+  const shadowBonus =
+    def.damageType === "shadow"
+      ? (deathless.shadowDamagePct / 100) * deathless.uptime
+      : 0;
+  return (1 + frostRider) * (1 + shadowBonus);
+}
+
+/** Paper DPS of the one fireball Deathless adds to every damaging cast. */
+function boltPowerDps(
+  spells: readonly SpellPower[],
+  deathless: DeathlessState,
+  still: ReadonlyMap<SpellId, number>,
+  move: ReadonlyMap<SpellId, number>,
+  stillShare: number,
+  movingShare: number,
+  model: PowerModel,
+): number {
+  let dps = 0;
+  for (const s of spells) {
+    const def = spellById(s.id as SpellId)!;
+    const rate =
+      stillShare * still.get(def.id)! + movingShare * (move.get(def.id) ?? 0);
+    dps += def.baseDamage! * s.mult * rate * (deathless.boltPowerPct / 100);
+  }
+  return dps * Math.max(0, model.damageCalibration);
+}
+
+/** Frost casts per second that open Cold Hands' ally-slow window. */
+function frostCastRate(
+  controlStill: ReadonlyMap<SpellId, number>,
+  controlMove: ReadonlyMap<SpellId, number>,
+  model: PowerModel,
+): number {
+  let rate = 0;
+  for (const [id, stillRate] of controlStill) {
+    const def = spellById(id)!;
+    if (def.damageType !== "frost") continue;
+    rate +=
+      model.castStillShare * stillRate +
+      model.castMovingShare * (controlMove.get(id) ?? 0);
+  }
+  return rate;
+}
+
+/** Slow uptime from Cold Hands' window and Grave Hour's ally aura. */
+function allyControlUptime(
+  abilities: TalentAbilities,
+  allyCount: number,
+  hitRate: number,
+  frostRate: number,
+  model: PowerModel,
+): number {
+  const slow = abilities.allyOnHitSlow;
+  const onHit = slow
+    ? Math.min(1, frostRate * (slow.windowMs / 1000)) *
+      Math.min(1, hitRate * model.meleeUptime * (slow.ms / 1000)) *
+      (slow.slowPct / 100)
+    : 0;
+  const aura = abilities.allySlowAura;
+  const auraSlow = aura ? (aura.slowPct / 100) * Math.min(1, allyCount) : 0;
+  return Math.min(1, onHit + auraSlow);
+}
+
+/** Effective spell vamp for a built power, including the coin's heads uptime. */
+function spellVampRate(
+  power: PlayerPower,
+  abilities: TalentAbilities,
+  gearVampPct: number,
+  ally: AllyPower,
+): number {
+  const coinHeads = coinHeadsState(power);
+  return talentSpellVampPct(
+    abilities,
+    gearVampPct,
+    ally.zombieHitRate,
+    ally.wraithHitRate,
+    coinHeads ? coinHeads.headsShare * coinHeads.uptime : 0,
+  );
+}
+
+/** Lifesteal plus spell vamp and Deathless Vow's wraith heal, in HP. */
+function sustainHp(args: {
+  power: PlayerPower;
+  weaponHit: number;
+  wt: number;
+  magicDps: number;
+  killSec: number;
+  fightSec: number;
+  lifestealScale: number;
+  healingMult: number;
+  model: PowerModel;
+}): number {
+  const {
+    power,
+    weaponHit,
+    wt,
+    magicDps,
+    killSec,
+    fightSec,
+    lifestealScale,
+    healingMult,
+    model,
+  } = args;
+  const uptime = Math.min(killSec, fightSec);
+  const lifeUptime = model.lifestealUptime;
+  const weaponHeal =
+    (power.lifestealPct / 100) *
+    lifestealScale *
+    weaponHit *
+    wt *
+    uptime *
+    lifeUptime *
+    healingMult;
+  const spellHeal =
+    (power.spellVampPct / 100) * magicDps * uptime * lifeUptime * healingMult;
+  const allyHeal =
+    (power.abilities.allyDamageHealPct / 100) *
+    power.wraithDps *
+    model.meleeUptime *
+    uptime *
+    lifeUptime *
+    healingMult;
+  return weaponHeal + spellHeal + allyHeal;
+}
+
+/** Grave Pact: an ally death's heal and the incoming-damage window. */
+function gravePactNight(
+  power: PlayerPower,
+  fightSec: number,
+  healingMult: number,
+): { healHp: number; incomingMult: number } {
+  const grave = power.abilities.gravePact;
+  if (!grave) return { healHp: 0, incomingMult: 1 };
+  const allies = Math.min(1, power.abilities.zombies + power.abilities.wraiths);
+  const windowShare = Math.min(1, grave.ms / 1000 / fightSec);
+  return {
+    healHp: power.maxHp * (grave.healPct / 100) * allies * healingMult,
+    incomingMult: 1 - (1 - grave.damageTakenMult) * windowShare * allies,
+  };
+}
+
+/** Additional effective HP from zombie bodies, their lifesteal and flat cut. */
+function allyNightSupport(
+  power: PlayerPower,
+  killSec: number,
+  fightSec: number,
+  count: number,
+  exposure: number,
+  model: PowerModel,
+): number {
+  const uptime = Math.min(killSec, fightSec);
+  const lifeSteal =
+    power.zombieDps *
+    (power.zombieLifeStealPct / 100) *
+    model.meleeUptime *
+    uptime *
+    model.lifestealUptime;
+  const flat =
+    power.allyFlatReduction *
+    Math.min(1, power.abilities.zombies) *
+    count *
+    exposure;
+  return power.allyEhp + lifeSteal + flat;
+}
+
 export function playerPower(
   catalog: GearCatalog,
   gear: SaveGear,
@@ -1165,9 +1561,11 @@ export function playerPower(
   const stats = applyGearLoadout(gear, catalog, bonus, armourNight);
   const allMailArmour = gearArmourIsAllMail();
   const gm = gearMechanicPower(stats.mechanics, stats.actives, model);
+  const allyCount = abilities.zombies + abilities.wraiths;
+  const chorusPct = chorusSpeedPct(abilities, allyCount);
   const { flurryPct, momentumPct } = stackSpeedPcts(abilities, gm);
   const withStacks = (extraPct: number) => {
-    const total = extraPct + momentumPct;
+    const total = extraPct + momentumPct + chorusPct;
     return total
       ? {
           ...stats,
@@ -1278,7 +1676,38 @@ export function playerPower(
     controlRadiusMult,
     dotMult,
   );
-  const spells = barPower.spells;
+  const deathless = deathlessState(abilities, bar);
+  const spells = barPower.spells.map((s) => ({
+    ...s,
+    mult:
+      s.mult *
+      spellTalentMult(spellById(s.id as SpellId)!, abilities, deathless),
+  }));
+  const deathlessBolt = boltPowerDps(
+    spells,
+    deathless,
+    still,
+    move,
+    stillShare,
+    movingShare,
+    model,
+  );
+  const ally = allyPower(
+    t,
+    tMelee,
+    stats,
+    abilities,
+    catalog,
+    armourNight,
+    model,
+  );
+  const allySlow = allyControlUptime(
+    abilities,
+    allyCount,
+    ally.zombieHitRate + ally.wraithHitRate,
+    frostCastRate(controlStill, controlMove, model),
+    model,
+  );
   const spellMult = spells.length
     ? spells.reduce((a, s) => a + s.mult, 0) / spells.length
     : 1;
@@ -1322,9 +1751,12 @@ export function playerPower(
   const dodgePct = abilities.dodge
     ? Math.min(100, Math.max(0, abilities.dodge.chancePct))
     : 0;
+  // Choir Initiate and Undying add max HP per summon, counted at the roster's
+  // starting summons (a revived zombie is a manual HUD press, not priced).
+  const maxHp = t.maxHp + summonHpBonus(t, abilities, allyCount);
   // Every wind pays its share of max HP once a night, Iron Stomach included.
-  const windHp = survivorWindHp(t.maxHp, abilities);
-  const ehp = (t.maxHp + windHp) / (1 - damageReduction) / (1 - dodgePct / 100);
+  const windHp = survivorWindHp(maxHp, abilities);
+  const ehp = (maxHp + windHp) / (1 - damageReduction) / (1 - dodgePct / 100);
   // Still Field multiplies flat mitigation while the player has stood still;
   // the model's still share is the standing time it can count on.
   const stillField = abilities.stillField;
@@ -1340,7 +1772,7 @@ export function playerPower(
   const ccUptime = crowdControlUptime(
     abilities,
     {
-      slow: procs.slow + barPower.slow,
+      slow: procs.slow + barPower.slow + allySlow,
       stun: procs.stun + barPower.stun,
       knockback: barPower.knockback,
     },
@@ -1403,8 +1835,9 @@ export function playerPower(
   // same share Flurry is priced at). Drift and Footwork are flat stats.
   const moveSpeedPct =
     stats.flat.moveSpeedPct +
-    (abilities.movingSpeed ? abilities.movingSpeed.maxPct * 0.6 : 0);
-  return {
+    (abilities.movingSpeed ? abilities.movingSpeed.maxPct * 0.6 : 0) +
+    (deathless.moveSpeedMult - 1) * 100;
+  const power: PlayerPower = {
     meleeDps,
     rangedDps,
     heavyBlowMult,
@@ -1422,7 +1855,10 @@ export function playerPower(
     spellDps,
     castStillShare: stillShare,
     castMovingShare: movingShare,
-    offenceDps: weaponDps + spellDps,
+    allyDps: ally.dps,
+    zombieDps: ally.zombieDps,
+    wraithDps: ally.wraithDps,
+    offenceDps: weaponDps + spellDps + ally.dps,
     weaponCritChancePct,
     weaponCritDamagePct,
     weaponCritMult,
@@ -1440,16 +1876,25 @@ export function playerPower(
     bombKnockbackMult,
     damageVsControlMult: 1 + (abilities.damageVsControlPct / 100) * ccUptime,
     bonusDps,
-    maxHp: t.maxHp,
+    maxHp,
     armour: stats.flat.armour + talentArmour,
     damageReduction,
     ehp,
     windHp,
+    allyEhp: ally.zombieEhp,
+    zombieLifeStealPct: ally.zombieLifeStealPct,
+    allyFlatReduction: stats.flat.allyFlatReduction,
+    spellVampPct: 0,
+    deathlessBoltDps: deathlessBolt,
+    incomingMult: deathless.incomingMult,
     meleeHitDamage,
     allMailArmour,
     // Stacks of the weapon this build actually swings (flurry is melee only).
     attackSpeedPct:
-      stats.flat.attackSpeedPct + momentumPct + (meleeBest ? flurryPct : 0),
+      stats.flat.attackSpeedPct +
+      momentumPct +
+      chorusPct +
+      (meleeBest ? flurryPct : 0),
     spellPowerPct: stats.flat.spellPowerPct,
     lifestealPct: stats.flat.lifestealPct,
     moveSpeedPct,
@@ -1461,6 +1906,13 @@ export function playerPower(
       healPctPerSec: gm.healPctPerSec,
     },
   };
+  power.spellVampPct = spellVampRate(
+    power,
+    abilities,
+    stats.flat.spellVampPct,
+    ally,
+  );
+  return power;
 }
 
 export type NightPressure = {
@@ -1572,9 +2024,12 @@ const COIN_FLIPS_PER_SEC = 1000 / COIN_REFRESH_MS;
  * up. The heads payout and tails cut come from the talent runtime's own coin
  * maths, so the sim and the fight price the same gamble.
  */
-function coinMult(power: PlayerPower): number {
+type CoinHeadsState = { headsShare: number; uptime: number };
+
+/** Expected coin heads share and window uptime; null without a coin or flips. */
+function coinHeadsState(power: PlayerPower): CoinHeadsState | null {
   const coin = power.abilities.coin;
-  if (!coin) return 1;
+  if (!coin) return null;
   const headsShare =
     Math.min(100, coin.winChancePct + power.abilities.coinBiasPct) / 100;
   const weaponCritRate = Math.min(
@@ -1589,23 +2044,22 @@ function coinMult(power: PlayerPower): number {
     1,
     Math.max(0, (power.abilities.wildcard?.chancePct ?? 0) / 100),
   );
-  const events = power.weaponHitsPerSec + power.spellCastsPerSec;
-  const flipChancePerEvent =
-    events > 0
-      ? (power.weaponHitsPerSec *
-          (weaponCritRate + (1 - weaponCritRate) * wildcardRate) +
-          power.spellCastsPerSec *
-            (spellCritRate + (1 - spellCritRate) * wildcardRate)) /
-        events
-      : spellCritRate + (1 - spellCritRate) * wildcardRate;
   const flipsPerSec = Math.min(
     COIN_FLIPS_PER_SEC,
-    power.critEventsPerSec * flipChancePerEvent,
+    power.weaponHitsPerSec *
+      (weaponCritRate + (1 - weaponCritRate) * wildcardRate) +
+      power.spellCastsPerSec *
+        (spellCritRate + (1 - spellCritRate) * wildcardRate),
   );
-  if (flipsPerSec <= 0) return 1;
+  if (flipsPerSec <= 0) return null;
   const windowSec =
     (headsShare * coin.payoutMs + (1 - headsShare) * coin.penaltyMs) / 1000;
-  const uptime = Math.min(1, flipsPerSec * windowSec);
+  return { headsShare, uptime: Math.min(1, flipsPerSec * windowSec) };
+}
+
+function coinMult(power: PlayerPower): number {
+  const state = coinHeadsState(power);
+  if (!state) return 1;
   const doubleMult = power.abilities.coinDoubleMult;
   const payout =
     coinHeadsPct(power.critChancePct, power.critDamagePct, doubleMult) / 100;
@@ -1614,8 +2068,10 @@ function coinMult(power: PlayerPower): number {
   // The House Always Wins hastes the swings that land while heads is up.
   const hastePct = power.abilities.coinHeadsHaste?.attackSpeedPct ?? 0;
   const headsMult = (1 + payout) * (1 + hastePct / 100);
-  const up = headsShare * headsMult + (1 - headsShare) * Math.max(0, 1 - cut);
-  return 1 + uptime * (up - 1);
+  const up =
+    state.headsShare * headsMult +
+    (1 - state.headsShare) * Math.max(0, 1 - cut);
+  return 1 + state.uptime * (up - 1);
 }
 
 /**
@@ -1725,6 +2181,8 @@ export function nightPressure(
   const weaponHit =
     power.weaponDps *
     (power.meleeBest ? model.meleeUptime : model.rangedUptime);
+  // Allies swing single-target at their own pace; their damage is flat DPS.
+  const allyDps = power.allyDps * model.meleeUptime;
   /** Extra enemies one melee swing catches (0 for ranged). */
   const meleeExtra = (alive: number) =>
     power.meleeBest
@@ -1805,19 +2263,35 @@ export function nightPressure(
     const exposure = (killSec / fightSec) ** model.exposure;
     const landed = (hitsTaken * exposure * cc) / moveAvoid;
     const rebuke = rebukeDps(power, landed, alive, crowdScale, fightSec, model);
+    // Deathless throws one fireball on every damaging cast, plus a shadow
+    // bolt at a second body when the fight has one.
+    const bolts =
+      power.deathlessBoltDps *
+      model.spellUptime *
+      (1 + Math.min(1, crowdAlive(alive) - 1));
+    const scaled =
+      (weaponHit * wt * power.weaponCritMult +
+        (spells + bonus + bombs + bolts) * power.spellCritMult) *
+      coin *
+      power.damageVsControlMult *
+      power.gear.damageMult;
+    const magic =
+      (spells + bonus + bombs + bolts) *
+      power.spellCritMult *
+      coin *
+      power.damageVsControlMult *
+      power.gear.damageMult;
     return {
       wt,
       dps:
-        (weaponHit * wt * power.weaponCritMult +
-          (spells + bonus + bombs) * power.spellCritMult) *
-          coin *
-          power.damageVsControlMult *
-          power.gear.damageMult +
+        scaled +
+        allyDps +
         reflectedDps +
         thornsDps +
         structures +
         wallDefense +
         rebuke,
+      magic,
     };
   };
   // Fixed point: more enemies alive → area attacks hit more → faster kills
@@ -1842,14 +2316,26 @@ export function nightPressure(
   const lifestealScale = hangOn ? 1 + 0.35 * (hangOn.maxMultiplier - 1) : 1;
   // Every heal the player receives is multiplied by Iron Stomach.
   const healingMult = healReceivedMult(power.abilities);
-  const sustain =
-    (power.lifestealPct / 100) *
-    lifestealScale *
-    weaponHit *
-    cur.wt *
-    Math.min(killSec, fightSec) *
-    model.lifestealUptime *
-    healingMult;
+  const sustain = sustainHp({
+    power,
+    weaponHit,
+    wt: cur.wt,
+    magicDps: cur.magic,
+    killSec,
+    fightSec,
+    lifestealScale,
+    healingMult,
+    model,
+  });
+  const gravePact = gravePactNight(power, fightSec, healingMult);
+  const allySupport = allyNightSupport(
+    power,
+    killSec,
+    fightSec,
+    count,
+    exposure,
+    model,
+  );
   // Second Chance / Rewind survive a killing blow: one extra life (Rewind
   // gives back the last seconds of HP), plus the damage Second Chance's short
   // ward absorbs. Both are priced in HP on top of ordinary effective HP.
@@ -1871,6 +2357,8 @@ export function nightPressure(
     power.ehp +
     boost.healHp +
     sustain +
+    gravePact.healHp +
+    allySupport +
     rewindHp +
     refuseHp +
     activeHealHp +
@@ -1912,7 +2400,9 @@ export function nightPressure(
   const incoming =
     ((threatDamage * model.threatScale * exposure * cc) / moveAvoid) *
     (1 - aegisShare) *
-    survivorIncomingMult(power, rangedShare, model);
+    survivorIncomingMult(power, rangedShare, model) *
+    gravePact.incomingMult *
+    power.incomingMult;
   const flatSaved = power.flatDamageReduction * count * exposure;
   const defenceRatio = ratio(ehp, Math.max(0, incoming - flatSaved));
   // Wall defenses add Beacon Flare's effective wall HP and cut wall damage
