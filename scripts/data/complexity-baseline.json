@@ -66,10 +66,6 @@
       "count": 1,
       "max": 21
     },
-    "src/sim/economy/stages.ts": {
-      "count": 1,
-      "max": 22
-    },
     "src/test/scene/phaserHarness.ts": {
       "count": 1,
       "max": 20

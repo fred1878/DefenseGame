@@ -1638,6 +1638,48 @@ export function calibrationOffset(
 }
 
 /** Compare player power and wall HP to a night's enemy totals. */
+/**
+ * Bomb blast pricing for one night: total damage after Detonate and the
+ * element/blast multipliers, and the blast area in wu² (clamped weights).
+ * Carried bomb kinds use their own blast def; raw damage falls back to the
+ * bar's average `spellMult` and a fixed 90 wu radius.
+ */
+function bombBlast(
+  power: PlayerPower,
+  boost: ConsumableBoost,
+  fightSec: number,
+): { damage: number; areaWu2: number } {
+  const bombCount = boost.bombCount ?? 0;
+  const perBomb = bombCount > 0 ? boost.bombDamage / bombCount : 0;
+  const detonate = power.abilities.empoweredBomb;
+  const detonations = detonate
+    ? Math.min(bombCount, Math.floor((fightSec * 1000) / detonate.cooldownMs))
+    : 0;
+  const detonateExtra = detonate
+    ? detonations * perBomb * (detonate.multiplier - 1)
+    : 0;
+  if (!boost.bombs?.length || boost.bombDamage <= 0) {
+    return {
+      damage:
+        (boost.bombDamage + detonateExtra) *
+        power.bombDamageMult *
+        power.spellMult,
+      areaWu2: Math.PI * (90 * power.bombRadiusMult) ** 2,
+    };
+  }
+  let weightedMult = 0;
+  let weightedArea = 0;
+  for (const b of boost.bombs) {
+    weightedMult += b.damage * power.bombElementMult[b.damageType];
+    weightedArea += b.damage * Math.PI * b.radiusWu ** 2;
+  }
+  const ownMult = weightedMult / boost.bombDamage;
+  return {
+    damage: (boost.bombDamage + detonateExtra) * ownMult * power.bombDamageMult,
+    areaWu2: (weightedArea / boost.bombDamage) * power.bombRadiusMult ** 2,
+  };
+}
+
 export function nightPressure(
   power: PlayerPower,
   night: NightDifficulty,
@@ -1750,37 +1792,10 @@ export function nightPressure(
     // of the paper rotation that spells actually reach in a fight.
     bonus *= model.spellUptime;
     // Bombs take bomb gear and their own blast def: spell power, the blast
-    // bonus and the bomb's own element, with its own radius. The bar's
-    // average spell multiplier and a fixed 90 wu radius are only the fallback
-    // for a boost that carries raw damage with no bomb kinds.
-    const bombCount = boost.bombCount ?? 0;
-    const perBomb = bombCount > 0 ? boost.bombDamage / bombCount : 0;
-    const detonate = power.abilities.empoweredBomb;
-    const detonations = detonate
-      ? Math.min(bombCount, Math.floor((fightSec * 1000) / detonate.cooldownMs))
-      : 0;
-    const detonateExtra = detonate
-      ? detonations * perBomb * (detonate.multiplier - 1)
-      : 0;
-    let bombDamage = 0;
-    let bombArea = Math.PI * (90 * power.bombRadiusMult) ** 2;
-    if (boost.bombs?.length && boost.bombDamage > 0) {
-      let weightedMult = 0;
-      let weightedArea = 0;
-      for (const b of boost.bombs) {
-        weightedMult += b.damage * power.bombElementMult[b.damageType];
-        weightedArea += b.damage * Math.PI * b.radiusWu ** 2;
-      }
-      const ownMult = weightedMult / boost.bombDamage;
-      bombDamage =
-        (boost.bombDamage + detonateExtra) * ownMult * power.bombDamageMult;
-      bombArea = (weightedArea / boost.bombDamage) * power.bombRadiusMult ** 2;
-    } else {
-      const bombMult = power.bombDamageMult * power.spellMult;
-      bombDamage = (boost.bombDamage + detonateExtra) * bombMult;
-    }
+    // bonus and the bomb's own element, with its own radius (see `bombBlast`).
+    const bomb = bombBlast(power, boost, fightSec);
     const bombs =
-      (bombDamage * crowdTargets(crowdAlive(alive), bombArea, model)) /
+      (bomb.damage * crowdTargets(crowdAlive(alive), bomb.areaWu2, model)) /
       fightSec;
     const structures = (boost.structureDamage ?? 0) / fightSec;
     // Wall defenses kill like structures: extra effective DPS over the night.
