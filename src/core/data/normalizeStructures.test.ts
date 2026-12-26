@@ -30,16 +30,13 @@ describe("normalizeStructures", () => {
 
   it("extends a type's ladder and the yard tables past three levels", () => {
     const a = clone();
-    type(a, "palisade").levels.push(
-      { hp: 520, cost: 30 },
-      { hp: 640, cost: 40 },
-    );
+    type(a, "wall").levels.push({ hp: 520, cost: 30 }, { hp: 640, cost: 40 });
     a.maxStructuresByYardLevel = [8, 14, 20, 26, 32];
     (a as Raw & { tierByYardLevel: number[] }).tierByYardLevel = [
       1, 2, 3, 4, 4,
     ];
     const cfg = normalizeStructures(a);
-    expect(cfg.types.palisade.levels).toHaveLength(4);
+    expect(cfg.types.wall.levels).toHaveLength(4);
     expect(cfg.maxStructuresByYardLevel).toHaveLength(5);
     expect(cfg.tierByYardLevel).toHaveLength(5);
   });

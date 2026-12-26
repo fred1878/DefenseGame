@@ -50,7 +50,7 @@ describe("save migrations", () => {
   });
 
   it("v4 → v5 reshapes the palisade ladder and leaves the ballista tier", () => {
-    const r = migrateRawSave(4, saveV4.save);
+    const r = migrateRawSave(4, saveV4.save, SAVE_MIGRATIONS, 5);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.migratedFrom).toBe(4);
@@ -96,9 +96,40 @@ describe("save migrations", () => {
     expect(defense.structures).toEqual([
       null,
       { typeId: "palisade" },
-      { typeId: "palisade", level: 2 },
+      { typeId: "wall", level: 2 },
     ]);
     expect(defense.layouts).toEqual([null, { structures: "nope" }]);
+  });
+
+  it("v6 → v7 turns a saved palisade above L1 into wall", () => {
+    const r = migrateRawSave(6, {
+      defense: {
+        structures: [
+          { typeId: "palisade", level: 1 },
+          { typeId: "palisade", level: 2 },
+          { typeId: "wall", level: 1 },
+        ],
+        layouts: [
+          {
+            structures: [{ typeId: "palisade", level: 2 }],
+          },
+        ],
+      },
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const defense = r.save.defense as {
+      structures: { typeId: string; level: number }[];
+      layouts: { structures: { typeId: string; level: number }[] }[];
+    };
+    expect(defense.structures.map((s) => [s.typeId, s.level])).toEqual([
+      ["palisade", 1],
+      ["wall", 2],
+      ["wall", 1],
+    ]);
+    expect(defense.layouts[0]?.structures).toEqual([
+      { typeId: "wall", level: 2 },
+    ]);
   });
 
   it("v3 → v4 leaves missing or malformed defense data alone", () => {

@@ -77,6 +77,18 @@ export const SAVE_MIGRATIONS: Readonly<
    * fields (docs/ADVENTURE.md: daytime saves are not migrated).
    */
   5: (raw) => ({ ...raw }),
+  /**
+   * v6 → v7: the castle-wall tier moved off the palisade ladder onto `wall` L2.
+   * A saved palisade above L1 becomes a `wall` at the same level (usually L2).
+   */
+  6: (raw) =>
+    mapDefenseStructures(raw, (item) => {
+      const level = rawLevel(item);
+      if (item.typeId === "palisade" && level > 1) {
+        item.typeId = "wall";
+      }
+      return item;
+    }),
 };
 
 /**

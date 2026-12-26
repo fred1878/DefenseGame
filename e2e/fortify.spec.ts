@@ -152,7 +152,7 @@ test.describe("Fortify (Gravewright's Yard)", () => {
       const api = window.__DEFENSEGAME_E2E__?.api;
       if (!api) throw new Error("e2e api missing");
       for (const [type, x, y] of [
-        ["palisade", 1, 8],
+        ["wall", 1, 8],
         ["arrow_turret", 2, 11],
         ["ballista", 6, 12],
         ["catapult", 0, 12],
@@ -165,7 +165,7 @@ test.describe("Fortify (Gravewright's Yard)", () => {
     });
     expect(placed).toBe(4);
 
-    // Select a palisade and buy its next tier (Yard L2+ allows tier 2).
+    // Select the wall and buy its castle tier (Yard L2+ allows tier 2).
     await page.evaluate(() =>
       window.__DEFENSEGAME_E2E__?.api?.fortifyTapTile(1, 8),
     );
@@ -175,7 +175,7 @@ test.describe("Fortify (Gravewright's Yard)", () => {
         ?.fortifyState()
         ?.structures.find((s) => s.tileX === 1 && s.tileY === 8),
     );
-    expect(upgraded?.level).toBe(2);
+    expect(upgraded).toMatchObject({ typeId: "wall", level: 2 });
 
     // Select the catapult and buy its next tier: the trebuchet.
     await page.evaluate(() =>
@@ -220,9 +220,7 @@ test.describe("Fortify (Gravewright's Yard)", () => {
     );
   });
 
-  test("Yard 1: one palisade lands and its tier 2 stays locked", async ({
-    page,
-  }) => {
+  test("Yard 1: one palisade lands with no upgrade tier", async ({ page }) => {
     await gotoE2E(page, { mapId: "night-field" });
     await page.evaluate(() =>
       window.__DEFENSEGAME_E2E__?.api?.setSave({
@@ -255,16 +253,9 @@ test.describe("Fortify (Gravewright's Yard)", () => {
       { typeId: "palisade", tileX: 3, tileY: 6, level: 1 },
     ]);
 
-    // Select it: the upgrade card shows, but Yard 1 caps the tier at 1.
+    // Select it: the palisade has only one tier, so there is no upgrade button.
     await page.evaluate(() =>
       window.__DEFENSEGAME_E2E__?.api?.fortifyTapTile(3, 6),
     );
-    await tapGameButton(page, "upgrade");
-    const upgraded = await page.evaluate(() =>
-      window.__DEFENSEGAME_E2E__?.api
-        ?.fortifyState()
-        ?.structures.find((s) => s.tileX === 3 && s.tileY === 6),
-    );
-    expect(upgraded?.level).toBe(1);
   });
 });

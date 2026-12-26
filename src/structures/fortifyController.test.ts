@@ -214,11 +214,11 @@ describe("FortifyController", () => {
         structures: [
           {
             uid: "s1",
-            typeId: "palisade",
+            typeId: "wall",
             tileX: x,
             tileY: 6,
             level: 1,
-            hp: 120,
+            hp: 220,
           },
         ],
       },
