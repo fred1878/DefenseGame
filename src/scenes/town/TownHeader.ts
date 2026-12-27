@@ -23,6 +23,7 @@ import {
   townGearButtonPosition,
   townGrowthBarY,
   townLevelRowY,
+  townMenuRowBaseline,
   townNightCounterLeft,
   townPursePosition,
   townStatusTextTopY,
@@ -340,6 +341,7 @@ export type TownHeaderButtons = {
   debugButton: TouchButton;
   gearButton: TouchButton;
   talentsButton: TouchButton;
+  settingsButton: TouchButton;
   fullscreenButton: TouchButton;
   /** Show (or hide) the unspent-vigil badge on the Talents button. */
   setTalentVigils: (n: number) => void;
@@ -352,6 +354,7 @@ export function createTownHeaderButtons(
     onDebug: () => void;
     onGear: () => void;
     onTalents: () => void;
+    onSettings?: () => void;
     /** Unspent vigils to badge on the Talents button. */
     vigils?: number;
   },
@@ -416,6 +419,26 @@ export function createTownHeaderButtons(
   };
   setTalentVigils(handlers.vigils ?? 0);
 
+  const SETTINGS_WIDTH = 136;
+  const debugPos = debugButtonPosition(scene, safe);
+  const settingsButton = createTownMenuButton(scene, {
+    pos: {
+      x:
+        debugPos.x +
+        TOWN_MENU_BUTTON.debugSize / 2 +
+        TOWN_MENU_BUTTON.gap +
+        SETTINGS_WIDTH / 2,
+      y:
+        townMenuRowBaseline(scene.scale.height, safe) -
+        TOWN_MENU_BUTTON.height / 2,
+    },
+    width: SETTINGS_WIDTH,
+    label: "Settings",
+    icon: "dg-update",
+    onTap: () => handlers.onSettings?.(),
+  });
+  settingsButton.container.setData("testid", "town-settings");
+
   const fullscreenButton = createTownIconButton(scene, {
     pos: townFullscreenButtonPosition(),
     size: TOWN_HEADER_ICON,
@@ -430,6 +453,7 @@ export function createTownHeaderButtons(
     debugButton,
     gearButton,
     talentsButton,
+    settingsButton,
     fullscreenButton,
     setTalentVigils,
   };

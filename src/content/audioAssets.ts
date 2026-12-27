@@ -55,6 +55,16 @@ export const MUSIC_ASSETS = [
     file: "adventure_theme.mp3",
     root: "assets/audio/music",
   },
+  {
+    key: "music_town",
+    file: "town_theme.mp3",
+    root: "assets/audio/music",
+  },
+  {
+    key: "music_defense",
+    file: "defense_theme.mp3",
+    root: "assets/audio/music",
+  },
 ] as const;
 
 export const SFX_ASSETS = [

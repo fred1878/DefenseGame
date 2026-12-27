@@ -105,7 +105,7 @@ Town menu sounds in `public/assets/audio/sfx/ui_*.mp3` (trimmed, mono, levelled)
 
 ## Music
 
-`public/assets/audio/music/` holds two looping tracks made for this project with a music generation model: `day_planner_theme.mp3` (day planner) and `adventure_theme.mp3` (adventures). No third-party samples.
+`public/assets/audio/music/` holds four looping tracks: `day_planner_theme.mp3` (day planner) and `adventure_theme.mp3` (adventures), made for this project with a music generation model; and `town_theme.mp3` (Town) and `defense_theme.mp3` (Defense), synthesized locally for this project with Python and ffmpeg, CC0 1.0 (public domain). No third-party samples.
 
 ## Fonts
 

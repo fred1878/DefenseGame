@@ -180,100 +180,106 @@ export function tickDefensePlayer(
   delta: number,
 ): { px: number; py: number } {
   const { run } = h;
-  tickPlayerStatus(delta);
-  // Enemy separation marks the body immovable (see the player/enemy collider
-  // in DefenseWorldBootstrap); reset it before this frame's movement work, so
-  // the flag never outlives the frame that set it.
-  (run.player.sprite.body as Phaser.Physics.Arcade.Body).immovable = false;
-  // The wall band sits inside the field: a walk into it stops at its face, not
-  // at the field edge behind it.
-  clampPlayerOffWall(run.player.sprite, h.scene.registry);
-  run.spellCaster.tickCooldowns(delta);
-  const nowMs = h.scene.time.now;
-  syncFrostArmorDefenseClock(run, nowMs);
-  syncShadowformRuntime(run.player, run.shadowformEndsAt, nowMs);
-  // Lightning Shield adds flat armour while it holds; its charges answer
-  // melee hits in the enemy tick below.
-  setGearSpellArmourBonus(
-    lightningShieldArmourBonus(
-      run.lightningShieldEndsAt,
-      run.lightningShieldArmour,
-      nowMs,
-    ),
-  );
-  noteTalentShadowform(shadowformActive(run.shadowformEndsAt, nowMs));
-  const px = run.player.sprite.x;
-  const py = run.player.sprite.y;
-  // A settled end stops the player: on a loss the death reads instead of the
-  // hero still running and swinging through it.
-  if (!run.playerCanAct) {
-    if (run.spellCaster.isChanneling()) {
-      run.spellCaster.cancelChannel();
-      h.spellDirector.clearSpellChannelState();
-      h.spellDirector.clearGroundCastTelegraphs();
-    }
-    run.coneOfFireIncinerateFx?.onChannelEnd();
-    if (!run.coneOfFireIncinerateFx?.isActive()) {
-      run.coneOfFireIncinerateFx = null;
-    }
-    run.castBar.setVisible(false);
-    run.player.sprite.setVelocity(0, 0);
-    run.player.showSpellCast(null);
-    run.player.syncAnimation();
-    return { px, py };
-  }
-  const dir = run.stick.getDirection();
-  // Defensive riders read the stick, not the body: a channel or a locked aim
-  // can zero velocity while the wearer is still trying to move.
-  gearNotePlayerMotion(h.scene.time.now, Math.hypot(dir.x, dir.y) > 0.01);
-  // Flurry / momentum stacks decay with time inside the gear runtime, which
-  // re-applies the player's attack speed when the total changes.
-  gearTick(h.scene.time.now);
-  // Static Charge ramps while the stick is still; any push resets it.
-  noteTalentMovement(h.scene.time.now, Math.hypot(dir.x, dir.y) > 0.01);
-  // Still Hour and Due Time read the cast phase: channel vs windup vs idle.
-  noteTalentCastPhase(run.spellCaster.getCastPhase());
-  // The House Always Wins: the coin's heads window hastes attack and movement.
-  const coinHaste = coinHeadsBuffPct();
-  // Second Cut: a melee hit hastes attack and movement for a moment.
-  const meleeHaste = meleeHastePct();
-  // Fate's Clock: a melee crit and a spell crit each open their own window.
-  const critSpeed = critMoveSpeedPct();
-  // Card Sharp: a crit hastes attacks and movement for a moment.
-  const critHaste = critHastePct();
-  gearSetTalentAttackSpeedPct(
-    coinHaste.attackSpeedPct +
-      meleeHaste.attackSpeedPct +
-      critHaste.attackSpeedPct +
-      chorusAttackSpeedPct(run.allies?.aliveCount() ?? 0),
-  );
-  // The Survivor armour talents (Adaptive Armor, Bulwark Stance), and the
-  // wind heals, regeneration and Nine Lives arming that ride the same tick.
-  gearSetTalentArmourBonus(talentLiveArmour());
-  talentNightTick(h.scene.time.now);
-  const wallbondWu = gearWallbondRangeWu();
-  if (wallbondWu > 0) {
-    const wall = wallCombatPoint(px, h.scene.registry);
-    gearSetWallProximity(
-      Math.hypot(px - wall.x, py - wall.y) <= h.wu(wallbondWu),
-    );
-  }
-  const shadowformUp = shadowformActive(run.shadowformEndsAt, h.scene.time.now);
-  const moveSpeed =
-    shadowformMoveSpeedMultiplier(shadowformUp, tuning("shadowform")) *
-    (1 + (shadowformUp ? deathlessShadowformMoveSpeedPct() : 0) / 100) *
-    movingSpeedMult() *
-    playerStatusMoveSpeedMult() *
-    (1 + coinHaste.moveSpeedPct / 100) *
-    (1 + meleeHaste.moveSpeedPct / 100) *
-    (1 + critHaste.moveSpeedPct / 100) *
-    (1 + critSpeed.meleePct / 100) *
-    (1 + critSpeed.spellPct / 100);
-
-  // The status setup runs above; move, attack and spell share the canonical
-  // runner so their order stays in step with Adventure.
   let busy = false;
-  runCombatTickOrder({
+  let px = 0;
+  let py = 0;
+  let dir = { x: 0, y: 0 };
+  let moveSpeed = 0;
+  const ran = runCombatTickOrder({
+    status: () => {
+      tickPlayerStatus(delta);
+      // Enemy separation marks the body immovable (see the player/enemy collider
+      // in DefenseWorldBootstrap); reset it before this frame's movement work, so
+      // the flag never outlives the frame that set it.
+      (run.player.sprite.body as Phaser.Physics.Arcade.Body).immovable = false;
+      // The wall band sits inside the field: a walk into it stops at its face, not
+      // at the field edge behind it.
+      clampPlayerOffWall(run.player.sprite, h.scene.registry);
+      run.spellCaster.tickCooldowns(delta);
+      const nowMs = h.scene.time.now;
+      syncFrostArmorDefenseClock(run, nowMs);
+      syncShadowformRuntime(run.player, run.shadowformEndsAt, nowMs);
+      // Lightning Shield adds flat armour while it holds; its charges answer
+      // melee hits in the enemy tick below.
+      setGearSpellArmourBonus(
+        lightningShieldArmourBonus(
+          run.lightningShieldEndsAt,
+          run.lightningShieldArmour,
+          nowMs,
+        ),
+      );
+      noteTalentShadowform(shadowformActive(run.shadowformEndsAt, nowMs));
+      px = run.player.sprite.x;
+      py = run.player.sprite.y;
+      // A settled end stops the player: on a loss the death reads instead of the
+      // hero still running and swinging through it.
+      if (!run.playerCanAct) {
+        if (run.spellCaster.isChanneling()) {
+          run.spellCaster.cancelChannel();
+          h.spellDirector.clearSpellChannelState();
+          h.spellDirector.clearGroundCastTelegraphs();
+        }
+        run.coneOfFireIncinerateFx?.onChannelEnd();
+        if (!run.coneOfFireIncinerateFx?.isActive()) {
+          run.coneOfFireIncinerateFx = null;
+        }
+        run.castBar.setVisible(false);
+        run.player.sprite.setVelocity(0, 0);
+        run.player.showSpellCast(null);
+        run.player.syncAnimation();
+        return false;
+      }
+      dir = run.stick.getDirection();
+      // Defensive riders read the stick, not the body: a channel or a locked aim
+      // can zero velocity while the wearer is still trying to move.
+      gearNotePlayerMotion(h.scene.time.now, Math.hypot(dir.x, dir.y) > 0.01);
+      // Flurry / momentum stacks decay with time inside the gear runtime, which
+      // re-applies the player's attack speed when the total changes.
+      gearTick(h.scene.time.now);
+      // Static Charge ramps while the stick is still; any push resets it.
+      noteTalentMovement(h.scene.time.now, Math.hypot(dir.x, dir.y) > 0.01);
+      // Still Hour and Due Time read the cast phase: channel vs windup vs idle.
+      noteTalentCastPhase(run.spellCaster.getCastPhase());
+      // The House Always Wins: the coin's heads window hastes attack and movement.
+      const coinHaste = coinHeadsBuffPct();
+      // Second Cut: a melee hit hastes attack and movement for a moment.
+      const meleeHaste = meleeHastePct();
+      // Fate's Clock: a melee crit and a spell crit each open their own window.
+      const critSpeed = critMoveSpeedPct();
+      // Card Sharp: a crit hastes attacks and movement for a moment.
+      const critHaste = critHastePct();
+      gearSetTalentAttackSpeedPct(
+        coinHaste.attackSpeedPct +
+          meleeHaste.attackSpeedPct +
+          critHaste.attackSpeedPct +
+          chorusAttackSpeedPct(run.allies?.aliveCount() ?? 0),
+      );
+      // The Survivor armour talents (Adaptive Armor, Bulwark Stance), and the
+      // wind heals, regeneration and Nine Lives arming that ride the same tick.
+      gearSetTalentArmourBonus(talentLiveArmour());
+      talentNightTick(h.scene.time.now);
+      const wallbondWu = gearWallbondRangeWu();
+      if (wallbondWu > 0) {
+        const wall = wallCombatPoint(px, h.scene.registry);
+        gearSetWallProximity(
+          Math.hypot(px - wall.x, py - wall.y) <= h.wu(wallbondWu),
+        );
+      }
+      const shadowformUp = shadowformActive(
+        run.shadowformEndsAt,
+        h.scene.time.now,
+      );
+      moveSpeed =
+        shadowformMoveSpeedMultiplier(shadowformUp, tuning("shadowform")) *
+        (1 + (shadowformUp ? deathlessShadowformMoveSpeedPct() : 0) / 100) *
+        movingSpeedMult() *
+        playerStatusMoveSpeedMult() *
+        (1 + coinHaste.moveSpeedPct / 100) *
+        (1 + meleeHaste.moveSpeedPct / 100) *
+        (1 + critHaste.moveSpeedPct / 100) *
+        (1 + critSpeed.meleePct / 100) *
+        (1 + critSpeed.spellPct / 100);
+    },
     move: () => {
       const dashing = run.player.tickDash(delta);
       const casting = run.spellCaster.isChanneling();
@@ -296,6 +302,7 @@ export function tickDefensePlayer(
       }
     },
   });
+  if (!ran) return { px, py };
   h.combat.syncMeleeSwipeFx();
 
   // Skips dead enemies itself; no per-frame filtered copy needed.

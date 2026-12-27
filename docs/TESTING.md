@@ -189,6 +189,7 @@ afterEach(resetGearPanelMemory); // optional belt-and-suspenders for the next fi
 | `src/e2e/e2eMode.ts` | Cached `location.href` / query params | E2E and scene tests only |
 | `src/e2e/enemyTally.ts`, `src/e2e/combatTally.ts` | E2E enemy and combat/cast tallies | Cleared each test **file** via `bootPublicConfig.ts` |
 | `src/debug/networkDebug.ts` | One-shot `installed` flag; fetch/XHR patch and overlay mount | Cleared each test **file** via `bootPublicConfig.ts` |
+| `src/debug/errorPanel.ts` | One-shot installed handle; console patch, listeners and heartbeat timer | Cleared each test **file** via `bootPublicConfig.ts` |
 | `src/ui/gearPanel/labelAtlas/labelPaint.ts` | Per-`Text` style cache (`rememberFreshPaint`) | Per object, not cross-file |
 | `src/test/bootPublicConfig.ts` | Gear/talent/combat runtimes (`resetGearRuntime`, `resetTalentCombat`), catalogs, E2E tallies, `forgetTabChoices` | Cleared each test **file** |
 

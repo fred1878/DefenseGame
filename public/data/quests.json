@@ -30,6 +30,69 @@
           ]
         }
       ]
+    },
+    {
+      "id": "quest_talent_lecture",
+      "label": "The lesson kept",
+      "giver": "town_special_gallows_square",
+      "nightMin": 6,
+      "nightMax": 22,
+      "expiresAfterNights": 4,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "side",
+      "setsFlagOnComplete": "quest_lecture_attended",
+      "steps": [
+        {
+          "id": "attend",
+          "kind": "completeActivity",
+          "activityId": "talent_lecture",
+          "objective": "Attend the talent lecture",
+          "segments": ["afternoon"],
+          "rewards": []
+        },
+        {
+          "id": "reflect",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "talentPoint", "amount": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_pilgrimage_relic",
+      "label": "The waystone relic",
+      "giver": "evening_board",
+      "nightMin": 8,
+      "nightMax": 16,
+      "expiresAfterNights": 3,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "side",
+      "chainId": "chain_pilgrim",
+      "chainRole": "long",
+      "setsFlagOnComplete": "quest_pilgrimage_relic_won",
+      "steps": [
+        {
+          "id": "walk",
+          "kind": "completeActivity",
+          "activityId": "pilgrimage_loop",
+          "objective": "Walk the pilgrimage loop",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "offer",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "nightBuff", "buffId": "wall_repair_boost", "durationNights": 1 },
+            { "kind": "talentPoint", "amount": 1 }
+          ]
+        }
+      ]
     }
   ]
 }

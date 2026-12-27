@@ -54,6 +54,11 @@ import {
 } from "../debug/debugEconomy";
 import { refreshMusicVolume } from "../audio/music";
 import {
+  getMusicVolumePercent,
+  MUSIC_VOLUME_STEPS,
+  setMusicVolumePercent,
+} from "../audio/musicVolume";
+import {
   getSfxVolumePercent,
   SFX_VOLUME_STEPS,
   setSfxVolumePercent,
@@ -293,6 +298,18 @@ export class DebugMenuScene extends Phaser.Scene {
       () => String(getSfxVolumePercent()),
       (v) => {
         setSfxVolumePercent(Number(v));
+      },
+      34,
+    );
+    segmentedRow(
+      ctx,
+      "music",
+      rowY("music"),
+      "Music volume",
+      MUSIC_VOLUME_STEPS.map((n) => ({ label: String(n), value: String(n) })),
+      () => String(getMusicVolumePercent()),
+      (v) => {
+        setMusicVolumePercent(Number(v));
         refreshMusicVolume();
       },
       34,

@@ -118,5 +118,14 @@ describe("DefenseAllyNameplates cache and clear", () => {
     manager.clear();
     expect(plates.size).toBe(0);
     expect(liveContract.container.destroyed).toBe(true);
+
+    // Adventure passes contract allies without the choir list and clears on exit.
+    manager.sync({
+      scene: asScene(scene),
+      contractAllies: contractAllies as never,
+    });
+    expect(plates.get("c1")?.lastDisposition).toBe("attacking");
+    manager.sync({ scene: asScene(scene) });
+    expect(plates.size).toBe(0);
   });
 });

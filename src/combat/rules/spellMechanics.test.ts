@@ -7,6 +7,7 @@ import {
   isBlinkLandingBlocked,
   pickChainLightningTargets,
   resolveBlinkLanding,
+  resolveDashLanding,
 } from "./spellMechanics";
 
 const blinkResolve = {
@@ -97,6 +98,96 @@ describe("spellMechanics", () => {
       enemies[0]!.radius;
     expect(gap).toBeGreaterThanOrEqual(-0.01);
     expect(gap).toBeLessThan(8);
+  });
+
+  it("resolveBlinkLanding passes over an obstacle when the landing is clear", () => {
+    const bounds = { minX: -200, maxX: 200, minY: -200, maxY: 200 };
+    const obstacle = { left: 40, top: -20, right: 60, bottom: 20 };
+    const landing = resolveBlinkLanding(
+      0,
+      0,
+      0,
+      120,
+      bounds,
+      16,
+      [obstacle],
+      [],
+      blinkResolve,
+    );
+    expect(landing.x).toBe(120);
+    expect(landing.y).toBe(0);
+  });
+
+  it("resolveDashLanding stops in front of an obstacle on its path", () => {
+    const bounds = { minX: -200, maxX: 200, minY: -200, maxY: 200 };
+    const obstacle = { left: 40, top: -20, right: 60, bottom: 20 };
+    const landing = resolveDashLanding(
+      0,
+      0,
+      0,
+      120,
+      bounds,
+      16,
+      [obstacle],
+      blinkResolve,
+    );
+    expect(landing.moved).toBe(true);
+    expect(landing.x).toBeLessThan(40 - 16 + 0.01);
+    expect(landing.x).toBeGreaterThan(40 - 16 - 1);
+    expect(
+      isBlinkLandingBlocked(landing.x, landing.y, 16, [obstacle], []),
+    ).toBe(false);
+  });
+
+  it("resolveDashLanding stops along the y axis without moving in x", () => {
+    const bounds = { minX: -200, maxX: 200, minY: -200, maxY: 200 };
+    const obstacle = { left: -20, top: 40, right: 20, bottom: 60 };
+    const landing = resolveDashLanding(
+      0,
+      0,
+      Math.PI / 2,
+      120,
+      bounds,
+      16,
+      [obstacle],
+      blinkResolve,
+    );
+    expect(landing.x).toBeCloseTo(0, 6);
+    expect(landing.y).toBeGreaterThan(40 - 16 - 1);
+    expect(landing.y).toBeLessThan(40 - 16 + 0.01);
+    expect(landing.moved).toBe(true);
+  });
+
+  it("resolveDashLanding does not move for a zero-distance dash", () => {
+    const bounds = { minX: -200, maxX: 200, minY: -200, maxY: 200 };
+    const landing = resolveDashLanding(
+      0,
+      0,
+      0,
+      0,
+      bounds,
+      16,
+      [],
+      blinkResolve,
+    );
+    expect(landing).toEqual({ x: 0, y: 0, moved: false });
+  });
+
+  it("resolveDashLanding covers the full distance with no obstacle", () => {
+    const bounds = { minX: -200, maxX: 200, minY: -200, maxY: 200 };
+    const landing = resolveDashLanding(
+      0,
+      0,
+      0,
+      120,
+      bounds,
+      16,
+      [],
+      blinkResolve,
+    );
+    expect(landing.x).toBe(120);
+    expect(landing.y).toBe(0);
+    expect(landing.moved).toBe(true);
   });
 
   it("resolveBlinkLanding partial blink stops before a wall", () => {

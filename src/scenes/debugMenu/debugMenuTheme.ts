@@ -37,6 +37,7 @@ export function debugMenuItems(): DebugMenuItem[] {
     { kind: "row", id: "fullscreen" },
     { kind: "section", label: "AUDIO" },
     { kind: "row", id: "sfx" },
+    { kind: "row", id: "music" },
     { kind: "section", label: "RUN" },
     { kind: "row", id: "seed" },
     { kind: "section", label: "CHEATS" },

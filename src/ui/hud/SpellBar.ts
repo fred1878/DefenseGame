@@ -249,6 +249,37 @@ export class SpellBar {
     return this.slotChrome.map((s) => s.button.container);
   }
 
+  /**
+   * Place and scale the whole 4×2 grid for a viewport (Adventure HUD layout).
+   * Buttons, aim frames, auto-cast marks, cooldown covers and labels move and
+   * scale together so the bar stays aligned at every screen size.
+   */
+  applyViewportLayout(
+    centers: readonly { x: number; y: number }[],
+    scale: number,
+  ): void {
+    const half = DEFENSE_SPELL_BAR.slotSizePx / 2;
+    for (let i = 0; i < this.slotChrome.length; i++) {
+      const chrome = this.slotChrome[i]!;
+      const visual = this.cooldownVisuals[i]!;
+      const center = centers[i]!;
+      placeScaled(chrome.button.container, center.x, center.y, scale);
+      placeScaled(chrome.autoBorder, center.x, center.y, scale);
+      placeScaled(
+        chrome.autoTag,
+        center.x - half * scale + 3 * scale,
+        center.y - half * scale + 2 * scale,
+        scale,
+      );
+      for (const go of chrome.aimFrame) {
+        placeScaled(go, center.x, center.y, scale);
+      }
+      placeScaled(visual.overlay, center.x, center.y + half * scale, scale);
+      placeScaled(visual.label, center.x, center.y, scale);
+      visual.lastCoverH = -1;
+    }
+  }
+
   /** Aim highlight objects (draw on the UI camera only). */
   getAimHighlightObjects(): Phaser.GameObjects.GameObject[] {
     return this.slotChrome.flatMap((s) => s.aimFrame);
@@ -396,6 +427,23 @@ export class SpellBar {
       for (const go of s.aimFrame) go.destroy();
     }
   }
+}
+
+type ScaledHudObject = Phaser.GameObjects.GameObject & {
+  setScale: (x: number, y?: number) => unknown;
+  setPosition: (x: number, y: number) => unknown;
+};
+
+/** Move and scale one HUD object. */
+function placeScaled(
+  go: Phaser.GameObjects.GameObject,
+  x: number,
+  y: number,
+  scale: number,
+): void {
+  const t = go as ScaledHudObject;
+  t.setScale(scale);
+  t.setPosition(x, y);
 }
 
 const AIM_GOLD = 0xf2c75c;

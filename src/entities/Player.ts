@@ -342,7 +342,7 @@ export class Player {
   /**
    * Start the dash spell glide: the hero plays `dash` for the facing of travel
    * and moves straight from the start to the landing point over `durationMs`.
-   * The landing was already resolved against walls, obstacles and enemies.
+   * The landing was already resolved against the wall and solid obstacles.
    */
   startDash(
     fromX: number,

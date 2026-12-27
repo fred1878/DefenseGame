@@ -11,6 +11,11 @@ export const DEBUG_TOOLTIPS: Record<string, DebugTooltip> = {
       "Volume of every sound effect, as a percentage of each clip's own level. 0 mutes them.",
     footnote: "Applies instantly. Lasts this session only.",
   },
+  music: {
+    intro:
+      "Volume of the looping screen music, as a percentage of its base level. 0 mutes it.",
+    footnote: "Applies instantly. Saved on this device.",
+  },
   filter: {
     intro: "How pixel art is smoothed when scaled up.",
     options: [

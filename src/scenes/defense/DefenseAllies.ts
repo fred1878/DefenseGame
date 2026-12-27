@@ -1,5 +1,4 @@
 import type Phaser from "phaser";
-import { replanEnemyPath } from "../../ai/brainShared";
 import { arcHitboxHitsTarget } from "../../combat/rules/Hitbox";
 import {
   allyWeaponHit,
@@ -37,6 +36,8 @@ import {
 } from "../../entities/allyBodySeparation";
 import type { NavGrid } from "../../pathfinding/grid";
 import { hasLineOfSight } from "../../pathfinding/los";
+import { followNavPath } from "../../pathfinding/navigation";
+import { tuning } from "../../tuning/gameTuning";
 import type { AllyHoldLine } from "../../debug/PathDebugDraw";
 import {
   ALLY_BODY_RADIUS_WU,
@@ -507,40 +508,40 @@ export class DefenseAllies {
     deltaMs: number,
     stopPx: number,
   ): void {
-    const nav = ally.nav;
-    const waypointPx = this.host.wu(ZOMBIE_WAYPOINT_WU);
-    nav.replanMs = Math.max(0, nav.replanMs - deltaMs);
-    if (nav.replanMs <= 0 || nav.path.length === 0) {
-      replanEnemyPath(
-        nav,
-        this.host.navGrid(),
-        ally.sprite.x,
-        ally.sprite.y,
-        goalX,
-        goalY,
-        waypointPx,
-        undefined,
-        undefined,
+    const reg = ally.sprite.scene.registry;
+    const field = this.host.bounds();
+    const move = followNavPath(
+      ally.nav,
+      this.host.navGrid(),
+      ally.sprite.x,
+      ally.sprite.y,
+      goalX,
+      goalY,
+      deltaMs,
+      {
+        bounds: {
+          minX: field.x,
+          minY: field.y,
+          maxX: field.x + field.width,
+          maxY: field.y + field.height,
+        },
+        waypointRadius: this.host.wu(ZOMBIE_WAYPOINT_WU),
+        replanMs: DEFENSE_MAP.pathReplanMs,
+        stallMs: DEFENSE_MAP.pathStallMs,
+        stallProgressPx: worldUnit(
+          tuning("enemyAi").pathing.stallProgressWu,
+          reg,
+        ),
         // A structure is a wall to an ally: it walks around, never breaches.
-        false,
-      );
-      nav.replanMs = DEFENSE_MAP.pathReplanMs;
-    }
-    if (nav.pathIndex < nav.path.length) {
-      const wp = nav.path[nav.pathIndex]!;
-      if (
-        Math.hypot(wp.x - ally.sprite.x, wp.y - ally.sprite.y) <= waypointPx
-      ) {
-        nav.pathIndex += 1;
-      }
-    }
-    const next = nav.path[nav.pathIndex];
-    if (!next) {
-      this.walkTo(ally, goalX, goalY, deltaMs, stopPx);
-      return;
-    }
-    const last = nav.pathIndex === nav.path.length - 1;
-    this.walkTo(ally, next.x, next.y, deltaMs, last ? stopPx : 0);
+        agentClearancePx: worldUnit(ALLY_BODY_RADIUS_WU, reg),
+        speedPxPerSec: worldUnit(ally.spec.moveSpeedWu, reg),
+        stopPx,
+      },
+    );
+    if (!move.moved) return;
+    ally.sprite.x = move.x;
+    ally.sprite.y = move.y;
+    faceAlly(ally, move.dx, move.dy);
   }
 
   /** Walk at most `speed * delta` toward a point, clamped to the field. */
