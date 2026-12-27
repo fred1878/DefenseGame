@@ -213,10 +213,17 @@ describe("structureEconomy", () => {
     };
 
     it("scales hp repair with upgrade investment", () => {
-      const l2 = palisade({ hp: 180, level: 2 });
+      const l2 = {
+        uid: "w1",
+        typeId: "wall" as const,
+        tileX: 0,
+        tileY: 6,
+        level: 2,
+        hp: 180,
+      };
       const invested = structureInvestedGold(cfg(), l2);
       expect(invested).toBeGreaterThan(
-        structureInvestedGold(cfg(), palisade()),
+        structureInvestedGold(cfg(), { typeId: "wall", level: 1 }),
       );
       const cost = structureRepairCost(cfg(), l2);
       expect(cost).toBe(
@@ -482,21 +489,30 @@ describe("upgradeStructure", () => {
   });
 
   it("quotes the next tier and gates it by the Yard level", () => {
-    const s = { typeId: "palisade", level: 1, ruined: false } as const;
-    const q1 = structureUpgradeQuote(cfg(), withPalisade(1, 500), s)!;
+    const s = { typeId: "wall", level: 1, ruined: false } as const;
+    const saveWall = (yard: number, gold: number): SaveGame =>
+      withPalisade(yard, gold, {
+        uid: "w1",
+        typeId: "wall",
+        tileX: 1,
+        tileY: 6,
+        level: 1,
+        hp: cfg().types.wall.levels[0]!.hp,
+      } as PlacedStructure);
+    const q1 = structureUpgradeQuote(cfg(), saveWall(1, 500), s)!;
     expect(q1).toMatchObject({
       toLevel: 2,
-      cost: cfg().types.palisade.levels[1]!.cost,
+      cost: cfg().types.wall.levels[1]!.cost,
     });
     expect(q1.blocked).toBe("Needs Yard L2");
     expect(
-      structureUpgradeQuote(cfg(), withPalisade(2, 500), s)!.blocked,
+      structureUpgradeQuote(cfg(), saveWall(2, 500), s)!.blocked,
     ).toBeNull();
     expect(
-      structureUpgradeQuote(cfg(), withPalisade(3, 500), { ...s, level: 3 }),
+      structureUpgradeQuote(cfg(), saveWall(3, 500), { ...s, level: 2 }),
     ).toBeNull();
     expect(
-      structureUpgradeQuote(cfg(), withPalisade(3, 500), {
+      structureUpgradeQuote(cfg(), saveWall(3, 500), {
         ...s,
         ruined: true,
       }),
@@ -504,9 +520,16 @@ describe("upgradeStructure", () => {
   });
 
   it("charges the tier price and keeps the hp fraction", () => {
-    const l = cfg().types.palisade.levels;
-    const save = withPalisade(2, 200, { hp: l[0]!.hp / 2 });
-    const r = upgradeStructure(cfg(), save, "s1");
+    const l = cfg().types.wall.levels;
+    const save = withPalisade(2, 200, {
+      uid: "w1",
+      typeId: "wall",
+      tileX: 1,
+      tileY: 6,
+      level: 1,
+      hp: l[0]!.hp / 2,
+    } as PlacedStructure);
+    const r = upgradeStructure(cfg(), save, "w1");
     expect(r.ok).toBe(true);
     expect(r.save.gold).toBe(200 - l[1]!.cost);
     const up = r.save.defense.structures[0]!;
@@ -551,19 +574,54 @@ describe("upgradeStructure", () => {
   });
 
   it("refuses: Yard too low, no gold, ruin, top tier, unknown uid", () => {
-    expect(upgradeStructure(cfg(), withPalisade(1, 500), "s1")).toMatchObject({
+    const wall = (over: Partial<PlacedStructure> = {}) =>
+      withPalisade(1, 500, {
+        uid: "w1",
+        typeId: "wall",
+        level: 1,
+        hp: cfg().types.wall.levels[0]!.hp,
+        ...over,
+      });
+    expect(upgradeStructure(cfg(), wall(), "w1")).toMatchObject({
       ok: false,
       message: "Needs Yard L2",
     });
-    expect(upgradeStructure(cfg(), withPalisade(2, 1), "s1").message).toMatch(
-      /Need/,
-    );
     expect(
-      upgradeStructure(cfg(), withPalisade(2, 500, { ruined: true }), "s1")
-        .message,
+      upgradeStructure(
+        cfg(),
+        withPalisade(2, 1, {
+          uid: "w1",
+          typeId: "wall",
+          level: 1,
+          hp: cfg().types.wall.levels[0]!.hp,
+        }),
+        "w1",
+      ).message,
+    ).toMatch(/Need/);
+    expect(
+      upgradeStructure(
+        cfg(),
+        withPalisade(2, 500, {
+          uid: "w1",
+          typeId: "wall",
+          level: 1,
+          hp: cfg().types.wall.levels[0]!.hp,
+          ruined: true,
+        }),
+        "w1",
+      ).message,
     ).toMatch(/Rebuild/);
     expect(
-      upgradeStructure(cfg(), withPalisade(3, 500, { level: 3 }), "s1").message,
+      upgradeStructure(
+        cfg(),
+        withPalisade(3, 500, {
+          uid: "w1",
+          typeId: "wall",
+          level: 2,
+          hp: cfg().types.wall.levels[1]!.hp,
+        }),
+        "w1",
+      ).message,
     ).toMatch(/top tier/);
     expect(upgradeStructure(cfg(), withPalisade(3, 500), "nope").ok).toBe(
       false,
@@ -632,13 +690,13 @@ describe("structureEconomy edge cases", () => {
   it("upgrade quote at the top tier, and an unreachable tier", () => {
     expect(
       structureUpgradeQuote(cfg(), saveOf([]), {
-        typeId: "palisade",
-        level: 3,
+        typeId: "wall",
+        level: 2,
       }),
     ).toBeNull();
     const c = { ...cfg(), tierByYardLevel: [1, 1, 1] };
     const q = structureUpgradeQuote(c, saveOf([], 3), {
-      typeId: "palisade",
+      typeId: "wall",
       level: 1,
     });
     expect(q?.blocked).toBe("Needs Yard L?");
