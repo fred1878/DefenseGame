@@ -1233,7 +1233,7 @@ Root object requires a `spells` array (non-empty): `{ "spells": [ ... ] }`.
 | `blinkResolveBinarySearchIterations` | Binary search steps for partial blink path resolution. |
 | `blinkPartialMoveEpsilonWu` | Minimum WU travel to treat blink as having moved. |
 | `blinkEdgeInsetWu` | WU the blink landing point is kept inside the field edges. |
-| `dashDistanceWu` | Attempted dash travel distance in WU; the dash stops in front of the first obstacle on its path. |
+| `dashDistanceWu` | Attempted dash travel distance in WU; the dash stops in front of the first solid blocker on its path. Dash uses the same blockers as running (obstacles, structures, ice walls, the wall face) and does not stop for enemies. |
 | `dashDurationMs` | Time in ms the hero glides to the dash landing point. |
 | `dashResolveBinarySearchIterations` | Binary search steps for partial dash path resolution. |
 | `dashPartialMoveEpsilonWu` | Minimum WU travel to treat a partial dash as having moved. |
