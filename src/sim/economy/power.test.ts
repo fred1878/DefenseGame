@@ -1381,25 +1381,23 @@ describe("power", () => {
     expect(calibrationOffset(model, 8, "unknown")).toBe(0);
   });
 
-  it("caps a defence surplus when the wall is in deficit", () => {
+  it("multiplies offence, defence and wall without a wall cap", () => {
     const m = {
       ...DEFAULT_POWER_MODEL,
       offenceWeight: 1,
       defenceWeight: 1,
       wallWeight: 0.5,
     };
-    // Defence 100 against wall 0.25: the defence term is capped at 1, so the
-    // ratio is the wall term 0.25^0.5 = 0.5, not the 50 a product would give.
-    expect(combinedPressureRatio(1, 100, 0.25, m)).toBeCloseTo(0.5);
-    expect(combinedPressureRatio(1, 100, 0.5, m)).toBeCloseTo(Math.sqrt(0.5));
-    // Offence still counts against a wall deficit: fast kills cut exposure.
-    expect(combinedPressureRatio(4, 100, 0.25, m)).toBeCloseTo(2);
-    // When defence is the weaker side its deficit still multiplies.
+    // A defence surplus still covers a wall deficit: 100 × 0.25^0.5 = 50.
+    expect(combinedPressureRatio(1, 100, 0.25, m)).toBeCloseTo(50);
+    expect(combinedPressureRatio(1, 100, 0.5, m)).toBeCloseTo(
+      100 * Math.sqrt(0.5),
+    );
+    expect(combinedPressureRatio(4, 100, 0.25, m)).toBeCloseTo(200);
     expect(combinedPressureRatio(0.5, 1, 0.25, m)).toBeCloseTo(0.25);
     expect(combinedPressureRatio(1, 0.25, 0.25, m)).toBeCloseTo(0.125);
-    // A wall above parity does not cap a winning fight.
     expect(combinedPressureRatio(2, 3, 2, m)).toBeCloseTo(6 * Math.sqrt(2));
-    // With no wall weight the gate is off.
+    // With no wall weight the wall term drops out.
     expect(combinedPressureRatio(1, 100, 0.25, { ...m, wallWeight: 0 })).toBe(
       100,
     );

@@ -194,7 +194,17 @@ export type PowerModel = {
 };
 
 export const DEFAULT_POWER_MODEL: PowerModel = {
-  // Refit 15 Dec 2026 on the 980-fight replay corpus (10 builds × nights 6–25;
+  // Weights and offsets refit 27 Dec 2026 on the all-strategy corpus (1,496
+  // valid fights): the 8-build 1,000-fight sweep 51476234240 (996 valid,
+  // 24 Dec 2026) plus the 4-caster 500-fight sweep 51941053650 (26 Dec 2026).
+  // The wall gate was removed from `combinedPressureRatio`; with night and
+  // strategy offsets refitted together at ridge 1 each, the grid picked
+  // defenceWeight 2.17 and wallWeight 0.84; offenceWeight stays 1.3. Train
+  // log loss fell from 0.352 (old weights and offsets) to 0.304, and 0.316
+  // with the gate and 1.86/0.66. The surface is flat around defence 2.0–2.3
+  // and wall 0.8–0.9. Full holdout results are in docs/ECONOMY_SIM.md,
+  // "Global survival-weight fit and holdout".
+  // Earlier fit: 15 Dec 2026 on the 980-fight replay corpus (10 builds × nights 6–25;
   // train nights >= 13 = 630 fights, held out nights 6–12 = 350) after the
   // wall gate and the damage calibration measured on that corpus. Only the
   // three ratio weights were moved: offenceWeight 1.3, defenceWeight 0.2,
@@ -204,9 +214,9 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   // 0.449, all 980 fights 0.312 (84% predicted vs 90% real, Brier 0.091) and
   // validation 0.552 (88% predicted vs 77% real, Brier 0.186). The 4-night
   // sample (nights 10/12/14/16, 13 fights) is validation only. The rest of the
-  // knobs keep the earlier fits. The wall gate caps a defence surplus when the
-  // wall is in deficit, so a large defence ratio cannot cancel a wall deficit;
-  // offence still counts because fast kills cut exposure.
+  // knobs keep the earlier fits. That fit kept the wall gate; it is removed
+  // now, so each ratio enters `combinedPressureRatio` with its own exponent
+  // and a surplus in one can cover a deficit in another.
   // Previous fit: 14 Dec 2026, 273-fight corpus (5 focus builds + `diverse`,
   // nights 7–20, p10/p50/p90; train nights >= 13 = 156 fights, held out 7–12 =
   // 117): train log loss 0.275 → 0.227, held out 0.626 → 0.581. Full result in
@@ -244,69 +254,58 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   threatScale: 1,
   steepness: 1,
   offenceWeight: 1.3,
-  defenceWeight: 0.2,
-  wallWeight: 0.5,
-  // Night offsets: refitted on the 1,000-fight nights 1–25 corpus of run
-  // 51476234240 (24 Dec 2026) on the current content (waves@e8395eea
-  // enemies@a85b58a2 player@8c6c0688 spells@017283d8 items@fce2036b): the
-  // eight diverse builds, five power tiers a night, 150 runs, seed 1. Night
-  // only fit, with the strategy offsets held fixed and night ridge 1; all 25
-  // nights had 40 fights. Leave-one-night-out held-out log loss is 0.299 at
-  // ridge 0.5 and 1, 0.301 at 2, 0.305 at 4, 0.313 at 10 and 0.322 at 25;
-  // ridge 1 keeps the night factor consistent with the strategy fit (see
-  // docs/ECONOMY_SIM.md, "Night offsets refit (December 2026, nights 1–25)").
-  // Strategy offsets: fitted level-only (additive log-odds, no per-build
-  // steepness) on the 1,000-fight tuned sweep of run 51352990644 (23 Dec 2026)
-  // with the own-bar and bonus-uptime fixes in place. Both maps are calibrated
-  // log-odds offsets; the eight corpus builds carry a strategy offset.
-  // The four caster profiles were refitted on their 125 fights each in sweep
-  // 51941053650 (26 Dec 2026) after noMelee, Bone Choir ally damage, summon
-  // HP, spell vamp and the rest of the tree were priced in power.ts: ridge 1
-  // with the night offsets held fixed gives spell-caster -0.823 (36.7%
-  // predicted vs 36.0% real, log loss 0.4939), fire-caster -1.342 (64.3% vs
-  // 63.2%, 0.5694), frost-caster -1.402 (63.5% vs 62.4%, 0.5908) and
-  // lightning-caster -1.583 (59.7% vs 58.4%, 0.5277) (docs/ECONOMY_SIM.md).
+  defenceWeight: 2.17,
+  wallWeight: 0.84,
+  // Night and strategy offsets: refitted together on the same all-strategy
+  // corpus (51476234240 + 51941053650, 1,496 valid fights) after the gate was
+  // removed and the weights above were applied, with ridge 1 for nights and
+  // for strategies. The fit is level-only (additive log-odds, no per-build
+  // steepness), and all 12 strategies carry an offset. Earlier night offsets
+  // came from sweep 51476234240 alone; earlier strategy offsets came from
+  // sweep 51352990644 and the caster fits. See docs/ECONOMY_SIM.md, "Global
+  // survival-weight fit and holdout" and "Night offsets refit (December 2026,
+  // nights 1–25)".
   // Other strategies use 0.
   nightOffsets: {
-    "1": 1.613,
-    "2": 1.497,
-    "3": 2.557,
-    "4": 2.553,
-    "5": 1.075,
-    "6": -0.32,
-    "7": 1.616,
-    "8": -0.346,
-    "9": -0.888,
-    "10": -0.178,
-    "11": -0.262,
-    "12": -0.336,
-    "13": -0.708,
-    "14": -0.199,
-    "15": -0.202,
-    "16": 0.013,
-    "17": -0.515,
-    "18": -0.292,
-    "19": 0.936,
-    "20": 0.481,
-    "21": 0.712,
-    "22": -0.505,
-    "23": -0.196,
-    "24": 0.272,
-    "25": -0.17,
+    "1": 1.081,
+    "2": 0.853,
+    "3": 2.595,
+    "4": 2.862,
+    "5": 2.179,
+    "6": 0.111,
+    "7": 1.884,
+    "8": -0.308,
+    "9": -1.419,
+    "10": -0.383,
+    "11": -0.715,
+    "12": -0.655,
+    "13": -1.072,
+    "14": -1.447,
+    "15": -0.408,
+    "16": -0.684,
+    "17": -1.718,
+    "18": -1.45,
+    "19": -0.037,
+    "20": -0.347,
+    "21": -0.008,
+    "22": -0.753,
+    "23": -1.292,
+    "24": -0.829,
+    "25": -1.216,
   },
   strategyOffsets: {
-    destruction: -0.805,
-    "fire-caster": -1.342,
-    "frost-caster": -1.402,
-    "gear-first": 0.116,
-    kairos: 2.95,
-    "lightning-caster": -1.583,
-    "no-spend": -0.866,
-    ranged: -1.275,
-    "spell-caster": -0.823,
-    survivor: 2.92,
-    tank: 0.997,
-    "walls-first": 0.064,
+    destruction: 0.5,
+    "fire-caster": -1.707,
+    "frost-caster": -2.445,
+    "gear-first": -0.149,
+    kairos: 2.606,
+    "lightning-caster": -2.102,
+    "no-spend": 0.2,
+    ranged: -1.172,
+    "spell-caster": -1.003,
+    survivor: 1.476,
+    tank: 0.862,
+    "walls-first": -0.196,
   },
   crowdAreaWu2: 640000,
   meleePackAreaWu2: 80000,
@@ -2447,12 +2446,8 @@ export function nightPressure(
 }
 
 /**
- * Combine the three resource ratios into one power ratio. Offence and defence
- * are one combat budget, so a surplus in either can cover a deficit in the
- * other. The wall is not: when its ratio is below parity, a defence surplus
- * above parity is capped. A large defence ratio cannot buy a wall deficit,
- * because a fallen wall ends the night whatever the player's HP. Offence still
- * counts, because killing faster cuts how long enemies hit the wall.
+ * Combine the three resource ratios into one power ratio. Each ratio enters
+ * with its own exponent, and a surplus in one can cover a deficit in another.
  */
 export function combinedPressureRatio(
   offenceRatio: number,
@@ -2460,12 +2455,11 @@ export function combinedPressureRatio(
   wallRatio: number,
   model: PowerModel,
 ): number {
-  const offence = offenceRatio ** model.offenceWeight;
-  const defence = defenceRatio ** model.defenceWeight;
-  const wall = wallRatio ** model.wallWeight;
-  if (!(model.wallWeight > 0) || wallRatio >= 1)
-    return offence * defence * wall;
-  return offence * Math.min(defence, 1) * wall;
+  return (
+    offenceRatio ** model.offenceWeight *
+    defenceRatio ** model.defenceWeight *
+    wallRatio ** model.wallWeight
+  );
 }
 
 export function winChance(

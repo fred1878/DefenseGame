@@ -727,9 +727,9 @@ not as two independent halves.
 Two caveats. This table was recorded before the 14–15 December 2026 weight
 moves, when `defenceWeight` was 0: EHP did not move the win chance then, and
 the table's power numbers are raw power only. The current model carries
-`defenceWeight` 0.2, and the wall gate caps a defence surplus while the wall
-ratio is below 1 (see "Win models"), so EHP now moves the win chance up to
-parity or while the wall holds. "Talents only" has no weapon, so its base
+`defenceWeight` 2.17 and `wallWeight` 0.84, with no wall gate (see "Win
+models"), so EHP moves the win chance directly and a defence surplus can cover
+a wall deficit. "Talents only" has no weapon, so its base
 damage is the unarmed base and its numbers are small by construction. The
 script reads the model; it does not play real fights.
 
@@ -764,8 +764,8 @@ The model still under-prices the talents-only arm by 33 points (51% against
 real). The win chance keeps its own error: `defenceWeight` was 0 in the shipped
 model when this replay ran, so a build with 174 effective HP was priced as if it
 never took a hit, and the night's pressure terms carried the rest. The current
-model carries `defenceWeight` 0.2 and the wall gate; this replay has not been
-rerun on it.
+model carries `defenceWeight` 2.17 and `wallWeight` 0.84 and no wall gate;
+this replay has not been rerun on it.
 
 The sample is 19 saves on one night, so it cannot tell gear from gear plus
 talents. Real fights read the model's cast shares, so a model change also moves
@@ -862,20 +862,19 @@ merged by the game's `applyGearLoadout`) are priced by `gearMechanicPower`
     hit per enemy; more hits can only make it worth more.
   - wall = (wall HP + structure wall HP + Beacon Flare wall HP) ÷ (wall
     damage × `threat` × exposure × (1 − wall-defense control cut)).
-  - ratio = offence^1.3 × defence^0.2 × wall^0.5 with the **wall gate**:
-    when `wallRatio` < 1 and `wallWeight` > 0, the defence term is capped at
-    1, so a large defence ratio cannot cancel a wall deficit; offence still
-    counts because fast kills cut exposure. A defence deficit below parity
-    still multiplies, and a wall at or above parity leaves the product
-    unchanged. win = ratio^k / (1 + ratio^k), k = `steepness` (1). The
-    15 December 2026 refit chose these weights and the 0.91 calibration (see
-    "Refit (15 December 2026)"). The 14 December 2026 model used
-    0.9 / 1.5 / 0.6; before it the 11 December 2026 refit used 1 / 0 / 0.2,
-    the 30 November 2026 refit used 1.3 / 0 / 0.4 (from 1.6 / 1 / 0.1), and
-    the 29 November 2026 refit used 1.6 / 1 / 0.1 (from 0 / 0.9 / 0.1 with
-    k = 2). See "Refit". `fit` does not floor a coefficient; the ratio weights,
-    `defenceWeight` included, are fitted inside the grid. Compare *relative*
-    numbers more than absolute win rates.
+  - ratio = offence^1.3 × defence^2.17 × wall^0.84. Each ratio enters
+    with its own exponent, and a surplus in one can cover a deficit in
+    another; there is no wall gate. win = ratio^k / (1 + ratio^k),
+    k = `steepness` (1). The 27 December 2026 gate-free refit chose these
+    weights and refitted the offsets (see "Global survival-weight fit and
+    holdout"); the 15 December 2026 refit chose 1.3 / 0.2 / 0.5 and the 0.91
+    calibration. The 14 December 2026 model used 0.9 / 1.5 / 0.6; before it
+    the 11 December 2026 refit used 1 / 0 / 0.2, the 30 November 2026 refit
+    used 1.3 / 0 / 0.4 (from 1.6 / 1 / 0.1), and the 29 November 2026 refit
+    used 1.6 / 1 / 0.1 (from 0 / 0.9 / 0.1 with k = 2). See "Refit". `fit`
+    does not floor a coefficient; the ratio weights, `defenceWeight`
+    included, are fitted inside the grid. Compare *relative* numbers more
+    than absolute win rates.
 - **`fixed`.** Every attempt wins with `--win-rate`. Use it to isolate pure
   economy (gold flow, affordability) from the difficulty model.
 
@@ -1487,11 +1486,153 @@ tiers each) with the night offsets held fixed and ridge 1:
 | spell-caster | −0.823 | 36.7% | 36.0% | 0.4939 (from 0.5061 at −0.5) |
 | fire-caster | −1.342 | 64.3% | 63.2% | 0.5694 (from 0.7386 at 0) |
 | frost-caster | −1.402 | 63.5% | 62.4% | 0.5908 (from 0.7766 at 0) |
-| lightning-caster | −1.583 | 59.7% | 58.4% | 0.5277 (from 0.7727 at 0) |
+| lightning-caster | −1.876 | 53.6% | 58.4% | 0.5328 (from 0.5277 at −1.583) |
+
+A fresh holdout sweep (51996270134, 26 Dec 2026: nights 1–25, five tiers each,
+new campaigns and fight seed 2; 499 of 500 fights scored after one timeout)
+checked the three element casters on new saves and new fight rolls.
+fire-caster (63.2% predicted vs 63.2% real, −1.342) and frost-caster (66.7% vs
+67.2%, −1.402) generalize, and spell-caster matches closely (56.0% vs 53.2%,
+−0.823; paired log-loss change −0.020, 95% CI −0.044 to +0.004).
+lightning-caster still overpredicted by 12.1 points (63.3% vs 51.2%, log loss
+0.6374, paired change −0.401), so its offset was refitted on the fit and
+holdout sweeps combined (250 fights, night offsets held fixed, ridge 1) to
+−1.876. On the holdout it now predicts 57.5% vs 51.2% real, log loss 0.6105
+(paired change vs −1.583: −0.027, 95% CI −0.052 to −0.004); on the fit sweep
+it predicts 53.6% vs 58.4% real, log loss 0.5328 (from 0.5277 at −1.583;
+paired change +0.005, 95% CI −0.016 to +0.026).
+
+Across both sweeps the fight damage tallies show these casters dealing most
+damage through the `weapon` source (54–74% of total), which includes the Bone
+Choir allies' melee hits: those two sweeps predate the split of ally hits
+into their own `allies` row, so they cannot separate allies from the player's
+own weapon. `shadow_bolt` is the main spell (22–27% of damage). The elemental
+bar spells together deal 1.9% on lightning-caster, 5.5% on frost-caster and
+11.5% on fire-caster; spell-caster's `fire_nova` plus `lightning_bolt` deal
+11.5%. In the model for the three element casters allies are 55–62% of
+`offenceDps` and spells 22–31%; `spell-caster`'s `noMelee` drops the player's
+own weapon, leaving spells 40% and allies 60%.
+
+The caster sweeps agree on the night pattern (night win rate correlation
+r = 0.89 between the two, which use different campaigns and fight seeds). The model is too harsh on nights 1–6 and 8–9 (residual −13 to −42 points; night 6
+is 33% predicted vs 75% real, night 8 46% vs 68%) and too kind on nights
+11–13 (real 23%, 10% and 18% vs predicted 43%, 35% and 31%) and on nights
+16–21 and 24–25; it is close on nights 7, 10, 14–15 and 22–23. Almost every
+loss is a player death (406 of 431 losses; 3 wall losses). Nights 11–13 are a
+survival cliff: damage taken per fight rises from about 200–240 on nights 9–10
+to 290–350 on nights 11–13 and the real win rate halves while the model
+predicts a smooth drop. By strategy, spell-caster wins 10/10 on each of
+nights 1–4, then 0/10 on each of nights 11–13; lightning-caster falls to 3/10
+and 2/10 on nights 8–9 and 0/10 on night 13.
 
 The spell-caster frames still carry no reflected damage or bombs, and its bar
 has no De-sync or Stolen Frame, so its offset absorbs only the remaining
 spell-caster residual.
+
+Refitting the caster night offsets shows that nights 6 and 11–13 are a
+night-calibration miss, not a per-build one. Fitting the shared 25 caster
+night offsets on one sweep (base logit, strategy ridge 1, night ridge 0.5) and
+scoring the other cuts held-out log loss from 0.5583 to 0.4873 (paired −0.071,
+95% CI −0.028) and night error from 17.7 to 10.6 points; the reverse direction
+goes 0.5468 to 0.4951 and 16.4 to 9.7. The night 6 residual moves from −36 to
++9 (reverse −47 to −13) and nights 11–13 from +19/+32/+23 to +2/+17/+23
+(reverse +21/+18/+4 to +6/−5/−12). Per-strategy×night offsets do not earn their
+100 cells: fitted alone they score 0.5388 / 0.5155 held out, and as deviations
+from the shared fit they add only 0.006–0.007 log loss (95% CI ±0.006) with
+unchanged night residuals; their centred deviations replicate across sweeps at
+r = 0.31, while the shared night offsets replicate at r = 0.93. Night win
+rates also correlate 0.60–0.89 across the four strategies. Shared caster night
+offsets are the right shape; per-strategy night offsets are not.
+
+The survival side has a separate real gap, but it is not the cause of those
+nights. The model prices no bar heal spell (`heal` 50 HP, `flash_heal` 19 HP),
+while recorded healing averages 301 HP a fight against 455 base EHP and 446
+damage taken (0.67 of damage taken); even so, a pre-fight heal-share term
+changes held-out log loss by less than 0.002 and realised healing makes it
+worse (0.5753 vs 0.5583). The survival elasticities are too flat: adding ln
+defenceRatio and ln wallRatio on top of the shared caster night offsets
+(coefficients 1.4–2.1 and 1.2–1.3) improves held-out log loss by 0.045–0.05 in
+one direction and 0.014–0.02 in the other (95% CI includes zero in the reverse
+direction), and the real tier win rate runs 36.5% (p05) to 78.0% (p95) while
+the model's defence and wall ratios move little. Those terms leave the night 6
+and 11–13 residuals almost where the night offsets left them; fitted without
+night offsets, a six-term survival set still has 14.9-point night error and
++28 to +34 points on nights 11–13. The model's wall damage is also 20–1463 a
+fight against 0–25 recorded, and the wall falls in 3 of 431 losses, even
+though wallRatio drops below 1 from night 12.
+
+Global survival-weight fit and holdout (27 December 2026). Fitting the global
+`defenceWeight` and `wallWeight` on all strategies (the 996 valid fights of
+the 8-build fit corpus 51476234240 plus the 500 fights of the caster fit sweep
+51941053650) picks `defenceWeight` 1.86 and `wallWeight` 0.66, against the
+previous 0.20 and 0.50. Those values then shipped in `DEFAULT_POWER_MODEL`, and
+the night and strategy offsets were refitted together on the same 1,496 fights
+at ridge 1 each (25 nights, 12 strategies). The training surface is flat:
+defence 1.6–2.0 with wall 0.5–0.9 scores 0.3156–0.3159 log loss against 0.3289
+with the previous weights and fresh offsets, and a reverse fit pushes to the
+edge values 2.60 / 0.22, so the two weights trade off. The fitted model scores
+0.3156 on the fit corpus; the previous model as shipped scores 0.3524.
+
+On the 1,000-fight 8-build holdout (runs 51588832xxx), log loss falls from
+0.3237 to 0.2982 (paired −0.0256, 95% CI [−0.0376, −0.0119]), Brier from
+0.1022 to 0.0911, and predicted wins from 81.8% to 81.0% against 79.0% real.
+Six builds improve in point estimate (ranged 0.5611 → 0.4220, walls-first
+0.2803 → 0.2414, no-spend 0.5306 → 0.4957, destruction 0.6032 → 0.5783,
+gear-first 0.2673 → 0.2462, survivor 0.0731 → 0.0664); kairos gets worse
+(0.0553 → 0.0695, predicted 97.7% vs 99.2% real, 95% CI of the change
+[0.0050, 0.0298]) and tank gets worse (0.2190 → 0.2658, predicted 97.3% vs
+92.8% real, 95% CI [0.0063, 0.0985]). The tier spread (p95−p05 within nights)
+rises from 9.0 to 12.1 points against 14.5 real; night mean absolute error
+falls from 5.9 to 4.7 points.
+
+On the 499-fight caster holdout (51996270134), log loss falls from 0.5583 to
+0.4713 (paired −0.0870, 95% CI [−0.1123, −0.0623]), Brier from 0.1912 to
+0.1597, and predicted wins from 61.9% to 63.8% against 58.7% real. All four
+casters improve: fire 0.5618 → 0.4528, frost 0.5376 → 0.4250, lightning
+0.6104 → 0.5473, spell 0.5230 → 0.4599. Tier win rates (real / old model / new
+model) are p05 41.0 / 53.0 / 52.1, p25 49.0 / 58.1 / 57.7, p50 61.6 / 61.6 /
+62.1, p75 63.0 / 65.5 / 68.6, p95 79.0 / 71.0 / 78.5. The within-night tier
+spread rises from 18.0 to 26.4 points against 38.0 real: p95 now matches, but
+p05 is still too kind, so the slope is only partly fixed. Night mean absolute
+error falls from 17.7 to 10.9 points; night 6 moves from −36 to −3 points,
+while nights 11–13, 16–17, 21 and 25 still overpredict by 18 to 31 points.
+Fitted on the 8 non-caster builds alone and scored on casters, these weights
+make casters worse (log loss 0.7455 → 0.7962, p95 predicted 93.1% vs 79.0%
+real), so the caster fights must stay in the fit.
+
+Wall gate removed and refit (27 December 2026). The wall gate was removed from
+`combinedPressureRatio`: a defence surplus now covers a wall deficit instead of
+being capped at parity. The weights and offsets were refitted on the same
+1,496-fight all-strategy corpus, with the night and strategy offsets refitted
+together at ridge 1 each for every weight pair. The grid picks `offenceWeight`
+1.3 (unchanged; a free fit also stays at 1.3), `defenceWeight` 2.17 and
+`wallWeight` 0.84; the surface is flat around defence 2.0–2.3 and wall 0.8–0.9.
+Training log loss falls from 0.3156 with the gate and 1.86 / 0.66 to 0.3036;
+without the gate at the old weights it is 0.3042. The refitted weights and all
+25 night and 12 strategy offsets now ship in `DEFAULT_POWER_MODEL`.
+
+On the 499-fight caster holdout, log loss falls from 0.4713 to 0.4413 (paired
+−0.0300, 95% CI [−0.0479, −0.0119]), Brier from 0.1597 to 0.1465, and
+predicted wins from 63.8% to 61.6% against 58.7% real. All four casters
+improve: fire 0.4528 → 0.4159, frost 0.4250 → 0.3880, lightning 0.5473 →
+0.5204, spell 0.4599 → 0.4409. Tier win rates (real / previous model / new
+model) are p05 41.0 / 52.1 / 48.0, p25 49.0 / 57.7 / 53.0, p50 61.6 / 62.1 /
+61.6, p75 63.0 / 68.6 / 67.4, p95 79.0 / 78.5 / 77.7. The tier spread rises
+from 26.4 to 29.7 points against 38.0 real: p05 is still too kind by 7.0
+points (was 11.1), so removing the gate helps the bottom tier but does not
+fully fix it. Night mean absolute error falls from 10.9 to 10.2 points.
+
+On the 1,000-fight 8-build holdout (runs 51588832xxx), log loss falls from
+0.2982 to 0.2907 (paired −0.0074, 95% CI [−0.0183, +0.0064], which includes
+zero), Brier from 0.0911 to 0.0888, and predicted wins stay 81.0% against
+79.0% real. Tier win rates (real / previous model / new model) are p05 72.0 /
+74.8 / 75.1, p25 72.5 / 78.5 / 78.4, p50 82.0 / 81.2 / 81.2, p75 82.0 / 83.7 /
+83.8, p95 86.5 / 86.9 / 86.8; the tier spread is 11.7 points against 14.5
+real (was 12.1). Night mean absolute error falls from 4.7 to 4.6 points. Most
+builds improve in point estimate (ranged 0.4220 → 0.3778, no-spend 0.4957 →
+0.4877, walls-first 0.2414 → 0.2341, tank 0.2658 → 0.2486, gear-first
+0.2462 → 0.2367, destruction 0.5783 → 0.5735); kairos (0.0695 → 0.0703) and
+survivor (0.0664 → 0.0972) get worse.
 
 ### The `crowdControl` 0
 
