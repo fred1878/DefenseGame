@@ -272,10 +272,11 @@ function firstObstacleHitFraction(
 }
 
 /**
- * Dash landing along `facingRad`. Unlike a blink, a dash is plain movement:
- * it cannot cross an obstacle and stops in front of the first one on its
- * path. The stop point then slides back from a blocked landing (an enemy)
- * the same way a blink does, and stays inside the field bounds.
+ * Dash landing along `facingRad`. A dash is plain fast movement: it uses the
+ * same solid blockers as running, so it cannot cross an obstacle and stops in
+ * front of the first one on its path. Enemies do not stop a dash: a run shoves
+ * them aside, so the dash leaves them to the run collider too. The stop point
+ * stays inside `bounds`.
  */
 export function resolveDashLanding(
   fromX: number,
@@ -285,7 +286,6 @@ export function resolveDashLanding(
   bounds: BlinkPlayBounds,
   playerRadius: number,
   obstacles: readonly BlinkObstacleAabb[],
-  enemies: readonly EnemyHitTarget[],
   resolveTuning: BlinkLandingResolveTuning,
 ): { x: number; y: number; moved: boolean } {
   const ideal = blinkDestination(fromX, fromY, facingRad, distance, bounds);
@@ -298,25 +298,8 @@ export function resolveDashLanding(
     obstacles,
     resolveTuning.binarySearchIterations,
   );
-  const stopX = fromX + (ideal.x - fromX) * hitT;
-  const stopY = fromY + (ideal.y - fromY) * hitT;
-  const landingOk = (x: number, y: number) =>
-    !isBlinkLandingBlocked(x, y, playerRadius, obstacles, enemies);
-  if (landingOk(stopX, stopY)) {
-    const moved = stopX !== fromX || stopY !== fromY;
-    return { x: stopX, y: stopY, moved };
-  }
-  let lo = 0;
-  let hi = 1;
-  for (let i = 0; i < resolveTuning.binarySearchIterations; i++) {
-    const mid = (lo + hi) / 2;
-    const x = fromX + (stopX - fromX) * mid;
-    const y = fromY + (stopY - fromY) * mid;
-    if (landingOk(x, y)) lo = mid;
-    else hi = mid;
-  }
-  const x = fromX + (stopX - fromX) * lo;
-  const y = fromY + (stopY - fromY) * lo;
+  const x = fromX + (ideal.x - fromX) * hitT;
+  const y = fromY + (ideal.y - fromY) * hitT;
   const moved =
     Math.hypot(x - fromX, y - fromY) > resolveTuning.partialMoveEpsilonPx;
   return { x, y, moved };

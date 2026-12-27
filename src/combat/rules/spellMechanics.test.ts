@@ -129,7 +129,6 @@ describe("spellMechanics", () => {
       bounds,
       16,
       [obstacle],
-      [],
       blinkResolve,
     );
     expect(landing.moved).toBe(true);
@@ -151,7 +150,6 @@ describe("spellMechanics", () => {
       bounds,
       16,
       [obstacle],
-      [],
       blinkResolve,
     );
     expect(landing.x).toBeCloseTo(0, 6);
@@ -170,7 +168,6 @@ describe("spellMechanics", () => {
       bounds,
       16,
       [],
-      [],
       blinkResolve,
     );
     expect(landing).toEqual({ x: 0, y: 0, moved: false });
@@ -186,52 +183,11 @@ describe("spellMechanics", () => {
       bounds,
       16,
       [],
-      [],
       blinkResolve,
     );
     expect(landing.x).toBe(120);
     expect(landing.y).toBe(0);
     expect(landing.moved).toBe(true);
-  });
-
-  it("resolveDashLanding slides back from an enemy at the endpoint", () => {
-    const bounds = { minX: -200, maxX: 200, minY: -200, maxY: 200 };
-    const enemies = [{ id: "e", x: 100, y: 0, radius: 18 }];
-    const landing = resolveDashLanding(
-      0,
-      0,
-      0,
-      120,
-      bounds,
-      16,
-      [],
-      enemies,
-      blinkResolve,
-    );
-    expect(landing.moved).toBe(true);
-    const gap =
-      Math.hypot(landing.x - enemies[0]!.x, landing.y - enemies[0]!.y) -
-      16 -
-      enemies[0]!.radius;
-    expect(gap).toBeGreaterThanOrEqual(-0.01);
-    expect(gap).toBeLessThan(8);
-  });
-
-  it("resolveDashLanding slides back from a blocked landing (zero distance)", () => {
-    const bounds = { minX: -200, maxX: 200, minY: -200, maxY: 200 };
-    const enemies = [{ id: "e", x: 0, y: 0, radius: 18 }];
-    const landing = resolveDashLanding(
-      0,
-      0,
-      0,
-      0,
-      bounds,
-      16,
-      [],
-      enemies,
-      blinkResolve,
-    );
-    expect(landing.moved).toBe(false);
   });
 
   it("resolveBlinkLanding partial blink stops before a wall", () => {

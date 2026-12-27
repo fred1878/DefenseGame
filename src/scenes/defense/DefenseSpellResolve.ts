@@ -597,24 +597,50 @@ function movementBounds(
 }
 
 /**
- * Landing point for a blink or dash from the caster along `facingRad`.
- * `resolve` picks the movement rule: blink can pass over obstacles, dash
- * stops in front of the first one on its path.
+ * Solid blockers the hero meets while running: every static body in the
+ * obstacle group the player collider tests against (rocks, palisades, solid
+ * structures and ice-wall blocks).
  */
-function resolveMovementLanding(
-  resolve: typeof resolveBlinkLanding,
+export function runningSolidAABBs(
   host: DefenseSpellDirectorHost,
-  facingRad: number,
+): ReturnType<typeof defenseObstacleBlockerAabb>[] {
+  const rects: ReturnType<typeof defenseObstacleBlockerAabb>[] = [];
+  for (const child of host.obstacleGroup.getChildren()) {
+    const body = (child as { body?: Phaser.Physics.Arcade.StaticBody | null })
+      .body;
+    if (body) rects.push(readArcadeStaticBodyWorldAabb(body));
+  }
+  return rects;
+}
+
+/** Start, reach and limits shared by one blink or dash landing. */
+function movementLandingFrame(
+  host: DefenseSpellDirectorHost,
   distanceWu: number,
   edgeInsetWu: number,
-  binarySearchIterations: number,
   partialMoveEpsilonWu: number,
-): { x: number; y: number; moved: boolean } {
-  const inset = host.wu(edgeInsetWu);
-  const px = host.player.sprite.x;
-  const py = host.player.sprite.y;
-  const playerR = host.wu(playerBodyRadiusPx());
-  const bounds = movementBounds(host, inset);
+) {
+  return {
+    fromX: host.player.sprite.x,
+    fromY: host.player.sprite.y,
+    distance: host.wu(distanceWu),
+    bounds: movementBounds(host, host.wu(edgeInsetWu)),
+    playerRadius: host.wu(playerBodyRadiusPx()),
+    partialMoveEpsilonPx: host.wu(partialMoveEpsilonWu),
+  };
+}
+
+export function castDefenseBlink(
+  host: DefenseSpellDirectorHost,
+  facingRad: number,
+  def: SpellDefinition,
+): void {
+  const frame = movementLandingFrame(
+    host,
+    def.blinkDistanceWu!,
+    def.blinkEdgeInsetWu ?? 0,
+    def.blinkPartialMoveEpsilonWu!,
+  );
   const enemies = host
     .enemyTargets()
     .filter((e) => e.damageable.alive)
@@ -624,39 +650,21 @@ function resolveMovementLanding(
       y: e.y,
       radius: e.radius,
     }));
-  return resolve(
-    px,
-    py,
+  const landing = resolveBlinkLanding(
+    frame.fromX,
+    frame.fromY,
     facingRad,
-    host.wu(distanceWu),
-    bounds,
-    playerR,
+    frame.distance,
+    frame.bounds,
+    frame.playerRadius,
     blinkObstacleAABBs(host),
     enemies,
     {
-      binarySearchIterations,
-      partialMoveEpsilonPx: host.wu(partialMoveEpsilonWu),
+      binarySearchIterations: def.blinkResolveBinarySearchIterations!,
+      partialMoveEpsilonPx: frame.partialMoveEpsilonPx,
     },
   );
-}
-
-export function castDefenseBlink(
-  host: DefenseSpellDirectorHost,
-  facingRad: number,
-  def: SpellDefinition,
-): void {
-  const px = host.player.sprite.x;
-  const py = host.player.sprite.y;
-  const landing = resolveMovementLanding(
-    resolveBlinkLanding,
-    host,
-    facingRad,
-    def.blinkDistanceWu!,
-    def.blinkEdgeInsetWu ?? 0,
-    def.blinkResolveBinarySearchIterations!,
-    def.blinkPartialMoveEpsilonWu!,
-  );
-  playBlinkDepartFx(host.scene, px, py, host.maskWorldObject);
+  playBlinkDepartFx(host.scene, frame.fromX, frame.fromY, host.maskWorldObject);
   host.player.sprite.setPosition(landing.x, landing.y);
   const body = host.player.sprite.body as Phaser.Physics.Arcade.Body;
   body?.reset(landing.x, landing.y);
@@ -671,28 +679,38 @@ export function castDefenseBlink(
 }
 
 /**
- * Dash spell: resolve the landing short of the first obstacle on the path,
- * then glide there over `dashDurationMs`.
+ * Dash spell: resolve the landing against the same solid blockers the hero
+ * meets while running (rocks, structures, ice walls, the wall face), then
+ * glide there over `dashDurationMs`. Enemies do not stop a dash: a run shoves
+ * them aside, and the run collider does the same after the glide.
  */
 export function castDefenseDash(
   host: DefenseSpellDirectorHost,
   facingRad: number,
   def: SpellDefinition,
 ): void {
-  const px = host.player.sprite.x;
-  const py = host.player.sprite.y;
-  const landing = resolveMovementLanding(
-    resolveDashLanding,
+  const frame = movementLandingFrame(
     host,
-    facingRad,
     def.dashDistanceWu!,
     def.dashEdgeInsetWu ?? 0,
-    def.dashResolveBinarySearchIterations!,
     def.dashPartialMoveEpsilonWu!,
   );
+  const landing = resolveDashLanding(
+    frame.fromX,
+    frame.fromY,
+    facingRad,
+    frame.distance,
+    frame.bounds,
+    frame.playerRadius,
+    runningSolidAABBs(host),
+    {
+      binarySearchIterations: def.dashResolveBinarySearchIterations!,
+      partialMoveEpsilonPx: frame.partialMoveEpsilonPx,
+    },
+  );
   host.player.startDash(
-    px,
-    py,
+    frame.fromX,
+    frame.fromY,
     landing.x,
     landing.y,
     def.dashDurationMs!,
