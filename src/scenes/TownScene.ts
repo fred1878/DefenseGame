@@ -365,7 +365,7 @@ export class TownScene extends Phaser.Scene {
         // scene's terminal status instead of an error message string.
         const status = this.sys?.settings?.status;
         const sceneStopped = status === 8 || status === 9;
-        if (sceneStopped || !this.scene?.manager || !this.isActive()) {
+        if (sceneStopped || !this.scene?.manager || !this.scene.isActive()) {
           return;
         }
         // This background warm-up failure must not trap the player: the panel
