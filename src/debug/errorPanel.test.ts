@@ -185,6 +185,98 @@ describe("installErrorPanel", () => {
     expect(list.hidden).toBe(false);
   });
 
+  it("clears the log with Clear and keeps the fold state", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    installErrorPanel(window);
+    const list = panel(".ep-list");
+    const title = panel(".ep-title");
+    const fold = panel(".ep-fold");
+    const clear = panel(".ep-clear") as HTMLButtonElement;
+    console.error("boom");
+    expect(title.textContent).toBe("Errors · 1");
+    clear.click();
+    expect(title.textContent).toBe("Errors · 0");
+    expect(list.textContent).toContain("No errors yet");
+    expect(list.textContent).not.toContain("boom");
+    expect(list.hidden).toBe(false);
+
+    fold.click();
+    expect(list.hidden).toBe(true);
+    clear.click();
+    expect(list.hidden).toBe(true);
+
+    console.error("again");
+    expect(title.textContent).toBe("Errors · 1");
+    expect(list.hidden).toBe(false);
+    expect(list.textContent).toContain("again");
+  });
+
+  it("drags the panel by its handle and clamps it to the viewport", () => {
+    installErrorPanel(window);
+    const root = document.getElementById(ERROR_PANEL_ID) as HTMLElement;
+    const handle = panel(".ep-drag");
+    expect(handle.getAttribute("aria-label")).toMatch(/drag/i);
+    const css = document.querySelector("style")?.textContent ?? "";
+    expect(css).toContain(`#${ERROR_PANEL_ID} .ep-drag{pointer-events:auto`);
+    const capture = vi.fn();
+    (
+      handle as unknown as { setPointerCapture: typeof capture }
+    ).setPointerCapture = capture;
+    vi.spyOn(root, "getBoundingClientRect").mockReturnValue({
+      x: 6,
+      y: 6,
+      left: 6,
+      top: 6,
+      width: 200,
+      height: 100,
+      right: 206,
+      bottom: 106,
+      toJSON: () => ({}),
+    } as DOMRect);
+    const ev = (type: string, x: number, y: number) =>
+      new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
+
+    // A non-primary button does not start a drag.
+    handle.dispatchEvent(
+      new MouseEvent("pointerdown", { bubbles: true, button: 2 }),
+    );
+    window.dispatchEvent(ev("pointermove", 120, 70));
+    expect(root.style.left).toBe("");
+
+    handle.dispatchEvent(ev("pointerdown", 20, 20));
+    expect(capture).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(ev("pointermove", 120, 70));
+    expect(root.style.left).toBe("106px");
+    expect(root.style.top).toBe("56px");
+    expect(root.style.right).toBe("auto");
+    expect(root.style.bottom).toBe("auto");
+
+    // Dragging past an edge stops at the viewport edge, not off-screen.
+    window.dispatchEvent(ev("pointermove", 5000, 5000));
+    expect(root.style.left).toBe(`${window.innerWidth - 200}px`);
+    expect(root.style.top).toBe(`${window.innerHeight - 100}px`);
+    window.dispatchEvent(ev("pointermove", -5000, -5000));
+    expect(root.style.left).toBe("0px");
+    expect(root.style.top).toBe("0px");
+
+    window.dispatchEvent(ev("pointerup", 0, 0));
+    window.dispatchEvent(ev("pointermove", 300, 300));
+    expect(root.style.left).toBe("0px");
+    expect(root.style.top).toBe("0px");
+    // A pointerup with no active drag is ignored.
+    window.dispatchEvent(ev("pointerup", 10, 10));
+    expect(root.style.left).toBe("0px");
+
+    // Dragging works when the handle has no setPointerCapture.
+    (handle as unknown as { setPointerCapture?: unknown }).setPointerCapture =
+      undefined;
+    handle.dispatchEvent(ev("pointerdown", 20, 20));
+    window.dispatchEvent(ev("pointermove", 40, 40));
+    expect(root.style.left).toBe("26px");
+    expect(root.style.top).toBe("26px");
+    window.dispatchEvent(ev("pointerup", 40, 40));
+  });
+
   it("copies the log text and resets the button label", async () => {
     vi.useFakeTimers();
     vi.spyOn(console, "error").mockImplementation(() => {});
