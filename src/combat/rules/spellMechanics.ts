@@ -226,6 +226,102 @@ export function resolveBlinkLanding(
   return { x, y, moved };
 }
 
+/**
+ * Fraction of the segment from (fromX, fromY) to (toX, toY) that a circle of
+ * `playerRadius` can travel before it touches an obstacle. `1` = clear path.
+ * Walks the path in steps no wider than a quarter radius, then bisects the
+ * first blocked step so the stop point sits on the obstacle edge.
+ */
+function firstObstacleHitFraction(
+  fromX: number,
+  fromY: number,
+  toX: number,
+  toY: number,
+  playerRadius: number,
+  obstacles: readonly BlinkObstacleAabb[],
+  binarySearchIterations: number,
+): number {
+  const dx = toX - fromX;
+  const dy = toY - fromY;
+  const length = Math.hypot(dx, dy);
+  if (obstacles.length === 0 || length === 0) return 1;
+  const blocked = (t: number) => {
+    const x = fromX + dx * t;
+    const y = fromY + dy * t;
+    return obstacles.some((rect) =>
+      circleOverlapsObstacleAabb(x, y, playerRadius, rect),
+    );
+  };
+  const steps = Math.max(1, Math.ceil(length / Math.max(1, playerRadius / 4)));
+  let lo = 0;
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    if (!blocked(t)) {
+      lo = t;
+      continue;
+    }
+    let hi = t;
+    for (let n = 0; n < binarySearchIterations; n++) {
+      const mid = (lo + hi) / 2;
+      if (blocked(mid)) hi = mid;
+      else lo = mid;
+    }
+    return lo;
+  }
+  return 1;
+}
+
+/**
+ * Dash landing along `facingRad`. Unlike a blink, a dash is plain movement:
+ * it cannot cross an obstacle and stops in front of the first one on its
+ * path. The stop point then slides back from a blocked landing (an enemy)
+ * the same way a blink does, and stays inside the field bounds.
+ */
+export function resolveDashLanding(
+  fromX: number,
+  fromY: number,
+  facingRad: number,
+  distance: number,
+  bounds: BlinkPlayBounds,
+  playerRadius: number,
+  obstacles: readonly BlinkObstacleAabb[],
+  enemies: readonly EnemyHitTarget[],
+  resolveTuning: BlinkLandingResolveTuning,
+): { x: number; y: number; moved: boolean } {
+  const ideal = blinkDestination(fromX, fromY, facingRad, distance, bounds);
+  const hitT = firstObstacleHitFraction(
+    fromX,
+    fromY,
+    ideal.x,
+    ideal.y,
+    playerRadius,
+    obstacles,
+    resolveTuning.binarySearchIterations,
+  );
+  const stopX = fromX + (ideal.x - fromX) * hitT;
+  const stopY = fromY + (ideal.y - fromY) * hitT;
+  const landingOk = (x: number, y: number) =>
+    !isBlinkLandingBlocked(x, y, playerRadius, obstacles, enemies);
+  if (landingOk(stopX, stopY)) {
+    const moved = stopX !== fromX || stopY !== fromY;
+    return { x: stopX, y: stopY, moved };
+  }
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < resolveTuning.binarySearchIterations; i++) {
+    const mid = (lo + hi) / 2;
+    const x = fromX + (stopX - fromX) * mid;
+    const y = fromY + (stopY - fromY) * mid;
+    if (landingOk(x, y)) lo = mid;
+    else hi = mid;
+  }
+  const x = fromX + (stopX - fromX) * lo;
+  const y = fromY + (stopY - fromY) * lo;
+  const moved =
+    Math.hypot(x - fromX, y - fromY) > resolveTuning.partialMoveEpsilonPx;
+  return { x, y, moved };
+}
+
 export function clampGroundTarget(
   fromX: number,
   fromY: number,

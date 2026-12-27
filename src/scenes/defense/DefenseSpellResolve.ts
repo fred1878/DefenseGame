@@ -26,7 +26,10 @@ import { playFireBlastFireNovaFx } from "../../combat/fx/FireBlastFireNovaFx";
 import { playFrostNovaBurstFx } from "../../combat/fx/FrostNovaFx";
 import { playCombustionIncinerateFx } from "../../combat/fx/CombustionIncinerateFx";
 import { playFlamestrikeFirePillarBurst } from "../../combat/fx/FlamestrikePvfx";
-import { resolveBlinkLanding } from "../../combat/rules/spellMechanics";
+import {
+  resolveBlinkLanding,
+  resolveDashLanding,
+} from "../../combat/rules/spellMechanics";
 import { spellBlastRadiusWu } from "../../combat/rules/spellRadius";
 import { showFlashHealPulseFx } from "../../combat/fx/SpellFlashHealFx";
 import {
@@ -593,8 +596,13 @@ function movementBounds(
   };
 }
 
-/** Landing point for a blink or dash from the caster along `facingRad`. */
+/**
+ * Landing point for a blink or dash from the caster along `facingRad`.
+ * `resolve` picks the movement rule: blink can pass over obstacles, dash
+ * stops in front of the first one on its path.
+ */
 function resolveMovementLanding(
+  resolve: typeof resolveBlinkLanding,
   host: DefenseSpellDirectorHost,
   facingRad: number,
   distanceWu: number,
@@ -616,7 +624,7 @@ function resolveMovementLanding(
       y: e.y,
       radius: e.radius,
     }));
-  return resolveBlinkLanding(
+  return resolve(
     px,
     py,
     facingRad,
@@ -640,6 +648,7 @@ export function castDefenseBlink(
   const px = host.player.sprite.x;
   const py = host.player.sprite.y;
   const landing = resolveMovementLanding(
+    resolveBlinkLanding,
     host,
     facingRad,
     def.blinkDistanceWu!,
@@ -661,7 +670,10 @@ export function castDefenseBlink(
   }
 }
 
-/** Dash spell: resolve the landing, then glide there over `dashDurationMs`. */
+/**
+ * Dash spell: resolve the landing short of the first obstacle on the path,
+ * then glide there over `dashDurationMs`.
+ */
 export function castDefenseDash(
   host: DefenseSpellDirectorHost,
   facingRad: number,
@@ -670,6 +682,7 @@ export function castDefenseDash(
   const px = host.player.sprite.x;
   const py = host.player.sprite.y;
   const landing = resolveMovementLanding(
+    resolveDashLanding,
     host,
     facingRad,
     def.dashDistanceWu!,
