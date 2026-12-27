@@ -360,7 +360,14 @@ export class TownScene extends Phaser.Scene {
         markE2EAssetsLoaded(this.game);
       })
       .catch((err) => {
-        if (!this.scene?.manager || !this.scene.isActive()) return;
+        // A scene stop (delete-save restart, night start) interrupts the
+        // prefetch; that is expected, not a load failure. Detect it from the
+        // scene's terminal status instead of an error message string.
+        const status = this.scene?.sys?.settings?.status;
+        const sceneStopped = status === 8 || status === 9;
+        if (sceneStopped || !this.scene?.manager || !this.scene.isActive()) {
+          return;
+        }
         // This background warm-up failure must not trap the player: the panel
         // is modal and covers every town touch area, so it needs a Close. A
         // night start gates its own assets separately (transitionToDefense).

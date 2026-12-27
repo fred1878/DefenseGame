@@ -158,9 +158,11 @@ function disableLiveInput(
   root: Phaser.GameObjects.GameObject,
 ): LiveInputNode[] {
   const held: LiveInputNode[] = [];
-  const visit = (go: InputNode): void => {
-    if (go.input?.enabled) {
-      go.input.enabled = false;
+  const visit = (go: InputNode | null | undefined): void => {
+    if (!go) return;
+    const input = go.input;
+    if (input?.enabled) {
+      input.enabled = false;
       held.push(go as LiveInputNode);
     }
     for (const child of go.list ?? []) visit(child as InputNode);
@@ -170,7 +172,10 @@ function disableLiveInput(
 }
 
 function restoreLiveInput(held: readonly LiveInputNode[]): void {
-  for (const go of held) go.input.enabled = true;
+  for (const go of held) {
+    const input = go.input;
+    if (input) input.enabled = true;
+  }
 }
 
 /**
