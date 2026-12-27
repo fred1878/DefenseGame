@@ -5,6 +5,7 @@ import {
   type SpellMechanicType,
   spellById,
 } from "../../content/spells";
+import { spellRequiresStationary } from "../../content/spellTargeting";
 
 /**
  * Spells at or under this cooldown are always (nearly) ready: fillers.
@@ -80,10 +81,27 @@ export function autoCastOrder(
 ): SpellId[] {
   const defs = defsOf(slots);
   const main = defs.filter((d) => !isFillerSpell(d)).sort(byCooldown);
+  const fillers = defs.filter(isFillerSpell);
+  // Stationary fillers are the ones auto-cast reaches while standing still;
+  // shadow bolt is the moving filler and is kept separately, last.
+  const stationary = fillers.filter((d) => spellRequiresStationary(d));
   const chosen =
     (filler && spellById(filler)) ||
-    defs.filter(isFillerSpell).sort((a, b) => fillerDps(b) - fillerDps(a))[0];
-  return [...main, ...(chosen ? [chosen] : [])].map((d) => d.id);
+    stationary.sort((a, b) => fillerDps(b) - fillerDps(a))[0] ||
+    fillers.sort((a, b) => fillerDps(b) - fillerDps(a))[0];
+  const shadow = fillers.find((d) => d.id === "shadow_bolt");
+  const out = [...main];
+  if (chosen) out.push(chosen);
+  if (shadow && shadow.id !== chosen?.id) out.push(shadow);
+  // Drop duplicate ids (e.g. when the chosen filler is shadow bolt already).
+  const seen = new Set<SpellId>();
+  const result: SpellId[] = [];
+  for (const d of out) {
+    if (seen.has(d.id)) continue;
+    seen.add(d.id);
+    result.push(d.id);
+  }
+  return result;
 }
 
 /**

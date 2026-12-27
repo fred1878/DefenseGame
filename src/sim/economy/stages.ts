@@ -135,6 +135,14 @@ export function resolveNightStages(
     return {
       healHp: boost.healHp / stages.length,
       bombDamage: boost.bombDamage / stages.length,
+      ...(boost.bombs
+        ? {
+            bombs: boost.bombs.map((b) => ({
+              ...b,
+              damage: b.damage / stages.length,
+            })),
+          }
+        : {}),
       bombCount: (boost.bombCount ?? 0) / stages.length,
       bombKnockbackWu: (boost.bombKnockbackWu ?? 0) / stages.length,
       structureDamage: (boost.structureDamage ?? 0) / stages.length,

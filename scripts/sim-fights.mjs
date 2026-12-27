@@ -1697,7 +1697,8 @@ const safeName = (text) => text.replace(/[^\w.-]+/g, "_");
  * Player power the save's own bar gives (the model's default bar would keep a
  * control swap invisible), so the covariate columns read the game's input.
  */
-const barPower = (data, save) => fights.saveBarPower(data, save);
+const barPower = (data, save, strategy) =>
+  fights.saveBarPower(data, save, undefined, strategy);
 
 /** The variants a run is replayed as: the baseline and one input each. */
 function perturbVariants({ walls, armours, control, enemies }) {
@@ -1778,7 +1779,7 @@ function addVariantSnapshots({ v, base, data, group, snaps, samples }) {
     };
     snaps.push(snap);
     group.snaps.push(snap);
-    const own = barPower(data, save);
+    const own = barPower(data, save, s.strategy);
     samples.push({
       wallHp: save.townWallHpMax,
       ehp: own.ehp,

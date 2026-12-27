@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { setSpellCatalog, type SpellId } from "../../content/spells";
 import { createEmptyGear } from "../../gear/saveGear";
-import type { SaveGear } from "../../gear/gearTypes";
+import type { SaveGear, StatBonus } from "../../gear/gearTypes";
 import {
   calibrationOffset,
   combinedPressureRatio,
+  consumableBoost,
   crowdTargets,
   DEFAULT_POWER_MODEL,
   gearMechanicPower,
@@ -23,6 +24,7 @@ import {
 } from "../../talents/talentAbilities";
 import type { NightDifficulty } from "./simData";
 import { loadSimFixture } from "./simFixture";
+import { getConsumablesConfig } from "../../gear/consumables";
 
 const data = loadSimFixture();
 
@@ -226,6 +228,92 @@ describe("power", () => {
       bombKnockbackWu: 120,
     });
     expect(cut.defenceRatio).toBeGreaterThan(pushed.defenceRatio);
+  });
+
+  it("prices reflect and bombs off their own spell def, not the bar average", () => {
+    const bonus = {
+      modifiers: [
+        { stat: "spellPowerPct" as const, value: 50 },
+        { stat: "blastDamagePct" as const, value: 20 },
+        {
+          stat: "elementDamagePct" as const,
+          element: "frost" as const,
+          value: 100,
+        },
+        { stat: "spellDamagePct" as const, spell: "fire_bolt", value: 100 },
+      ],
+      procs: [],
+    };
+    const p = playerPower(
+      data.catalog,
+      createEmptyGear(),
+      DEFAULT_POWER_MODEL,
+      bonus,
+    );
+    // Stolen Frame's reflect is arcane spell power only: no fire/frost element
+    // and no named-spell bonus from the bar.
+    expect(p.reflectMult).toBeCloseTo(1.5, 5);
+    // The bar average is lifted by fire element and fire_bolt's named bonus.
+    expect(p.spellMult).toBeGreaterThan(p.reflectMult);
+    // A bomb blast takes spell power, the blast bonus and its own element.
+    expect(p.bombElementMult.fire).toBeCloseTo(1.5 * 1.2, 5);
+    expect(p.bombElementMult.frost).toBeCloseTo(1.5 * 1.2 * 2, 5);
+
+    const reflect = playerPower(
+      data.catalog,
+      createEmptyGear(),
+      DEFAULT_POWER_MODEL,
+      bonus,
+      {
+        ...emptyAbilities(),
+        dodge: { chancePct: 100 },
+        reflectIgnoredHit: { stunMs: 1000 },
+      },
+    );
+    const plain = playerPower(
+      data.catalog,
+      createEmptyGear(),
+      DEFAULT_POWER_MODEL,
+      bonus,
+    );
+    const fightSec = night.spawnSpanSec + DEFAULT_POWER_MODEL.graceSec;
+    const reflectDps =
+      (night.totalDamage * DEFAULT_POWER_MODEL.threatScale * p.reflectMult) /
+      fightSec;
+    const requiredDps = night.totalHp / fightSec;
+    // One enemy at a time: no crowd feedback, so the reflected DPS shows up
+    // directly in the offence ratio.
+    const solo = { ...night, enemyCount: 1 };
+    const reflectNight = nightPressure(reflect, solo, 100);
+    const plainNight = nightPressure(plain, solo, 100);
+    expect(reflectNight.offenceRatio - plainNight.offenceRatio).toBeCloseTo(
+      reflectDps / requiredDps,
+      5,
+    );
+
+    const consumables = getConsumablesConfig().items;
+    const fireDef = Object.values(consumables).find(
+      (d) => d.bomb?.damageType === "fire",
+    )!;
+    const boost = consumableBoost(consumables, { [fireDef.id]: 1 });
+    expect(boost.bombs).toEqual([
+      {
+        damage: fireDef.bomb!.damage,
+        damageType: "fire",
+        radiusWu: fireDef.bomb!.radiusWu,
+      },
+    ]);
+    const bombNight = nightPressure(p, night, 100, DEFAULT_POWER_MODEL, boost);
+    const frostBomb = nightPressure(p, night, 100, DEFAULT_POWER_MODEL, {
+      ...boost,
+      bombs: boost.bombs!.map((b) => ({ ...b, damageType: "frost" as const })),
+    });
+    expect(frostBomb.offenceRatio).toBeGreaterThan(bombNight.offenceRatio);
+    const tinyBomb = nightPressure(p, night, 100, DEFAULT_POWER_MODEL, {
+      ...boost,
+      bombs: boost.bombs!.map((b) => ({ ...b, radiusWu: 1 })),
+    });
+    expect(bombNight.offenceRatio).toBeGreaterThan(tinyBomb.offenceRatio);
   });
 
   it("counts a blast spell's knockback as crowd control", () => {
@@ -866,6 +954,319 @@ describe("power", () => {
     expect(noBombs.offenceRatio).toBeCloseTo(plainNight.offenceRatio, 5);
   });
 
+  it("prices Bone Choir's risen roster, summon HP, chorus and ally stats", () => {
+    const withBonus = (
+      abilities: TalentAbilities,
+      modifiers: StatBonus["modifiers"] = [],
+      slots?: readonly SpellId[],
+    ) =>
+      playerPower(
+        data.catalog,
+        createEmptyGear(),
+        DEFAULT_POWER_MODEL,
+        { modifiers, procs: [] },
+        abilities,
+        slots,
+      );
+    const plain = withBonus(emptyAbilities());
+    const risen = {
+      ...emptyAbilities(),
+      zombies: 1,
+      wraiths: 1,
+      chorusSpeed: { pctPerAlly: 5 },
+      summonMaxHp: 6,
+      summonedMaxHp: { pctPerAlly: 2 },
+      allyCrit: { chancePct: 20, damagePct: 100 },
+      wraithLifeStealPct: 5,
+    };
+    const ally = withBonus(risen, [
+      { stat: "attackSpeedPct", value: 20 },
+      { stat: "damagePct", value: 10 },
+      { stat: "allyDamagePct", value: 20 },
+      { stat: "allyAttackSpeedPct", value: 10 },
+      { stat: "allyFrostRiderPct", value: 20 },
+      { stat: "allyMaxHpPct", value: 20 },
+      { stat: "allyArmour", value: 10 },
+      { stat: "allyFlatReduction", value: 3 },
+      { stat: "allyLifeStealPct", value: 4 },
+      { stat: "lifestealPct", value: 4 },
+    ]);
+    expect(ally.allyDps).toBeGreaterThan(0);
+    expect(ally.wraithDps).toBeGreaterThan(ally.zombieDps);
+    expect(ally.offenceDps).toBeCloseTo(
+      ally.weaponDps + ally.spellDps + ally.allyDps,
+      8,
+    );
+    expect(ally.zombieLifeStealPct).toBeCloseTo(0.5 * 4 + 4, 6);
+    expect(ally.allyEhp).toBeGreaterThan(0);
+    expect(ally.allyFlatReduction).toBe(3);
+    expect(ally.maxHp).toBeCloseTo(
+      plain.maxHp + 6 * 2 + plain.maxHp * 0.02 * 2,
+      6,
+    );
+    // Chorus Master has a 10% attack-speed swing load on two allies.
+    expect(ally.attackSpeedPct).toBeGreaterThan(plain.attackSpeedPct + 29);
+    // The wraith dies the same way its body does not exist for targeting: a
+    // wraith-only roster keeps its damage and adds no zombie EHP.
+    expect(withBonus({ ...emptyAbilities(), wraiths: 1 }).allyEhp).toBe(0);
+    // Ally crit clamps to 100%, and a negative rider/damage contribution floors
+    // at zero instead of healing enemies or reducing damage below zero.
+    const capped = withBonus(risen, [
+      { stat: "critChancePct", value: 200 },
+      { stat: "critDamagePct", value: -1000 },
+      { stat: "allyFrostRiderPct", value: -20 },
+    ]);
+    expect(Number.isFinite(capped.allyDps)).toBe(true);
+    expect(capped.allyDps).toBeGreaterThan(0);
+    expect(
+      withBonus({
+        ...emptyAbilities(),
+        zombies: 1,
+        allyCrit: { chancePct: 0, damagePct: -10 },
+      }).allyDps,
+    ).toBeGreaterThan(0);
+    // Risen bodies and their flat cut raise the night's effective HP.
+    expect(nightPressure(ally, night, 100).defenceRatio).toBeGreaterThan(
+      nightPressure(plain, night, 100).defenceRatio,
+    );
+    expect(nightPressure(ally, night, 100).effectiveDps).toBeGreaterThan(
+      nightPressure(plain, night, 100).effectiveDps,
+    );
+  });
+
+  it("prices Bone Choir's spell vamp, sustain and coin-heads windows", () => {
+    const withBonus = (
+      abilities: TalentAbilities,
+      modifiers: StatBonus["modifiers"] = [],
+    ) =>
+      playerPower(
+        data.catalog,
+        createEmptyGear(),
+        DEFAULT_POWER_MODEL,
+        { modifiers, procs: [] },
+        abilities,
+      );
+    const vampGear = withBonus(emptyAbilities(), [
+      { stat: "spellVampPct", value: 5 },
+    ]);
+    expect(vampGear.spellVampPct).toBe(5);
+    const coin = {
+      winChancePct: 50,
+      payoutMs: 2500,
+      penaltyMs: 2500,
+    };
+    const requiem = withBonus(
+      {
+        ...emptyAbilities(),
+        zombies: 1,
+        wraiths: 1,
+        allySpellVamp: { pct: 5, ms: 2000 },
+        lowHpSpellVamp: { maxPct: 20, fromHpPct: 50 },
+        coinHeadsSpellVampPct: 3,
+        coin,
+      },
+      [{ stat: "spellVampPct", value: 5 }],
+    );
+    // Gear 5 + Requiem (at most one window per ally) + coin + low-HP ramp
+    // (20% cap × 50% threshold / 2).
+    expect(requiem.spellVampPct).toBeGreaterThan(15);
+    const sustain = nightPressure(requiem, night, 100);
+    const plainGear = nightPressure(vampGear, night, 100);
+    expect(sustain.defenceRatio).toBeGreaterThan(plainGear.defenceRatio);
+    // A coin with no chance to flip (zero crit and no wildcard) is inert.
+    const inert = withBonus(
+      {
+        ...emptyAbilities(),
+        coin,
+      },
+      [{ stat: "critChancePct", value: -200 }],
+    );
+    const noCoin = withBonus(emptyAbilities(), [
+      { stat: "critChancePct", value: -200 },
+    ]);
+    expect(nightPressure(inert, night, 100).effectiveDps).toBeCloseTo(
+      nightPressure(noCoin, night, 100).effectiveDps,
+      6,
+    );
+    // Gear without the coin or other vamp sources still prices spell vamp.
+    expect(withBonus(emptyAbilities()).spellVampPct).toBe(0);
+  });
+
+  it("prices Bone Choir control, riders, Deathless and Grave Pact", () => {
+    const withBonus = (
+      abilities: TalentAbilities,
+      modifiers: StatBonus["modifiers"] = [],
+      slots?: readonly SpellId[],
+    ) =>
+      playerPower(
+        data.catalog,
+        createEmptyGear(),
+        DEFAULT_POWER_MODEL,
+        { modifiers, procs: [] },
+        abilities,
+        slots,
+      );
+    const frostBar: SpellId[] = ["ice_bolt", "fire_bolt"];
+    const chill = withBonus(
+      {
+        ...emptyAbilities(),
+        zombies: 1,
+        wraiths: 1,
+        allyOnHitSlow: { slowPct: 40, ms: 2000, windowMs: 5000 },
+      },
+      [],
+      frostBar,
+    );
+    const noChill = withBonus(
+      { ...emptyAbilities(), zombies: 1, wraiths: 1 },
+      [],
+      frostBar,
+    );
+    expect(chill.ccUptime).toBeGreaterThan(noChill.ccUptime);
+    // Cold Hands with no frost spell still prices zero on-hit slow.
+    const dryChill = withBonus(
+      {
+        ...emptyAbilities(),
+        zombies: 1,
+        allyOnHitSlow: { slowPct: 40, ms: 2000, windowMs: 5000 },
+      },
+      [],
+      ["fire_bolt"],
+    );
+    expect(dryChill.ccUptime).toBe(0);
+    const aura = withBonus(
+      {
+        ...emptyAbilities(),
+        zombies: 1,
+        allySlowAura: { radiusWu: 120, slowPct: 20 },
+      },
+      [],
+      frostBar,
+    );
+    expect(aura.ccUptime).toBeGreaterThan(noChill.ccUptime);
+    expect(
+      withBonus(
+        { ...emptyAbilities(), allySlowAura: { radiusWu: 120, slowPct: 20 } },
+        [],
+        frostBar,
+      ).ccUptime,
+    ).toBe(0);
+    // Necrotic Bloom repeats a share of frost spell damage as shadow, and
+    // leaves a fire spell's damage alone.
+    const bloom = withBonus(
+      { ...emptyAbilities(), frostShadowRiderPct: 50 },
+      [{ stat: "elementDamagePct", element: "shadow", value: 20 }],
+      ["ice_bolt"],
+    );
+    const noBloom = withBonus(
+      emptyAbilities(),
+      [{ stat: "elementDamagePct", element: "shadow", value: 20 }],
+      ["ice_bolt"],
+    );
+    expect(bloom.spellDps).toBeGreaterThan(noBloom.spellDps);
+    const fireBloom = withBonus(
+      { ...emptyAbilities(), frostShadowRiderPct: 50 },
+      [],
+      ["fire_bolt"],
+    );
+    const firePlain = withBonus(emptyAbilities(), [], ["fire_bolt"]);
+    expect(fireBloom.spellDps).toBeCloseTo(firePlain.spellDps, 8);
+    // Deathless needs Shadowform on the bar; with it, shadows hit harder, a
+    // bolt rides each cast and the window cuts damage taken and adds speed.
+    const bolt = data.spells.find((d) => d.id === "ice_bolt")!;
+    const shadowBolt = {
+      ...bolt,
+      id: "shadow_bolt" as SpellId,
+      damageType: "shadow" as const,
+    };
+    const shadowform = {
+      ...bolt,
+      id: "shadowform" as SpellId,
+      mechanicType: "buff" as const,
+      damageType: "impact" as const,
+      baseDamage: 0,
+      castMs: 0,
+      cooldownMs: 15000,
+      shadowformDurationMs: 7000,
+      shadowformMoveSpeedMult: 1.7,
+      shadowformDamageTakenMult: 0.6,
+      shadowformAggroRadiusMult: 0.5,
+    };
+    setSpellCatalog([...data.spells, shadowBolt, shadowform]);
+    try {
+      const deathless = {
+        ...emptyAbilities(),
+        deathlessShadowform: {
+          durationMs: 7500,
+          shadowDamagePct: 100,
+          boltPowerPct: 100,
+          moveSpeedPct: 8,
+        },
+      };
+      const noForm = withBonus(deathless, [], ["shadow_bolt", "fire_bolt"]);
+      const form = withBonus(
+        deathless,
+        [],
+        ["shadowform", "shadow_bolt", "fire_bolt"],
+      );
+      expect(noForm.deathlessBoltDps).toBe(0);
+      expect(noForm.incomingMult).toBe(1);
+      expect(form.deathlessBoltDps).toBeGreaterThan(0);
+      expect(form.incomingMult).toBeCloseTo(0.8, 6);
+      expect(form.spellDps).toBeGreaterThan(noForm.spellDps);
+      expect(form.moveSpeedPct).toBeGreaterThan(noForm.moveSpeedPct + 40);
+      expect(nightPressure(form, night, 100).effectiveDps).toBeGreaterThan(
+        nightPressure(noForm, night, 100).effectiveDps,
+      );
+      // Full uptime clamps to one (50 s window over a 15 s cooldown).
+      const fullForm = withBonus(
+        {
+          ...emptyAbilities(),
+          deathlessShadowform: {
+            durationMs: 50000,
+            shadowDamagePct: 100,
+            boltPowerPct: 100,
+            moveSpeedPct: 8,
+          },
+        },
+        [],
+        ["shadowform", "shadow_bolt"],
+      );
+      expect(fullForm.incomingMult).toBeCloseTo(0.6, 6);
+    } finally {
+      setSpellCatalog(data.spells);
+    }
+    // Grave Pact heals on an ally death and cuts incoming damage while its
+    // window is up; without allies it pays neither.
+    const pact = withBonus({
+      ...emptyAbilities(),
+      zombies: 1,
+      gravePact: { healPct: 20, ms: 4000, damageTakenMult: 0.5 },
+    });
+    const lonePact = withBonus({
+      ...emptyAbilities(),
+      gravePact: { healPct: 20, ms: 4000, damageTakenMult: 0.5 },
+    });
+    const plain = withBonus(emptyAbilities());
+    expect(nightPressure(pact, night, 100).defenceRatio).toBeGreaterThan(
+      nightPressure(plain, night, 100).defenceRatio,
+    );
+    expect(nightPressure(lonePact, night, 100).defenceRatio).toBeCloseTo(
+      nightPressure(plain, night, 100).defenceRatio,
+      6,
+    );
+    // Deathless Vow turns wraith damage into player healing.
+    const vow = withBonus({
+      ...emptyAbilities(),
+      wraiths: 1,
+      allyDamageHealPct: 30,
+    });
+    const noVow = withBonus({ ...emptyAbilities(), wraiths: 1 });
+    expect(nightPressure(vow, night, 100).defenceRatio).toBeGreaterThan(
+      nightPressure(noVow, night, 100).defenceRatio,
+    );
+  });
+
   it("measures spell areas and max cast rates from the fixture spells", () => {
     const def = (id: string) => data.spells.find((s) => s.id === id)!;
     expect(spellAreaWu2(def("fire_bolt"))).toBe(0);
@@ -980,25 +1381,23 @@ describe("power", () => {
     expect(calibrationOffset(model, 8, "unknown")).toBe(0);
   });
 
-  it("caps a defence surplus when the wall is in deficit", () => {
+  it("multiplies offence, defence and wall without a wall cap", () => {
     const m = {
       ...DEFAULT_POWER_MODEL,
       offenceWeight: 1,
       defenceWeight: 1,
       wallWeight: 0.5,
     };
-    // Defence 100 against wall 0.25: the defence term is capped at 1, so the
-    // ratio is the wall term 0.25^0.5 = 0.5, not the 50 a product would give.
-    expect(combinedPressureRatio(1, 100, 0.25, m)).toBeCloseTo(0.5);
-    expect(combinedPressureRatio(1, 100, 0.5, m)).toBeCloseTo(Math.sqrt(0.5));
-    // Offence still counts against a wall deficit: fast kills cut exposure.
-    expect(combinedPressureRatio(4, 100, 0.25, m)).toBeCloseTo(2);
-    // When defence is the weaker side its deficit still multiplies.
+    // A defence surplus still covers a wall deficit: 100 × 0.25^0.5 = 50.
+    expect(combinedPressureRatio(1, 100, 0.25, m)).toBeCloseTo(50);
+    expect(combinedPressureRatio(1, 100, 0.5, m)).toBeCloseTo(
+      100 * Math.sqrt(0.5),
+    );
+    expect(combinedPressureRatio(4, 100, 0.25, m)).toBeCloseTo(200);
     expect(combinedPressureRatio(0.5, 1, 0.25, m)).toBeCloseTo(0.25);
     expect(combinedPressureRatio(1, 0.25, 0.25, m)).toBeCloseTo(0.125);
-    // A wall above parity does not cap a winning fight.
     expect(combinedPressureRatio(2, 3, 2, m)).toBeCloseTo(6 * Math.sqrt(2));
-    // With no wall weight the gate is off.
+    // With no wall weight the wall term drops out.
     expect(combinedPressureRatio(1, 100, 0.25, { ...m, wallWeight: 0 })).toBe(
       100,
     );
