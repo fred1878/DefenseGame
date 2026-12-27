@@ -132,6 +132,27 @@ describe("castDefenseDash", () => {
     expect(scene.made("sprite")).toHaveLength(0);
   });
 
+  it("stops in front of an obstacle blocker while blink passes over it", () => {
+    const scene = fakeScene({ textures: pvfxTextures, anims: pvfxAnims });
+    const dashHost = blinkHost(scene);
+    dashHost.obstacleBlockers.push({ x: 40, y: 0, w: 20, h: 400 });
+
+    castDefenseDash(dashHost, 0, spellById("dash")!);
+
+    const [, , dashToX] = (
+      dashHost.player.startDash as unknown as {
+        mock: { calls: number[][] };
+      }
+    ).mock.calls[0]!;
+    expect(dashToX).toBeGreaterThan(0);
+    expect(dashToX).toBeLessThan(30);
+
+    const blinkHostScene = blinkHost(scene);
+    blinkHostScene.obstacleBlockers.push({ x: 40, y: 0, w: 20, h: 400 });
+    castDefenseBlink(blinkHostScene, 0, spellById("blink")!);
+    expect(blinkHostScene.player.sprite.x).toBeGreaterThan(50);
+  });
+
   it("treats a missing dash edge inset as zero", () => {
     const scene = fakeScene({ textures: pvfxTextures, anims: pvfxAnims });
     const host = blinkHost(scene);

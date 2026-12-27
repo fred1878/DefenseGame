@@ -1229,11 +1229,11 @@ Root object requires a `spells` array (non-empty): `{ "spells": [ ... ] }`.
 | `requiresBurningTarget` | Optional boolean on instant_targeted rows. When true, the burst and its splash run only if the primary target is already burning before the hit lands; the hit's own burn never opens them. |
 | `coneRangeWu` | WU cone length for cone and channeled_cone types. |
 | `coneArcDeg` | Cone arc width in degrees. |
-| `blinkDistanceWu` | Attempted blink travel distance in WU. |
+| `blinkDistanceWu` | Attempted blink travel distance in WU. Blink only needs a clear landing point, so it can pass over obstacles on the way. |
 | `blinkResolveBinarySearchIterations` | Binary search steps for partial blink path resolution. |
 | `blinkPartialMoveEpsilonWu` | Minimum WU travel to treat blink as having moved. |
 | `blinkEdgeInsetWu` | WU the blink landing point is kept inside the field edges. |
-| `dashDistanceWu` | Attempted dash travel distance in WU. |
+| `dashDistanceWu` | Attempted dash travel distance in WU; the dash stops in front of the first obstacle on its path. |
 | `dashDurationMs` | Time in ms the hero glides to the dash landing point. |
 | `dashResolveBinarySearchIterations` | Binary search steps for partial dash path resolution. |
 | `dashPartialMoveEpsilonWu` | Minimum WU travel to treat a partial dash as having moved. |
