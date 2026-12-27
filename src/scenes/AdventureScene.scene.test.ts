@@ -73,8 +73,11 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     expect(adv.e2eLivingEnemyHps().length).toBeGreaterThan(0);
 
     expect(h().game.scene.isActive("Adventure")).toBe(true);
+    expect(adv.textures.exists(adventureMapArtKey("adv-mist-grove"))).toBe(
+      true,
+    );
     expect(findText(adv, "Mist hunt")).not.toBeNull();
-    expect(findText(adv, "north_thicket")).not.toBeNull();
+    expect(findText(adv, "North thicket")).not.toBeNull();
     expect(findText(adv, /^HP \d+\/\d+$/)).not.toBeNull();
     expect(findText(adv, /^Defeat all groups/)).not.toBeNull();
     expect(findText(adv, /^Skirmisher \d+$/)).toBeNull();
@@ -262,6 +265,16 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
   });
 
   it("loads a map with no backdrop art", async () => {
+    const store = getDataStore(town.registry);
+    const originalMaps = store.adventureMaps;
+    store.adventureMaps = {
+      maps: originalMaps.maps.map((map) => {
+        if (map.id !== "adv-mist-grove") return map;
+        const plain = { ...map };
+        delete plain.artImage;
+        return plain;
+      }),
+    };
     const current = getSave(town.registry);
     setSave(town.registry, {
       ...current,
@@ -269,22 +282,22 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
       player: { ...current.player, hp: 1000, hpMax: 1000 },
       day: { segment: "morning", spent: [] },
     });
-    tapTown(h(), town, "town-building-town_special_gallows_square");
-    await h().stepUntil(
-      () =>
-        town.e2eGetUiTapTargets()["day-activity-commit-heartwood_cutting"] !==
-        undefined,
-      { maxFrames: 600 },
-    );
-    tapTown(h(), town, "day-activity-commit-heartwood_cutting");
-    const adv = await waitForScene<AdventureScene>(h(), "Adventure");
-    await h().stepUntil(() => findText(adv, "Lantern Pine Ridge") !== null, {
-      maxFrames: 600,
-    });
-    tapAdventure(adv, "adventure-flee");
-    await h().stepUntil(() => h().game.scene.isActive("Town"), {
-      maxFrames: 600,
-    });
+    town.textures.remove(adventureMapArtKey("adv-mist-grove"));
+    try {
+      const adv = await enterMistHunt();
+      await h().stepUntil(() => findText(adv, "Morrow Copse") !== null, {
+        maxFrames: 600,
+      });
+      expect(adv.textures.exists(adventureMapArtKey("adv-mist-grove"))).toBe(
+        false,
+      );
+      tapAdventure(adv, "adventure-flee");
+      await h().stepUntil(() => h().game.scene.isActive("Town"), {
+        maxFrames: 600,
+      });
+    } finally {
+      store.adventureMaps = originalMaps;
+    }
   });
 
   async function attackUntil(
@@ -331,13 +344,13 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     expect(findText(adv, /^Defeat all groups \(0\/2\)$/)).not.toBeNull();
     expect(findText(adv, "Loot: none")).not.toBeNull();
 
-    tapText(h(), adv, "Open grove_cache");
-    await h().stepUntil(() => findText(adv, "Open grove_cache") === null, {
+    tapText(h(), adv, "Open grove cache");
+    await h().stepUntil(() => findText(adv, "Open grove cache") === null, {
       maxFrames: 20,
     });
     expect(findText(adv, /^Loot: /)).not.toBeNull();
-    tapText(h(), adv, "Use lanternPostsLit");
-    await h().stepUntil(() => findText(adv, "Use lanternPostsLit") === null, {
+    tapText(h(), adv, "Use lantern posts lit");
+    await h().stepUntil(() => findText(adv, "Use lantern posts lit") === null, {
       maxFrames: 20,
     });
 

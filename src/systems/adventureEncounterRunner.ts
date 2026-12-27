@@ -9,6 +9,7 @@ import type {
   AdventureRandomEventDef,
   AdventureRandomEventsConfig,
 } from "../core/data/normalizeAdventureRandomEvents";
+import { capitalisedIdLabel, spacedIdLabel } from "../core/idLabel";
 import { pickWeighted, type Rng } from "../core/rng";
 
 /** One optional random-event roll per run when the activity has a pool. */
@@ -324,7 +325,10 @@ export function failEncounterRunner(
 }
 
 /** Short objective line for the adventure HUD. */
-export function encounterObjectiveLabel(state: EncounterRunnerState): string {
+export function encounterObjectiveLabel(
+  state: EncounterRunnerState,
+  bossName?: (enemyId: string) => string,
+): string {
   const objective = state.objective;
   switch (objective.kind) {
     case "clearGroups": {
@@ -332,7 +336,7 @@ export function encounterObjectiveLabel(state: EncounterRunnerState): string {
       return `Defeat all groups (${cleared}/${state.groups.length})`;
     }
     case "reachExit":
-      return `Reach ${objective.exitZone!}`;
+      return `Reach ${spacedIdLabel(objective.exitZone!)}`;
     case "interact": {
       const done = state.interactables.filter((item) => item.triggered).length;
       return `Use all markings (${done}/${state.interactables.length})`;
@@ -347,7 +351,11 @@ export function encounterObjectiveLabel(state: EncounterRunnerState): string {
       return `Survive ${Math.ceil(leftMs / 1000)}s`;
     }
     case "boss":
-      return `Defeat ${objective.bossEnemyId}`;
+      return `Defeat ${
+        bossName
+          ? bossName(objective.bossEnemyId!)
+          : capitalisedIdLabel(objective.bossEnemyId!)
+      }`;
   }
 }
 

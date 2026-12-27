@@ -1494,7 +1494,7 @@ Additional content knobs (post-v1): rumour flags rotating evening vendors; seaso
 ## Open follow-ups (not blocking P0)
 
 - **Evening after whole-day:** confirmed and tested (`dayRules.test.ts`): a whole-day activity consumes morning+afternoon, so an evening activity still fits.
-- Map layouts: all 23 `adventure-maps.json` rows define `spawnZones`, `zonePositions`, `playerStart`, `props`, `ground`/`accent` colors, and optional `artImage`; each map has its own stage geometry.
+- Map layouts: all 23 `adventure-maps.json` rows define `spawnZones`, `zonePositions`, `playerStart`, `props`, `ground`/`accent` colors, and a distinct `artImage` backdrop under `public/assets/adventure/`; each map has its own stage geometry.
 - Encounters: all six objective kinds are used; `enc_mustermead`, `enc_witching_crypt`, `enc_smuggler_jetty`, `enc_copper_ford` and `enc_barrow_deep` have non-empty groups and carried objectives.
 - Random events: `adventure_random_events.json` covers 15 activities; any activity with pool entries gets the 25% roll.
 - Pause menu: Adventure HUD **Pause** opens Resume, Settings and **Abandon outing** (two-step confirm, rollback via `abandonRun`).

@@ -1,12 +1,13 @@
 import type Phaser from "phaser";
 import { GAME } from "../../config";
 import type { AdventureBootstrapOk } from "../../systems/adventureBootstrap";
-import { uiTextStyle } from "../../ui/layout/uiTextStyle";
+import { uiSmallLabelShadow, uiTextStyle } from "../../ui/layout/uiTextStyle";
 import { PALETTE_CSS } from "../../ui/theme/uiPalette";
 import {
   ADVENTURE_MAP_RECT as MAP,
   adventureMapLayout,
 } from "./adventureLayout";
+import { capitalisedIdLabel } from "../../core/idLabel";
 
 export type AdventureMapViewHandle = {
   playerHpText: Phaser.GameObjects.Text;
@@ -26,6 +27,30 @@ export const ADVENTURE_TOP_HUD_Y = {
 /** Texture key for one map's optional backdrop image. */
 export function adventureMapArtKey(mapId: string): string {
   return `adv_art_${mapId.replace(/[^a-z0-9]+/gi, "_")}`;
+}
+
+/** Position of one spawn-zone label: beside the marker, away from the hero. */
+export function zoneLabelPlacement(
+  point: { x: number; y: number },
+  heroX: number,
+  labelWidth: number,
+): { x: number; y: number; originX: number } {
+  const gap = 72;
+  const minX = MAP.x + 8;
+  const maxX = MAP.x + MAP.w - 8;
+  const preferRight = point.x >= heroX;
+  if (preferRight && point.x + gap + labelWidth <= maxX) {
+    return { x: point.x + gap, y: point.y, originX: 0 };
+  }
+  if (!preferRight && point.x - gap - labelWidth >= minX) {
+    return { x: point.x - gap, y: point.y, originX: 1 };
+  }
+  // No room beside the marker: sit the label below the ring, in bounds.
+  return {
+    x: Math.min(maxX - labelWidth, Math.max(minX, point.x - labelWidth / 2)),
+    y: point.y + 46,
+    originX: 0,
+  };
 }
 
 /**
@@ -107,15 +132,35 @@ export function drawAdventureMap(
     const point = layout.zonePosition(zone);
     g.fillStyle(0x4a2e23, 1).fillCircle(point.x, point.y, 34);
     g.lineStyle(3, 0xc08a53, 1).strokeCircle(point.x, point.y, 34);
-    scene.add
+    // Beside the marker, on the side away from the hero: enemies spawn in the
+    // circle and walk toward the hero, over any label on their path.
+    const label = scene.add
       .text(
-        point.x,
-        point.y + 46,
-        zone,
-        uiTextStyle(scene, { fontSize: "13px", color: PALETTE_CSS.amber200 }),
+        0,
+        0,
+        capitalisedIdLabel(zone),
+        uiTextStyle(scene, {
+          fontSize: "13px",
+          color: PALETTE_CSS.amber200,
+          shadow: uiSmallLabelShadow(),
+        }),
       )
-      .setOrigin(0.5)
       .setDepth(3);
+    const place = zoneLabelPlacement(point, layout.playerStart.x, label.width);
+    label.setPosition(place.x, place.y).setOrigin(place.originX, 0.5);
+    // Dark plate behind the label keeps it readable on bright backdrop art.
+    const padX = 6;
+    scene.add
+      .graphics()
+      .setDepth(2.5)
+      .fillStyle(0x0d1612, 0.72)
+      .fillRoundedRect(
+        place.x - place.originX * label.width - padX,
+        place.y - label.height / 2 - 2,
+        label.width + padX * 2,
+        label.height + 4,
+        6,
+      );
   }
 
   // Top HUD band copy (depth 200, over the combat chrome at depth 40).
