@@ -1,11 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   attackUntilTown,
+  commitMistHuntFromPlanner,
   waitForActiveRunCleared,
-  waitForAdventureActive,
 } from "./helpers/adventure";
 import { gotoE2E } from "./helpers/game";
-import { tapGameButton, waitForTapTargets } from "./helpers/touch";
+import { tapGameButton } from "./helpers/touch";
 
 async function stageMistHuntMorning(page: Page) {
   await gotoE2E(page);
@@ -19,13 +19,6 @@ async function stageMistHuntMorning(page: Page) {
     });
     api?.setGodMode(true);
   });
-}
-
-async function commitMistHuntFromPlanner(page: Page): Promise<void> {
-  await tapGameButton(page, "town-building-town_special_gallows_square");
-  await waitForTapTargets(page, ["day-activity-commit-mist_hunt"]);
-  await tapGameButton(page, "day-activity-commit-mist_hunt");
-  await waitForAdventureActive(page);
 }
 
 /**

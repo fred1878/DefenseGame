@@ -3,6 +3,7 @@ import type {
   DayActivityDef,
   DayReward,
 } from "../../core/data/normalizeDayActivities";
+import type { AlliesConfig } from "../../core/data/normalizeAllies";
 import type { QuestsConfig } from "../../core/data/normalizeQuests";
 import type { DaySegment, SaveGame } from "../../core/save/saveTypes";
 import { getDayShopsConfig } from "../../content/dayShopsConfig";
@@ -18,6 +19,7 @@ import {
   questBoard,
   type QuestBoardEntry,
 } from "../../systems/questRules";
+import { contractRoster, type ContractRoster } from "./contractRoster";
 
 /** Tabs of the day planner (`docs/ADVENTURE.md`). */
 export type DayPlannerTab = "activities" | "quests";
@@ -63,6 +65,8 @@ export type DayPlannerView = {
   goldLabel: string;
   segments: DaySegmentPill[];
   activeRunId: string | null;
+  /** Active support contracts and their remaining nights. */
+  contracts: ContractRoster;
   cards: DayPlannerCard[];
   quests: DayPlannerQuestCard[];
   emptyText: string;
@@ -232,6 +236,7 @@ export function dayPlannerView(
   cfg: DayActivitiesConfig,
   tab: DayPlannerTab,
   questsCfg: QuestsConfig = { quests: [] },
+  alliesCfg: AlliesConfig = { allies: [] },
 ): DayPlannerView {
   const day = save.day;
   const view: DayPlannerView = {
@@ -244,6 +249,7 @@ export function dayPlannerView(
       current: day?.segment === id,
     })),
     activeRunId: day?.activeRun?.activityId ?? null,
+    contracts: contractRoster(save.allies, alliesCfg),
     cards: [],
     quests: [],
     emptyText: "",

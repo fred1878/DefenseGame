@@ -1229,11 +1229,11 @@ Root object requires a `spells` array (non-empty): `{ "spells": [ ... ] }`.
 | `requiresBurningTarget` | Optional boolean on instant_targeted rows. When true, the burst and its splash run only if the primary target is already burning before the hit lands; the hit's own burn never opens them. |
 | `coneRangeWu` | WU cone length for cone and channeled_cone types. |
 | `coneArcDeg` | Cone arc width in degrees. |
-| `blinkDistanceWu` | Attempted blink travel distance in WU. |
+| `blinkDistanceWu` | Attempted blink travel distance in WU. Blink only needs a clear landing point, so it can pass over obstacles on the way. |
 | `blinkResolveBinarySearchIterations` | Binary search steps for partial blink path resolution. |
 | `blinkPartialMoveEpsilonWu` | Minimum WU travel to treat blink as having moved. |
 | `blinkEdgeInsetWu` | WU the blink landing point is kept inside the field edges. |
-| `dashDistanceWu` | Attempted dash travel distance in WU. |
+| `dashDistanceWu` | Attempted dash travel distance in WU; the dash stops in front of the first solid blocker on its path. Dash uses the same blockers as running (obstacles, structures, ice walls, the wall face) and does not stop for enemies. |
 | `dashDurationMs` | Time in ms the hero glides to the dash landing point. |
 | `dashResolveBinarySearchIterations` | Binary search steps for partial dash path resolution. |
 | `dashPartialMoveEpsilonWu` | Minimum WU travel to treat a partial dash as having moved. |
@@ -1716,7 +1716,7 @@ Each slot:
 
 **TypeScript:** [AdventureMapsConfig](../src/core/data/normalizeAdventureMaps.ts), [AdventureMapDef](../src/core/data/normalizeAdventureMaps.ts) — [normalizeAdventureMaps.ts](../src/core/data/normalizeAdventureMaps.ts).
 
-Adventure map catalog (`docs/ADVENTURE.md`). Stub rows carry map ids and location names; tile art and zone geometry arrive with content work.
+Adventure map catalog (`docs/ADVENTURE.md`). Each row carries the map id, place name, named zones, stage layout and optional backdrop art.
 
 | Field | Meaning |
 |-------|---------|
@@ -1724,6 +1724,12 @@ Adventure map catalog (`docs/ADVENTURE.md`). Stub rows carry map ids and locatio
 | `id` | Stable map id (`adv-*`) referenced by activities, routes and encounters. |
 | `locationLabel` | Fixed player-facing place name shown in quests and travel UI. |
 | `spawnZones` | Array of named spawn zone id strings; encounter groups reference a zone by name. |
+| `zonePositions` | Optional object mapping each spawn zone id to a normalized stage point `{ x, y }` (each 0..1); keys must exist in `spawnZones`. |
+| `playerStart` | Optional hero start point `{ x, y }`, normalized 0..1 on the stage. |
+| `props` | Optional array of solid stage props `{ x, y, w, h }`, normalized 0..1; each prop must stay inside the stage. |
+| `ground` | Optional stage fill colour as `#rrggbb`. |
+| `accent` | Optional outline, trail and prop stroke colour as `#rrggbb`. |
+| `artImage` | Optional backdrop image path under `public/`; the stage draws the map ground colour when the texture has not loaded. |
 
 ---
 

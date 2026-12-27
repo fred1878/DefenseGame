@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterAll, vi } from "vitest";
+import { stopMusic } from "../audio/music";
+import { setMusicVolumePercent } from "../audio/musicVolume";
 import { resetShadowformRuntimeMults } from "../combat/rules/shadowformRuntime";
 import { resetFrostArmorRuntime } from "../combat/rules/frostArmorRuntime";
 import { setVertexSnapScale } from "../core/render/phaser3PixelParity";
@@ -31,6 +33,7 @@ import {
 } from "../talents/talentCombatState";
 import { setE2EStorageIsolation } from "../core/save/storageKeys";
 import { resetNetworkDebugForTests } from "../debug/networkDebug";
+import { resetErrorPanelForTests } from "../debug/errorPanel";
 import { resetBootScreenForTests } from "../core/loading/bootScreen";
 import { resetSaveRecoveryForTests } from "../core/save/saveRecovery";
 import { forgetTabChoices } from "../ui/gearPanel/gearPanelState";
@@ -124,8 +127,11 @@ function resetSharedModuleState(): void {
   resetCombatTally();
   resetEnemyTally();
   resetNetworkDebugForTests();
+  resetErrorPanelForTests();
   resetBootScreenForTests();
   resetSaveRecoveryForTests();
+  stopMusic();
+  setMusicVolumePercent(100);
   setVertexSnapScale(1);
   setE2EStorageIsolation(() => false);
   // A panel writes the chip and sort its tab was left on; the next file must

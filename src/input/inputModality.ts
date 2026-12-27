@@ -94,4 +94,5 @@ export const INPUT_MODALITY = {
   debugMenu: { id: "debug-menu", layer: "modal" as const },
   fatalError: { id: "fatal-error", layer: "modal" as const },
   defenseGroundAim: { id: "defense:ground-aim", layer: "transient" as const },
+  adventurePause: { id: "adventure:pause", layer: "modal" as const },
 } satisfies Record<string, InputModalityToken>;

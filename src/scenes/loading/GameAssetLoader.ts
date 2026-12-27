@@ -261,9 +261,10 @@ export function queueSfxAssets(
   loader.maxRetries = 0;
   try {
     loader.setBaseURL(baseUrl);
-    for (const { key, file } of SFX_ASSETS) {
-      if (loaded(key)) continue;
-      loader.audio(key, bustAssetUrl(`${SFX_ASSET_ROOT}/${file}`));
+    for (const entry of SFX_ASSETS) {
+      if (loaded(entry.key)) continue;
+      const root = "root" in entry ? entry.root : SFX_ASSET_ROOT;
+      loader.audio(entry.key, bustAssetUrl(`${root}/${entry.file}`));
     }
   } finally {
     loader.maxRetries = previousMaxRetries;

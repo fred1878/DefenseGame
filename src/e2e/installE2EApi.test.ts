@@ -272,6 +272,12 @@ function makeGame(opts: {
     e2eGetUiTapTargets: vi.fn(() => ({
       "adventure-flee": { x: 50, y: 60 },
     })),
+    e2ePlayerHp: vi.fn(() => 77),
+    e2eLivingEnemyHps: vi.fn(() => [12, 5]),
+    e2eLivingAllyHps: vi.fn(() => [250, 120]),
+    e2eLivingAllyNames: vi.fn(() => ["Captain Thess", "South Guard"]),
+    e2eAutoAttackEnabled: vi.fn(() => true),
+    e2eSetAutoAttackEnabled: vi.fn(),
   };
   const textures = opts.textures ?? {};
   const stepListeners: Array<() => void> = [];
@@ -316,6 +322,7 @@ function makeGame(opts: {
     registryMap: registry,
     defense,
     town,
+    adventure,
     defenseMethods,
     townMethods,
   };
@@ -377,6 +384,8 @@ describe("buildApi", () => {
     expect(api.getProjectileCount()).toBe(0);
     expect(api.getAttackMode()).toBeNull();
     expect(api.getLivingEnemyHps()).toEqual([]);
+    expect(api.getAdventureAllyHps()).toEqual([]);
+    expect(api.getAdventureAllyNames()).toEqual([]);
     expect(api.getLivingEnemyPositions()).toEqual([]);
     api.resetCombatTally();
     expect(api.getCombatTally()).toEqual({});
@@ -730,12 +739,22 @@ describe("buildApi", () => {
     });
   });
 
-  it("routes adventure tap targets when Adventure is active", () => {
+  it("routes adventure tap targets and combat probes when Adventure is active", () => {
     const game = makeGame({ adventureActive: true });
     const api = buildApi(game as never);
     expect(api.getUiTapTargets()).toEqual({
       "adventure-flee": { x: 50, y: 60 },
     });
+    expect(api.getPlayerHp()).toBe(77);
+    expect(api.getLivingEnemyHps()).toEqual([12, 5]);
+    expect(api.getAdventureAllyHps()).toEqual([250, 120]);
+    expect(api.getAdventureAllyNames()).toEqual([
+      "Captain Thess",
+      "South Guard",
+    ]);
+    expect(api.getAutoAttackEnabled()).toBe(true);
+    api.setAutoAttackEnabled(false);
+    expect(game.adventure.e2eSetAutoAttackEnabled).toHaveBeenCalledWith(false);
   });
 
   it("routes town panel hooks when Town is active", () => {

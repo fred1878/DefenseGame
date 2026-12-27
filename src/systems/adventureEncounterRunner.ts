@@ -9,10 +9,11 @@ import type {
   AdventureRandomEventDef,
   AdventureRandomEventsConfig,
 } from "../core/data/normalizeAdventureRandomEvents";
+import { capitalisedIdLabel, spacedIdLabel } from "../core/idLabel";
 import { pickWeighted, type Rng } from "../core/rng";
 
-/** One optional mist event roll per run (`docs/ADVENTURE.md`). */
-export const MIST_RANDOM_EVENT_CHANCE = 0.25;
+/** One optional random-event roll per run when the activity has a pool. */
+export const ADVENTURE_RANDOM_EVENT_CHANCE = 0.25;
 
 export type EncounterStatus = "running" | "won" | "lost";
 
@@ -324,7 +325,10 @@ export function failEncounterRunner(
 }
 
 /** Short objective line for the adventure HUD. */
-export function encounterObjectiveLabel(state: EncounterRunnerState): string {
+export function encounterObjectiveLabel(
+  state: EncounterRunnerState,
+  bossName?: (enemyId: string) => string,
+): string {
   const objective = state.objective;
   switch (objective.kind) {
     case "clearGroups": {
@@ -332,7 +336,7 @@ export function encounterObjectiveLabel(state: EncounterRunnerState): string {
       return `Defeat all groups (${cleared}/${state.groups.length})`;
     }
     case "reachExit":
-      return `Reach ${objective.exitZone!}`;
+      return `Reach ${spacedIdLabel(objective.exitZone!)}`;
     case "interact": {
       const done = state.interactables.filter((item) => item.triggered).length;
       return `Use all markings (${done}/${state.interactables.length})`;
@@ -347,22 +351,25 @@ export function encounterObjectiveLabel(state: EncounterRunnerState): string {
       return `Survive ${Math.ceil(leftMs / 1000)}s`;
     }
     case "boss":
-      return `Defeat ${objective.bossEnemyId}`;
+      return `Defeat ${
+        bossName
+          ? bossName(objective.bossEnemyId!)
+          : capitalisedIdLabel(objective.bossEnemyId!)
+      }`;
   }
 }
 
 /**
- * One Bernoulli roll (~25%) for `mist_hunt`; on a hit, pick one event from
- * that activity's pool. All other activities never roll (`docs/ADVENTURE.md`).
+ * One Bernoulli roll (~25%) for any activity with a random-event pool; on a
+ * hit, pick one event from that activity's pool (`docs/ADVENTURE.md`).
  */
 export function rollAdventureRandomEvent(
   activityId: string,
   cfg: AdventureRandomEventsConfig,
   rng: Rng,
 ): AdventureRandomEventDef | undefined {
-  if (activityId !== "mist_hunt") return undefined;
   const pool = cfg.events.filter((event) => event.activityId === activityId);
   if (pool.length === 0) return undefined;
-  if (rng() >= MIST_RANDOM_EVENT_CHANCE) return undefined;
+  if (rng() >= ADVENTURE_RANDOM_EVENT_CHANCE) return undefined;
   return pickWeighted(rng, pool, () => 1);
 }

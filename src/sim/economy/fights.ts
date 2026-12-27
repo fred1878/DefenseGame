@@ -1663,20 +1663,22 @@ export type WallFitResult = {
 
 /** Grid each wall-model knob is searched over. */
 export const WALL_DEFENSE_FIT_GRID: Record<keyof WallDefenseModel, number[]> = {
-  reachShare: [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
-  bandTargets: [1, 1.5, 2, 2.5, 3, 3.5, 4],
-  aoeTargets: [1, 1.2, 1.4, 1.6, 1.8, 2, 2.2, 2.5],
-  pierceHitShare: [0, 0.15, 0.3, 0.45, 0.6, 0.8, 1],
-  rallyUptime: [0, 0.1, 0.2, 0.25, 0.3, 0.4, 0.5, 0.75, 1],
-  scorchedShare: [0, 0.1, 0.2, 0.4, 0.6, 0.8, 1],
-  wallHitsPerEnemy: [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 2],
-  rangedHitShare: [0, 0.2, 0.4, 0.6, 0.8, 1],
-  knockbackSpeedWu: [40, 50, 60, 75, 90, 110, 130],
-  controlWallCut: [0, 0.25, 0.5, 0.75, 1],
+  reachShare: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
+  bandTargets: [0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12],
+  aoeTargets: [0.5, 1, 1.2, 1.4, 1.6, 1.8, 2, 2.5, 3, 4, 5, 6, 8],
+  pierceHitShare: [0, 0.1, 0.15, 0.2, 0.3, 0.45, 0.6, 0.8, 1],
+  rallyUptime: [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.75, 1],
+  scorchedShare: [0, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1],
+  wallHitsPerEnemy: [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8],
+  rangedHitShare: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1],
+  knockbackSpeedWu: [
+    10, 20, 30, 40, 50, 60, 75, 90, 110, 130, 150, 175, 200, 250, 300,
+  ],
+  controlWallCut: [0, 0.1, 0.25, 0.5, 0.75, 1],
   controlMaxCut: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1],
-  maxKillShare: [0, 0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1],
-  beaconSaveShare: [0, 0.25, 0.5, 0.75, 1],
-  firingGraceSec: [0, 4, 8, 12, 16, 24, 32],
+  maxKillShare: [0, 0.1, 0.2, 0.3, 0.4, 0.45, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
+  beaconSaveShare: [0, 0.1, 0.25, 0.5, 0.75, 1],
+  firingGraceSec: [0, 4, 8, 12, 16, 24, 32, 40, 50, 64, 80, 100, 120, 160, 200],
 };
 
 /** Log loss of one wall model with the power model held at `powerModel`. */

@@ -12,6 +12,14 @@ export type NavPeerAgent = {
   clearancePx?: number | undefined;
 };
 
+/** Axis-aligned world rectangle a nav grid can cover. */
+export type NavGridBounds = {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+};
+
 export type NavGrid = {
   cellSize: number;
   cols: number;
@@ -318,13 +326,16 @@ export function buildNavGrid(
   clearancePx = 0,
   registry?: Phaser.Data.DataManager,
   structures?: readonly (NavStructureRect | null)[],
+  bounds?: NavGridBounds,
 ): NavGrid {
-  const halfW = defenseHalfWidth(registry);
-  const halfH = defenseHalfHeight(registry);
-  const minX = -halfW;
-  const minY = -halfH;
-  const cols = Math.ceil((halfW * 2) / cellSize);
-  const rows = Math.ceil((halfH * 2) / cellSize);
+  const halfW = bounds ? 0 : defenseHalfWidth(registry);
+  const halfH = bounds ? 0 : defenseHalfHeight(registry);
+  const minX = bounds ? bounds.minX : -halfW;
+  const minY = bounds ? bounds.minY : -halfH;
+  const width = bounds ? bounds.maxX - bounds.minX : halfW * 2;
+  const height = bounds ? bounds.maxY - bounds.minY : halfH * 2;
+  const cols = Math.ceil(width / cellSize);
+  const rows = Math.ceil(height / cellSize);
   const solidBlocked = new Uint8Array(cols * rows);
   const blocked = new Uint8Array(cols * rows);
 
@@ -454,6 +465,16 @@ export function cellBlocked(
     }
   }
   return false;
+}
+
+/** World bounds covered by a grid's cells (cell edges, not cell centres). */
+export function navGridBounds(grid: NavGrid): NavGridBounds {
+  return {
+    minX: grid.minX,
+    minY: grid.minY,
+    maxX: grid.minX + grid.cols * grid.cellSize,
+    maxY: grid.minY + grid.rows * grid.cellSize,
+  };
 }
 
 /**

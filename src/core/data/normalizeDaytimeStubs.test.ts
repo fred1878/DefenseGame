@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { normalizeAdventureEncounters } from "./normalizeAdventureEncounters";
@@ -23,11 +23,19 @@ function shipped(name: string): unknown {
 describe("shipped daytime stub files", () => {
   it("normalizes every stub file that Boot loads", () => {
     const maps = normalizeAdventureMaps(shipped("adventure-maps.json"));
-    expect(maps.maps.find((m) => m.id === "adv-mist-grove")).toEqual({
+    expect(maps.maps.find((m) => m.id === "adv-mist-grove")).toMatchObject({
       id: "adv-mist-grove",
       locationLabel: "Morrow Copse",
       spawnZones: ["north_thicket"],
+      zonePositions: { north_thicket: { x: 0.5, y: 0.12 } },
+      playerStart: { x: 0.16, y: 0.86 },
+      ground: "#14231b",
+      accent: "#3f6b52",
+      artImage: "assets/adventure/mist_hunt_map.jpg",
     });
+    expect(
+      maps.maps.find((m) => m.id === "adv-mist-grove")?.props,
+    ).toHaveLength(3);
 
     const routes = normalizeAdventureRoutes(shipped("adventure_routes.json"));
     expect(
@@ -49,10 +57,14 @@ describe("shipped daytime stub files", () => {
     const events = normalizeAdventureRandomEvents(
       shipped("adventure_random_events.json"),
     );
-    expect(events.events).toEqual([
-      { id: "ambush", activityId: "mist_hunt" },
-      { id: "shrine_choice", activityId: "mist_hunt" },
-    ]);
+    expect(events.events).toEqual(
+      expect.arrayContaining([
+        { id: "ambush", activityId: "mist_hunt" },
+        { id: "shrine_choice", activityId: "mist_hunt" },
+        { id: "quarry_ambush", activityId: "quarry_run" },
+        { id: "refugee_ambush", activityId: "refugee_column" },
+      ]),
+    );
 
     const profiles = normalizeDayRewardProfiles(
       shipped("day_reward_profiles.json"),
@@ -62,7 +74,11 @@ describe("shipped daytime stub files", () => {
     );
 
     const quests = normalizeQuests(shipped("quests.json"));
-    expect(quests.quests.map((q) => q.id)).toEqual(["quest_courier_lost"]);
+    expect(quests.quests.map((q) => q.id)).toEqual([
+      "quest_courier_lost",
+      "quest_talent_lecture",
+      "quest_pilgrimage_relic",
+    ]);
 
     const buffs = normalizeNightBuffs(shipped("night_buffs.json"));
     expect(buffs.buffs.map((b) => b.id)).toContain("wall_repair_boost");
@@ -96,6 +112,33 @@ describe("shipped daytime stub files", () => {
   });
 });
 
+describe("shipped talent point content", () => {
+  it("grants talent points from activities and quest rewards", () => {
+    const activities = normalizeDayActivities(shipped("day_activities.json"));
+    const quests = normalizeQuests(shipped("quests.json"));
+    const talentActivities = activities.activities
+      .filter((a) => a.rewards.some((r) => r.kind === "talentPoint"))
+      .map((a) => a.id);
+    expect(talentActivities).toEqual([
+      "talent_lecture",
+      "evening_vigil",
+      "pilgrimage_loop",
+    ]);
+    for (const id of ["talent_lecture", "evening_vigil", "pilgrimage_loop"]) {
+      const activity = activities.activities.find((a) => a.id === id)!;
+      expect(activity.rewards).toContainEqual({
+        kind: "talentPoint",
+        amount: 1,
+      });
+    }
+    for (const id of ["quest_talent_lecture", "quest_pilgrimage_relic"]) {
+      const quest = quests.quests.find((q) => q.id === id)!;
+      const rewards = quest.steps.flatMap((step) => step.rewards);
+      expect(rewards).toContainEqual({ kind: "talentPoint", amount: 1 });
+    }
+  });
+});
+
 describe("normalizeAdventureMaps", () => {
   it("dedupes spawn zones and rejects duplicate ids", () => {
     const cfg = normalizeAdventureMaps({
@@ -117,6 +160,60 @@ describe("normalizeAdventureMaps", () => {
         ],
       }),
     ).toThrow(/Duplicate id "a"/);
+  });
+
+  it("parses stage layout, colours and backdrop art", () => {
+    const cfg = normalizeAdventureMaps({
+      maps: [
+        {
+          id: "adv-full",
+          locationLabel: "Full",
+          spawnZones: ["north"],
+          zonePositions: { north: { x: 0.5, y: 0.1 } },
+          playerStart: { x: 0.2, y: 0.8 },
+          props: [{ x: 0.5, y: 0.5, w: 0.1, h: 0.2 }],
+          ground: "#102030",
+          accent: "#A0B0C0",
+          artImage: "assets/adventure/full.jpg",
+        },
+      ],
+    });
+    expect(cfg.maps[0]).toEqual({
+      id: "adv-full",
+      locationLabel: "Full",
+      spawnZones: ["north"],
+      zonePositions: { north: { x: 0.5, y: 0.1 } },
+      playerStart: { x: 0.2, y: 0.8 },
+      props: [{ x: 0.5, y: 0.5, w: 0.1, h: 0.2 }],
+      ground: "#102030",
+      accent: "#A0B0C0",
+      artImage: "assets/adventure/full.jpg",
+    });
+  });
+
+  it("rejects malformed layout fields", () => {
+    const base = {
+      id: "adv-bad",
+      locationLabel: "Bad",
+      spawnZones: ["north"],
+    };
+    const run = (over: Record<string, unknown>) =>
+      normalizeAdventureMaps({ maps: [{ ...base, ...over }] });
+
+    expect(() => run({ playerStart: { x: 1.2, y: 0.5 } })).toThrow(
+      /0\.\.1 fraction/,
+    );
+    expect(() => run({ zonePositions: { south: { x: 0.5, y: 0.5 } } })).toThrow(
+      /Unknown spawn zone "south"/,
+    );
+    expect(() => run({ props: [{ x: 0.5, y: 0.5, w: 0, h: 0.1 }] })).toThrow(
+      /positive prop size/,
+    );
+    expect(() => run({ props: [{ x: 0.05, y: 0.5, w: 0.2, h: 0.1 }] })).toThrow(
+      /stay inside the stage/,
+    );
+    expect(() => run({ ground: "green" })).toThrow(/#rrggbb colour/);
+    expect(() => run({ accent: "#12345" })).toThrow(/#rrggbb colour/);
   });
 });
 
@@ -535,6 +632,73 @@ describe("shipped single-map activities", () => {
       });
       expect(byId.get(id)?.rewards.length, id).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("shipped adventure map layouts and encounters", () => {
+  it("gives every map stage layout and a point for each spawn zone", () => {
+    const maps = normalizeAdventureMaps(shipped("adventure-maps.json"));
+    for (const map of maps.maps) {
+      expect(map.props?.length, map.id).toBeGreaterThan(0);
+      expect(map.playerStart, map.id).toBeDefined();
+      expect(map.ground, map.id).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(map.accent, map.id).toMatch(/^#[0-9a-f]{6}$/i);
+      for (const zone of map.spawnZones) {
+        expect(map.zonePositions?.[zone], `${map.id}.${zone}`).toBeDefined();
+      }
+    }
+  });
+
+  it("points each backdrop at a distinct existing image", () => {
+    const maps = normalizeAdventureMaps(shipped("adventure-maps.json"));
+    expect(maps.maps).toHaveLength(23);
+    expect(new Set(maps.maps.map((map) => map.artImage)).size).toBe(
+      maps.maps.length,
+    );
+    for (const map of maps.maps) {
+      expect(map.artImage, map.id).toMatch(
+        /^assets\/adventure\/[a-z0-9_]+\.jpg$/,
+      );
+      const file = path.join(process.cwd(), "public", map.artImage!);
+      expect(existsSync(file), `${map.id}: ${map.artImage}`).toBe(true);
+    }
+  });
+
+  it("uses all objective kinds, valid zones and non-empty groups", () => {
+    const maps = normalizeAdventureMaps(shipped("adventure-maps.json"));
+    const encounters = normalizeAdventureEncounters(
+      shipped("adventure_encounters.json"),
+    );
+    const byMap = new Map(maps.maps.map((map) => [map.id, map]));
+    const kinds = new Set<string>();
+    for (const encounter of encounters.encounters) {
+      kinds.add(encounter.objective.kind);
+      expect(encounter.groups.length, encounter.id).toBeGreaterThan(0);
+      const map = byMap.get(encounter.adventureMapId);
+      expect(map, encounter.id).toBeDefined();
+      const zones = new Set(map!.spawnZones);
+      for (const group of encounter.groups) {
+        if (group.spawn) {
+          expect(
+            zones.has(group.spawn.zone),
+            `${encounter.id}: ${group.spawn.zone}`,
+          ).toBe(true);
+        }
+      }
+      if (encounter.objective.exitZone) {
+        expect(zones.has(encounter.objective.exitZone), encounter.id).toBe(
+          true,
+        );
+      }
+    }
+    expect([...kinds].sort()).toEqual([
+      "boss",
+      "clearGroups",
+      "escortHp",
+      "interact",
+      "reachExit",
+      "surviveSec",
+    ]);
   });
 });
 

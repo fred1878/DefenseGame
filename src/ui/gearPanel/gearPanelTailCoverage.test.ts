@@ -270,6 +270,26 @@ describe("card label guards", () => {
     }
   });
 
+  it("moves a bare ellipsis into the place of the separator before it", () => {
+    const doc = installDocument();
+    try {
+      const { kit } = makeKit(true);
+      const line = statLine(kit, 12);
+      line.layout(
+        [{ text: "A" }, { text: " · " }, { text: "BBBBB" }],
+        0,
+        0,
+        56,
+        "#ffffff",
+      );
+      expect(line.runs[2]!.text).toBe("…");
+      expect(line.runs[1]!.visible).toBe(false);
+      expect(line.runs[2]!.x).toBe(line.runs[0]!.x + line.runs[0]!.width());
+    } finally {
+      doc.restore();
+    }
+  });
+
   it("marks a wrapped line whose own word overflows", () => {
     const { kit } = makeKit();
     const label = createCardLabel(kit, 0, 0, "", {
