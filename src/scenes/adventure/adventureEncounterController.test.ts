@@ -144,6 +144,51 @@ describe("AdventureEncounterController", () => {
     expect(plain.interactionTargets()).toEqual([]);
   });
 
+  it("names the boss in a boss objective, with a humanised fallback", () => {
+    const boss = {
+      ...ENCOUNTER,
+      objective: { kind: "boss" as const, bossEnemyId: "grunt" },
+      groups: [],
+    };
+    expect(makeController({ encounter: boss }).objectiveLabel()).toBe(
+      "Defeat Grunt",
+    );
+    const unknown = {
+      ...ENCOUNTER,
+      objective: { kind: "boss" as const, bossEnemyId: "shaman_t3" },
+      groups: [],
+    };
+    expect(makeController({ encounter: unknown }).objectiveLabel()).toBe(
+      "Defeat Shaman t3",
+    );
+  });
+
+  it("humanises raw ids in button and event labels", () => {
+    const controller = makeController({
+      randomEvents: {
+        events: [{ id: "shrine_choice", activityId: "mist_hunt" }],
+      },
+      rng: () => 0,
+      encounter: {
+        ...ENCOUNTER,
+        objective: {
+          kind: "interact",
+          interactables: ["crypt_ward"],
+          exitZone: "blackwater_jetty",
+        },
+        groups: [{ atSec: 0, enemyId: "grunt", trigger: "lanternPostsLit" }],
+        chests: [{ id: "grove_cache", loot: chestLoot() }],
+      },
+    });
+    expect(controller.eventLabel).toBe("Event: shrine choice");
+    expect(controller.interactionTargets().map((t) => t.label)).toEqual([
+      "Use lantern posts lit",
+      "Open grove cache",
+      "Use crypt ward",
+      "Reach blackwater jetty",
+    ]);
+  });
+
   it("handles a missing encounter without crashing", () => {
     const controller = makeController({
       encounter: undefined,

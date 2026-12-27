@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { normalizeAdventureEncounters } from "./normalizeAdventureEncounters";
@@ -646,6 +646,21 @@ describe("shipped adventure map layouts and encounters", () => {
       for (const zone of map.spawnZones) {
         expect(map.zonePositions?.[zone], `${map.id}.${zone}`).toBeDefined();
       }
+    }
+  });
+
+  it("points each backdrop at a distinct existing image", () => {
+    const maps = normalizeAdventureMaps(shipped("adventure-maps.json"));
+    expect(maps.maps).toHaveLength(23);
+    expect(new Set(maps.maps.map((map) => map.artImage)).size).toBe(
+      maps.maps.length,
+    );
+    for (const map of maps.maps) {
+      expect(map.artImage, map.id).toMatch(
+        /^assets\/adventure\/[a-z0-9_]+\.jpg$/,
+      );
+      const file = path.join(process.cwd(), "public", map.artImage!);
+      expect(existsSync(file), `${map.id}: ${map.artImage}`).toBe(true);
     }
   });
 

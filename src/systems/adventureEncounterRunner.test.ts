@@ -397,6 +397,13 @@ describe("adventure encounter runner: objectives", () => {
       }),
     );
     expect(encounterObjectiveLabel(reach)).toBe("Reach east");
+    const reachId = createEncounterRunner(
+      makeEncounter({
+        objective: { kind: "reachExit", exitZone: "blackwater_jetty" },
+        groups: [],
+      }),
+    );
+    expect(encounterObjectiveLabel(reachId)).toBe("Reach blackwater jetty");
 
     const interact = createEncounterRunner(
       makeEncounter({
@@ -424,7 +431,10 @@ describe("adventure encounter runner: objectives", () => {
         groups: [],
       }),
     );
-    expect(encounterObjectiveLabel(boss)).toBe("Defeat shaman");
+    expect(encounterObjectiveLabel(boss)).toBe("Defeat Shaman");
+    expect(encounterObjectiveLabel(boss, () => "Shaman Oracle")).toBe(
+      "Defeat Shaman Oracle",
+    );
   });
 
   it("ignores exit reach for objectives that do not use an exit", () => {

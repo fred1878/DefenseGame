@@ -9,6 +9,7 @@ import type { GearCatalog } from "../../gear/gearTypes";
 import type { ItemDraft } from "../../gear/itemGen";
 import type { LootConfig } from "../../gear/loot";
 import { rollEncounterLootLine } from "../../systems/adventureEncounterLoot";
+import { capitalisedIdLabel, spacedIdLabel } from "../../core/idLabel";
 import {
   createEncounterRunner,
   damageEncounterEscort,
@@ -64,7 +65,11 @@ function buildInteractionTargets(
     if (group.trigger !== undefined) triggers.add(group.trigger);
   }
   for (const trigger of triggers) {
-    targets.push({ kind: "trigger", id: trigger, label: `Use ${trigger}` });
+    targets.push({
+      kind: "trigger",
+      id: trigger,
+      label: `Use ${spacedIdLabel(trigger)}`,
+    });
   }
   const chestIds = (encounter.chests ?? []).map((chest) => chest.id);
   const requiredIds = encounter.objective.interactables ?? chestIds;
@@ -74,12 +79,16 @@ function buildInteractionTargets(
     targets.push({
       kind: "interactable",
       id,
-      label: `${isChest ? "Open" : "Use"} ${id}`,
+      label: `${isChest ? "Open" : "Use"} ${spacedIdLabel(id)}`,
     });
   }
   if (encounter.objective.exitZone !== undefined) {
     const zone = encounter.objective.exitZone;
-    targets.push({ kind: "exit", id: zone, label: `Reach ${zone}` });
+    targets.push({
+      kind: "exit",
+      id: zone,
+      label: `Reach ${spacedIdLabel(zone)}`,
+    });
   }
   return targets;
 }
@@ -116,14 +125,16 @@ export class AdventureEncounterController {
       opts.randomEvents,
       opts.rng,
     );
-    this.eventLabel = event ? `Event: ${event.id}` : "";
+    this.eventLabel = event ? `Event: ${spacedIdLabel(event.id)}` : "";
     this.targets = buildInteractionTargets(opts.encounter);
   }
 
   objectiveLabel(): string {
-    return this.runner
-      ? encounterObjectiveLabel(this.runner)
-      : "No encounter data.";
+    if (!this.runner) return "No encounter data.";
+    return encounterObjectiveLabel(
+      this.runner,
+      (id) => this.enemyDefs[id]?.displayName ?? capitalisedIdLabel(id),
+    );
   }
 
   lootLabel(): string {
