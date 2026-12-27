@@ -81,6 +81,12 @@ export class ErrorPanelLog {
     for (const listener of this.listeners) listener();
   }
 
+  clear(): void {
+    if (this.items.length === 0) return;
+    this.items.length = 0;
+    for (const listener of this.listeners) listener();
+  }
+
   snapshot(): readonly ErrorPanelEntry[] {
     return this.items;
   }
@@ -105,6 +111,8 @@ const PANEL_CSS = `
 #${ERROR_PANEL_ID} .ep-head{display:flex;align-items:center;gap:6px;padding:4px 6px;white-space:nowrap}
 #${ERROR_PANEL_ID} .ep-title{flex:1;font-weight:700;color:#fca5a5}
 #${ERROR_PANEL_ID} button{pointer-events:auto;font:inherit;color:#e5e7eb;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);border-radius:4px;padding:3px 10px;min-height:28px}
+#${ERROR_PANEL_ID} .ep-drag{pointer-events:auto;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding:0 6px;color:#9ca3af;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);border-radius:4px;font:inherit}
+#${ERROR_PANEL_ID} .ep-drag:active{cursor:grabbing}
 #${ERROR_PANEL_ID} .ep-list{max-height:42vh;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;border-top:1px solid rgba(255,255,255,.15);padding:4px 6px;white-space:pre-wrap;word-break:break-word}
 #${ERROR_PANEL_ID} .ep-row{margin:0 0 4px}
 #${ERROR_PANEL_ID} .ep-time{color:#9ca3af}
@@ -116,8 +124,10 @@ const PANEL_CSS = `
 
 interface PanelElements {
   root: HTMLDivElement;
+  drag: HTMLSpanElement;
   title: HTMLSpanElement;
   copy: HTMLButtonElement;
+  clear: HTMLButtonElement;
   fold: HTMLButtonElement;
   list: HTMLDivElement;
   alive: HTMLDivElement;
@@ -140,12 +150,18 @@ function createPanel(doc: Document): PanelElements {
   root.id = ERROR_PANEL_ID;
   const head = doc.createElement("div");
   head.className = "ep-head";
+  const drag = doc.createElement("span");
+  drag.className = "ep-drag";
+  drag.textContent = "⠿";
+  drag.setAttribute("aria-label", "Drag error panel");
+  drag.title = "Drag to move";
   const title = doc.createElement("span");
   title.className = "ep-title";
   title.textContent = "Errors · 0";
   const copy = button(doc, "Copy", "ep-copy");
+  const clear = button(doc, "Clear", "ep-clear");
   const fold = button(doc, "Show", "ep-fold");
-  head.append(title, copy, fold);
+  head.append(drag, title, copy, clear, fold);
   const list = doc.createElement("div");
   list.className = "ep-list";
   list.hidden = true;
@@ -153,7 +169,7 @@ function createPanel(doc: Document): PanelElements {
   alive.className = "ep-alive";
   alive.textContent = `alive ${clockLabel()}`;
   root.append(head, list, alive);
-  return { root, title, copy, fold, list, alive };
+  return { root, drag, title, copy, clear, fold, list, alive };
 }
 
 function renderEntry(doc: Document, entry: ErrorPanelEntry): HTMLDivElement {
@@ -227,7 +243,7 @@ export function installErrorPanel(
 
   renderList();
   const unsubscribe = log.subscribe(() => {
-    setExpanded(true);
+    if (log.count() > 0) setExpanded(true);
     renderList();
   });
 
@@ -238,6 +254,64 @@ export function installErrorPanel(
     const text = log.snapshot().map(entryLabel).join("\n");
     void copyEntries(win, text, els.copy);
   });
+  els.clear.addEventListener("click", () => {
+    log.clear();
+  });
+
+  type DragState = {
+    pointerId: number;
+    startX: number;
+    startY: number;
+    startLeft: number;
+    startTop: number;
+  };
+  let drag: DragState | null = null;
+  const onDragStart = (event: PointerEvent): void => {
+    if (event.button !== undefined && event.button !== 0) return;
+    const rect = els.root.getBoundingClientRect();
+    drag = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startLeft: rect.left,
+      startTop: rect.top,
+    };
+    if (typeof els.drag.setPointerCapture === "function") {
+      try {
+        els.drag.setPointerCapture(event.pointerId);
+      } catch {
+        // Pointer capture can fail when the pointer is already gone.
+      }
+    }
+    event.preventDefault();
+  };
+  const onDragMove = (event: PointerEvent): void => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    event.preventDefault();
+    const rect = els.root.getBoundingClientRect();
+    const maxLeft = Math.max(0, win.innerWidth - rect.width);
+    const maxTop = Math.max(0, win.innerHeight - rect.height);
+    const left = Math.min(
+      maxLeft,
+      Math.max(0, drag.startLeft + event.clientX - drag.startX),
+    );
+    const top = Math.min(
+      maxTop,
+      Math.max(0, drag.startTop + event.clientY - drag.startY),
+    );
+    els.root.style.left = `${left}px`;
+    els.root.style.top = `${top}px`;
+    els.root.style.right = "auto";
+    els.root.style.bottom = "auto";
+  };
+  const onDragEnd = (event: PointerEvent): void => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    drag = null;
+  };
+  els.drag.addEventListener("pointerdown", onDragStart);
+  win.addEventListener("pointermove", onDragMove);
+  win.addEventListener("pointerup", onDragEnd);
+  win.addEventListener("pointercancel", onDragEnd);
 
   const consoleObj = win.console;
   const originalError = consoleObj.error;
@@ -289,6 +363,9 @@ export function installErrorPanel(
       doc.removeEventListener("visibilitychange", onVisibility);
       win.removeEventListener("error", onWindowError);
       win.removeEventListener("unhandledrejection", onRejection);
+      win.removeEventListener("pointermove", onDragMove);
+      win.removeEventListener("pointerup", onDragEnd);
+      win.removeEventListener("pointercancel", onDragEnd);
       unsubscribe();
       consoleObj.error = originalError;
       consoleObj.warn = originalWarn;
