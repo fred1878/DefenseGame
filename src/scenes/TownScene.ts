@@ -363,9 +363,9 @@ export class TownScene extends Phaser.Scene {
         // A scene stop (delete-save restart, night start) interrupts the
         // prefetch; that is expected, not a load failure. Detect it from the
         // scene's terminal status instead of an error message string.
-        const status = this.scene?.sys?.settings?.status;
+        const status = this.sys?.settings?.status;
         const sceneStopped = status === 8 || status === 9;
-        if (sceneStopped || !this.scene?.manager || !this.scene.isActive()) {
+        if (sceneStopped || !this.scene?.manager || !this.isActive()) {
           return;
         }
         // This background warm-up failure must not trap the player: the panel
