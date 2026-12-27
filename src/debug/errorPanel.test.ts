@@ -263,6 +263,18 @@ describe("installErrorPanel", () => {
     window.dispatchEvent(ev("pointermove", 300, 300));
     expect(root.style.left).toBe("0px");
     expect(root.style.top).toBe("0px");
+    // A pointerup with no active drag is ignored.
+    window.dispatchEvent(ev("pointerup", 10, 10));
+    expect(root.style.left).toBe("0px");
+
+    // Dragging works when the handle has no setPointerCapture.
+    (handle as unknown as { setPointerCapture?: unknown }).setPointerCapture =
+      undefined;
+    handle.dispatchEvent(ev("pointerdown", 20, 20));
+    window.dispatchEvent(ev("pointermove", 40, 40));
+    expect(root.style.left).toBe("26px");
+    expect(root.style.top).toBe("26px");
+    window.dispatchEvent(ev("pointerup", 40, 40));
   });
 
   it("copies the log text and resets the button label", async () => {
