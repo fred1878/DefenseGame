@@ -2,6 +2,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ERROR_PANEL_ID,
+  ERROR_PANEL_POSITION_KEY,
+  ERROR_PANEL_REOPEN_ID,
+  ERROR_PANEL_STORAGE_KEY,
   ErrorPanelLog,
   formatConsoleArgs,
   formatErrorArg,
@@ -19,6 +22,8 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  sessionStorage.clear();
   document.body.innerHTML = "";
   document.head.innerHTML = "";
 });
@@ -82,8 +87,8 @@ describe("ErrorPanelLog", () => {
     const seen: number[] = [];
     const unsubscribe = log.subscribe(() => seen.push(log.count()));
     log.add("error", "first");
-    log.add("error", "first");
     log.add("warn", "other");
+    log.add("error", "first");
     log.add("warn", "first");
     expect(log.snapshot()).toHaveLength(3);
     expect(log.snapshot()[0]).toMatchObject({
@@ -94,6 +99,11 @@ describe("ErrorPanelLog", () => {
     expect(log.snapshot()[1]).toMatchObject({
       level: "warn",
       text: "other",
+      count: 1,
+    });
+    expect(log.snapshot()[2]).toMatchObject({
+      level: "warn",
+      text: "first",
       count: 1,
     });
     expect(seen.length).toBe(4);
@@ -212,12 +222,15 @@ describe("installErrorPanel", () => {
   });
 
   it("drags the panel by its handle and clamps it to the viewport", () => {
-    installErrorPanel(window);
+    const first = installErrorPanel(window);
     const root = document.getElementById(ERROR_PANEL_ID) as HTMLElement;
     const handle = panel(".ep-drag");
     expect(handle.getAttribute("aria-label")).toMatch(/drag/i);
     const css = document.querySelector("style")?.textContent ?? "";
     expect(css).toContain(`#${ERROR_PANEL_ID} .ep-drag{pointer-events:auto`);
+    // A resize before any drag leaves the default CSS position alone.
+    window.dispatchEvent(new Event("resize"));
+    expect(root.style.left).toBe("");
     const capture = vi.fn();
     (
       handle as unknown as { setPointerCapture: typeof capture }
@@ -275,9 +288,41 @@ describe("installErrorPanel", () => {
     expect(root.style.left).toBe("26px");
     expect(root.style.top).toBe("26px");
     window.dispatchEvent(ev("pointerup", 40, 40));
+
+    // A viewport shrink clamps a dragged panel back on screen.
+    handle.dispatchEvent(ev("pointerdown", 20, 20));
+    window.dispatchEvent(ev("pointermove", 5000, 5000));
+    window.dispatchEvent(ev("pointerup", 5000, 5000));
+    expect(root.style.left).toBe(`${window.innerWidth - 200}px`);
+    vi.stubGlobal("innerWidth", 300);
+    vi.stubGlobal("innerHeight", 200);
+    window.dispatchEvent(new Event("resize"));
+    expect(root.style.left).toBe("100px");
+    expect(root.style.top).toBe("100px");
+
+    // The next install starts at the saved spot.
+    first?.restore();
+    const second = installErrorPanel(window);
+    const nextRoot = document.getElementById(ERROR_PANEL_ID) as HTMLElement;
+    expect(nextRoot.style.left).toBe("100px");
+    expect(nextRoot.style.top).toBe("100px");
+    second?.restore();
+
+    // A reload reads the spot from sessionStorage; bad data is ignored.
+    resetErrorPanelForTests();
+    installErrorPanel(window);
+    const reloaded = document.getElementById(ERROR_PANEL_ID) as HTMLElement;
+    expect(reloaded.style.left).toBe("100px");
+    expect(reloaded.style.top).toBe("100px");
+    resetErrorPanelForTests();
+    sessionStorage.setItem(ERROR_PANEL_POSITION_KEY, "bad");
+    installErrorPanel(window);
+    expect(
+      (document.getElementById(ERROR_PANEL_ID) as HTMLElement).style.left,
+    ).toBe("");
   });
 
-  it("copies the log text and resets the button label", async () => {
+  it("copies the log with build details and resets the button label", async () => {
     vi.useFakeTimers();
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -286,6 +331,7 @@ describe("installErrorPanel", () => {
       configurable: true,
       value: clipboard,
     });
+    vi.stubEnv("VITE_BUILD_ID", "build-123");
     installErrorPanel(window);
     console.error("dup");
     console.error("dup");
@@ -295,6 +341,10 @@ describe("installErrorPanel", () => {
     await Promise.resolve();
     expect(clipboard.writeText).toHaveBeenCalledTimes(1);
     const copied = clipboard.writeText.mock.calls[0]?.[0] as string;
+    expect(copied).toContain("DefenseGame error panel");
+    expect(copied).toContain("Build: build-123");
+    expect(copied).toContain(`URL: ${window.location.href}`);
+    expect(copied).toContain(`Browser: ${window.navigator.userAgent}`);
     expect(copied).toContain("ERROR: dup (x2)");
     expect(copied).toContain("WARN: two");
     expect(copy.textContent).toBe("Copied");
@@ -328,6 +378,131 @@ describe("installErrorPanel", () => {
     copyAgain.click();
     await Promise.resolve();
     expect(copyAgain.textContent).toBe("Copy failed");
+  });
+
+  it("closes to a corner button and reopens with the current count", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const handle = installErrorPanel(window);
+    const root = document.getElementById(ERROR_PANEL_ID) as HTMLElement;
+    const reopen = document.getElementById(
+      ERROR_PANEL_REOPEN_ID,
+    ) as HTMLButtonElement;
+    const close = panel(".ep-close") as HTMLButtonElement;
+    const css = document.querySelector("style")?.textContent ?? "";
+    expect(css).toContain(`#${ERROR_PANEL_REOPEN_ID}{`);
+    expect(css).toContain(`#${ERROR_PANEL_ID}[hidden]`);
+    expect(close.getAttribute("aria-label")).toMatch(/close/i);
+    expect(root.hidden).toBe(false);
+    expect(reopen.hidden).toBe(true);
+
+    close.click();
+    expect(root.hidden).toBe(true);
+    expect(reopen.hidden).toBe(false);
+    console.error("while closed");
+    expect(reopen.textContent).toBe("Errors · 1");
+    expect(root.hidden).toBe(true);
+
+    reopen.click();
+    expect(root.hidden).toBe(false);
+    expect(reopen.hidden).toBe(true);
+    expect(panel(".ep-title").textContent).toBe("Errors · 1");
+    expect(panel(".ep-list").textContent).toContain("while closed");
+
+    close.click();
+    handle?.restore();
+    expect(document.getElementById(ERROR_PANEL_ID)).toBeNull();
+    expect(document.getElementById(ERROR_PANEL_REOPEN_ID)).toBeNull();
+  });
+
+  it("restores entries after a reload and clears them from storage", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const first = installErrorPanel(window);
+    console.error("persisted");
+    expect(sessionStorage.getItem(ERROR_PANEL_STORAGE_KEY)).toContain(
+      "persisted",
+    );
+    first?.restore();
+
+    installErrorPanel(window);
+    expect(panel(".ep-title").textContent).toBe("Errors · 1");
+    expect(panel(".ep-list").hidden).toBe(false);
+    expect(panel(".ep-list").textContent).toContain("persisted");
+
+    (panel(".ep-clear") as HTMLButtonElement).click();
+    expect(sessionStorage.getItem(ERROR_PANEL_STORAGE_KEY)).toBe("[]");
+    resetErrorPanelForTests();
+
+    installErrorPanel(window);
+    expect(panel(".ep-title").textContent).toBe("Errors · 0");
+    expect(panel(".ep-list").hidden).toBe(true);
+
+    // Bad JSON and a non-array value fall back to an empty log.
+    resetErrorPanelForTests();
+    sessionStorage.setItem(ERROR_PANEL_STORAGE_KEY, "{bad");
+    installErrorPanel(window);
+    expect(panel(".ep-title").textContent).toBe("Errors · 0");
+
+    resetErrorPanelForTests();
+    sessionStorage.setItem(ERROR_PANEL_STORAGE_KEY, '{"not":"a list"}');
+    installErrorPanel(window);
+    expect(panel(".ep-title").textContent).toBe("Errors · 0");
+  });
+
+  it("still records errors when sessionStorage throws", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    installErrorPanel(window);
+    expect(() => console.error("no storage")).not.toThrow();
+    expect(panel(".ep-title").textContent).toBe("Errors · 1");
+    expect(panel(".ep-list").textContent).toContain("no storage");
+
+    // Dragging still works when the position cannot be saved.
+    const handle = panel(".ep-drag");
+    handle.dispatchEvent(
+      new MouseEvent("pointerdown", {
+        bubbles: true,
+        clientX: 10,
+        clientY: 10,
+      }),
+    );
+    window.dispatchEvent(
+      new MouseEvent("pointermove", {
+        bubbles: true,
+        clientX: 60,
+        clientY: 70,
+      }),
+    );
+    window.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
+    expect(
+      (document.getElementById(ERROR_PANEL_ID) as HTMLElement).style.left,
+    ).toBe("50px");
+  });
+
+  it("keeps listener logging failures from escaping", () => {
+    installErrorPanel(window);
+    const seen: string[] = [];
+    const watch = (event: ErrorEvent): void => {
+      seen.push(event.message);
+    };
+    window.addEventListener("error", watch);
+    const add = vi
+      .spyOn(ErrorPanelLog.prototype, "add")
+      .mockImplementation(() => {
+        throw new Error("log full");
+      });
+    window.dispatchEvent(new ErrorEvent("error", { message: "uncaught" }));
+    const rejection = new Event("unhandledrejection") as PromiseRejectionEvent;
+    Object.defineProperty(rejection, "reason", { value: "rejected" });
+    window.dispatchEvent(rejection);
+    window.removeEventListener("error", watch);
+    expect(add).toHaveBeenCalledTimes(2);
+    expect(seen).toEqual(["uncaught"]);
+    add.mockRestore();
   });
 
   it("records a main-thread stall and ignores hidden time", () => {
