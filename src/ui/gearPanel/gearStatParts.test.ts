@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveItem } from "../../gear/itemStats";
 import type { GearCatalog, ItemInstance } from "../../gear/gearTypes";
+import { item } from "../../test/gearFixture";
 import { owned, panelCatalog } from "../../test/gearPanelFixture";
 import { itemKeyStatParts } from "./gearStatParts";
 
@@ -53,5 +54,37 @@ describe("itemKeyStatParts", () => {
       text: "4s off cooldowns on kill",
       bold: true,
     });
+  });
+
+  it("keeps trait stat modifiers on separate card rows", () => {
+    const withWarded: GearCatalog = {
+      ...panelCatalog,
+      traits: {
+        warded: {
+          id: "warded",
+          label: "Warded",
+          weight: 10,
+          minRarity: "magic",
+          stackable: true,
+          learnable: false,
+          pricePoints: 0,
+          effects: {
+            modifiers: [
+              { stat: "critChancePct", value: 4 },
+              { stat: "armour", value: 2 },
+            ],
+            banStats: ["armour"],
+          },
+        },
+      },
+    };
+    const rolled = resolveItem(
+      withWarded,
+      item({ uid: 44, baseId: "cap", rarity: "magic", traits: ["warded"] }),
+    )!;
+    const text = itemKeyStatParts(withWarded, rolled)
+      .map((p) => p.text)
+      .join("");
+    expect(text).toContain("+4% Crit chance");
   });
 });
