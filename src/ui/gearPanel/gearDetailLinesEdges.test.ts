@@ -162,7 +162,7 @@ describe("gearDetailLines, traits", () => {
       traitModifierStart({
         baseModifierCount: 2,
         modifiers: [],
-      } as ResolvedItem),
+      } as unknown as ResolvedItem),
     ).toBe(2);
   });
 
