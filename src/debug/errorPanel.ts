@@ -31,7 +31,10 @@ export type ErrorPanelLevel = "error" | "warn" | "stall";
 export interface ErrorPanelEntry {
   level: ErrorPanelLevel;
   time: string;
+  /** Clipped text shown in the on-screen list. */
   text: string;
+  /** Full, unclipped text used when copying the log. */
+  fullText: string;
   count: number;
 }
 
@@ -69,7 +72,8 @@ function clipText(text: string): string {
 
 function entryLabel(entry: ErrorPanelEntry): string {
   const suffix = entry.count > 1 ? ` (x${entry.count})` : "";
-  return `[${entry.time}] ${entry.level.toUpperCase()}: ${entry.text}${suffix}`;
+  const body = entry.fullText;
+  return `[${entry.time}] ${entry.level.toUpperCase()}: ${body}${suffix}`;
 }
 
 export class ErrorPanelLog {
@@ -82,14 +86,22 @@ export class ErrorPanelLog {
 
   add(level: ErrorPanelLevel, text: string): void {
     const body = clipText(text);
+    const full = text.trim();
     const existing = this.items.find(
       (entry) => entry.level === level && entry.text === body,
     );
     if (existing) {
       existing.count += 1;
       existing.time = clockLabel();
+      existing.fullText = full;
     } else {
-      this.items.push({ level, time: clockLabel(), text: body, count: 1 });
+      this.items.push({
+        level,
+        time: clockLabel(),
+        text: body,
+        fullText: full,
+        count: 1,
+      });
       if (this.items.length > MAX_ENTRIES) this.items.shift();
     }
     for (const listener of this.listeners) listener();

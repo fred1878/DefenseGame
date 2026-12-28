@@ -173,6 +173,23 @@ describe("holdInputIn", () => {
     // A zone that was already off stays off.
     expect(alreadyOff.input.enabled).toBe(false);
   });
+
+  it("skips empty child slots and a held zone that lost its input", () => {
+    const noList = { input: { enabled: true } };
+    const bare = { list: [] as unknown[] };
+    const child = { input: { enabled: true }, list: [] as unknown[] };
+    const root = {
+      input: { enabled: true },
+      list: [null, undefined, bare, noList, child],
+    };
+    const undo = holdInputIn(root as never);
+    expect(noList.input.enabled).toBe(false);
+    expect(child.input.enabled).toBe(false);
+    (child as { input?: unknown }).input = undefined;
+    expect(() => undo()).not.toThrow();
+    expect(root.input.enabled).toBe(true);
+    expect(noList.input.enabled).toBe(true);
+  });
 });
 
 describe("suspend / resume", () => {

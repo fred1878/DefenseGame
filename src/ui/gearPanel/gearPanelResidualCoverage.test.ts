@@ -25,7 +25,7 @@ import { shopCards } from "./shopCardView";
 import { createCard } from "./gearPanelChrome";
 import { createGearPanelState, type GearPanelContext } from "./gearPanelLogic";
 import { reduceGearPanel } from "./gearPanelReduce";
-import { createCardLabel } from "./cardLabelAtlas";
+import { type CardLabel, createCardLabel } from "./cardLabelAtlas";
 import { itemKeyStatParts } from "./gearStatParts";
 import { bindHold } from "./holdToLock";
 import { paintBandChanges } from "./cardBandPaint";
@@ -55,6 +55,23 @@ function makeKit(textures: string[] = []) {
     root: root as unknown as ReturnType<typeof fakeGameObject>,
     scene,
   };
+}
+
+function fakeBandLabel(width: number) {
+  const label = {
+    width: vi.fn(() => width),
+    setText: vi.fn(),
+    setVisible: vi.fn(),
+    setColor: vi.fn(),
+    setPosition: vi.fn(),
+    fit: vi.fn(),
+  };
+  label.setText.mockReturnValue(label);
+  label.setVisible.mockReturnValue(label);
+  label.setColor.mockReturnValue(label);
+  label.setPosition.mockReturnValue(label);
+  label.fit.mockReturnValue(label);
+  return { label: label as unknown as CardLabel, calls: label };
 }
 
 describe("band ink", () => {
@@ -97,6 +114,58 @@ describe("band ink", () => {
         "setColor",
       ),
     ).toEqual([SKIN.bad]);
+  });
+
+  it("trims the only change when it cannot fit whole", () => {
+    const { label, calls } = fakeBandLabel(80);
+    const px = paintBandChanges(
+      SKIN,
+      [label],
+      [{ text: "▲4", better: true }],
+      0,
+      50,
+      10,
+      false,
+    );
+    expect(calls.fit).toHaveBeenCalledWith("▲4", 50);
+    expect(calls.setColor).toHaveBeenCalledWith(SKIN.good);
+    expect(px).toBe(-30);
+  });
+
+  it("hides a change that cannot fit and the band has no room to trim", () => {
+    const { label, calls } = fakeBandLabel(80);
+    const px = paintBandChanges(
+      SKIN,
+      [label],
+      [{ text: "▼2", better: false }],
+      0,
+      40,
+      10,
+      false,
+    );
+    expect(calls.fit).not.toHaveBeenCalled();
+    expect(calls.setVisible).toHaveBeenLastCalledWith(false);
+    expect(px).toBe(40);
+  });
+
+  it("lays out two fitting changes with the band gap between them", () => {
+    const first = fakeBandLabel(10);
+    const second = fakeBandLabel(12);
+    const px = paintBandChanges(
+      SKIN,
+      [first.label, second.label],
+      [
+        { text: "▲1", better: true },
+        { text: "▲2", better: true },
+      ],
+      0,
+      100,
+      10,
+      false,
+    );
+    expect(first.calls.setPosition).toHaveBeenCalledWith(100, 10);
+    expect(second.calls.setPosition).toHaveBeenCalledWith(82, 10);
+    expect(px).toBe(62);
   });
 });
 
@@ -246,6 +315,18 @@ describe("kit parts a scene cannot draw", () => {
     tabs.set(0, ["3"]);
     expect(tabs.taps).toHaveLength(2);
   });
+
+  it("places a tab count beside the label when the count has width", () => {
+    const { kit, scene } = makeKit();
+    const tabs = createTabs(kit, [
+      { label: "Buy", icon: "coins", onTap: () => undefined },
+      { label: "Sell", icon: "coins", onTap: () => undefined },
+    ]);
+    const count = scene.made("text")[1]!;
+    count.width = 9;
+    tabs.set(0, ["12"]);
+    expect(count.last("setPosition")?.[0]).toBeTypeOf("number");
+  });
 });
 
 describe("stat rows", () => {
@@ -255,6 +336,31 @@ describe("stat rows", () => {
     const rows = statRows(kit, 12, 10, root.list[0] as never);
     rows.layout([], 0, 0, 100, "#ffffff");
     expect(scene.made("text")).toHaveLength(0);
+  });
+
+  it("keeps every fact on one row when the whole line fits", () => {
+    const { kit, scene } = makeKit();
+    const rows = statRows(kit, 12, 10, kit.root);
+    rows.layout(
+      [{ text: "Armour 4" }, { text: " · " }, { text: "+2 Dodge" }],
+      0,
+      0,
+      400,
+      "#ffffff",
+    );
+    expect(scene.made("text")).toHaveLength(3);
+  });
+
+  it("moves the fact after a separator to the next row", () => {
+    const { kit, scene } = makeKit();
+    const rows = statRows(kit, 12, 10, kit.root);
+    const parts = [{ text: "Armour 4" }, { text: " · " }, { text: "+2 Dodge" }];
+    rows.layout(parts, 0, 0, 400, "#ffffff");
+    const texts = scene.made("text");
+    texts[0]!.width = 400;
+    rows.layout(parts, 0, 0, 400, "#ffffff");
+    expect(texts[1]!.visible).toBe(false);
+    expect(texts[2]!.visible).toBe(true);
   });
 });
 

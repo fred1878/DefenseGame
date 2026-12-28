@@ -117,6 +117,7 @@ describe("ErrorPanelLog", () => {
     const long = "x".repeat(MAX_ENTRY_CHARS + 10);
     log.add("error", long);
     expect(log.snapshot().at(-1)?.text).toBe(`${"x".repeat(MAX_ENTRY_CHARS)}…`);
+    expect(log.snapshot().at(-1)?.fullText).toBe(long);
     expect(log.count()).toBeGreaterThan(0);
   });
 });
@@ -336,6 +337,8 @@ describe("installErrorPanel", () => {
     console.error("dup");
     console.error("dup");
     console.warn("two");
+    const long = "x".repeat(MAX_ENTRY_CHARS + 10);
+    console.error(long);
     const copy = panel(".ep-copy") as HTMLButtonElement;
     copy.click();
     await Promise.resolve();
@@ -347,6 +350,8 @@ describe("installErrorPanel", () => {
     expect(copied).toContain(`Browser: ${window.navigator.userAgent}`);
     expect(copied).toContain("ERROR: dup (x2)");
     expect(copied).toContain("WARN: two");
+    expect(copied).toContain(`ERROR: ${long}`);
+    expect(copied).not.toContain(`${long.slice(0, MAX_ENTRY_CHARS)}…`);
     expect(copy.textContent).toBe("Copied");
     vi.advanceTimersByTime(1500);
     expect(copy.textContent).toBe("Copy");
