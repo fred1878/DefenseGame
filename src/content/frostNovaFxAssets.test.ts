@@ -1,3 +1,4 @@
+import type Phaser from "phaser";
 import { describe, expect, it } from "vitest";
 import { asScene, fakeScene } from "../test/fakeScene";
 import {
@@ -56,5 +57,6 @@ describe("registerFrostNovaFxAnimations", () => {
     expect(frostNovaFxPackLoaded(asScene(fakeScene({ textures: [] })))).toBe(
       false,
     );
+    expect(frostNovaFxPackLoaded({} as Phaser.Scene)).toBe(false);
   });
 });

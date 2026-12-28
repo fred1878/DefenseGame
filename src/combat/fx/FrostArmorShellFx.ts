@@ -32,6 +32,7 @@ export class FrostArmorShellFx {
   ) {}
 
   start(worldX: number, worldY: number): void {
+    if (!this.scene.textures.exists(PVFX_TEXTURE.frostArmor)) return;
     assertPvfxClipReady(
       this.scene,
       PVFX_TEXTURE.frostArmor,

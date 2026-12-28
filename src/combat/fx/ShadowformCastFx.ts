@@ -19,6 +19,7 @@ export function playShadowformCastFx(
   worldY: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
+  if (!scene.textures.exists(PVFX_TEXTURE.shadowCast)) return;
   assertPvfxClipReady(
     scene,
     PVFX_TEXTURE.shadowCast,

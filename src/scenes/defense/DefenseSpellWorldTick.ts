@@ -3,6 +3,7 @@ import { dotDamageHit } from "../../combat/rules/enemySpellStatus";
 import { updateSpellGroundAoeTelegraph } from "../../combat/fx/SpellGroundAoeTelegraph";
 import { tickSpellGroundZones } from "../../combat/rules/spellGroundZone";
 import { tickDefenseConeOfFireIncinerateFx } from "./DefenseSpellTelegraphs";
+import { burnStatusFxPackLoaded } from "../../content/burnStatusFxAssets";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
 import { tickDefenseTotems } from "./DefenseSpellResolve";
 
@@ -56,11 +57,13 @@ export function tickDefenseSpellWorld(
     host.enemySpellStatus,
     host.maskWorldObject,
   );
-  host.enemyBurnFx.tick(
-    host.enemies,
-    host.enemySpellStatus,
-    host.maskWorldObject,
-  );
+  if (burnStatusFxPackLoaded(host.scene)) {
+    host.enemyBurnFx.tick(
+      host.enemies,
+      host.enemySpellStatus,
+      host.maskWorldObject,
+    );
+  }
   host.spellGroundZones = tickSpellGroundZones(
     host.scene,
     host.spellGroundZones,

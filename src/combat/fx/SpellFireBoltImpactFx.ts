@@ -42,6 +42,7 @@ export function playFireBoltImpactFx(
   angleRad = 0,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
+  if (!scene.textures.exists(PVFX_TEXTURE.fireballImpact)) return;
   assertPvfxClipReady(
     scene,
     PVFX_TEXTURE.fireballImpact,

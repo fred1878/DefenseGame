@@ -828,6 +828,24 @@ describe("spawnSpellProjectile", () => {
     expect(p.pvfxFlightFx).toBeDefined();
   });
 
+  it("skips the PVFX flight overlay when its texture is missing", () => {
+    const scene = fakeScene();
+    const p = spawnSpellProjectile(
+      asScene(scene),
+      0,
+      0,
+      0,
+      bolt({
+        id: "fire_bolt" as SpellDefinition["id"],
+        projectileTextureKey: PVFX_TEXTURE.fireballFlight,
+      }),
+      1,
+      "f",
+    );
+    expect(p.pvfxFlightFx).toBeUndefined();
+    expect((p.sprite as unknown as { alpha: number }).alpha).toBe(1);
+  });
+
   it("falls back to MRPG fire_bolt when the PVFX pack is incomplete", () => {
     const textures = PVFX_FX_ASSETS.map((a) => a.key).filter(
       (k) => k !== PVFX_TEXTURE.fireballImpact,

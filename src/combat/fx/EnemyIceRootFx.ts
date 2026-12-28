@@ -5,7 +5,6 @@ import {
   ICE_FX_ROOT_ALPHA,
   ICE_FX_ROOT_DISPLAY_PX,
   ICE_FX_TEXTURE,
-  assertIceCombatFxReady,
 } from "../../content/iceFxAssets";
 import type { EnemySpellStatusMap } from "../rules/enemySpellStatus";
 
@@ -31,6 +30,13 @@ export class EnemyIceRootFxController {
     this.prevRooted.clear();
   }
 
+  private rootTexturesReady(): boolean {
+    return (
+      this.scene.textures.exists(ICE_FX_TEXTURE.rootActive) &&
+      this.scene.textures.exists(ICE_FX_TEXTURE.rootEnding)
+    );
+  }
+
   tick(
     enemies: Array<{
       id: string;
@@ -39,16 +45,16 @@ export class EnemyIceRootFxController {
     status: EnemySpellStatusMap,
     registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
   ): void {
+    if (!this.rootTexturesReady()) {
+      this.reset();
+      return;
+    }
     const rootedNow = new Set<string>();
     const posById = new Map<string, { x: number; y: number }>();
     for (const e of enemies) {
       if (!e.sprite.active) continue;
       posById.set(e.id, { x: e.sprite.x, y: e.sprite.y });
       if (status.isRooted(e.id)) rootedNow.add(e.id);
-    }
-
-    if (rootedNow.size > 0) {
-      assertIceCombatFxReady(this.scene, "enemy ice root FX");
     }
 
     for (const id of rootedNow) {

@@ -47,6 +47,7 @@ export function playBlinkDepartFx(
   worldY: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
+  if (!scene.textures.exists(PVFX_TEXTURE.blinkOut)) return;
   assertPvfxClipReady(
     scene,
     PVFX_TEXTURE.blinkOut,
@@ -79,6 +80,7 @@ export function playBlinkArriveFx(
   worldY: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
+  if (!scene.textures.exists(PVFX_TEXTURE.blinkDash)) return;
   assertPvfxClipReady(
     scene,
     PVFX_TEXTURE.blinkDash,

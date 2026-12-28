@@ -82,6 +82,7 @@ const ROOT_ENDING_FRAMES = 18;
 const WALL_ENDING_FIRST_FRAME = 5;
 
 export function iceFxPackLoaded(scene: Phaser.Scene): boolean {
+  if (!scene?.textures?.exists) return false;
   return ICE_FX_ASSETS.every((a) => scene.textures.exists(a.key));
 }
 
