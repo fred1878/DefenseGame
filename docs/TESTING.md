@@ -359,8 +359,8 @@ To repeat the playtest in the running game:
    new facing.
 6. Check the melee contact frames: the swing's `attackPhase` becomes `active`
    on the row's contact frame (`PLAYER_MELEE_CONTACT_FRAME_BY_CLIP`, 1-based
-   frame index: attack s5, se4, e5, ne4, n5, nw3, w3, sw5; runAttack 8 except
-   nw 4).
+   frame index: attack s5, se4, e5, ne4, n5, nw3, w3, sw5; runAttack 7 except
+   n 6 and nw 4).
 
 Last playtest (fixed step): all 64 clip/facing samples showed the expected
 anim key with 0 px body-height and foot-line error; melee contact frames
