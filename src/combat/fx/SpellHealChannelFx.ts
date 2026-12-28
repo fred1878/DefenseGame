@@ -45,6 +45,7 @@ export class SpellHealChannelFx {
     registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
   ): void {
     this.stop();
+    if (!this.scene.textures.exists(PVFX_TEXTURE.regenAura)) return;
     assertPvfxClipReady(
       this.scene,
       PVFX_TEXTURE.regenAura,

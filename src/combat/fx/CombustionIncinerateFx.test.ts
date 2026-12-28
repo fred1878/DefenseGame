@@ -34,8 +34,8 @@ describe("playCombustionIncinerateFx", () => {
         (k) => k !== COMBUSTION_INCINERATE_TEXTURE,
       ),
     });
-    expect(() => playCombustionIncinerateFx(asScene(scene), 0, 0)).toThrow(
-      /PVFX texture missing.*combustion/,
-    );
+    expect(() =>
+      playCombustionIncinerateFx(asScene(scene), 0, 0),
+    ).not.toThrow();
   });
 });

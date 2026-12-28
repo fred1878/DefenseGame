@@ -311,6 +311,7 @@ const ENEMY_PVFX_PROJECTILE_TEXTURE: Partial<Record<string, string>> = {
 };
 
 export function pvfxPackLoaded(scene: Phaser.Scene): boolean {
+  if (!scene?.textures?.exists) return false;
   return PVFX_FX_ASSETS.every((a) => scene.textures.exists(a.key));
 }
 

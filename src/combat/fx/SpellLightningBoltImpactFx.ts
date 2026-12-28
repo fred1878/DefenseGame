@@ -34,6 +34,7 @@ export function playLightningBoltImpactFx(
   angleRad = 0,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
+  if (!scene.textures.exists(PVFX_TEXTURE.lightningImpact)) return;
   assertPvfxClipReady(
     scene,
     PVFX_TEXTURE.lightningImpact,

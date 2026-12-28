@@ -33,6 +33,32 @@ describe("FlamestrikePvfx", () => {
     expect(scene.made("sprite")[0]!.args[2]).toBe(PVFX_TEXTURE.firePillar);
   });
 
+  it("skips the impact burst when the fire-pillar texture is missing", () => {
+    const scene = fakeScene({
+      textures: PVFX_FX_ASSETS.map((a) => a.key).filter(
+        (key) => key !== PVFX_TEXTURE.firePillar,
+      ),
+    });
+    playFlamestrikeFirePillarBurst(asScene(scene), 0, 0, 100);
+    expect(scene.made("sprite")).toHaveLength(0);
+  });
+
+  it("skips lingering flames when the ground-flames texture is missing", () => {
+    const scene = fakeScene({
+      textures: PVFX_FX_ASSETS.map((a) => a.key).filter(
+        (key) => key !== PVFX_TEXTURE.groundFlames,
+      ),
+    });
+    const handle = spawnFlamestrikeGroundFlamesLinger(
+      asScene(scene),
+      10,
+      20,
+      90,
+    );
+    expect(scene.made("sprite")).toHaveLength(0);
+    expect(() => handle.destroy()).not.toThrow();
+  });
+
   it("spawns looping ground flames and cleans up on destroy", () => {
     const scene = fakeScene({
       textures: PVFX_FX_ASSETS.map((a) => a.key),

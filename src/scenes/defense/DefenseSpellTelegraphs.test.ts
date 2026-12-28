@@ -7,6 +7,7 @@ import {
 import { asScene, fakeScene } from "../../test/fakeScene";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
 import {
+  syncDefenseCastWindupFx,
   syncDefenseConeOfFireIncinerateFx,
   syncDefenseGroundCastTelegraphs,
   syncDefenseHealChannelFx,
@@ -106,6 +107,16 @@ describe("syncDefenseHealChannelFx", () => {
     syncDefenseHealChannelFx(h, METEOR, "windup", 1, 2);
     expect(fadeOut).toHaveBeenCalled();
     expect(h.healChannelFx).toBeNull();
+  });
+});
+
+describe("syncDefenseCastWindupFx", () => {
+  it("stops the windup FX instead of throwing when its texture is missing", () => {
+    const stop = vi.fn();
+    const h = host({ castWindupFx: { stop, follow: vi.fn() } as never });
+    syncDefenseCastWindupFx(h, METEOR, "windup", 1, 2);
+    expect(stop).toHaveBeenCalled();
+    expect(h.castWindupFx).toBeNull();
   });
 });
 

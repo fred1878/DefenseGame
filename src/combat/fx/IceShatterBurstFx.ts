@@ -30,6 +30,7 @@ export function playIceShatterBursts(
   y: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
+  if (!scene.textures.exists(PVFX_TEXTURE.iceShatter)) return;
   assertPvfxClipReady(
     scene,
     PVFX_TEXTURE.iceShatter,

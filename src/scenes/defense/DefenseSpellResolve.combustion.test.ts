@@ -100,7 +100,7 @@ describe("resolveDefenseSpellEffect combustion", () => {
     expect(host.flashNova).not.toHaveBeenCalled();
   });
 
-  it("throws when combustion art is missing", () => {
+  it("does not throw when combustion art is missing", () => {
     const host = instantHost(
       fakeScene({
         textures: PVFX_FX_ASSETS.map((a) => a.key).filter(
@@ -111,6 +111,6 @@ describe("resolveDefenseSpellEffect combustion", () => {
     );
     expect(() =>
       resolveDefenseSpellEffect(host, spellById("combustion")!, 1),
-    ).toThrow(/PVFX texture missing.*combustion/);
+    ).not.toThrow();
   });
 });

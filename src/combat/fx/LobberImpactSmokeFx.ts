@@ -5,7 +5,6 @@ import {
   SMOKE_FX_B_ALPHA,
   SMOKE_FX_B_DISPLAY_PX,
   SMOKE_FX_TEXTURE,
-  smokeFxPackLoaded,
 } from "../../content/smokeFxAssets";
 import { worldDisplayPx, worldUnit } from "../../config/worldScale";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
@@ -21,11 +20,7 @@ export function spawnLobberGroundImpactSmokeFx(
   impactVfxBlastMul: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  if (!smokeFxPackLoaded(scene)) {
-    throw new Error(
-      "Lobber impact smoke: Smoke B texture missing (fx_smoke_vfx_b)",
-    );
-  }
+  if (!scene.textures.exists(SMOKE_FX_TEXTURE.smokeB)) return;
   registerSmokeFxAnimations(scene);
   if (!scene.anims.exists(SMOKE_FX_ANIM.lobImpact)) {
     throw new Error(

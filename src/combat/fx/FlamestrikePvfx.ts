@@ -72,6 +72,7 @@ export function playFlamestrikeFirePillarBurst(
   blastRadiusPx: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
+  if (!scene.textures.exists(PVFX_TEXTURE.firePillar)) return;
   assertPvfxClipReady(
     scene,
     PVFX_TEXTURE.firePillar,
@@ -115,6 +116,8 @@ export function spawnFlamestrikeGroundFlamesLinger(
   blastRadiusPx: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): FlamestrikeLingerFxHandle {
+  if (!scene.textures.exists(PVFX_TEXTURE.groundFlames))
+    return { destroy: () => {} };
   assertPvfxClipReady(
     scene,
     PVFX_TEXTURE.groundFlames,
