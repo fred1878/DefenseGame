@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resolveItem } from "../../gear/itemStats";
 import type { GearCatalog, ItemInstance } from "../../gear/gearTypes";
-import { item } from "../../test/gearFixture";
 import { owned, panelCatalog } from "../../test/gearPanelFixture";
 import { itemKeyStatParts } from "./gearStatParts";
 
