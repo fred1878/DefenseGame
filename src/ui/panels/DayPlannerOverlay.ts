@@ -21,18 +21,28 @@ import {
   type DayPlannerQuestCard,
   type DayPlannerTab,
   type DayPlannerView,
+  type DaySegmentPill,
 } from "./dayPlannerView";
 
-/** Three segment pills: Morning / Afternoon / Evening. */
+/**
+ * Segment indicators: Morning / Afternoon / Evening. Each is a status dot and
+ * a caption, not a button, so it draws no slot and no border.
+ */
 const SEG_Y = 108;
 const SEG_H = 32;
-const SEG_X = 16;
-const SEG_W = 165;
+/** Left edge of the segment strip and of the tabs, inset from the panel edge. */
+const ROW_INSET = 32;
+/** Three cells fill the row between the insets. */
+const SEG_W = 154;
 const SEG_GAP = 6;
+/** Diameter of the status dot at the left of each segment caption. */
+const SEG_DOT = 12;
+/** Gap between a status dot and its caption. */
+const SEG_LABEL_GAP = 8;
 /** Tabs: Activities | Quests. */
 const TAB_Y = 148;
 const TAB_H = 34;
-const TAB_W = 252;
+const TAB_W = 236;
 /** Resume banner shown when a committed outing waits. */
 const BANNER_Y = 190;
 const BANNER_H = 32;
@@ -52,6 +62,18 @@ const NOTE_Y = 964;
 const BTN_Y = 1006;
 const BTN_H = 56;
 const STAY_W = 170;
+
+/** Dot ring and caption ink for a segment in its current, spent or later state. */
+function segmentInk(pill: DaySegmentPill): { ring: string; caption: string } {
+  if (pill.current)
+    return {
+      ring: DG_THEME.accentGoldBright,
+      caption: DG_THEME.accentGoldBright,
+    };
+  if (pill.spent)
+    return { ring: DG_THEME.accentGold, caption: DG_THEME.textMuted };
+  return { ring: DG_THEME.borderSteel, caption: DG_THEME.textSecondary };
+}
 
 type SegmentCell = {
   id: DaySegment;
@@ -212,20 +234,25 @@ export class DayPlannerOverlay {
   private buildSegmentCells(kit: DgKit): SegmentCell[] {
     const out: SegmentCell[] = [];
     for (let i = 0; i < 3; i++) {
-      const x = SEG_X + i * (SEG_W + SEG_GAP);
+      const x = ROW_INSET + i * (SEG_W + SEG_GAP);
       const id = (["morning", "afternoon", "evening"] as const)[i]!;
-      const box = kit.box(x, SEG_Y, SEG_W, SEG_H, {
+      const box = kit.box(x, SEG_Y + (SEG_H - SEG_DOT) / 2, SEG_DOT, SEG_DOT, {
         fill: DG_THEME.bgSlot,
         stroke: DG_THEME.borderIron,
-        strokeWidth: 1,
-        radius: 16,
+        strokeWidth: 2,
+        radius: SEG_DOT / 2,
       });
-      const label = kit.label(x + SEG_W / 2, SEG_Y + SEG_H / 2, "", {
-        size: 11,
-        title: true,
-        originX: 0.5,
-        originY: 0.5,
-      });
+      const label = kit.label(
+        x + SEG_DOT + SEG_LABEL_GAP,
+        SEG_Y + SEG_H / 2,
+        "",
+        {
+          size: 11,
+          title: true,
+          originX: 0,
+          originY: 0.5,
+        },
+      );
       const tap = kit.tap(x, SEG_Y, SEG_W, SEG_H, () => undefined);
       out.push({ id, box, label, tap });
     }
@@ -236,7 +263,7 @@ export class DayPlannerOverlay {
     const out: TabCell[] = [];
     for (let i = 0; i < 2; i++) {
       const id: DayPlannerTab = i === 0 ? "activities" : "quests";
-      const x = ROW_X + i * (TAB_W + 4);
+      const x = ROW_INSET + i * (TAB_W + 4);
       const box = kit.box(x, TAB_Y, TAB_W, TAB_H, {
         fill: DG_THEME.bgSlot,
         stroke: DG_THEME.borderIron,
@@ -513,17 +540,16 @@ export class DayPlannerOverlay {
     this.gold.setText(v.goldLabel);
     for (const seg of this.segmentCells) {
       const pill = v.segments.find((p) => p.id === seg.id)!;
+      const ink = segmentInk(pill);
       seg.label.setText(pill.label);
       seg.box.paint({
         fill: pill.spent ? DG_THEME.accentGold : DG_THEME.bgSlot,
-        fillAlpha: pill.spent ? 0.25 : 1,
-        stroke: pill.current ? DG_THEME.accentGoldBright : DG_THEME.borderIron,
+        fillAlpha: pill.spent ? 0.6 : 1,
+        stroke: ink.ring,
         strokeWidth: pill.current ? 2 : 1,
-        radius: 16,
+        radius: SEG_DOT / 2,
       });
-      seg.label.setColor(
-        pill.spent ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
-      );
+      seg.label.setColor(ink.caption);
     }
     for (const tab of this.tabCells) {
       const on = tab.id === this.tab;
