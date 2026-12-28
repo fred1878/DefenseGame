@@ -556,6 +556,10 @@ export function verifyDefenseFxAssets(scene: Phaser.Scene): string[] {
     ...BURN_STATUS_FX_ASSETS.map((a) => a.key),
   ];
   const missing = keys.filter((k) => !scene.textures.exists(k));
+  if (missing.length > 0 && import.meta.env?.DEV === true) {
+    // eslint-disable-next-line no-console
+    console.warn("[fx-manifest] missing deferred FX textures", missing);
+  }
   return missing;
 }
 
