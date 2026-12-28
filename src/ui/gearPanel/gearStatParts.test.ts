@@ -79,7 +79,7 @@ describe("itemKeyStatParts", () => {
     };
     const rolled = resolveItem(
       withWarded,
-      item({ uid: 44, baseId: "cap", rarity: "magic", traits: ["warded"] }),
+      owned(44, "cap", { rarity: "magic", traits: ["warded"] }),
     )!;
     const text = itemKeyStatParts(withWarded, rolled)
       .map((p) => p.text)
