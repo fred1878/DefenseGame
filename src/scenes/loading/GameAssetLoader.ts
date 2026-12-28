@@ -593,8 +593,8 @@ function isSceneStoppedError(err: unknown): boolean {
  */
 const SCENE_STATUS_CREATING = 4;
 const SCENE_STATUS_RUNNING = 5;
-const SCENE_STATUS_SHUTDOWN = 8;
-const SCENE_STATUS_DESTROYED = 9;
+export const SCENE_STATUS_SHUTDOWN = 8;
+export const SCENE_STATUS_DESTROYED = 9;
 
 function hasStopped(scene: Phaser.Scene): boolean {
   const { status } = scene.sys.settings;

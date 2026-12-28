@@ -158,7 +158,16 @@ describe("TownScene (real Phaser, jsdom + canvas)", () => {
     const png = h.renderPng();
     // PNG signature + a frame with real art and text is far above a blank one.
     expect(png.subarray(1, 4).toString()).toBe("PNG");
-    expect(png.length).toBeGreaterThan(50_000);
+    const blank = document.createElement("canvas");
+    const frame = h.game.canvas;
+    blank.width = frame.width;
+    blank.height = frame.height;
+    const blankUrl = blank.toDataURL("image/png");
+    const blankPng = Buffer.from(
+      blankUrl.slice(blankUrl.indexOf(",") + 1),
+      "base64",
+    );
+    expect(png.length).toBeGreaterThan(blankPng.length * 5);
     const out = process.env.SCENE_SNAPSHOT_DIR;
     if (out) {
       const fs = await import("node:fs");

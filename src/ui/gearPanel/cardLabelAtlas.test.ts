@@ -269,4 +269,16 @@ describe("createCardLabel", () => {
     expect(label.bitmap).toBe(false);
     expect(scene.made("bitmapText")).toHaveLength(0);
   });
+
+  it("shrinks a bitmap label's font to fit, then trims", () => {
+    const { scene, kit } = makeKit();
+    registerFont(scene, cardFontKey(NAME));
+    const label = createCardLabel(kit, 10, 20, "Sword", NAME);
+    const bmp = scene.made("bitmapText")[0]!;
+    label.shrink("Sword", 30);
+    expect(bmp.last("setFontSize")).toEqual([12]);
+    expect(label.width()).toBeLessThanOrEqual(30);
+    label.shrink("Sword", 30);
+    expect(bmp.callsTo("setFontSize")).toHaveLength(1);
+  });
 });

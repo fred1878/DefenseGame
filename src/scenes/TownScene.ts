@@ -72,6 +72,8 @@ import {
   ensureTownPanelArt,
   ensureTownReachableReady,
   isTownReachableReady,
+  SCENE_STATUS_DESTROYED,
+  SCENE_STATUS_SHUTDOWN,
 } from "./loading/GameAssetLoader";
 import { markE2EAssetsLoaded } from "../e2e/e2eAssets";
 import {
@@ -364,7 +366,8 @@ export class TownScene extends Phaser.Scene {
         // prefetch; that is expected, not a load failure. Detect it from the
         // scene's terminal status instead of an error message string.
         const status = this.sys?.settings?.status;
-        const sceneStopped = status === 8 || status === 9;
+        const sceneStopped =
+          status === SCENE_STATUS_SHUTDOWN || status === SCENE_STATUS_DESTROYED;
         if (sceneStopped || !this.scene?.manager || !this.scene.isActive()) {
           return;
         }

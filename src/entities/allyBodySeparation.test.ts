@@ -128,6 +128,17 @@ describe("bodyIsFree", () => {
     );
     expect(bodyIsFree({ x: 300, y: 200, radius: 10 }, { blockers })).toBe(true);
   });
+
+  it("skips empty obstacle slots in the list and the broad phase", () => {
+    const rock: SolidRect = { x: 500, y: 500, w: 40, h: 40 };
+    const rects = [undefined, rock] as unknown as SolidRect[];
+    const body = { x: 505, y: 505, radius: 10 };
+    expect(bodyIsFree(body, { obstacles: rects })).toBe(false);
+    const index = createSolidRectIndex(rects)!;
+    expect(bodyIsFree(body, { obstacles: rects, rectIndex: index })).toBe(
+      false,
+    );
+  });
 });
 
 describe("settleSolidBody", () => {
@@ -262,5 +273,17 @@ describe("settleSolidBody", () => {
     });
 
     expect(body).toEqual(before);
+  });
+
+  it("ignores a rect that vanished from the list after the index was built", () => {
+    const rock: SolidRect = { x: 100, y: 100, w: 40, h: 40 };
+    const rects: SolidRect[] = [rock];
+    const rectIndex = createSolidRectIndex(rects)!;
+    rects[0] = undefined as unknown as SolidRect;
+    const body = { x: 100, y: 100, radius: 10 };
+
+    settleSolidBody(body, { obstacles: rects, rectIndex });
+
+    expect(body).toEqual({ x: 100, y: 100, radius: 10 });
   });
 });
