@@ -9,6 +9,23 @@ import {
   type AdventureLaunchDeps,
 } from "./adventureLaunch";
 
+const loader = vi.hoisted(() => ({
+  ensureTownFluffLoaded: vi.fn<(scene: Phaser.Scene) => Promise<void>>(
+    async () => undefined,
+  ),
+  ensureDefenseAssetsLoaded: vi.fn<(scene: Phaser.Scene) => Promise<void>>(
+    async () => undefined,
+  ),
+  ensureDefenseFxLoaded: vi.fn<(scene: Phaser.Scene) => Promise<void>>(
+    async () => undefined,
+  ),
+  ensureTownSfxLoaded: vi.fn<(scene: Phaser.Scene) => Promise<void>>(
+    async () => undefined,
+  ),
+}));
+
+vi.mock("../loading/GameAssetLoader", () => loader);
+
 const BOOT: AdventureBootstrapOk = {
   ok: true,
   activityId: "hunt",
@@ -56,7 +73,6 @@ function opts(over: Partial<AdventureLaunchDeps> = {}): AdventureLaunchDeps {
   return {
     ensure: vi.fn(async () => undefined),
     ensureAssets: vi.fn(async () => undefined),
-    ensureDeferred: vi.fn(async () => undefined),
     report: fakeReport(),
     resolve: () => BOOT,
     ...over,
@@ -66,7 +82,7 @@ function opts(over: Partial<AdventureLaunchDeps> = {}): AdventureLaunchDeps {
 describe("launchAdventureScene", () => {
   it("starts Adventure with the bootstrap payload once the chunk is ready", async () => {
     const { scene, start } = fakeScene(true);
-    const deps = opts({ ensure: vi.fn(async () => undefined) });
+    const deps = opts();
     launchAdventureScene(scene, deps);
     await Promise.resolve();
     await Promise.resolve();
@@ -74,55 +90,30 @@ describe("launchAdventureScene", () => {
     expect(deps.report).not.toHaveBeenCalled();
   });
 
-  it("waits for the Town icon batch and Defense assets before starting", async () => {
+  it("waits for the Town icon batch and Defense boot art, not the deferred FX/SFX", async () => {
     const { scene, start } = fakeScene(true);
-    let release!: () => void;
-    const ensureAssets = vi.fn(
+    let releaseFluff!: () => void;
+    loader.ensureTownFluffLoaded.mockImplementationOnce(
       () =>
         new Promise<void>((resolve) => {
-          release = resolve;
+          releaseFluff = resolve;
         }),
     );
-    launchAdventureScene(scene, opts({ ensureAssets }));
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(ensureAssets).toHaveBeenCalledWith(scene);
-    expect(start).not.toHaveBeenCalled();
-    release();
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(start).toHaveBeenCalledWith("Adventure", BOOT);
-  });
-
-  it("does not wait for deferred FX sheets or SFX before starting", async () => {
-    const { scene, start } = fakeScene(true);
-    const ensureDeferred = vi.fn(
-      () =>
-        new Promise<void>(() => {
-          // never resolves: deferred work must not gate the launch
-        }),
-    );
-    const ensureAssets = vi.fn(async () => undefined);
-    launchAdventureScene(scene, opts({ ensureAssets, ensureDeferred }));
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(ensureDeferred).toHaveBeenCalledWith(scene);
-    expect(start).toHaveBeenCalledWith("Adventure", BOOT);
-  });
-
-  it("ignores a failed deferred asset queue instead of opening an error panel", async () => {
-    const { scene, start } = fakeScene(true);
-    const error = new Error("deferred failed");
-    const ensureDeferred = vi.fn(async () => {
-      throw error;
+    launchAdventureScene(scene, {
+      ensure: vi.fn(async () => undefined),
+      report: fakeReport(),
+      resolve: () => BOOT,
     });
-    const deps = opts({ ensureDeferred });
-    launchAdventureScene(scene, deps);
     await Promise.resolve();
     await Promise.resolve();
-    expect(ensureDeferred).toHaveBeenCalledWith(scene);
+    expect(loader.ensureTownFluffLoaded).toHaveBeenCalledWith(scene);
+    expect(loader.ensureDefenseAssetsLoaded).toHaveBeenCalledWith(scene);
+    expect(loader.ensureDefenseFxLoaded).not.toHaveBeenCalled();
+    expect(loader.ensureTownSfxLoaded).not.toHaveBeenCalled();
+    expect(start).not.toHaveBeenCalled();
+    releaseFluff();
+    for (let i = 0; i < 4; i++) await Promise.resolve();
     expect(start).toHaveBeenCalledWith("Adventure", BOOT);
-    expect(deps.report).not.toHaveBeenCalled();
   });
 
   it("does not start when Town is no longer active after the chunk loads", async () => {

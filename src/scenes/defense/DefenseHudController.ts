@@ -145,9 +145,9 @@ export type AdventureHudControllerDeps = {
   /** Spell bar owned by `AdventureCombatStage`. */
   spellBar: SpellBar;
   /** Cycle the player's attack mode (Melee → Ranged → Auto) like Defense. */
-  onCycleAttackMode?: (() => AttackMode) | undefined;
+  onCycleAttackMode: () => AttackMode;
   /** Current player attack mode, used to seed the mode toggle label. */
-  getAttackMode?: (() => AttackMode) | undefined;
+  getAttackMode: () => AttackMode;
   onManualAttack: () => void;
   onFlee: () => void;
   onPause: () => void;
@@ -174,8 +174,6 @@ export type AdventureHudBuild = {
   /** Present only while the equipped gear grants an active ability. */
   activeAbilityBtns: ActiveAbilityButton[];
   uiBlockers: Phaser.GameObjects.GameObject[];
-  /** Refresh the mode toggle label after a programmatic mode change. */
-  refreshModeToggle: (mode: AttackMode) => void;
   /** Refresh the auto-attack toggle label after a programmatic change. */
   refreshAutoToggle: () => void;
   /** Hide or show every Adventure combat HUD control (pause / modal). */
@@ -260,7 +258,6 @@ function buildAdventureHudController(
     },
     DEFENSE_UI_DEPTH.hudOverlayButton,
   );
-  autoToggle.setOn(deps.getAutoAttackEnabled());
   autoToggle.container.setData("testid", "adventure-auto-attack");
   scaleAdventureControl(autoToggle.container, scale);
   registerUi(autoToggle.container);
@@ -325,8 +322,7 @@ function buildAdventureHudController(
     metrics.toggleWidth,
     metrics.toggleHeight,
     () => {
-      const mode = deps.onCycleAttackMode?.() ?? "melee";
-      refreshModeToggle(mode);
+      refreshModeToggle(deps.onCycleAttackMode());
     },
     {
       caption: "MODE",
@@ -347,7 +343,7 @@ function buildAdventureHudController(
     modeToggle.setLabel(attackModeValue(mode));
     modeToggle.setOn(mode === "ranged" || mode === "auto");
   };
-  refreshModeToggle(deps.getAttackMode?.() ?? "melee");
+  refreshModeToggle(deps.getAttackMode());
 
   const activeAbilityBtns = activeAbilities.map((ability, index) => {
     const box = layout.actives[index]!;
@@ -433,7 +429,6 @@ function buildAdventureHudController(
     bombBtn,
     activeAbilityBtns,
     uiBlockers,
-    refreshModeToggle,
     refreshAutoToggle,
     setHudChromeVisible,
   };

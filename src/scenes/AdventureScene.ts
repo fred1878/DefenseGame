@@ -53,7 +53,6 @@ import { adventureSceneE2eTapTargets } from "./adventure/adventureSceneE2E";
 import { adventureTalentBuffEntries } from "./adventure/adventureTalentBuffs";
 import { ensureDefenseSaveSpellBar } from "./defense/DefenseRunSetup";
 import { isE2EEnabled } from "../e2e/e2eMode";
-import { registerPlayerSpriteSheetAnimations } from "../content/playerSpriteSheets";
 import { ensureNightExtras } from "./loading/GameAssetLoader";
 import { publishE2E } from "../e2e/e2eGlobal";
 
@@ -123,7 +122,6 @@ export class AdventureScene extends Phaser.Scene {
       claimedUniques: foundUniqueIds(save),
     });
     const canAct = () => !this.paused && this.encounter.status === "running";
-    registerPlayerSpriteSheetAnimations(this);
     this.stage = new AdventureCombatStage(
       this,
       this.boot.playerHp,

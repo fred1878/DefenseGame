@@ -27,7 +27,7 @@ function source(
 describe("adventureTalentBuffEntries", () => {
   it("does not add focus afflictions when no enemy is focused", () => {
     const entries = adventureTalentBuffEntries(source(), 1000);
-    expect(Array.isArray(entries)).toBe(true);
+    expect(entries.some((entry) => entry.id.includes("stunned"))).toBe(false);
   });
 
   it("does not add focus afflictions when the focused enemy is gone or dead", () => {

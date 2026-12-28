@@ -65,8 +65,8 @@ const buildAdventure = (
     onUseActive: opts.onUseActive ?? (() => undefined),
     getAutoAttackEnabled: opts.getAutoAttackEnabled ?? (() => true),
     setAutoAttackEnabled: opts.setAutoAttackEnabled ?? (() => undefined),
-    onCycleAttackMode: opts.onCycleAttackMode,
-    getAttackMode: opts.getAttackMode,
+    onCycleAttackMode: opts.onCycleAttackMode ?? (() => "melee"),
+    getAttackMode: opts.getAttackMode ?? (() => "melee"),
   });
 };
 
@@ -239,19 +239,6 @@ describe("createAdventureHudController", () => {
     scene.input.emit("pointerup", pointer);
     expect(cycle).toHaveBeenCalledTimes(1);
     expect(mode).toBe("ranged");
-  });
-
-  it("keeps the mode toggle usable without a cycle callback", () => {
-    const scene = fakeScene();
-    const hud = buildAdventure([], { scene });
-    const container = hud.modeToggle.container as unknown as FakeGameObject;
-    const pointer = { id: 1, x: 0, y: 0, isDown: true } as never;
-    scene.input.hitTestPointer.mockReturnValue([container]);
-    container.emit("pointerdown", pointer, 0, 0, {
-      stopPropagation: () => undefined,
-    });
-    scene.input.emit("pointerup", pointer);
-    expect(hud.refreshModeToggle).toBeTypeOf("function");
   });
 
   it("toggles the adventure auto-attack button", () => {
