@@ -125,9 +125,7 @@ describe("SpellHealChannelFx", () => {
       tweens: { add: vi.fn() },
     } as unknown as Phaser.Scene;
     const fx = new SpellHealChannelFx(scene);
-    expect(() => fx.start(0, 0)).toThrow(
-      /PVFX texture missing \(heal channel\)/,
-    );
+    expect(() => fx.start(0, 0)).not.toThrow();
   });
 
   it("starts the regen-aura loop when PVFX is ready", () => {

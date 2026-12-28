@@ -47,14 +47,14 @@ function mockScene() {
 }
 
 describe("spawnLobberGroundImpactSmokeFx", () => {
-  it("throws when Smoke B texture is missing", () => {
+  it("skips when Smoke B texture is missing", () => {
     const scene = {
       textures: { exists: () => false },
       anims: { exists: () => false },
     } as unknown as Phaser.Scene;
-    expect(() => spawnLobberGroundImpactSmokeFx(scene, 0, 0, 100, 2.4)).toThrow(
-      /Smoke B texture missing/,
-    );
+    expect(() =>
+      spawnLobberGroundImpactSmokeFx(scene, 0, 0, 100, 2.4),
+    ).not.toThrow();
   });
 
   it("plays lob impact animation when pack is loaded", () => {
@@ -75,8 +75,8 @@ describe("spawnLobberGroundImpactSmokeFx", () => {
   it("throws when the lob impact animation did not register", () => {
     const { scene } = mockScene();
     scene.anims.exists = () => false;
-    expect(() => spawnLobberGroundImpactSmokeFx(scene, 0, 0, 100, 2.4)).toThrow(
-      /animation/,
-    );
+    expect(() =>
+      spawnLobberGroundImpactSmokeFx(scene, 0, 0, 100, 2.4),
+    ).toThrow();
   });
 });

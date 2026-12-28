@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { musicVolumeScale } from "./musicVolume";
+import { fxAudioGuard } from "../content/fxGuard";
 
 /** Looping music for every gameplay screen. */
 export type MusicTrackId = "day_planner" | "adventure" | "town" | "defense";
@@ -32,7 +33,7 @@ let desired: TrackRequest | null = null;
 
 function startTrack(request: TrackRequest): void {
   const { scene, id } = request;
-  if (!scene.cache.audio.exists(TRACK_KEYS[id])) return;
+  if (!fxAudioGuard(scene, [TRACK_KEYS[id]], "music")) return;
   if (musicVolumeScale() <= 0) return;
   const sound = scene.sound.add(TRACK_KEYS[id], {
     loop: true,

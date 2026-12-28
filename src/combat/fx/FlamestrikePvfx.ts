@@ -1,11 +1,8 @@
 import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
-import {
-  assertPvfxClipReady,
-  PVFX_ANIM,
-  PVFX_TEXTURE,
-} from "../../content/combatPvfxAssets";
+import { PVFX_ANIM, PVFX_TEXTURE } from "../../content/combatPvfxAssets";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
 
@@ -72,12 +69,8 @@ export function playFlamestrikeFirePillarBurst(
   blastRadiusPx: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  assertPvfxClipReady(
-    scene,
-    PVFX_TEXTURE.firePillar,
-    PVFX_ANIM.firePillar,
-    "flamestrike_impact",
-  );
+  if (!fxTextureGuard(scene, [PVFX_TEXTURE.firePillar], "FlamestrikePvfx"))
+    return;
   const display = firePillarDisplaySize(blastRadiusPx);
   for (const pt of scatterPointsInDisk(
     centerX,
@@ -115,12 +108,8 @@ export function spawnFlamestrikeGroundFlamesLinger(
   blastRadiusPx: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): FlamestrikeLingerFxHandle {
-  assertPvfxClipReady(
-    scene,
-    PVFX_TEXTURE.groundFlames,
-    PVFX_ANIM.groundFlamesLoop,
-    "flamestrike_linger",
-  );
+  if (!fxTextureGuard(scene, [PVFX_TEXTURE.groundFlames], "FlamestrikePvfx"))
+    return { destroy: () => {} };
   const display = groundFlamesDisplaySize(blastRadiusPx);
   const sprites: Phaser.GameObjects.Sprite[] = [];
   for (const pt of scatterPointsInDisk(

@@ -1,12 +1,12 @@
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import {
-  assertIceCombatFxReady,
   ICE_FX_ANIM,
   ICE_FX_ROOT_ALPHA,
   ICE_FX_ROOT_DISPLAY_PX,
   ICE_FX_TEXTURE,
 } from "../../content/iceFxAssets";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.obstacleBlock;
 
@@ -15,10 +15,10 @@ function playIceWallSegmentSurfaceFx(
   scene: Phaser.Scene,
   worldX: number,
   worldY: number,
-  context: string,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  assertIceCombatFxReady(scene, context);
+  if (!fxTextureGuard(scene, [ICE_FX_TEXTURE.rootEnding], "IceWallEndFx"))
+    return;
   spawnOneShotSpriteFx(
     scene,
     {
@@ -42,13 +42,7 @@ export function playIceWallSegmentSpawnFx(
   worldY: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  playIceWallSegmentSurfaceFx(
-    scene,
-    worldX,
-    worldY,
-    "ice_wall segment spawn",
-    registerWorldDraw,
-  );
+  playIceWallSegmentSurfaceFx(scene, worldX, worldY, registerWorldDraw);
 }
 
 /** Ice VFX 2 Ending on ice_wall segment timeout (trimmed strip from frame 5). */
@@ -58,11 +52,5 @@ export function playIceWallSegmentEndFx(
   worldY: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  playIceWallSegmentSurfaceFx(
-    scene,
-    worldX,
-    worldY,
-    "ice_wall segment end",
-    registerWorldDraw,
-  );
+  playIceWallSegmentSurfaceFx(scene, worldX, worldY, registerWorldDraw);
 }

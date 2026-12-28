@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { sfxVolumeScale } from "./sfxVolume";
+import { fxAudioGuard } from "../content/fxGuard";
 
 /**
  * Play a cached clip once at `volume` (scaled by the SFX volume setting).
@@ -12,7 +13,7 @@ export function playSfx(
   key: string,
   volume: number,
 ): void {
-  if (!scene.cache?.audio?.exists(key)) return;
+  if (!fxAudioGuard(scene, [key], "playSfx")) return;
   const scaled = volume * sfxVolumeScale();
   if (scaled <= 0) return;
   scene.sound.play(key, { volume: scaled });

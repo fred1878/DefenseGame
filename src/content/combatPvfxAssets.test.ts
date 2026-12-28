@@ -84,6 +84,7 @@ describe("combatPvfxAssets scene helpers", () => {
     expect(
       pvfxPackLoaded(asScene(fakeScene({ textures: allKeys.slice(1) }))),
     ).toBe(false);
+    expect(pvfxPackLoaded({} as Phaser.Scene)).toBe(false);
   });
 
   it("assertPvfxClipReady names the missing texture or animation", () => {

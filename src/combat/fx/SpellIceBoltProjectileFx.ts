@@ -6,10 +6,10 @@ import {
   ICE_FX_BOLT_DISPLAY_H_PX,
   ICE_FX_BOLT_DISPLAY_W_PX,
   ICE_FX_TEXTURE,
-  assertIceCombatFxReady,
 } from "../../content/iceFxAssets";
 import type { PlayerProjectile } from "../../entities/Projectile";
 import { projectileTravelAngle } from "./impactRotation";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.projectile;
 
@@ -29,7 +29,15 @@ export function attachIceBoltProjectileFx(
   projectile: PlayerProjectile,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  assertIceCombatFxReady(scene, "ice_bolt travel");
+  if (
+    !fxTextureGuard(
+      scene,
+      [ICE_FX_TEXTURE.boltStart, ICE_FX_TEXTURE.boltRepeat],
+      "SpellIceBoltProjectileFx",
+    )
+  ) {
+    return;
+  }
   const { sprite: body } = projectile;
   const overlay = scene.add
     .sprite(body.x, body.y, ICE_FX_TEXTURE.boltStart)
@@ -71,7 +79,10 @@ export function playIceBoltHitFx(
   angleRad: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  assertIceCombatFxReady(scene, "ice_bolt impact");
+  if (
+    !fxTextureGuard(scene, [ICE_FX_TEXTURE.boltHit], "SpellIceBoltProjectileFx")
+  )
+    return;
   const hit = scene.add
     .sprite(x, y, ICE_FX_TEXTURE.boltHit)
     .setDepth(DEPTH + 0.3)

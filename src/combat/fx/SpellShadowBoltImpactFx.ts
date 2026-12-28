@@ -1,7 +1,6 @@
 import type Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import {
-  assertPvfxClipReady,
   PVFX_ANIM,
   PVFX_FX_ASSETS,
   PVFX_TEXTURE,
@@ -10,6 +9,7 @@ import { projectileTravelAngle } from "./impactRotation";
 import { applyShadowBoltOrigin } from "./shadowBoltPvfxOrigin";
 import type { PlayerProjectile } from "../../entities/Projectile";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.projectile;
 
@@ -35,12 +35,14 @@ export function playShadowBoltImpactFx(
   angleRad = 0,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  assertPvfxClipReady(
-    scene,
-    PVFX_TEXTURE.shadowBoltImpact,
-    PVFX_ANIM.shadowBoltImpact,
-    "shadow_bolt impact",
-  );
+  if (
+    !fxTextureGuard(
+      scene,
+      [PVFX_TEXTURE.shadowBoltImpact],
+      "SpellShadowBoltImpactFx",
+    )
+  )
+    return;
   const { w, h } = impactDisplaySize();
   const sprite = spawnOneShotSpriteFx(
     scene,

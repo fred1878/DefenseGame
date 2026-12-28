@@ -1,10 +1,7 @@
 import { DEFENSE_RENDER_DEPTH } from "../../config";
-import {
-  assertPvfxClipReady,
-  PVFX_ANIM,
-  PVFX_TEXTURE,
-} from "../../content/combatPvfxAssets";
+import { PVFX_ANIM, PVFX_TEXTURE } from "../../content/combatPvfxAssets";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 /** Above `DEFENSE_RENDER_DEPTH.enemy`, so the burst covers the enemy it hits. */
 const DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
@@ -48,12 +45,10 @@ export function showArcBombDetonationFx(
   blastRadiusPx: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  assertPvfxClipReady(
-    scene,
-    PVFX_TEXTURE.smallExplosion,
-    PVFX_ANIM.smallExplosion,
-    "arc_bomb detonation",
-  );
+  if (
+    !fxTextureGuard(scene, [PVFX_TEXTURE.smallExplosion], "ArcBombDetonationFx")
+  )
+    return;
   const { width, height } = smallExplosionDisplaySize(blastRadiusPx);
   spawnOneShotSpriteFx(
     scene,
