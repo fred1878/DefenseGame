@@ -24,6 +24,7 @@ import {
  */
 export const DAY_ACTIVITY_KINDS = [
   "adventure",
+  "defense",
   "menu",
   "town",
   "shopSession",
@@ -65,6 +66,10 @@ export type DayActivityDef = {
   nightMax?: number;
   mapSize: DayActivityMapSize;
   adventureMapId?: string;
+  /** `defense-maps.json` id for a `defense` row (town daytime raid). */
+  defenseMapId?: string;
+  /** `day_defense_encounters.json` id for the wave plan. */
+  defenseEncounterId?: string;
   routeId?: string;
   /** `day_shops.json` vendor opened by a `shopSession` row. */
   shopId?: string;
@@ -95,6 +100,8 @@ export const DAY_ACTIVITY_ROW_BOOT_KEYS = [
   "nightMax",
   "mapSize",
   "adventureMapId",
+  "defenseMapId",
+  "defenseEncounterId",
   "routeId",
   "shopId",
   "requiresAreaId",
@@ -165,6 +172,8 @@ function validateKindRules(
     kind: DayActivityKind;
     mapSize: DayActivityMapSize;
     adventureMapId: string | undefined;
+    defenseMapId: string | undefined;
+    defenseEncounterId: string | undefined;
     routeId: string | undefined;
   },
   path: string,
@@ -178,6 +187,18 @@ function validateKindRules(
     if (!row.adventureMapId && !row.routeId) {
       throw new ConfigLoadError(
         `Adventure activities need adventureMapId or routeId at ${path}`,
+      );
+    }
+  }
+  if (row.kind === "defense") {
+    if (row.mapSize === "none") {
+      throw new ConfigLoadError(
+        `Defense activities need a map size at ${path}.mapSize`,
+      );
+    }
+    if (!row.defenseMapId || !row.defenseEncounterId) {
+      throw new ConfigLoadError(
+        `Defense activities need defenseMapId and defenseEncounterId at ${path}`,
       );
     }
   }
@@ -230,6 +251,11 @@ function normalizeActivity(
     row.adventureMapId,
     `${path}.adventureMapId`,
   );
+  const defenseMapId = optionalString(row.defenseMapId, `${path}.defenseMapId`);
+  const defenseEncounterId = optionalString(
+    row.defenseEncounterId,
+    `${path}.defenseEncounterId`,
+  );
   const routeId = optionalString(row.routeId, `${path}.routeId`);
   const shopId = optionalString(row.shopId, `${path}.shopId`);
   const requiresAreaId = optionalString(
@@ -260,7 +286,10 @@ function normalizeActivity(
     );
   }
   validateDurationRules({ durationSegments, segments, kind, mapSize }, path);
-  validateKindRules({ kind, mapSize, adventureMapId, routeId }, path);
+  validateKindRules(
+    { kind, mapSize, adventureMapId, defenseMapId, defenseEncounterId, routeId },
+    path,
+  );
 
   return {
     id,
@@ -274,6 +303,8 @@ function normalizeActivity(
     rewards,
     ...(nightMax !== undefined ? { nightMax } : {}),
     ...(adventureMapId !== undefined ? { adventureMapId } : {}),
+    ...(defenseMapId !== undefined ? { defenseMapId } : {}),
+    ...(defenseEncounterId !== undefined ? { defenseEncounterId } : {}),
     ...(routeId !== undefined ? { routeId } : {}),
     ...(shopId !== undefined ? { shopId } : {}),
     ...(requiresAreaId !== undefined ? { requiresAreaId } : {}),

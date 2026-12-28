@@ -233,12 +233,19 @@ function prepareNight(scene: DefenseScene): NightPreparation {
   scene.run.endlessSelections = setup.endlessSelections;
   scene.run.endlessInfiniteHp = setup.endlessInfiniteHp;
   scene.run.wavePlannerMode = setup.wavePlanner;
+  scene.run.reverseSiegeMode = setup.reverseSiege;
+  scene.run.reverseSiegeActivityId = setup.reverseSiegeActivityId;
+  if (setup.reverseSiege) {
+    scene.run.save.player.hp = scene.run.save.player.hpMax;
+  }
   const runMode = defenseRunModeStrategy(
-    setup.wavePlanner
-      ? "wavePlanner"
-      : (setup.endlessSelections?.length ?? 0) > 0
-        ? "endless"
-        : "campaign",
+    setup.reverseSiege
+      ? "reverseSiege"
+      : setup.wavePlanner
+        ? "wavePlanner"
+        : (setup.endlessSelections?.length ?? 0) > 0
+          ? "endless"
+          : "campaign",
   );
   scene.run.rewardGold = setup.rewardGold;
   scene.run.jackpotGold = 0;
@@ -255,6 +262,7 @@ function buildNightWorld(
     night: scene.run.save.night,
     playerHpMax: scene.run.save.player.hpMax,
     endless: setup.endless,
+    noWall: setup.reverseSiege,
     onPlayerHit: (amount, hit) => scene.run.telemetry.recordTaken(hit, amount),
     onPlayerHealed: (amount) => scene.run.telemetry.recordHealed(amount),
   });

@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import { createDefaultAutoCastSpellIds } from "../../content/spellBarAutoCast";
 import { createDefaultSpellBarSlots } from "../../content/spells";
 import type { DataStore, WaveDef } from "../../core/data/DataStore";
+import { getDayActivitiesConfig } from "../../content/dayActivitiesConfig";
 import type { SaveGame } from "../../core/save/saveTypes";
 import type { DefenseLayoutRef } from "../../structures/structureTypes";
 import {
@@ -13,6 +14,8 @@ import {
 export type DefenseRunSetup = {
   endless: boolean;
   wavePlanner: boolean;
+  reverseSiege: boolean;
+  reverseSiegeActivityId: string | null;
   endlessSelections: EndlessRunSelection[] | null;
   endlessInfiniteHp: boolean;
   /** Wave to schedule (campaign night or wave planner); undefined for endless. */
@@ -23,6 +26,13 @@ export type DefenseRunSetup = {
   layout: DefenseLayoutRef;
 };
 
+function resolveReverseSiegeEncounterId(activityId: string): string {
+  const activity = getDayActivitiesConfig().activities.find(
+    (row) => row.id === activityId,
+  );
+  return activity?.defenseEncounterId ?? "";
+}
+
 /** Resolve run mode (campaign night, endless, wave planner) at `DefenseScene.create`. */
 export function resolveDefenseRunSetup(
   registry: Phaser.Data.DataManager,
@@ -30,10 +40,28 @@ export function resolveDefenseRunSetup(
   night: number,
 ): DefenseRunSetup {
   const runMode = readDefenseRunMode(registry);
+  if (runMode.kind === "reverseSiege") {
+    const encounter = store.getDayDefenseEncounter(
+      resolveReverseSiegeEncounterId(runMode.activityId),
+    );
+    return {
+      endless: false,
+      wavePlanner: false,
+      reverseSiege: true,
+      reverseSiegeActivityId: runMode.activityId,
+      endlessSelections: null,
+      endlessInfiniteHp: false,
+      wave: encounter?.wave,
+      rewardGold: 0,
+      layout: { kind: "base" },
+    };
+  }
   if (runMode.kind === "endless") {
     return {
       endless: true,
       wavePlanner: false,
+      reverseSiege: false,
+      reverseSiegeActivityId: null,
       endlessSelections: resolveEndlessRunSelections(runMode.selections),
       endlessInfiniteHp: runMode.infiniteHp === true,
       wave: undefined,
@@ -45,6 +73,8 @@ export function resolveDefenseRunSetup(
     return {
       endless: false,
       wavePlanner: true,
+      reverseSiege: false,
+      reverseSiegeActivityId: null,
       endlessSelections: null,
       endlessInfiniteHp: false,
       wave: { rewardGold: 0, groups: runMode.groups },
@@ -56,6 +86,8 @@ export function resolveDefenseRunSetup(
   return {
     endless: false,
     wavePlanner: false,
+    reverseSiege: false,
+    reverseSiegeActivityId: null,
     endlessSelections: null,
     endlessInfiniteHp: false,
     wave,

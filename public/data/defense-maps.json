@@ -240,6 +240,72 @@
         ],
         "gate": { "textureKey": "wall_gate_night", "tilesWide": 4 }
       }
+    },
+    {
+      "id": "town-market-street",
+      "field": { "cols": 11, "rows": 20 },
+      "gameplay": {
+        "enemySpawn": "sides",
+        "playerStart": "center",
+        "noWall": true
+      },
+      "obstacles": [
+        { "tileX": 1, "tileY": 6, "textureKey": "obstacle_stump" },
+        { "tileX": 9, "tileY": 7, "textureKey": "obstacle_boulder_sm" },
+        { "tileX": 2, "tileY": 14, "textureKey": "obstacle_rubble_low" },
+        { "tileX": 8, "tileY": 13, "textureKey": "obstacle_dead_tree" }
+      ],
+      "art": {
+        "layers": [
+          {
+            "kind": "scatter",
+            "area": { "x": 0, "y": 0, "w": 11, "h": 20 },
+            "textureKeys": [
+              "ground_town_plaza",
+              "ground_town_plaza_b",
+              "ground_town_plaza_c",
+              "ground_town_plaza_d"
+            ]
+          },
+          {
+            "kind": "strip",
+            "axis": "v",
+            "x": 3.5,
+            "y": 0,
+            "lengthTiles": 20,
+            "widthTiles": 4,
+            "textureKeys": [
+              "ground_town_street",
+              "ground_town_street_b",
+              "ground_town_street_c",
+              "ground_town_street_d"
+            ],
+            "edgeTextureKeys": [
+              "ground_town_street_edge",
+              "ground_town_street_edge_b",
+              "ground_town_street_edge_c",
+              "ground_town_street_edge_d"
+            ]
+          }
+        ],
+        "overlays": [
+          {
+            "textureKey": "ground_town_street_awning",
+            "cx": 2,
+            "cy": 3,
+            "widthTiles": 2,
+            "heightTiles": 1.5
+          },
+          {
+            "textureKey": "ground_town_street_awning",
+            "cx": 9,
+            "cy": 3,
+            "widthTiles": 2,
+            "heightTiles": 1.5,
+            "flipX": true
+          }
+        ]
+      }
     }
   ]
 }

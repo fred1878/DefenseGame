@@ -211,6 +211,7 @@ function makeHost(save: SaveGame) {
     onDayChanged: vi.fn(),
     onStartNight: vi.fn(),
     onStartAdventure: vi.fn(),
+    onStartDefense: vi.fn(),
   };
   return { host: host as unknown as TownOverlaysHost, spies: host };
 }
