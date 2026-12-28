@@ -194,10 +194,10 @@ const PLAYER_CLIP_BODY_HEIGHT_FRACTION: Record<
     se: 74.5 / 108,
     e: 74.5 / 108,
     ne: 64 / 108,
-    n: 74.5 / 108,
+    n: 74 / 108,
     nw: 73 / 108,
     w: 72 / 108,
-    sw: 73 / 108,
+    sw: 74 / 108,
   },
   dash: {
     s: 58.5 / 92,
@@ -272,8 +272,9 @@ export type PlayerMeleeClip = "attack" | "runAttack";
  * windup plays the frames before it and the hit window starts on this frame,
  * so the visible contact lines up with the active hitbox. The run-attack rows
  * keep the run stride and windup before the swing, so their hit lands on the
- * last frame of every row except north-west (the blade swings through on
- * frame 3, then recovers behind the hero).
+ * last frame of every row except north-west (the blade cuts down in front on
+ * frame 3, then recovers low in front) and north (the sword is cut down in
+ * front of the body on frame 5, then recovers with the blade hidden).
  */
 export const PLAYER_MELEE_CONTACT_FRAME_BY_CLIP: Record<
   PlayerMeleeClip,
@@ -294,7 +295,7 @@ export const PLAYER_MELEE_CONTACT_FRAME_BY_CLIP: Record<
     se: 7,
     e: 7,
     ne: 7,
-    n: 7,
+    n: 5,
     nw: 3,
     w: 7,
     sw: 7,
