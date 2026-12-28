@@ -40,7 +40,11 @@ export function fxTextureGuard(
   label = "",
 ): boolean {
   const exists = scene?.textures?.exists;
-  return fxGuard(exists ? exists.bind(scene?.textures) : undefined, keys, label);
+  return fxGuard(
+    exists ? exists.bind(scene?.textures) : undefined,
+    keys,
+    label,
+  );
 }
 
 /** Guard a set of audio cache keys. */
