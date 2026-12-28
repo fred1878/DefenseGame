@@ -120,6 +120,13 @@ export type PowerModel = {
    */
   strategyOffsets: Record<string, number>;
   /**
+   * Fitted log-odds steepness per strategy. It multiplies the whole log-odds
+   * (the power ratio and the calibration offset) for that strategy. A strategy
+   * with no entry uses 1, and a bar or school suffix falls back to its base
+   * strategy.
+   */
+  strategySteepness: Record<string, number>;
+  /**
    * Area (world units²) the living enemies are spread over around the
    * player. An attack covering area A hits 1 + (alive − 1) × min(1, A / this)
    * enemies.
@@ -259,12 +266,14 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   // Night and strategy offsets: refitted together on the same all-strategy
   // corpus (51476234240 + 51941053650, 1,496 valid fights) after the gate was
   // removed and the weights above were applied, with ridge 1 for nights and
-  // for strategies. The fit is level-only (additive log-odds, no per-build
-  // steepness), and all 12 strategies carry an offset. Earlier night offsets
-  // came from sweep 51476234240 alone; earlier strategy offsets came from
-  // sweep 51352990644 and the caster fits. See docs/ECONOMY_SIM.md, "Global
-  // survival-weight fit and holdout" and "Night offsets refit (December 2026,
-  // nights 1–25)".
+  // for strategies; all 12 strategies carry an offset. The element-caster
+  // offsets were then refitted at their 1.35 steepness below on the caster fit
+  // sweep (51941053650): caster fit log loss 0.4384 -> 0.4212, caster holdout
+  // 0.4413 -> 0.4337, while spell-caster and the 8-build corpora are
+  // unchanged. Earlier night offsets came from sweep 51476234240 alone;
+  // earlier strategy offsets came from sweep 51352990644 and the caster fits.
+  // See docs/ECONOMY_SIM.md, "Global survival-weight fit and holdout" and
+  // "Night offsets refit (December 2026, nights 1–25)".
   // Other strategies use 0.
   nightOffsets: {
     "1": 1.081,
@@ -295,17 +304,27 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   },
   strategyOffsets: {
     destruction: 0.5,
-    "fire-caster": -1.707,
-    "frost-caster": -2.445,
+    "fire-caster": -1.851,
+    "frost-caster": -2.622,
     "gear-first": -0.149,
     kairos: 2.606,
-    "lightning-caster": -2.102,
+    "lightning-caster": -2.226,
     "no-spend": 0.2,
     ranged: -1.172,
     "spell-caster": -1.003,
     survivor: 1.476,
     tank: 0.862,
     "walls-first": -0.196,
+  },
+  // The three element casters' log-odds were too shallow: their fit and
+  // holdout calibration slopes were 1.37 and 1.32, while spell-caster and the
+  // 8-build corpora were near 1. Fitting one shared steepness for them (and
+  // refitting their offsets above at that slope) lowers caster fit and holdout
+  // log loss without changing spell-caster or any non-caster prediction.
+  strategySteepness: {
+    "fire-caster": 1.35,
+    "frost-caster": 1.35,
+    "lightning-caster": 1.35,
   },
   crowdAreaWu2: 640000,
   meleePackAreaWu2: 80000,
@@ -2098,6 +2117,23 @@ export function calibrationOffset(
   return byNight + byStrategy;
 }
 
+/**
+ * Fitted log-odds steepness for a strategy (1 when none is set). A strategy
+ * label with a bar or school suffix (`fire-caster/frost`) reads its base
+ * strategy's steepness unless the full label was fitted itself.
+ */
+export function calibrationSteepness(
+  model: PowerModel,
+  strategy?: string,
+): number {
+  if (!strategy) return 1;
+  return (
+    model.strategySteepness?.[strategy] ??
+    model.strategySteepness?.[strategy.split("/")[0]!] ??
+    1
+  );
+}
+
 /** Compare player power and wall HP to a night's enemy totals. */
 /**
  * Bomb blast pricing for one night: total damage after Detonate and the
@@ -2427,6 +2463,7 @@ export function nightPressure(
     wallRatio,
     model,
   );
+  const steepness = calibrationSteepness(model, strategy);
   return {
     requiredDps,
     effectiveDps: cur.dps,
@@ -2439,8 +2476,8 @@ export function nightPressure(
     threatDamage,
     winChance: winChance(
       powerRatio,
-      model.steepness,
-      calibrationOffset(model, night.night, strategy),
+      model.steepness * steepness,
+      calibrationOffset(model, night.night, strategy) * steepness,
     ),
   };
 }
