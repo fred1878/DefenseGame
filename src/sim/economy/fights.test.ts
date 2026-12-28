@@ -102,6 +102,50 @@ describe("fights", () => {
     );
   });
 
+  it("applies noMelee to fight power but keeps Bone Choir ally damage", () => {
+    const save = createNewSave();
+    save.talents = {
+      ...save.talents,
+      ranks: { ...save.talents.ranks, grave_gift: 1, spirit_caller: 1 },
+    };
+    const normal = saveBarPower(data, save);
+    const caster = saveBarPower(data, save, undefined, "spell-caster");
+    expect(caster.weaponDps).toBe(0);
+    expect(caster.meleeDps).toBe(0);
+    expect(caster.rangedDps).toBe(0);
+    expect(caster.procDps).toBe(0);
+    expect(caster.meleeBest).toBe(false);
+    expect(caster.allyDps).toBeCloseTo(normal.allyDps, 8);
+    expect(caster.allyDps).toBeGreaterThan(0);
+    expect(caster.offenceDps).toBeCloseTo(caster.spellDps + caster.allyDps, 8);
+    // A bar/school suffix reads the base profile; unknown and non-caster
+    // profiles keep their melee.
+    const suffixed = saveBarPower(data, save, undefined, "spell-caster/frost");
+    expect(suffixed.weaponDps).toBe(0);
+    expect(suffixed.allyDps).toBeCloseTo(normal.allyDps, 8);
+    expect(
+      saveBarPower(data, save, undefined, "unknown").weaponDps,
+    ).toBeCloseTo(normal.weaponDps, 8);
+    expect(
+      saveBarPower(data, save, undefined, "balanced").weaponDps,
+    ).toBeCloseTo(normal.weaponDps, 8);
+    const sample = fightSample(data, save, "spell-caster");
+    expect(sample.power.weaponDps).toBe(0);
+    expect(sample.power.allyDps).toBeGreaterThan(0);
+    const pressure = savePressure(
+      data,
+      save,
+      DEFAULT_POWER_MODEL,
+      "spell-caster",
+    );
+    expect(pressure.winChance).toBeGreaterThan(0);
+    expect(
+      savePressure(data, save, DEFAULT_POWER_MODEL, "spell-caster").winChance,
+    ).not.toBe(
+      savePressure(data, save, DEFAULT_POWER_MODEL, "unknown").winChance,
+    );
+  });
+
   it("scores and summarises outcomes", () => {
     const rows: FightOutcome[] = [
       { night: 1, strategy: "a", tier: "p50", predicted: 0.9, won: true },

@@ -182,6 +182,17 @@ describe("CodexGrid chips", () => {
     expect(Math.abs(left - right)).toBeLessThanOrEqual(1);
   });
 
+  it("gives up chip padding before a full row overflows", () => {
+    const { scene, grid } = makeGrid();
+    setChipWidths(
+      scene,
+      FULL.map((w) => w + 1),
+    );
+    grid.show(pageView());
+    const last = chipBoxes(scene).at(-1)!;
+    expect(last.x + last.w).toBeLessThanOrEqual(PANEL_RIGHT);
+  });
+
   it("keeps the same ink room on both sides of a chip", () => {
     const { scene, grid } = makeGrid();
     setChipWidths(scene, YOUNG);

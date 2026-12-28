@@ -71,7 +71,7 @@ describe("placedStructuresForRun", () => {
     const base = save();
     const made = createLayout(getStructuresConfig(), base, "Maze", [
       { typeId: "ballista", tileX: 6, tileY: 12, level: 2 },
-      { typeId: "palisade", tileX: 2, tileY: 8, level: 2 },
+      { typeId: "wall", tileX: 2, tileY: 8, level: 2 },
     ]);
     const s = made.save;
     const id = made.ok ? made.id : "";
@@ -82,7 +82,7 @@ describe("placedStructuresForRun", () => {
     );
     expect(saved.map((p) => `${p.typeId}${p.level}`)).toEqual([
       "ballista2",
-      "palisade2",
+      "wall2",
     ]);
     const missing = placedStructuresForRun(
       { ...mode, layout: { kind: "saved", id: "gone" } },

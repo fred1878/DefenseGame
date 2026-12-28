@@ -312,16 +312,33 @@ describe("FortifyScene (real Phaser)", () => {
   });
 
   it("upgrades a structure's tier, gated by the Yard level", () => {
+    type Inner = {
+      ctl: { save: SaveGame; replaceSave(s: SaveGame): void };
+      refresh(): void;
+    };
+    const inner = fortify as unknown as Inner;
     const tx = freeTileOnRow(6);
-    fortify.e2eArm("palisade");
+    // The wall type needs Yard L2 to build; drop back to L1 to test tier gating.
+    let targets = fortify.e2eGetUiTapTargets();
+    h().tap(targets.yard!.x, targets.yard!.y);
+    expect(fortify.e2eState().yardLevel).toBe(2);
+    fortify.e2eArm("wall");
     fortify.e2eTapTile(tx, 6);
     fortify.e2eArm(null);
+    inner.ctl.replaceSave({
+      ...inner.ctl.save,
+      buildings: { ...inner.ctl.save.buildings, yard: 1 },
+    });
+    inner.refresh();
     fortify.e2eTapTile(tx, 6);
-    let targets = fortify.e2eGetUiTapTargets();
+    targets = fortify.e2eGetUiTapTargets();
     expect(targets.upgrade).toBeDefined();
     h().tap(targets.upgrade!.x, targets.upgrade!.y);
     expect(fortify.e2eState().hint).toMatch(/Yard L2/);
-    expect(fortify.e2eState().structures[0]?.level).toBe(1);
+    expect(
+      fortify.e2eState().structures.find((s) => s.tileX === tx && s.tileY === 6)
+        ?.level,
+    ).toBe(1);
 
     h().tap(targets.yard!.x, targets.yard!.y);
     expect(fortify.e2eState().yardLevel).toBe(2);
@@ -330,7 +347,7 @@ describe("FortifyScene (real Phaser)", () => {
     h().tap(targets.upgrade!.x, targets.upgrade!.y);
     expect(fortify.e2eState().structures[0]?.level).toBe(2);
     expect(fortify.e2eState().gold).toBe(
-      gold - getStructuresConfig().types.palisade.levels[1]!.cost,
+      gold - getStructuresConfig().types.wall.levels[1]!.cost,
     );
   });
 
@@ -389,7 +406,7 @@ describe("FortifyScene (real Phaser)", () => {
     expect(fortify.e2eState().selected).toBeNull();
 
     // Repair one: wear it down, select it, then the card's own Repair button.
-    const max = getStructuresConfig().types.palisade.levels[1]!.hp;
+    const max = getStructuresConfig().types.wall.levels[1]!.hp;
     const wearTo = (hp: number): void => {
       const s = inner.ctl.save;
       inner.ctl.replaceSave({

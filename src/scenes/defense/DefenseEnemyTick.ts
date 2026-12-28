@@ -206,6 +206,7 @@ function settleEnemyBody(
   bodyRadiusPx: number,
   blockers: readonly CircleBody[],
   rectIndex: SolidRectIndex | undefined,
+  obstacleRects: readonly SolidRect[],
 ): void {
   const body = { x: enemy.sprite.x, y: enemy.sprite.y, radius: bodyRadiusPx };
   let safe = safeSpots.get(enemy);
@@ -217,7 +218,7 @@ function settleEnemyBody(
     body,
     {
       bounds: defensePlayBoundsInset(bodyRadiusPx, host.registry),
-      obstacles: host.obstacleBlockers,
+      obstacles: obstacleRects,
       rectIndex,
       blockers,
     },
@@ -270,10 +271,18 @@ function holdEnemyOnField(
   bodyRadiusPx: number,
   blockers: readonly CircleBody[],
   rectIndex: SolidRectIndex | undefined,
+  obstacleRects: readonly SolidRect[],
 ): void {
   if (stillEnteringField(enemy, bodyRadiusPx, host.registry)) return;
   enforceEnemyDefenseBounds(enemy, bodyRadiusPx);
-  settleEnemyBody(host, enemy, bodyRadiusPx, blockers, rectIndex);
+  settleEnemyBody(
+    host,
+    enemy,
+    bodyRadiusPx,
+    blockers,
+    rectIndex,
+    obstacleRects,
+  );
 }
 
 /** A zombie body used as a moving path obstacle, with the id that owns it. */
@@ -625,7 +634,8 @@ export function tickDefenseEnemies(
   const peerAllies: EnemyPeerAlly[] = [];
   // One broad phase for the frame's obstacle rects, and one sorted scan of the
   // wall bodies: both replace a per-enemy pass over the same geometry.
-  const obstacleIndex = createSolidRectIndex(host.obstacleBlockers);
+  const obstacleBlockers = [...(host.obstacleBlockers ?? [])];
+  const obstacleIndex = createSolidRectIndex(obstacleBlockers);
   refreshWallScan(liveEnemies);
   const sapperTurrets = host.structures?.sapperTurretTargets();
   for (let enemyIndex = 0; enemyIndex < liveEnemies.length; enemyIndex++) {
@@ -646,7 +656,14 @@ export function tickDefenseEnemies(
       e.knockbackVy = 0;
       setEnemyChaseVelocity(e, 0, 0);
       decayEnemyKnockback(e, delta);
-      holdEnemyOnField(host, e, bodyRadiusPx, settleBlockers, obstacleIndex);
+      holdEnemyOnField(
+        host,
+        e,
+        bodyRadiusPx,
+        settleBlockers,
+        obstacleIndex,
+        obstacleBlockers,
+      );
       continue;
     }
     fillPeerRows(
@@ -762,7 +779,14 @@ export function tickDefenseEnemies(
     );
 
     decayEnemyKnockback(e, delta);
-    holdEnemyOnField(host, e, bodyRadiusPx, settleBlockers, obstacleIndex);
+    holdEnemyOnField(
+      host,
+      e,
+      bodyRadiusPx,
+      settleBlockers,
+      obstacleIndex,
+      obstacleBlockers,
+    );
   }
 
   host.structures?.endTick();

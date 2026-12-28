@@ -3,8 +3,8 @@ import type { StructureTypeId } from "./structureTypes";
 /**
  * A wall is drawn from one horizontal segment per tile, so a line of them leaves
  * a band of ground between neighbours and a turn or a fork reads as two separate
- * blocks. The palisade L2 (castle wall) and the `wall` type (stone fence) are
- * therefore autotiled: every wall tile carries a link mask of the sides a
+ * blocks. The `wall` type (stone fence at L1, castle wall at L2) is
+ * autotiled: every wall tile carries a link mask of the sides a
  * neighbouring wall touches ({@link WALL_LINK}), and the tile is drawn from one
  * or two orientations of its own sprite — a wall that runs left-right, and the
  * same wall's top face turned a quarter turn for one that runs up-down.
