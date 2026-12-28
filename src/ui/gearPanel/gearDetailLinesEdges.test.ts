@@ -12,6 +12,7 @@ import {
   itemRolledLines,
   traitDetailLines,
   traitDetailPresentation,
+  traitModifierStart,
 } from "./gearDetailLines";
 
 const base = gearFixture();
@@ -156,6 +157,15 @@ describe("gearDetailLines, rolls with no band", () => {
 });
 
 describe("gearDetailLines, traits", () => {
+  it("counts no trait modifiers when traitModifierSources is absent", () => {
+    expect(
+      traitModifierStart({
+        baseModifierCount: 2,
+        modifiers: [],
+      } as ResolvedItem),
+    ).toBe(2);
+  });
+
   it("names a trait with no summary by its label", () => {
     const item = {
       traits: [{ id: "t", label: "Plain", effects: {} }],
