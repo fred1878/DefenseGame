@@ -347,7 +347,7 @@ export function setProgressDetailLines(
  * school cooldown and a spell cooldown keep separate keys even when their ids
  * match (`school:heal` vs `spell:heal`).
  */
-function statIdentity(m: StatModifier): string {
+export function statIdentity(m: StatModifier): string {
   if (m.stat === "elementDamagePct") return `${m.stat}:${m.element}`;
   if (m.stat === "classDamagePct") return `${m.stat}:${m.class}`;
   if (m.stat === "spellCooldownPct" && "school" in m) {
