@@ -1,12 +1,12 @@
 import type Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import {
-  assertPvfxClipReady,
   PVFX_ANIM,
   PVFX_ICE_SHATTER_ASPECT,
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 const ICE_SHATTER_FX_DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
 
@@ -30,13 +30,8 @@ export function playIceShatterBursts(
   y: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  if (!scene.textures.exists(PVFX_TEXTURE.iceShatter)) return;
-  assertPvfxClipReady(
-    scene,
-    PVFX_TEXTURE.iceShatter,
-    PVFX_ANIM.iceShatterRelease,
-    "ice_shatter",
-  );
+  if (!fxTextureGuard(scene, [PVFX_TEXTURE.iceShatter], "IceShatterBurstFx"))
+    return;
   for (const { dx, dy } of BURST_OFFSETS) {
     spawnOneShotSpriteFx(
       scene,

@@ -48,6 +48,7 @@ import {
   spellProjectileTextureKey,
 } from "../../content/combatPvfxAssets";
 import { spellBlastRadiusWu, spellConeRangeWu } from "./spellRadius";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 export function applyNova(
   scene: Phaser.Scene,
@@ -115,7 +116,7 @@ function attachSpellProjectileVisuals(
   ) {
     return;
   }
-  if (!scene.textures.exists(textureKey)) return;
+  if (!fxTextureGuard(scene, [textureKey], "SpellEffects")) return;
   attachPvfxProjectileFx(scene, projectile, textureKey);
 }
 

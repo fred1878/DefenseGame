@@ -1,6 +1,5 @@
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import {
-  assertFireBlastFxReady,
   fireBlastFxPackLoaded,
   FIRE_BLAST_BURST_ALPHA,
   FIRE_BLAST_BURST_ORIGIN_X,
@@ -22,7 +21,6 @@ export function playFireBlastFireNovaFx(
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
   if (!fireBlastFxPackLoaded(scene)) return;
-  assertFireBlastFxReady(scene, "fire_blast");
   const { width, height } = fireBlastBurstDisplaySize(blastRadiusPx);
   spawnOneShotSpriteFx(
     scene,

@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
+import { fxTextureGuard } from "../../content/fxGuard";
 import {
-  assertPvfxClipReady,
   PVFX_ANIM,
   PVFX_REGEN_AURA_CHANNEL_ALPHA,
   PVFX_REGEN_AURA_CHANNEL_SPRITE_SCALE,
@@ -45,13 +45,14 @@ export class SpellHealChannelFx {
     registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
   ): void {
     this.stop();
-    if (!this.scene.textures.exists(PVFX_TEXTURE.regenAura)) return;
-    assertPvfxClipReady(
-      this.scene,
-      PVFX_TEXTURE.regenAura,
-      PVFX_ANIM.regenAuraLoop,
-      "heal channel",
-    );
+    if (
+      !fxTextureGuard(
+        this.scene,
+        [PVFX_TEXTURE.regenAura],
+        "SpellHealChannelFx",
+      )
+    )
+      return;
 
     const gfx = this.scene.add.graphics();
     gfx.setDepth(BEACON_DEPTH);

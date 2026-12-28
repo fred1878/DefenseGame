@@ -1,11 +1,8 @@
 import { DEFENSE_RENDER_DEPTH } from "../../config";
-import {
-  assertPvfxClipReady,
-  PVFX_ANIM,
-  PVFX_TEXTURE,
-} from "../../content/combatPvfxAssets";
+import { PVFX_ANIM, PVFX_TEXTURE } from "../../content/combatPvfxAssets";
 import { worldDisplayPx } from "../../config/worldScale";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
 
@@ -19,13 +16,8 @@ export function playShadowformCastFx(
   worldY: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  if (!scene.textures.exists(PVFX_TEXTURE.shadowCast)) return;
-  assertPvfxClipReady(
-    scene,
-    PVFX_TEXTURE.shadowCast,
-    PVFX_ANIM.shadowCast,
-    "shadowform buff start",
-  );
+  if (!fxTextureGuard(scene, [PVFX_TEXTURE.shadowCast], "ShadowformCastFx"))
+    return;
   const display = worldDisplayPx(SHADOW_CAST_DISPLAY_PX, scene.registry);
   spawnOneShotSpriteFx(
     scene,

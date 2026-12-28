@@ -13,10 +13,12 @@ import {
 } from "./enemySpriteSheets";
 import {
   assertFireBlastFxReady,
+  FIRE_BLAST_FX_ANIM,
   FIRE_BLAST_FX_TEXTURE,
 } from "./fireBlastFxAssets";
 import {
   assertFrostNovaFxReady,
+  FROST_NOVA_FX_ANIM,
   FROST_NOVA_FX_TEXTURE,
 } from "./frostNovaFxAssets";
 import {
@@ -178,6 +180,14 @@ describe("fire and frost pack readiness branch closure", () => {
     );
   });
 
+  it("does not throw when fire blast pack is ready", () => {
+    const scene = fakeScene({
+      textures: [FIRE_BLAST_FX_TEXTURE.burst],
+      anims: [FIRE_BLAST_FX_ANIM.burst],
+    });
+    expect(() => assertFireBlastFxReady(asScene(scene), "test")).not.toThrow();
+  });
+
   it("reports a missing frost nova anim when exists returns undefined", () => {
     const scene = fakeScene();
     (scene.anims as unknown as { exists: () => undefined }).exists = () =>
@@ -185,6 +195,14 @@ describe("fire and frost pack readiness branch closure", () => {
     expect(() => assertFrostNovaFxReady(asScene(scene), "test")).toThrow(
       new RegExp(FROST_NOVA_FX_TEXTURE.burst),
     );
+  });
+
+  it("does not throw when frost nova pack is ready", () => {
+    const scene = fakeScene({
+      textures: [FROST_NOVA_FX_TEXTURE.burst],
+      anims: [FROST_NOVA_FX_ANIM.burst],
+    });
+    expect(() => assertFrostNovaFxReady(asScene(scene), "test")).not.toThrow();
   });
 });
 

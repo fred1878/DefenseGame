@@ -9,6 +9,7 @@ import {
 } from "../../content/iceFxAssets";
 import type { PlayerProjectile } from "../../entities/Projectile";
 import { projectileTravelAngle } from "./impactRotation";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.projectile;
 
@@ -29,8 +30,11 @@ export function attachIceBoltProjectileFx(
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
   if (
-    !scene.textures.exists(ICE_FX_TEXTURE.boltStart) ||
-    !scene.textures.exists(ICE_FX_TEXTURE.boltRepeat)
+    !fxTextureGuard(
+      scene,
+      [ICE_FX_TEXTURE.boltStart, ICE_FX_TEXTURE.boltRepeat],
+      "SpellIceBoltProjectileFx",
+    )
   ) {
     return;
   }
@@ -75,7 +79,10 @@ export function playIceBoltHitFx(
   angleRad: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  if (!scene.textures.exists(ICE_FX_TEXTURE.boltHit)) return;
+  if (
+    !fxTextureGuard(scene, [ICE_FX_TEXTURE.boltHit], "SpellIceBoltProjectileFx")
+  )
+    return;
   const hit = scene.add
     .sprite(x, y, ICE_FX_TEXTURE.boltHit)
     .setDepth(DEPTH + 0.3)

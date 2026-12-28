@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import { COMBAT_FX_TEXTURE } from "../../content/assets";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 /** MobileRPG blizzard slices scattered over the ground AoE while channeling. */
 const BLIZZARD_PARTICLE_BASE_SIZE_MIN = 22;
@@ -21,7 +22,8 @@ export class SpellBlizzardChannelFx {
     textureKey: string,
   ): void {
     this.stop();
-    if (!this.scene.textures.exists(textureKey)) return;
+    if (!fxTextureGuard(this.scene, [textureKey], "SpellBlizzardChannelFx"))
+      return;
     const count = Math.min(14, Math.max(8, Math.floor(radiusWu / 14)));
     for (let i = 0; i < count; i++) {
       const ang =

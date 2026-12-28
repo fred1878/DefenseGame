@@ -6,6 +6,7 @@ import {
   ICE_FX_TEXTURE,
 } from "../../content/iceFxAssets";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.obstacleBlock;
 
@@ -16,7 +17,8 @@ function playIceWallSegmentSurfaceFx(
   worldY: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  if (!scene.textures.exists(ICE_FX_TEXTURE.rootEnding)) return;
+  if (!fxTextureGuard(scene, [ICE_FX_TEXTURE.rootEnding], "IceWallEndFx"))
+    return;
   spawnOneShotSpriteFx(
     scene,
     {
