@@ -122,7 +122,7 @@ function procLine(p: OnHitProc, tag: string): DetailLine {
 
 /** Base-modifier index where the trait modifiers start (they come last). */
 export function traitModifierStart(r: ResolvedItem): number {
-  return r.baseModifierCount - r.traitModifierSources.length;
+  return r.baseModifierCount - (r.traitModifierSources?.length ?? 0);
 }
 
 type TraitDetailLook = {
