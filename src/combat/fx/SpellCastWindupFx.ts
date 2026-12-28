@@ -2,7 +2,6 @@ import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import { worldDisplayPx, worldUnit } from "../../config/worldScale";
 import { assertPvfxClipReady } from "../../content/combatPvfxAssets";
-import { assertIceCombatFxReady } from "../../content/iceFxAssets";
 import type { SpellCastWindupArt } from "../../content/spellCastWindupArt";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
@@ -60,7 +59,11 @@ export class SpellCastWindupFx {
 
   private assertReady(art: SpellCastWindupArt): void {
     if (art.pack === "ice") {
-      assertIceCombatFxReady(this.scene, "cast windup");
+      if (!this.scene.textures.exists(art.texture)) {
+        throw new Error(
+          `Ice combat FX texture missing (cast windup): ${art.texture}`,
+        );
+      }
       return;
     }
     assertPvfxClipReady(this.scene, art.texture, art.anim, "cast windup");

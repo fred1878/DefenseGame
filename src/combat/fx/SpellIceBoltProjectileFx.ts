@@ -6,7 +6,6 @@ import {
   ICE_FX_BOLT_DISPLAY_H_PX,
   ICE_FX_BOLT_DISPLAY_W_PX,
   ICE_FX_TEXTURE,
-  assertIceCombatFxReady,
 } from "../../content/iceFxAssets";
 import type { PlayerProjectile } from "../../entities/Projectile";
 import { projectileTravelAngle } from "./impactRotation";
@@ -29,7 +28,12 @@ export function attachIceBoltProjectileFx(
   projectile: PlayerProjectile,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  assertIceCombatFxReady(scene, "ice_bolt travel");
+  if (
+    !scene.textures.exists(ICE_FX_TEXTURE.boltStart) ||
+    !scene.textures.exists(ICE_FX_TEXTURE.boltRepeat)
+  ) {
+    return;
+  }
   const { sprite: body } = projectile;
   const overlay = scene.add
     .sprite(body.x, body.y, ICE_FX_TEXTURE.boltStart)
@@ -71,7 +75,7 @@ export function playIceBoltHitFx(
   angleRad: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  assertIceCombatFxReady(scene, "ice_bolt impact");
+  if (!scene.textures.exists(ICE_FX_TEXTURE.boltHit)) return;
   const hit = scene.add
     .sprite(x, y, ICE_FX_TEXTURE.boltHit)
     .setDepth(DEPTH + 0.3)

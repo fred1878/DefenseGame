@@ -30,6 +30,7 @@ export function playCombustionIncinerateFx(
   targetCenterY: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
+  if (!scene.textures.exists(COMBUSTION_INCINERATE_TEXTURE)) return;
   assertCombustionFxReady(scene, "combustion");
   const anchorY = frostNovaBurstAnchorY(
     targetCenterY,

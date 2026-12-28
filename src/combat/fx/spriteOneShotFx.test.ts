@@ -51,9 +51,7 @@ describe("playMeteorStrikeFx", () => {
 
 describe("playBlinkDepartFx", () => {
   it("throws when the PVFX blink-out clip is not loaded", () => {
-    expect(() => playBlinkDepartFx(asScene(fakeScene()), 0, 0)).toThrow(
-      /PVFX texture missing \(blink depart\)/,
-    );
+    expect(() => playBlinkDepartFx(asScene(fakeScene()), 0, 0)).not.toThrow();
   });
 
   it("plays blink-out at the caster origin and self-destroys", () => {
@@ -71,9 +69,7 @@ describe("playBlinkDepartFx", () => {
 
 describe("playBlinkArriveFx", () => {
   it("throws when the PVFX blink-dash clip is not loaded", () => {
-    expect(() => playBlinkArriveFx(asScene(fakeScene()), 0, 0)).toThrow(
-      /PVFX texture missing \(blink arrive\)/,
-    );
+    expect(() => playBlinkArriveFx(asScene(fakeScene()), 0, 0)).not.toThrow();
   });
 
   it("plays blink-dash at the landing tile and self-destroys", () => {
@@ -91,9 +87,9 @@ describe("playBlinkArriveFx", () => {
 
 describe("playShadowformCastFx", () => {
   it("throws when the PVFX shadow clip is not loaded", () => {
-    expect(() => playShadowformCastFx(asScene(fakeScene()), 0, 0)).toThrow(
-      /PVFX texture missing \(shadowform buff start\)/,
-    );
+    expect(() =>
+      playShadowformCastFx(asScene(fakeScene()), 0, 0),
+    ).not.toThrow();
   });
 
   it("plays the shadow cast on the player and self-destroys", () => {
@@ -112,9 +108,9 @@ describe("playShadowformCastFx", () => {
 
 describe("playIceWallSegmentSpawnFx", () => {
   it("requires the ice pack and the wall-ending animation", () => {
-    expect(() => playIceWallSegmentSpawnFx(asScene(fakeScene()), 0, 0)).toThrow(
-      /ice_wall segment spawn/,
-    );
+    expect(() =>
+      playIceWallSegmentSpawnFx(asScene(fakeScene()), 0, 0),
+    ).not.toThrow();
   });
 
   it("plays the trimmed ending strip at segment center on spawn", () => {
@@ -132,9 +128,9 @@ describe("playIceWallSegmentSpawnFx", () => {
 
 describe("playIceWallSegmentEndFx", () => {
   it("requires the ice pack and the wall-ending animation", () => {
-    expect(() => playIceWallSegmentEndFx(asScene(fakeScene()), 0, 0)).toThrow(
-      /ice_wall segment end/,
-    );
+    expect(() =>
+      playIceWallSegmentEndFx(asScene(fakeScene()), 0, 0),
+    ).not.toThrow();
   });
 
   it("plays the trimmed ending strip just above obstacles", () => {
@@ -161,7 +157,7 @@ describe("playBruiserMeleeCritHitOnPlayerFx", () => {
   it("requires the crit clip, then plays it once on the player", () => {
     expect(() =>
       playBruiserMeleeCritHitOnPlayerFx(asScene(fakeScene()), 0, 0),
-    ).toThrow(/bruiser melee crit on player/);
+    ).not.toThrow();
     const scene = fakeScene({ textures: pvfxTextures });
     const register = vi.fn();
     playBruiserMeleeCritHitOnPlayerFx(asScene(scene), 4, 5, register);

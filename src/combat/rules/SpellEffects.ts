@@ -35,22 +35,14 @@ import { showPlayerMeleeSwipe } from "../fx/MeleeSwipeFx";
 import { showSpellConeFx } from "../fx/SpellConeFx";
 import { showChainLightningFx } from "../fx/ChainLightningFx";
 import { ICE_BOLT_SPELL_ID } from "../../content/iceFxSpells";
-import {
-  ICE_FX_TEXTURE,
-  assertIceCombatFxReady,
-} from "../../content/iceFxAssets";
+import { ICE_FX_TEXTURE } from "../../content/iceFxAssets";
 import { attachIceBoltProjectileFx } from "../fx/SpellIceBoltProjectileFx";
 import { attachPvfxProjectileFx } from "../fx/SpellPvfxProjectileFx";
-import { FIRE_BOLT_SPELL_ID } from "../fx/SpellFireBoltImpactFx";
-import { SHADOW_BOLT_SPELL_ID } from "../fx/SpellShadowBoltImpactFx";
 import {
   CHAIN_LIGHTNING_SPELL_ID,
-  LIGHTNING_BOLT_SPELL_ID,
   playLightningBoltImpactFx,
 } from "../fx/SpellLightningBoltImpactFx";
 import {
-  assertPvfxClipReady,
-  PVFX_ANIM,
   PVFX_TEXTURE,
   pvfxPackLoaded,
   spellProjectileTextureKey,
@@ -113,7 +105,6 @@ function attachSpellProjectileVisuals(
   textureKey: string,
 ): void {
   if (def.id === ICE_BOLT_SPELL_ID) {
-    projectile.sprite.setAlpha(0);
     attachIceBoltProjectileFx(scene, projectile);
     return;
   }
@@ -124,39 +115,7 @@ function attachSpellProjectileVisuals(
   ) {
     return;
   }
-  if (
-    textureKey === PVFX_TEXTURE.fireballFlight &&
-    def.id === FIRE_BOLT_SPELL_ID
-  ) {
-    assertPvfxClipReady(
-      scene,
-      PVFX_TEXTURE.fireballImpact,
-      PVFX_ANIM.fireballImpact,
-      "fire_bolt impact",
-    );
-  }
-  if (
-    textureKey === PVFX_TEXTURE.lightningFlight &&
-    (def.id === LIGHTNING_BOLT_SPELL_ID || def.id === CHAIN_LIGHTNING_SPELL_ID)
-  ) {
-    assertPvfxClipReady(
-      scene,
-      PVFX_TEXTURE.lightningImpact,
-      PVFX_ANIM.lightningImpact,
-      `${def.id} impact`,
-    );
-  }
-  if (
-    textureKey === PVFX_TEXTURE.shadowBoltFlight &&
-    def.id === SHADOW_BOLT_SPELL_ID
-  ) {
-    assertPvfxClipReady(
-      scene,
-      PVFX_TEXTURE.shadowBoltImpact,
-      PVFX_ANIM.shadowBoltImpact,
-      "shadow_bolt impact",
-    );
-  }
+  if (!scene.textures.exists(textureKey)) return;
   attachPvfxProjectileFx(scene, projectile, textureKey);
 }
 
@@ -178,11 +137,9 @@ export function spawnSpellProjectile(
   if (!fallbackKey) {
     throw new Error(`spell ${def.id} has no MobileRPG projectileTextureKey`);
   }
-  if (def.id === ICE_BOLT_SPELL_ID) {
-    assertIceCombatFxReady(scene, "ice_bolt spawn");
-  }
   const textureKey =
-    def.id === ICE_BOLT_SPELL_ID
+    def.id === ICE_BOLT_SPELL_ID &&
+    scene.textures.exists(ICE_FX_TEXTURE.boltRepeat)
       ? ICE_FX_TEXTURE.boltRepeat
       : spellProjectileTextureKey(scene, def.id, fallbackKey);
   const speedWu = requireSpellNumber(def, "projectileSpeedWu");

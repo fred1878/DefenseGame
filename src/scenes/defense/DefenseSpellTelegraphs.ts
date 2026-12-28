@@ -167,6 +167,13 @@ export function syncDefenseCastWindupFx(
     host.castWindupFx = null;
     return;
   }
+  // Deferred FX may not be loaded yet (or may have failed): skip the caster
+  // flare instead of throwing and crashing the run.
+  if (!host.scene.textures.exists(art.texture)) {
+    host.castWindupFx?.stop();
+    host.castWindupFx = null;
+    return;
+  }
   if (!host.castWindupFx) {
     host.castWindupFx = new SpellCastWindupFx(host.scene);
     host.castWindupFx.start(

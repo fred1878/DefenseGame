@@ -23,6 +23,7 @@ export function playBruiserMeleeCritHitOnPlayerFx(
   worldY: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
+  if (!scene.textures.exists(PVFX_TEXTURE.critHit)) return;
   assertPvfxClipReady(
     scene,
     PVFX_TEXTURE.critHit,

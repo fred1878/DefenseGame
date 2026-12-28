@@ -18,6 +18,15 @@ import { asScene, fakeScene } from "../../test/fakeScene";
 import { FrostArmorShellFx } from "./FrostArmorShellFx";
 
 describe("FrostArmorShellFx", () => {
+  it("does nothing when the frost-armor texture is missing", () => {
+    const scene = fakeScene();
+    const register = vi.fn();
+    const fx = new FrostArmorShellFx(asScene(scene), register);
+    fx.start(12, 34);
+    expect(scene.made("sprite")).toHaveLength(0);
+    expect(register).not.toHaveBeenCalled();
+  });
+
   it("anchors the loop on the player body centre like other player buff FX", () => {
     const scene = fakeScene({
       textures: [PVFX_TEXTURE.frostArmor],

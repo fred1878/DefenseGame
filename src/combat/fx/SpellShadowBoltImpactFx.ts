@@ -35,6 +35,7 @@ export function playShadowBoltImpactFx(
   angleRad = 0,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
+  if (!scene.textures.exists(PVFX_TEXTURE.shadowBoltImpact)) return;
   assertPvfxClipReady(
     scene,
     PVFX_TEXTURE.shadowBoltImpact,

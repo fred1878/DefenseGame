@@ -48,6 +48,7 @@ export function showArcBombDetonationFx(
   blastRadiusPx: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
+  if (!scene.textures.exists(PVFX_TEXTURE.smallExplosion)) return;
   assertPvfxClipReady(
     scene,
     PVFX_TEXTURE.smallExplosion,

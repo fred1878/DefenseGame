@@ -76,6 +76,7 @@ export function showFireNovaRingFx(
   blastRadiusPx: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
+  if (!scene.textures.exists(PVFX_TEXTURE.flameRing)) return;
   assertPvfxClipReady(
     scene,
     PVFX_TEXTURE.flameRing,

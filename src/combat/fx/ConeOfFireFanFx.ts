@@ -180,6 +180,7 @@ export function spawnFireConeFan(
   coneArcDeg: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): Phaser.GameObjects.Sprite[] {
+  if (!scene.textures.exists(PVFX_TEXTURE.groundFlames)) return [];
   assertPvfxClipReady(
     scene,
     PVFX_TEXTURE.groundFlames,
