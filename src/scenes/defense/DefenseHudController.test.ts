@@ -38,6 +38,8 @@ const buildAdventure = (
     onUseActive?: (abilityId: string) => void;
     getAutoAttackEnabled?: () => boolean;
     setAutoAttackEnabled?: (on: boolean) => void;
+    onCycleAttackMode?: () => "melee" | "ranged" | "auto";
+    getAttackMode?: () => "melee" | "ranged" | "auto";
   } = {},
 ) => {
   gear.actives = actives;
@@ -63,6 +65,8 @@ const buildAdventure = (
     onUseActive: opts.onUseActive ?? (() => undefined),
     getAutoAttackEnabled: opts.getAutoAttackEnabled ?? (() => true),
     setAutoAttackEnabled: opts.setAutoAttackEnabled ?? (() => undefined),
+    onCycleAttackMode: opts.onCycleAttackMode,
+    getAttackMode: opts.getAttackMode,
   });
 };
 
@@ -207,6 +211,47 @@ describe("createAdventureHudController", () => {
     });
     scene.input.emit("pointerup", pointer);
     expect(used).toEqual(["rally"]);
+
+    hud.setHudChromeVisible(false);
+    expect(container.visible).toBe(false);
+    hud.setHudChromeVisible(true);
+    expect(container.visible).toBe(true);
+  });
+
+  it("cycles the attack mode through the Defense mode toggle", () => {
+    let mode: "melee" | "ranged" | "auto" = "melee";
+    const cycle = vi.fn(() => {
+      mode = mode === "melee" ? "ranged" : mode === "ranged" ? "auto" : "melee";
+      return mode;
+    });
+    const scene = fakeScene();
+    const hud = buildAdventure([], {
+      scene,
+      onCycleAttackMode: cycle,
+      getAttackMode: () => mode,
+    });
+    const container = hud.modeToggle.container as unknown as FakeGameObject;
+    const pointer = { id: 1, x: 0, y: 0, isDown: true } as never;
+    scene.input.hitTestPointer.mockReturnValue([container]);
+    container.emit("pointerdown", pointer, 0, 0, {
+      stopPropagation: () => undefined,
+    });
+    scene.input.emit("pointerup", pointer);
+    expect(cycle).toHaveBeenCalledTimes(1);
+    expect(mode).toBe("ranged");
+  });
+
+  it("keeps the mode toggle usable without a cycle callback", () => {
+    const scene = fakeScene();
+    const hud = buildAdventure([], { scene });
+    const container = hud.modeToggle.container as unknown as FakeGameObject;
+    const pointer = { id: 1, x: 0, y: 0, isDown: true } as never;
+    scene.input.hitTestPointer.mockReturnValue([container]);
+    container.emit("pointerdown", pointer, 0, 0, {
+      stopPropagation: () => undefined,
+    });
+    scene.input.emit("pointerup", pointer);
+    expect(hud.refreshModeToggle).toBeTypeOf("function");
   });
 
   it("toggles the adventure auto-attack button", () => {

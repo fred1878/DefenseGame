@@ -59,16 +59,9 @@ import {
 } from "../../ui/hud/defenseTopHud";
 import {
   createTalentBuffBar,
-  prewarmTalentBuffIcons,
   type TalentBuffBar,
-  type TalentBuffIcon,
 } from "../../ui/hud/talentBuffBar";
-import {
-  buffDefinitionWarmIcons,
-  buffIconKey,
-  gearStackBuffWarmIcons,
-  talentBuffWarmIcons,
-} from "../../talents/talentCombat";
+import { prewarmCombatBuffIcons } from "../../ui/hud/combatBuffBar";
 import { frameTouchButton, hasUiPart } from "../../ui/layout/uiFrame";
 import { hudBandHeight } from "../../ui/layout/screenLayoutCore";
 import { runDefenseUiFactory } from "../../world/defenseWorldAddHook";
@@ -85,6 +78,7 @@ import {
   ADVENTURE_HUD_METRICS,
 } from "../../ui/hud/adventureHudLayout";
 import { adventureActiveAbilityTestId } from "../adventure/adventureCombatHudIds";
+import { ADVENTURE_MAP_RECT } from "../adventure/adventureLayout";
 
 export type DefenseHudControllerDeps = {
   scene: Phaser.Scene;
@@ -150,6 +144,10 @@ export type AdventureHudControllerDeps = {
   registerUiDraw: (go: Phaser.GameObjects.GameObject) => void;
   /** Spell bar owned by `AdventureCombatStage`. */
   spellBar: SpellBar;
+  /** Cycle the player's attack mode (Melee → Ranged → Auto) like Defense. */
+  onCycleAttackMode?: (() => AttackMode) | undefined;
+  /** Current player attack mode, used to seed the mode toggle label. */
+  getAttackMode?: (() => AttackMode) | undefined;
   onManualAttack: () => void;
   onFlee: () => void;
   onPause: () => void;
@@ -163,15 +161,25 @@ export type AdventureHudControllerDeps = {
 
 export type AdventureHudBuild = {
   attackButton: Phaser.GameObjects.Container;
+  /** Defense-style attack-mode toggle (Melee/Ranged/Auto). */
+  modeToggle: PlateToggle;
   fleeBtn: TouchButtonHandle;
   pauseBtn: TouchButtonHandle;
   /** Auto-attack toggle (ON/OFF). */
   autoToggle: TouchButtonHandle;
+  /** Live talent, gear and status buffs over the play area. */
+  talentBuffBar: TalentBuffBar;
   potionBtn: TouchButtonHandle;
   bombBtn: TouchButtonHandle;
   /** Present only while the equipped gear grants an active ability. */
   activeAbilityBtns: ActiveAbilityButton[];
   uiBlockers: Phaser.GameObjects.GameObject[];
+  /** Refresh the mode toggle label after a programmatic mode change. */
+  refreshModeToggle: (mode: AttackMode) => void;
+  /** Refresh the auto-attack toggle label after a programmatic change. */
+  refreshAutoToggle: () => void;
+  /** Hide or show every Adventure combat HUD control (pause / modal). */
+  setHudChromeVisible: (visible: boolean) => void;
 };
 
 /** Combat HUD chrome, toggles, spell bar, stick mask; action buttons in `DefenseHudButtons`. */
@@ -221,6 +229,8 @@ function buildAdventureHudController(
   const layout = adventureHudLayout(scene, safe, activeAbilities.length);
   const scale = layout.scale;
   const metrics = ADVENTURE_HUD_METRICS;
+  let refreshModeToggle!: (mode: AttackMode) => void;
+  let refreshAutoToggle!: () => void;
 
   const attackButton = createTouchCircleButton(
     scene,
@@ -246,9 +256,7 @@ function buildAdventureHudController(
     metrics.toggleHeight,
     () => {
       deps.setAutoAttackEnabled(!deps.getAutoAttackEnabled());
-      const on = deps.getAutoAttackEnabled();
-      autoToggle.setOn(on);
-      autoToggle.setLabel(on ? "AUTO ON" : "AUTO OFF");
+      refreshAutoToggle();
     },
     DEFENSE_UI_DEPTH.hudOverlayButton,
   );
@@ -257,6 +265,13 @@ function buildAdventureHudController(
   scaleAdventureControl(autoToggle.container, scale);
   registerUi(autoToggle.container);
   addBlocker(autoToggle.container);
+
+  refreshAutoToggle = () => {
+    const on = deps.getAutoAttackEnabled();
+    autoToggle.setOn(on);
+    autoToggle.setLabel(on ? "AUTO ON" : "AUTO OFF");
+  };
+  refreshAutoToggle();
 
   const flee = createTouchButton(
     scene,
@@ -300,6 +315,40 @@ function buildAdventureHudController(
   registerUi(pause.container);
   addBlocker(pause.container);
 
+  const modeToggle = createCombatPlateToggle(
+    scene,
+    pause.container.x +
+      metrics.pauseWidth / 2 +
+      scaleUiX(8) * scale +
+      metrics.toggleWidth / 2,
+    pause.container.y,
+    metrics.toggleWidth,
+    metrics.toggleHeight,
+    () => {
+      const mode = deps.onCycleAttackMode?.() ?? "melee";
+      refreshModeToggle(mode);
+    },
+    {
+      caption: "MODE",
+      onFrame: "btnDark",
+      offFrame: "btnDark",
+      onValueColor: PLATE_TOGGLE_COLORS.gold,
+      offValueColor: PLATE_TOGGLE_COLORS.gold,
+      glowWhenOn: false,
+      depth: DEFENSE_UI_DEPTH.hudOverlayButton,
+    },
+  );
+  modeToggle.container.setData("testid", "adventure-mode");
+  scaleAdventureControl(modeToggle.container, scale);
+  registerUi(modeToggle.container);
+  addBlocker(modeToggle.container);
+
+  refreshModeToggle = (mode: AttackMode) => {
+    modeToggle.setLabel(attackModeValue(mode));
+    modeToggle.setOn(mode === "ranged" || mode === "auto");
+  };
+  refreshModeToggle(deps.getAttackMode?.() ?? "melee");
+
   const activeAbilityBtns = activeAbilities.map((ability, index) => {
     const box = layout.actives[index]!;
     const btn = new ActiveAbilityButton(
@@ -341,15 +390,52 @@ function buildAdventureHudController(
 
   deps.spellBar.applyViewportLayout(layout.spell.centers, layout.spell.scale);
 
+  const talentBuffBar = createTalentBuffBar(
+    scene,
+    () => ({
+      left: ADVENTURE_MAP_RECT.x + 12,
+      top: ADVENTURE_MAP_RECT.y + 12,
+    }),
+    DEFENSE_UI_DEPTH.hud,
+    registerUi,
+  );
+  prewarmCombatBuffIcons(scene);
+
+  const setHudChromeVisible = (visible: boolean): void => {
+    hudChrome.setVisible(visible);
+    talentBuffBar.setVisible(visible);
+    attackButton.setVisible(visible);
+    modeToggle.container.setVisible(visible);
+    flee.container.setVisible(visible);
+    pause.container.setVisible(visible);
+    autoToggle.container.setVisible(visible);
+    potionBtn.container.setVisible(visible);
+    bombBtn.container.setVisible(visible);
+    for (const btn of activeAbilityBtns) btn.setVisible(visible);
+    for (const c of deps.spellBar.getUiContainers()) c.setVisible(visible);
+    for (const go of deps.spellBar.getAimHighlightObjects()) {
+      (
+        go as Phaser.GameObjects.GameObject &
+          Phaser.GameObjects.Components.Visible
+      ).setVisible(visible);
+    }
+    if (!visible) deps.spellBar.setAimedSpell(null);
+  };
+
   return {
     attackButton,
+    modeToggle,
     fleeBtn: flee,
     pauseBtn: pause,
     autoToggle,
+    talentBuffBar,
     potionBtn,
     bombBtn,
     activeAbilityBtns,
     uiBlockers,
+    refreshModeToggle,
+    refreshAutoToggle,
+    setHudChromeVisible,
   };
 }
 
@@ -513,15 +599,7 @@ function buildDefenseHudController(
     DEFENSE_UI_DEPTH.hud,
     registerUi,
   );
-  const warmBuffIcons = new Map<string, TalentBuffIcon>();
-  for (const icon of [
-    ...talentBuffWarmIcons(),
-    ...gearStackBuffWarmIcons(),
-    ...buffDefinitionWarmIcons(),
-  ]) {
-    warmBuffIcons.set(buffIconKey(icon), icon);
-  }
-  prewarmTalentBuffIcons(scene, [...warmBuffIcons.values()]);
+  prewarmCombatBuffIcons(scene);
   const debugBtn = createTouchButton(
     scene,
     tl.debugX + tl.debugW / 2,

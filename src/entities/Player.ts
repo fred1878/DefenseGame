@@ -1,7 +1,7 @@
 import { playerTuning } from "../config/player";
 import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH, type AttackMode } from "../config";
-import { PLAYER_TEXTURE, type PlayerDirection } from "../content/assets";
+import type { PlayerDirection } from "../content/assets";
 import { worldDisplayPx, worldUnit } from "../config/worldScale";
 import { arcHitboxHitsTarget } from "../combat/rules/Hitbox";
 import type { Damageable } from "../combat/rules/DamageSystem";
@@ -12,6 +12,7 @@ import type { EnemyInstance } from "./Enemy";
 import { directionFromAngle, directionFromDelta } from "./playerFacing";
 import {
   playPlayerAnim,
+  playerClipTexture,
   playerAnimDurationMs,
   playerAttackPlaybackTimeScale,
   playerClipPlacement,
@@ -65,10 +66,10 @@ export class Player {
   private dashToY = 0;
 
   constructor(scene: Phaser.Scene, x: number, y: number, hpMax: number) {
-    this.sprite = scene.physics.add.sprite(x, y, PLAYER_TEXTURE.s);
+    this.sprite = scene.physics.add.sprite(x, y, playerClipTexture("idle"));
     const reg = scene.registry;
     // Play the idle hero frame first so the body circle is sized against the
-    // idle cell, not the 64 px fallback texture.
+    // idle cell of the animated sheet.
     playPlayerAnim(this.sprite, "idle", "s", false);
     // The hero sheets have their own per-clip cells and drawn sizes, so the
     // display size and vertical origin come from the art metrics: every clip

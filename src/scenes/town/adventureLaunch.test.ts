@@ -37,7 +37,9 @@ function fakeScene(active = true) {
     scene: {
       sys: { isActive: () => active },
       scene: { start },
-      game: {} as Phaser.Game,
+      game: {
+        registry: { get: () => true },
+      } as unknown as Phaser.Game,
       registry: {},
     } as unknown as Phaser.Scene,
   };
@@ -53,6 +55,8 @@ function fakeReport(): ReportFn & ReportCalls {
 function opts(over: Partial<AdventureLaunchDeps> = {}): AdventureLaunchDeps {
   return {
     ensure: vi.fn(async () => undefined),
+    ensureAssets: vi.fn(async () => undefined),
+    ensureDeferred: vi.fn(async () => undefined),
     report: fakeReport(),
     resolve: () => BOOT,
     ...over,
@@ -65,6 +69,58 @@ describe("launchAdventureScene", () => {
     const deps = opts({ ensure: vi.fn(async () => undefined) });
     launchAdventureScene(scene, deps);
     await Promise.resolve();
+    await Promise.resolve();
+    expect(start).toHaveBeenCalledWith("Adventure", BOOT);
+    expect(deps.report).not.toHaveBeenCalled();
+  });
+
+  it("waits for the Town icon batch and Defense assets before starting", async () => {
+    const { scene, start } = fakeScene(true);
+    let release!: () => void;
+    const ensureAssets = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    launchAdventureScene(scene, opts({ ensureAssets }));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(ensureAssets).toHaveBeenCalledWith(scene);
+    expect(start).not.toHaveBeenCalled();
+    release();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(start).toHaveBeenCalledWith("Adventure", BOOT);
+  });
+
+  it("does not wait for deferred FX sheets or SFX before starting", async () => {
+    const { scene, start } = fakeScene(true);
+    const ensureDeferred = vi.fn(
+      () =>
+        new Promise<void>(() => {
+          // never resolves: deferred work must not gate the launch
+        }),
+    );
+    const ensureAssets = vi.fn(async () => undefined);
+    launchAdventureScene(scene, opts({ ensureAssets, ensureDeferred }));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(ensureDeferred).toHaveBeenCalledWith(scene);
+    expect(start).toHaveBeenCalledWith("Adventure", BOOT);
+  });
+
+  it("ignores a failed deferred asset queue instead of opening an error panel", async () => {
+    const { scene, start } = fakeScene(true);
+    const error = new Error("deferred failed");
+    const ensureDeferred = vi.fn(async () => {
+      throw error;
+    });
+    const deps = opts({ ensureDeferred });
+    launchAdventureScene(scene, deps);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(ensureDeferred).toHaveBeenCalledWith(scene);
     expect(start).toHaveBeenCalledWith("Adventure", BOOT);
     expect(deps.report).not.toHaveBeenCalled();
   });
@@ -92,6 +148,7 @@ describe("launchAdventureScene", () => {
     expect(first.message).toBe("No committed outing.");
     expect((first.error as Error).message).toBe("No committed outing.");
     first.onRetry();
+    await Promise.resolve();
     await Promise.resolve();
     expect(start).toHaveBeenCalledWith("Adventure", BOOT);
     (first.onClose as () => void)();
