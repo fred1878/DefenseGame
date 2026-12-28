@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveItem } from "../../gear/itemStats";
+import { resolveItem, type ResolvedItem } from "../../gear/itemStats";
 import type { GearCatalog, ItemInstance } from "../../gear/gearTypes";
 import { owned, panelCatalog } from "../../test/gearPanelFixture";
 import { itemKeyStatParts } from "./gearStatParts";
@@ -56,32 +56,19 @@ describe("itemKeyStatParts", () => {
   });
 
   it("keeps trait stat modifiers on separate card rows", () => {
-    const withWarded: GearCatalog = {
-      ...panelCatalog,
-      traits: {
-        warded: {
-          id: "warded",
-          label: "Warded",
-          weight: 10,
-          minRarity: "magic",
-          stackable: true,
-          learnable: false,
-          pricePoints: 0,
-          effects: {
-            modifiers: [
-              { stat: "critChancePct", value: 4 },
-              { stat: "armour", value: 2 },
-            ],
-            banStats: ["armour"],
-          },
-        },
-      },
-    };
-    const rolled = resolveItem(
-      withWarded,
-      owned(44, "cap", { rarity: "magic", traits: ["warded"] }),
-    )!;
-    const text = itemKeyStatParts(withWarded, rolled)
+    const r = {
+      item: { itemLevel: 5 },
+      base: {},
+      baseModifierCount: 2,
+      traitModifierSources: [{ traitId: "warded", count: 1 }],
+      modifiers: [
+        { stat: "armour", value: 1 },
+        { stat: "critChancePct", value: 4 },
+      ],
+      unique: null,
+      affixes: [],
+    } as unknown as ResolvedItem;
+    const text = itemKeyStatParts(panelCatalog, r)
       .map((p) => p.text)
       .join("");
     expect(text).toContain("+4% Crit chance");
