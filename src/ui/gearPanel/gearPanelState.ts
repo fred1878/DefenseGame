@@ -109,6 +109,8 @@ export type GearPanelContext = {
     buildings?: Readonly<Record<string, BuildingDef>>;
     rng?: Rng;
   };
+  /** Town shop interior: shop chrome starts below the art band. */
+  shopBandTop?: number;
 };
 
 /** The filter and sort each tab was last left on. */

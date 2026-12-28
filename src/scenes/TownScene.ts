@@ -606,7 +606,7 @@ export class TownScene extends Phaser.Scene {
     }
     if (result.kind === "openShop") {
       this.syncSaveFromRegistry();
-      this.overlays.openGearPanel(result.shop);
+      this.overlays.openShopInterior(result.shop);
       return;
     }
     if (result.kind === "upgraded" || result.kind === "capRaised") {

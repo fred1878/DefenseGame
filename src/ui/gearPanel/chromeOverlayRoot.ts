@@ -24,6 +24,14 @@ export type OverlayRoot = {
   modal: ModalPanel;
 };
 
+export type OverlayRootOptions = {
+  /**
+   * When set, the scene paints building art above this line and the shop sheet
+   * lives below it (Town shop interiors).
+   */
+  shopBandTop?: number;
+};
+
 /** Mockup `.screen` gradient stops: warm near-black, darker below the turn. */
 const BACKDROP = { top: 0x1b1511, mid: 0x0f0c0a, bottom: 0x0a0807 } as const;
 const BACKDROP_TURN = 0.45;
@@ -83,18 +91,25 @@ export function createOverlayRoot(
   scene: Phaser.Scene,
   token: InputModalityToken = INPUT_MODALITY.townGear,
   skin?: ShopSkin,
+  options?: OverlayRootOptions,
 ): OverlayRoot {
+  const bandTop = options?.shopBandTop ?? 0;
+  const interior = bandTop > 0;
   const modal = openModalPanel(scene, {
     token,
     dimColor: 0x0c0a09,
-    dimAlpha: 1,
-    // The gradient below is opaque and full-screen.
-    occludesWorld: true,
+    dimAlpha: interior ? 0 : 1,
+    occludesWorld: !interior,
   });
   const root = modal.root;
   const lease = modal.lease;
   const grad = scene.add.graphics();
-  paintBackdrop(grad, 0, GAME.height, skin);
+  if (interior) {
+    root.setY(bandTop);
+    paintBackdrop(grad, 0, GAME.height - bandTop, skin);
+  } else {
+    paintBackdrop(grad, 0, GAME.height, skin);
+  }
   root.add(grad);
   return { root, kit: new DgKit(scene, root, skin), lease, modal };
 }

@@ -118,7 +118,11 @@ export class ShopPanel {
     this.state = createGearPanelState("shop");
     this.skin = shopSkin(ctx.shop.id);
     const skin = this.skin;
-    const o = createOverlayRoot(scene, undefined, skin);
+    const overlayOpts =
+      ctx.shopBandTop === undefined
+        ? undefined
+        : { shopBandTop: ctx.shopBandTop };
+    const o = createOverlayRoot(scene, undefined, skin, overlayOpts);
     playUiSfx(scene, "panelOpen");
     this.kit = o.kit;
     this.modal = o.modal;
