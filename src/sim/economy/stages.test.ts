@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createRng } from "../../core/rng";
 import { createEmptyGear } from "../../gear/saveGear";
 import {
+  calibrationOffset,
   DEFAULT_POWER_MODEL,
   nightPressure,
   playerPower,
@@ -222,9 +223,13 @@ describe("staged night resolution", () => {
       hard,
     );
     expect(lost.won).toBe(false);
-    expect(winChance(hard.powerRatio, DEFAULT_POWER_MODEL.steepness)).toBe(
-      hard.winChance,
-    );
+    expect(
+      winChance(
+        hard.powerRatio,
+        DEFAULT_POWER_MODEL.steepness,
+        calibrationOffset(DEFAULT_POWER_MODEL, night.night),
+      ),
+    ).toBe(hard.winChance);
   });
 
   it("carries wall-defense power across stages by HP share", () => {
