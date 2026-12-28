@@ -15,7 +15,7 @@ function warnMissing(label: string, missing: readonly string[]): void {
  * (`scene.textures.exists` or `scene.cache.audio.exists`). Returns true only
  * when every key exists. Callers treat `false` as "skip".
  */
-export function fxGuard(
+function fxGuard(
   exists: ((key: string) => boolean) | null | undefined,
   keys: readonly string[],
   label = "",
