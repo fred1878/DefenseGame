@@ -1,11 +1,8 @@
 import { DEFENSE_RENDER_DEPTH } from "../../config";
-import {
-  assertPvfxClipReady,
-  PVFX_ANIM,
-  PVFX_TEXTURE,
-} from "../../content/combatPvfxAssets";
+import { PVFX_ANIM, PVFX_TEXTURE } from "../../content/combatPvfxAssets";
 import { worldDisplayPx } from "../../config/worldScale";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
 
@@ -47,13 +44,7 @@ export function playBlinkDepartFx(
   worldY: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  if (!scene.textures.exists(PVFX_TEXTURE.blinkOut)) return;
-  assertPvfxClipReady(
-    scene,
-    PVFX_TEXTURE.blinkOut,
-    PVFX_ANIM.blinkOut,
-    "blink depart",
-  );
+  if (!fxTextureGuard(scene, [PVFX_TEXTURE.blinkOut], "SpellBlinkFx")) return;
   const size = blinkOutDisplaySize(scene.registry);
   spawnOneShotSpriteFx(
     scene,
@@ -80,13 +71,7 @@ export function playBlinkArriveFx(
   worldY: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  if (!scene.textures.exists(PVFX_TEXTURE.blinkDash)) return;
-  assertPvfxClipReady(
-    scene,
-    PVFX_TEXTURE.blinkDash,
-    PVFX_ANIM.blinkDash,
-    "blink arrive",
-  );
+  if (!fxTextureGuard(scene, [PVFX_TEXTURE.blinkDash], "SpellBlinkFx")) return;
   const size = blinkDashDisplaySize(scene.registry);
   spawnOneShotSpriteFx(
     scene,

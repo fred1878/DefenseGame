@@ -7,6 +7,7 @@ import {
   ICE_FX_TEXTURE,
 } from "../../content/iceFxAssets";
 import type { EnemySpellStatusMap } from "../rules/enemySpellStatus";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.enemyCombatFx;
 
@@ -31,9 +32,10 @@ export class EnemyIceRootFxController {
   }
 
   private rootTexturesReady(): boolean {
-    return (
-      this.scene.textures.exists(ICE_FX_TEXTURE.rootActive) &&
-      this.scene.textures.exists(ICE_FX_TEXTURE.rootEnding)
+    return fxTextureGuard(
+      this.scene,
+      [ICE_FX_TEXTURE.rootActive, ICE_FX_TEXTURE.rootEnding],
+      "EnemyIceRootFx",
     );
   }
 

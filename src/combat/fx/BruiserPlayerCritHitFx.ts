@@ -1,11 +1,8 @@
 import { DEFENSE_RENDER_DEPTH } from "../../config";
-import {
-  assertPvfxClipReady,
-  PVFX_ANIM,
-  PVFX_TEXTURE,
-} from "../../content/combatPvfxAssets";
+import { PVFX_ANIM, PVFX_TEXTURE } from "../../content/combatPvfxAssets";
 import { worldDisplayPx } from "../../config/worldScale";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
 
@@ -23,13 +20,8 @@ export function playBruiserMeleeCritHitOnPlayerFx(
   worldY: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  if (!scene.textures.exists(PVFX_TEXTURE.critHit)) return;
-  assertPvfxClipReady(
-    scene,
-    PVFX_TEXTURE.critHit,
-    PVFX_ANIM.critHit,
-    "bruiser melee crit on player",
-  );
+  if (!fxTextureGuard(scene, [PVFX_TEXTURE.critHit], "BruiserPlayerCritHitFx"))
+    return;
   const reg = scene.registry;
   spawnOneShotSpriteFx(
     scene,

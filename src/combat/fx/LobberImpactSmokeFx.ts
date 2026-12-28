@@ -8,6 +8,7 @@ import {
 } from "../../content/smokeFxAssets";
 import { worldDisplayPx, worldUnit } from "../../config/worldScale";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.enemyCombatFx;
 
@@ -20,7 +21,8 @@ export function spawnLobberGroundImpactSmokeFx(
   impactVfxBlastMul: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  if (!scene.textures.exists(SMOKE_FX_TEXTURE.smokeB)) return;
+  if (!fxTextureGuard(scene, [SMOKE_FX_TEXTURE.smokeB], "LobberImpactSmokeFx"))
+    return;
   registerSmokeFxAnimations(scene);
   if (!scene.anims.exists(SMOKE_FX_ANIM.lobImpact)) {
     throw new Error(

@@ -1,11 +1,8 @@
 import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import { worldUnit } from "../../config/worldScale";
-import {
-  assertPvfxClipReady,
-  PVFX_ANIM,
-  PVFX_TEXTURE,
-} from "../../content/combatPvfxAssets";
+import { fxTextureGuard } from "../../content/fxGuard";
+import { PVFX_ANIM, PVFX_TEXTURE } from "../../content/combatPvfxAssets";
 
 /**
  * Fire cone: rings of `fire/ground-flames` that run out from the caster along
@@ -180,13 +177,8 @@ export function spawnFireConeFan(
   coneArcDeg: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): Phaser.GameObjects.Sprite[] {
-  if (!scene.textures.exists(PVFX_TEXTURE.groundFlames)) return [];
-  assertPvfxClipReady(
-    scene,
-    PVFX_TEXTURE.groundFlames,
-    PVFX_ANIM.groundFlamesLoop,
-    "cone_of_fire",
-  );
+  if (!fxTextureGuard(scene, [PVFX_TEXTURE.groundFlames], "ConeOfFireFanFx"))
+    return [];
   const spawned: Phaser.GameObjects.Sprite[] = [];
   const startDistance = rangePx * FIRE_CONE_START_FRACTION;
   const rings: FireFlameTravel[][] = FIRE_CONE_FLAME_RINGS.map(() => []);

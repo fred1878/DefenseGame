@@ -1,9 +1,5 @@
 import type Phaser from "phaser";
-import {
-  assertPvfxClipReady,
-  PVFX_ANIM,
-  PVFX_TEXTURE,
-} from "./combatPvfxAssets";
+import { PVFX_ANIM, PVFX_TEXTURE } from "./combatPvfxAssets";
 import { worldUnit } from "../config/worldScale";
 
 /** PVFX `fire/incinerate` lit grid (`fire-incinerate.png` 512×192, 18×64×64). */
@@ -25,18 +21,6 @@ export const COMBUSTION_TARGET_ALPHA = 0.98;
 
 /** Retimed from natural ~1.26 s so resolve reads with the spell's cast windup. */
 export const COMBUSTION_INCINERATE_PLAYBACK_MS = 450;
-
-export function assertCombustionFxReady(
-  scene: Phaser.Scene,
-  context: string,
-): void {
-  assertPvfxClipReady(
-    scene,
-    COMBUSTION_INCINERATE_TEXTURE,
-    COMBUSTION_INCINERATE_ANIM,
-    context,
-  );
-}
 
 export function combustionTargetDisplaySize(scene: Phaser.Scene): {
   width: number;

@@ -5,6 +5,7 @@ import {
   registerCombatPvfxAnimations,
 } from "../../content/combatPvfxAssets";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
 
@@ -22,7 +23,10 @@ export function playMeteorStrikeFx(
   flipX: boolean,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  if (!scene.textures.exists(PVFX_TEXTURE.meteorStrike)) return;
+  if (
+    !fxTextureGuard(scene, [PVFX_TEXTURE.meteorStrike], "SpellMeteorStrikeFx")
+  )
+    return;
   registerCombatPvfxAnimations(scene);
   if (!(scene.anims?.exists(PVFX_ANIM.meteorStrike) ?? false)) return;
   const display = Math.max(blastRadiusPx * 2.4, 96);

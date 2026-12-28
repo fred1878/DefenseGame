@@ -1,7 +1,6 @@
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import { worldUnit } from "../../config/worldScale";
 import {
-  assertFrostNovaFxReady,
   frostNovaFxPackLoaded,
   FROST_NOVA_BURST_ALPHA,
   FROST_NOVA_BURST_ORIGIN_X,
@@ -26,7 +25,6 @@ export function playFrostNovaBurstFx(
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
   if (!frostNovaFxPackLoaded(scene)) return;
-  assertFrostNovaFxReady(scene, "frost_nova");
   const { width, height } = frostNovaBurstDisplaySize(blastRadiusPx);
   const anchorY = frostNovaBurstAnchorY(
     centerY,

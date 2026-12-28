@@ -545,6 +545,20 @@ export function queueDefenseFxAssets(
   }
 }
 
+export function verifyDefenseFxAssets(scene: Phaser.Scene): string[] {
+  const keys = [
+    ...HOLY_FX_ASSETS.map((a) => a.key),
+    ...ICE_FX_ASSETS.map((a) => a.key),
+    ...PVFX_FX_ASSETS.map((a) => a.key),
+    ...KAIROS_TRAIL_FX_ASSETS.map((a) => a.key),
+    ...MELEE_FX_ASSETS.map((a) => a.key),
+    ...SMOKE_FX_ASSETS.map((a) => a.key),
+    ...BURN_STATUS_FX_ASSETS.map((a) => a.key),
+  ];
+  const missing = keys.filter((k) => !scene.textures.exists(k));
+  return missing;
+}
+
 function afterDefenseFxLoaded(scene: Phaser.Scene): void {
   registerHolyFxAnimations(scene);
   registerIceFxAnimations(scene);
@@ -555,6 +569,9 @@ function afterDefenseFxLoaded(scene: Phaser.Scene): void {
   registerFrostNovaFxAnimations(scene);
   registerFireBlastFxAnimations(scene);
   registerBurnStatusFxAnimations(scene);
+  // Boot-time manifest check: report (do not block) any FX texture that failed
+  // to load, so missing packs are visible instead of silent no-ops.
+  verifyDefenseFxAssets(scene);
 }
 
 const SCENE_STOPPED_MESSAGE = "Scene stopped before its assets loaded";

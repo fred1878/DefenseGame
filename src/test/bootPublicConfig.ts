@@ -4,6 +4,7 @@ import { stopMusic } from "../audio/music";
 import { setMusicVolumePercent } from "../audio/musicVolume";
 import { resetShadowformRuntimeMults } from "../combat/rules/shadowformRuntime";
 import { resetFrostArmorRuntime } from "../combat/rules/frostArmorRuntime";
+import { resetFxGuardTelemetry } from "../content/fxGuard";
 import { setVertexSnapScale } from "../core/render/phaser3PixelParity";
 import { resetGearRuntime } from "../gear/gearRuntime";
 import { resetCombatTally } from "../e2e/combatTally";
@@ -124,6 +125,7 @@ function resetSharedModuleState(): void {
   resetGearRuntime();
   resetShadowformRuntimeMults();
   resetFrostArmorRuntime();
+  resetFxGuardTelemetry();
   resetCombatTally();
   resetEnemyTally();
   resetNetworkDebugForTests();
