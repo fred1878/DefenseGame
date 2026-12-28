@@ -11,7 +11,7 @@ import { itemInfoView } from "../../gear/itemInfo";
 import type { GearCatalog, ItemInstance } from "../../gear/gearTypes";
 import type { GearPanelContext } from "./gearPanelLogic";
 import { createGearPanelState, type GearPanelState } from "./gearPanelLogic";
-import { itemDetailLines } from "./gearPanelView";
+import { itemDetailLines, itemStatText } from "./gearPanelView";
 import { traitEffectSummary } from "../../gear/gearText";
 import { inventoryView } from "./inventoryPanelView";
 import { shopCards, shopDetail } from "./shopPanelView";
@@ -202,4 +202,37 @@ describe("the implicit reads the same in every panel", () => {
     expect(inherent?.text.startsWith("+2 Armour")).toBe(true);
     expect(inherent?.icon).toBeUndefined();
   });
+
+  it("keeps the detail inherent row on the small card after weapon facts", () => {
+    const inherent = itemDetailLines(catalog, r)[0]!.text;
+    expect(inherent).toBe("+2 Armour");
+    expect(itemStatText(catalog, r)).toMatch(
+      new RegExp(`reach · ${inherent.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
+    );
+  });
+
+  it("adds trait stats on the card after built-ins, not inside the inherent row", () => {
+    const keen = resolveItem(catalog, withImplicit({ traits: ["keen"] }))!;
+    const inherent = itemDetailLines(catalog, keen)[0]!.text;
+    expect(inherent).toBe("+2 Armour");
+    const card = itemStatText(catalog, keen);
+    expect(card).toContain(inherent);
+    expect(card).toContain("+4% Crit chance");
+    expect(card.indexOf(inherent)).toBeLessThan(card.indexOf("+4% Crit chance"));
+  });
+
+  it("drops banned trait stats from the card line but keeps the rest", () => {
+    const warded: GearCatalog = {
+      ...catalog,
+      traits: { ...catalog.traits, warded: wardedTrait },
+    };
+    const rolled = resolveItem(warded, withImplicit({ traits: ["warded"] }))!;
+    const card = itemStatText(warded, rolled);
+    expect(card).toContain("+10% Crit damage");
+    expect(card).not.toMatch(/move speed/i);
+    expect(itemDetailLines(warded, rolled).some((l) => l.tag === "Warded")).toBe(
+      true,
+    );
+  });
+
 });
