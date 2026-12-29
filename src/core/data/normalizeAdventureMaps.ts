@@ -26,6 +26,14 @@ export const ADVENTURE_MAP_ROW_BOOT_KEYS = [
 
 export type AdventurePointDef = { x: number; y: number };
 export type AdventurePropDef = { x: number; y: number; w: number; h: number };
+export type AdventureLandmarkDef = {
+  sprite: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  solid?: boolean;
+};
 
 export type AdventureMapDef = {
   id: string;
@@ -54,6 +62,8 @@ export type AdventureMapDef = {
    * route the ground trail follows (branches and loops are extra polylines).
    */
   trails?: AdventurePointDef[][];
+  /** Optional larger themed set-piece landmarks for visual identity. */
+  landmarks?: AdventureLandmarkDef[];
 };
 
 export type AdventureMapsConfig = {
@@ -153,66 +163,91 @@ function normalizeTrails(raw: unknown, path: string): AdventurePointDef[][] {
   });
 }
 
+function normalizeLandmark(raw: unknown, path: string): AdventureLandmarkDef {
+  const row = requireRecord(raw, path);
+  const sprite = requireString(row.sprite, `${path}.sprite`);
+  const x = fraction(row.x, `${path}.x`);
+  const y = fraction(row.y, `${path}.y`);
+  const w = requireFiniteNumber(row.w, `${path}.w`);
+  const h = requireFiniteNumber(row.h, `${path}.h`);
+  if (w < 24 || h < 24 || w > 400 || h > 400) {
+    throw new ConfigLoadError(
+      `Expected landmark pixel size 24..400 at ${path}`,
+    );
+  }
+  const solid = row.solid === undefined ? undefined : Boolean(row.solid);
+  return {
+    sprite,
+    x,
+    y,
+    w,
+    h,
+    ...(solid !== undefined ? { solid } : {}),
+  };
+}
+
+function normalizeMapVisuals(
+  row: Record<string, unknown>,
+  path: string,
+): Partial<AdventureMapDef> {
+  const out: Partial<AdventureMapDef> = {};
+  if (row.ground !== undefined) {
+    out.ground = normalizeHexColor(row.ground, `${path}.ground`);
+  }
+  if (row.accent !== undefined) {
+    out.accent = normalizeHexColor(row.accent, `${path}.accent`);
+  }
+  const artImage = optionalString(row.artImage, `${path}.artImage`);
+  if (artImage !== undefined) out.artImage = artImage;
+  const tileset = optionalString(row.tileset, `${path}.tileset`);
+  if (tileset !== undefined) out.tileset = tileset;
+  if (row.propSprites !== undefined) {
+    out.propSprites = normalizeStringList(
+      row.propSprites,
+      `${path}.propSprites`,
+    );
+  }
+  if (row.size !== undefined) {
+    out.size = normalizeSize(row.size, `${path}.size`);
+  }
+  if (row.trails !== undefined) {
+    out.trails = normalizeTrails(row.trails, `${path}.trails`);
+  }
+  if (row.landmarks !== undefined) {
+    out.landmarks = requireArray(row.landmarks, `${path}.landmarks`).map(
+      (entry, index) => normalizeLandmark(entry, `${path}.landmarks[${index}]`),
+    );
+  }
+  return out;
+}
+
 function normalizeMap(
   row: Record<string, unknown>,
   path: string,
 ): AdventureMapDef {
   const spawnZones = normalizeStringList(row.spawnZones, `${path}.spawnZones`);
-  const zonePositions =
-    row.zonePositions === undefined
-      ? undefined
-      : normalizeZonePositions(
-          row.zonePositions,
-          spawnZones,
-          `${path}.zonePositions`,
-        );
-  const playerStart =
-    row.playerStart === undefined
-      ? undefined
-      : normalizePoint(row.playerStart, `${path}.playerStart`);
-  const props =
-    row.props === undefined
-      ? undefined
-      : requireArray(row.props, `${path}.props`).map((entry, index) =>
-          normalizeProp(entry, `${path}.props[${index}]`),
-        );
-  const ground =
-    row.ground === undefined
-      ? undefined
-      : normalizeHexColor(row.ground, `${path}.ground`);
-  const accent =
-    row.accent === undefined
-      ? undefined
-      : normalizeHexColor(row.accent, `${path}.accent`);
-  const artImage = optionalString(row.artImage, `${path}.artImage`);
-  const tileset = optionalString(row.tileset, `${path}.tileset`);
-  const propSprites =
-    row.propSprites === undefined
-      ? undefined
-      : normalizeStringList(row.propSprites, `${path}.propSprites`);
-  const size =
-    row.size === undefined
-      ? undefined
-      : normalizeSize(row.size, `${path}.size`);
-  const trails =
-    row.trails === undefined
-      ? undefined
-      : normalizeTrails(row.trails, `${path}.trails`);
-  return {
+  const out: AdventureMapDef = {
     id: requireString(row.id, `${path}.id`),
     locationLabel: requireString(row.locationLabel, `${path}.locationLabel`),
     spawnZones,
-    ...(zonePositions !== undefined ? { zonePositions } : {}),
-    ...(playerStart !== undefined ? { playerStart } : {}),
-    ...(props !== undefined ? { props } : {}),
-    ...(ground !== undefined ? { ground } : {}),
-    ...(accent !== undefined ? { accent } : {}),
-    ...(artImage !== undefined ? { artImage } : {}),
-    ...(tileset !== undefined ? { tileset } : {}),
-    ...(propSprites !== undefined ? { propSprites } : {}),
-    ...(size !== undefined ? { size } : {}),
-    ...(trails !== undefined ? { trails } : {}),
+    ...normalizeMapVisuals(row, path),
   };
+  if (row.zonePositions !== undefined) {
+    out.zonePositions = normalizeZonePositions(
+      row.zonePositions,
+      spawnZones,
+      `${path}.zonePositions`,
+    );
+  }
+  if (row.playerStart !== undefined) {
+    out.playerStart = normalizePoint(row.playerStart, `${path}.playerStart`);
+  }
+  if (row.props !== undefined) {
+    out.props = requireArray(row.props, `${path}.props`).map((entry, index) =>
+      normalizeProp(entry, `${path}.props[${index}]`),
+    );
+  }
+  return out;
 }
 
 /** Validate `public/data/adventure-maps.json`. */

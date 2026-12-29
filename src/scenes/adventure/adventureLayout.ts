@@ -122,15 +122,26 @@ function stageProps(
   map: AdventureMapDef | undefined,
   world: AdventureWorldRect,
 ): DefenseObstacleRect[] {
-  if (!map?.props) return [...ADVENTURE_PROPS];
-  return map.props.map((prop) => ({
-    x: world.x + prop.x * world.w,
-    y: world.y + prop.y * world.h,
-    // Prop sizes stay relative to the on-screen stage so hit areas keep a
-    // similar pixel size on maps that are smaller or larger than the viewport.
-    w: prop.w * ADVENTURE_MAP_RECT.w,
-    h: prop.h * ADVENTURE_MAP_RECT.h,
-  }));
+  const base = !map?.props
+    ? [...ADVENTURE_PROPS]
+    : map.props.map((prop) => ({
+        x: world.x + prop.x * world.w,
+        y: world.y + prop.y * world.h,
+        // Prop sizes stay relative to the on-screen stage so hit areas keep a
+        // similar pixel size on maps that are smaller or larger than the viewport.
+        w: prop.w * ADVENTURE_MAP_RECT.w,
+        h: prop.h * ADVENTURE_MAP_RECT.h,
+      }));
+  for (const lm of map?.landmarks ?? []) {
+    if (!lm.solid) continue;
+    base.push({
+      x: world.x + lm.x * world.w,
+      y: world.y + lm.y * world.h,
+      w: lm.w * 0.65,
+      h: lm.h * 0.55,
+    });
+  }
+  return base;
 }
 
 /** Resolve a map row into stage geometry, colours and spawn helpers. */

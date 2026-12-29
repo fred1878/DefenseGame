@@ -77,6 +77,9 @@ export function adventurePreloadEntries(
   for (const prop of map.propSprites ?? []) {
     out.push([adventurePropKey(prop), prop]);
   }
+  for (const lm of map.landmarks ?? []) {
+    out.push([adventurePropKey(lm.sprite), lm.sprite]);
+  }
   return out;
 }
 
@@ -230,6 +233,32 @@ function bakeWangGroundTexture(
   return bakedKey;
 }
 
+function drawAdventureLandmarks(
+  scene: Phaser.Scene,
+  g: Phaser.GameObjects.Graphics,
+  map: AdventureMapDef,
+  layout: AdventureMapLayout,
+): void {
+  for (const lm of map.landmarks ?? []) {
+    const key = adventurePropKey(lm.sprite);
+    if (!scene.textures.exists(key)) continue;
+    const x = layout.world.x + lm.x * layout.world.w;
+    const y = layout.world.y + lm.y * layout.world.h;
+    if (lm.solid) {
+      g.fillStyle(0x070d0a, 0.44).fillEllipse(
+        x,
+        y + lm.h * 0.28,
+        lm.w * 0.84,
+        lm.h * 0.46,
+      );
+    }
+    scene.add
+      .image(x, y, key)
+      .setDisplaySize(lm.w, lm.h)
+      .setDepth(lm.solid ? 2.3 : 1.3);
+  }
+}
+
 function drawStageProps(
   scene: Phaser.Scene,
   g: Phaser.GameObjects.Graphics,
@@ -371,7 +400,17 @@ export function drawAdventureMap(
   g.fillCircle(start.x, start.y, 7);
 
   drawAdventureDecor(scene, boot.map, layout);
-  drawStageProps(scene, g, boot.map.propSprites, layout.accent, layout.props);
+  const regularPropCount = boot.map.props
+    ? boot.map.props.length
+    : layout.props.length;
+  drawStageProps(
+    scene,
+    g,
+    boot.map.propSprites,
+    layout.accent,
+    layout.props.slice(0, regularPropCount),
+  );
+  drawAdventureLandmarks(scene, g, boot.map, layout);
   drawSpawnZones(scene, g, boot, layout);
 
   const centerX = GAME.width / 2;

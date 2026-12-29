@@ -1,3 +1,4 @@
+import type { AdventureMapDef } from "../../core/data/normalizeAdventureMaps";
 import type Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
 import type { AdventureBootstrapOk } from "../../systems/adventureBootstrap";
@@ -348,5 +349,48 @@ describe("patch and edge texture branches", () => {
     const boot = makeBoot({ id: "adv-patch-fallback", tileset: tsPath });
     drawAdventureMap(scene as unknown as Phaser.Scene, boot);
     expect(drawImage.mock.calls.length).toBeGreaterThan(0);
+  });
+});
+
+describe("adventure landmarks", () => {
+  it("preloads landmark sprites and adds obstacle hitboxes only for solid landmarks", () => {
+    const fixtureMap: AdventureMapDef = {
+      id: "fixture-landmark-map",
+      locationLabel: "Fixture Landmark",
+      spawnZones: ["north"],
+      playerStart: { x: 0.2, y: 0.85 },
+      zonePositions: { north: { x: 0.8, y: 0.15 } },
+      props: [{ x: 0.5, y: 0.5, w: 0.1, h: 0.08 }],
+      landmarks: [
+        {
+          sprite: "assets/adventure/landmarks/ancient_oak_tree.webp",
+          x: 0.75,
+          y: 0.65,
+          w: 144,
+          h: 144,
+          solid: true,
+        },
+        {
+          sprite: "assets/adventure/landmarks/river_stepping_stones.webp",
+          x: 0.5,
+          y: 0.4,
+          w: 160,
+          h: 96,
+          solid: false,
+        },
+      ],
+    };
+    const entries = adventurePreloadEntries(fixtureMap);
+    expect(entries.some(([, p]) => p.endsWith("ancient_oak_tree.webp"))).toBe(
+      true,
+    );
+    expect(
+      entries.some(([, p]) => p.endsWith("river_stepping_stones.webp")),
+    ).toBe(true);
+    const layout = adventureMapLayout(fixtureMap);
+    // 1 regular prop + 1 solid landmark (walkable landmark is excluded)
+    expect(layout.props.length).toBe(2);
+    expect(layout.props[1]!.w).toBeCloseTo(144 * 0.65, 5);
+    expect(layout.props[1]!.h).toBeCloseTo(144 * 0.55, 5);
   });
 });

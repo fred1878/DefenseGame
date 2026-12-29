@@ -75,6 +75,32 @@
             "y": 0.14
           }
         ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/ancient_oak_tree.webp",
+          "x": 0.78,
+          "y": 0.56,
+          "w": 148,
+          "h": 148,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/forest_pond.webp",
+          "x": 0.24,
+          "y": 0.34,
+          "w": 136,
+          "h": 106,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/fallen_log.webp",
+          "x": 0.72,
+          "y": 0.84,
+          "w": 124,
+          "h": 72,
+          "solid": true
+        }
       ]
     },
     {
@@ -152,6 +178,32 @@
             "y": 0.22
           }
         ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/ancient_oak_tree.webp",
+          "x": 0.78,
+          "y": 0.28,
+          "w": 144,
+          "h": 144,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/lantern_post_shrine.webp",
+          "x": 0.22,
+          "y": 0.52,
+          "w": 88,
+          "h": 116,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/fallen_log.webp",
+          "x": 0.74,
+          "y": 0.76,
+          "w": 128,
+          "h": 72,
+          "solid": true
+        }
       ]
     },
     {
@@ -227,6 +279,24 @@
             "y": 0.16
           }
         ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/gothic_mausoleum.webp",
+          "x": 0.22,
+          "y": 0.32,
+          "w": 128,
+          "h": 128,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/ruined_chapel_wall.webp",
+          "x": 0.8,
+          "y": 0.64,
+          "w": 136,
+          "h": 98,
+          "solid": true
+        }
       ]
     },
     {
@@ -301,6 +371,32 @@
             "y": 0.42
           }
         ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/overturned_coach.webp",
+          "x": 0.42,
+          "y": 0.28,
+          "w": 148,
+          "h": 104,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/roadside_gallows_sign.webp",
+          "x": 0.72,
+          "y": 0.76,
+          "w": 88,
+          "h": 116,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/ancient_oak_tree.webp",
+          "x": 0.18,
+          "y": 0.22,
+          "w": 136,
+          "h": 136,
+          "solid": true
+        }
       ]
     },
     {
@@ -394,6 +490,24 @@
             "y": 0.4
           }
         ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/iron_culvert_grate.webp",
+          "x": 0.22,
+          "y": 0.28,
+          "w": 116,
+          "h": 104,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/shanty_timber_house.webp",
+          "x": 0.78,
+          "y": 0.68,
+          "w": 132,
+          "h": 118,
+          "solid": true
+        }
       ]
     },
     {
@@ -472,6 +586,32 @@
             "y": 0.34
           }
         ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/overturned_coach.webp",
+          "x": 0.56,
+          "y": 0.26,
+          "w": 148,
+          "h": 104,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/lantern_post_shrine.webp",
+          "x": 0.28,
+          "y": 0.78,
+          "w": 88,
+          "h": 116,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/roadside_gallows_sign.webp",
+          "x": 0.82,
+          "y": 0.72,
+          "w": 88,
+          "h": 116,
+          "solid": true
+        }
       ]
     },
     {
@@ -545,6 +685,32 @@
             "y": 0.16
           }
         ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/river_stepping_stones.webp",
+          "x": 0.5,
+          "y": 0.52,
+          "w": 156,
+          "h": 96,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/watermill_wheel_ruin.webp",
+          "x": 0.78,
+          "y": 0.8,
+          "w": 144,
+          "h": 128,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/wooden_smuggler_skiff.webp",
+          "x": 0.24,
+          "y": 0.2,
+          "w": 136,
+          "h": 82,
+          "solid": true
+        }
       ]
     },
     {
@@ -622,6 +788,24 @@
             "y": 0.16
           }
         ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/quarry_crane.webp",
+          "x": 0.22,
+          "y": 0.3,
+          "w": 144,
+          "h": 144,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/mine_cart_tracks.webp",
+          "x": 0.78,
+          "y": 0.74,
+          "w": 138,
+          "h": 92,
+          "solid": true
+        }
       ]
     },
     {
@@ -717,6 +901,32 @@
             "y": 0.22
           }
         ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/arena_spike_ring.webp",
+          "x": 0.5,
+          "y": 0.5,
+          "w": 172,
+          "h": 124,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/gladiator_pit_brazier.webp",
+          "x": 0.2,
+          "y": 0.24,
+          "w": 86,
+          "h": 86,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/gladiator_pit_brazier.webp",
+          "x": 0.8,
+          "y": 0.76,
+          "w": 86,
+          "h": 86,
+          "solid": true
+        }
       ]
     },
     {
@@ -814,6 +1024,32 @@
             "y": 0.48
           }
         ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/wine_cask_rack.webp",
+          "x": 0.22,
+          "y": 0.3,
+          "w": 134,
+          "h": 92,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/wine_cask_rack.webp",
+          "x": 0.78,
+          "y": 0.72,
+          "w": 134,
+          "h": 92,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/iron_culvert_grate.webp",
+          "x": 0.5,
+          "y": 0.16,
+          "w": 112,
+          "h": 98,
+          "solid": true
+        }
       ]
     },
     {
@@ -905,6 +1141,24 @@
             "y": 0.4
           }
         ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/iron_culvert_grate.webp",
+          "x": 0.22,
+          "y": 0.32,
+          "w": 112,
+          "h": 98,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/wooden_smuggler_skiff.webp",
+          "x": 0.76,
+          "y": 0.68,
+          "w": 140,
+          "h": 84,
+          "solid": true
+        }
       ]
     },
     {
@@ -989,6 +1243,32 @@
             "y": 0.78
           }
         ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/wooden_dock_pier.webp",
+          "x": 0.5,
+          "y": 0.52,
+          "w": 172,
+          "h": 110,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/wooden_smuggler_skiff.webp",
+          "x": 0.3,
+          "y": 0.24,
+          "w": 148,
+          "h": 88,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/wooden_smuggler_skiff.webp",
+          "x": 0.74,
+          "y": 0.78,
+          "w": 148,
+          "h": 88,
+          "solid": true
+        }
       ]
     },
     {
@@ -1100,6 +1380,32 @@
             "y": 0.3
           }
         ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/crypt_altar.webp",
+          "x": 0.24,
+          "y": 0.26,
+          "w": 132,
+          "h": 104,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/stone_sarcophagus.webp",
+          "x": 0.78,
+          "y": 0.52,
+          "w": 116,
+          "h": 88,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/stone_sarcophagus.webp",
+          "x": 0.24,
+          "y": 0.74,
+          "w": 116,
+          "h": 88,
+          "solid": true
+        }
       ]
     },
     {
@@ -1189,6 +1495,24 @@
             "y": 0.5
           }
         ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/barrow_mound_entrance.webp",
+          "x": 0.82,
+          "y": 0.34,
+          "w": 152,
+          "h": 122,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/standing_stone_circle.webp",
+          "x": 0.28,
+          "y": 0.62,
+          "w": 148,
+          "h": 148,
+          "solid": false
+        }
       ]
     },
     {
@@ -1292,6 +1616,24 @@
             "y": 0.3
           }
         ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/crypt_altar.webp",
+          "x": 0.76,
+          "y": 0.32,
+          "w": 132,
+          "h": 104,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/stone_sarcophagus.webp",
+          "x": 0.24,
+          "y": 0.64,
+          "w": 118,
+          "h": 88,
+          "solid": true
+        }
       ]
     },
     {
@@ -1363,6 +1705,24 @@
             "y": 0.3
           }
         ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/giant_resin_comb.webp",
+          "x": 0.78,
+          "y": 0.72,
+          "w": 144,
+          "h": 132,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/amber_brood_egg_cluster.webp",
+          "x": 0.22,
+          "y": 0.26,
+          "w": 118,
+          "h": 104,
+          "solid": true
+        }
       ]
     },
     {
@@ -1437,6 +1797,24 @@
             "y": 0.46
           }
         ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/giant_resin_comb.webp",
+          "x": 0.24,
+          "y": 0.28,
+          "w": 144,
+          "h": 132,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/amber_brood_egg_cluster.webp",
+          "x": 0.76,
+          "y": 0.72,
+          "w": 118,
+          "h": 104,
+          "solid": true
+        }
       ]
     },
     {
@@ -1506,6 +1884,24 @@
             "y": 0.14
           }
         ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/burned_cottage_ruin.webp",
+          "x": 0.24,
+          "y": 0.34,
+          "w": 146,
+          "h": 118,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/stone_village_well.webp",
+          "x": 0.78,
+          "y": 0.66,
+          "w": 104,
+          "h": 104,
+          "solid": true
+        }
       ]
     },
     {
@@ -1604,6 +2000,32 @@
             "y": 0.18
           }
         ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/burned_cottage_ruin.webp",
+          "x": 0.22,
+          "y": 0.26,
+          "w": 152,
+          "h": 122,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/shanty_timber_house.webp",
+          "x": 0.82,
+          "y": 0.68,
+          "w": 144,
+          "h": 126,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/stone_village_well.webp",
+          "x": 0.5,
+          "y": 0.56,
+          "w": 106,
+          "h": 106,
+          "solid": true
+        }
       ]
     },
     {
@@ -1663,6 +2085,24 @@
             "y": 0.22
           }
         ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/crypt_altar.webp",
+          "x": 0.76,
+          "y": 0.34,
+          "w": 122,
+          "h": 96,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/ruined_chapel_wall.webp",
+          "x": 0.24,
+          "y": 0.68,
+          "w": 132,
+          "h": 94,
+          "solid": true
+        }
       ]
     },
     {
@@ -1745,6 +2185,32 @@
             "y": 0.46
           }
         ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/military_camp_tent.webp",
+          "x": 0.22,
+          "y": 0.28,
+          "w": 154,
+          "h": 124,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/military_camp_tent.webp",
+          "x": 0.78,
+          "y": 0.74,
+          "w": 154,
+          "h": 124,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/gladiator_pit_brazier.webp",
+          "x": 0.76,
+          "y": 0.26,
+          "w": 88,
+          "h": 88,
+          "solid": true
+        }
       ]
     },
     {
@@ -1836,6 +2302,24 @@
             "y": 0.52
           }
         ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/standing_stone_circle.webp",
+          "x": 0.52,
+          "y": 0.5,
+          "w": 164,
+          "h": 164,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/barrow_mound_entrance.webp",
+          "x": 0.82,
+          "y": 0.42,
+          "w": 148,
+          "h": 118,
+          "solid": true
+        }
       ]
     },
     {
@@ -1907,6 +2391,32 @@
             "y": 0.12
           }
         ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/flooded_chapel_pews.webp",
+          "x": 0.5,
+          "y": 0.54,
+          "w": 148,
+          "h": 114,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/crypt_altar.webp",
+          "x": 0.24,
+          "y": 0.26,
+          "w": 130,
+          "h": 102,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/ruined_chapel_wall.webp",
+          "x": 0.78,
+          "y": 0.74,
+          "w": 144,
+          "h": 102,
+          "solid": true
+        }
       ]
     }
   ]
