@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createNewSave } from "../core/save/GameState";
 import type { SaveGame } from "../core/save/saveTypes";
 import { REGISTRY_DATA_STORE_KEY } from "../core/registryKeys";
@@ -172,6 +172,19 @@ function mountScene(opts?: { active?: boolean; isActive?: () => boolean }) {
 }
 
 describe("TownShopInteriorScene", () => {
+  beforeEach(() => {
+    hooks.artReady = false;
+    hooks.stockMode = "same";
+    hooks.panel = null;
+    hooks.fatal.length = 0;
+    hooks.ensureArt.mockReset();
+    hooks.ensureArt.mockResolvedValue(undefined);
+    vi.mocked(ShopPanel).mockClear();
+    vi.mocked(closeTownSetupScene).mockClear();
+    vi.mocked(sleepTownSetupScene).mockClear();
+    vi.mocked(pumpPausedTownPrefetch).mockClear();
+  });
+
   it("reports load failures and wires Retry and Close", async () => {
     hooks.artReady = false;
     hooks.ensureArt.mockRejectedValueOnce(new Error("offline"));
@@ -240,6 +253,24 @@ describe("TownShopInteriorScene", () => {
     expect(sleepTownSetupScene).toHaveBeenCalledWith(scene);
   });
 
+  it("reuses an in-flight mount when woken again before art finishes", async () => {
+    hooks.artReady = false;
+    hooks.ensureArt.mockImplementation(() => new Promise(() => {}));
+    const { scene, events, launch } = mountScene();
+    scene.create();
+    events.emit("wake", scene, launch);
+    await Promise.resolve();
+    expect(vi.mocked(ShopPanel)).not.toHaveBeenCalled();
+  });
+
+  it("does not mount when the scene is inactive", async () => {
+    hooks.artReady = true;
+    const { scene } = mountScene({ isActive: () => false });
+    scene.create();
+    await Promise.resolve();
+    expect(vi.mocked(ShopPanel)).not.toHaveBeenCalled();
+  });
+
   it("prefetches town assets while the interior scene is running", async () => {
     hooks.artReady = true;
     hooks.panel = null;
@@ -248,19 +279,6 @@ describe("TownShopInteriorScene", () => {
     await vi.waitFor(() => expect(hooks.panel).not.toBeNull());
     scene.update(0, 16);
     expect(pumpPausedTownPrefetch).toHaveBeenCalled();
-  });
-
-  it("skips mounting when art arrives after the scene has already stopped", async () => {
-    hooks.artReady = false;
-    let active = true;
-    hooks.ensureArt.mockImplementation(async () => {
-      active = false;
-    });
-    hooks.panel = null;
-    const { scene } = mountScene({ isActive: () => active });
-    scene.create();
-    await vi.waitFor(() => active === false);
-    expect(vi.mocked(ShopPanel)).not.toHaveBeenCalled();
   });
 
   it("does not remount when Retry is pressed on an open shop sheet", async () => {
