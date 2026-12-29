@@ -4,11 +4,19 @@ import {
   allyWeaponHit,
   applyDamage,
   enemyHit,
+  type Damageable,
   type DamageType,
 } from "../../combat/rules/DamageSystem";
+import { applyHealAmount } from "../../combat/rules/healAmount";
+import { DEFENSE_RENDER_DEPTH } from "../../config";
 import { worldUnit } from "../../config/worldScale";
 import type { EnemyDef } from "../../core/data/DataStore";
-import type { AlliesConfig } from "../../core/data/normalizeAllies";
+import {
+  isHealerKit,
+  isTankKit,
+  isTrapperKit,
+  type AlliesConfig,
+} from "../../core/data/normalizeAllies";
 import type { EnemyInstance } from "../../entities/Enemy";
 import {
   contractAllySpec,
@@ -18,6 +26,15 @@ import {
   type ContractAllyInstance,
   type ContractAllySpec,
 } from "../../entities/ContractAlly";
+import {
+  healerRangePx,
+  pickClosestEnemy,
+  pickTankIntercept,
+  trapperSnareRadiusPx,
+  woundedInHealRange,
+  enemyInSnare,
+  type HealTarget,
+} from "../../entities/contractAllyRoles";
 import {
   createSolidRectIndex,
   settleSolidBody,
@@ -45,23 +62,34 @@ export const CONTRACT_SPAWN_GAP_WU = 44;
 export type DefenseContractAlliesHost = {
   scene: Phaser.Scene;
   wu: (n: number) => number;
-  player: () => { x: number; y: number };
+  player: () => { x: number; y: number; damageable: Damageable };
   enemies: () => readonly EnemyInstance[];
   navGrid: () => NavGrid;
   /** Rocks and solid props: bodies never stand inside them. */
   obstacles: () => readonly SolidRect[];
   bounds: () => { x: number; y: number; width: number; height: number };
+  applySlow: (enemyId: string, slowPct: number, durationMs: number) => void;
+};
+
+type ContractSnare = {
+  x: number;
+  y: number;
+  radiusPx: number;
+  slowPct: number;
+  slowMs: number;
+  lifeMs: number;
+  gfx: Phaser.GameObjects.Arc;
 };
 
 /**
- * Contracts (`save.allies`) fight beside the hero for their remaining nights:
- * escortHold follows the player and swings at the closest enemy in reach.
- * Death only removes the night's body; the contract is never lost here.
- * Both movement and settling use the shared A* nav grid, so allies go around
- * props, other allies, enemies and the hero instead of clipping through them.
+ * Contracts (`save.allies`) fight beside the hero for their remaining nights.
+ * Tank intercepts the enemy closest to the hero, healer pulses heals, trapper
+ * drops slowing snares. Death only removes the night's body; the contract is
+ * never lost here. Both movement and settling use the shared A* nav grid.
  */
 export class DefenseContractAllies {
   private allies: ContractAllyInstance[] = [];
+  private snares: ContractSnare[] = [];
   private serial = 0;
   private readonly livingScratch: ContractAllyInstance[] = [];
   private readonly peerRows = new NavPeerRowBuffer();
@@ -112,19 +140,15 @@ export class DefenseContractAllies {
 
   /** What the nameplate icon should show above this contract ally. */
   dispositionFor(ally: ContractAllyInstance): AllyHudDisposition {
-    return this.pickClosest(ally, this.host.wu(CONTRACT_PICK_RANGE_WU))
-      ? "attacking"
-      : "idle_follow";
+    return this.pickRoleTarget(ally) ? "attacking" : "idle_follow";
   }
 
   tick(deltaMs: number): void {
     this.refreshPeerRows();
     this.refreshLiving();
     for (const ally of this.livingScratch) {
-      const target = this.pickClosest(
-        ally,
-        this.host.wu(CONTRACT_PICK_RANGE_WU),
-      );
+      this.tickRoleSupport(ally, deltaMs);
+      const target = this.pickRoleTarget(ally);
       if (!target) {
         this.followPlayer(ally, deltaMs);
         continue;
@@ -140,8 +164,133 @@ export class DefenseContractAllies {
         target.id,
       );
     }
+    this.tickSnares(deltaMs);
     this.settleAllies();
     this.dropDead();
+  }
+
+  private tickRoleSupport(ally: ContractAllyInstance, deltaMs: number): void {
+    if (ally.spec.role === "healer") this.tickHealer(ally, deltaMs);
+    if (ally.spec.role === "trapper") this.tickTrapper(ally, deltaMs);
+  }
+
+  private pickRoleTarget(
+    ally: ContractAllyInstance,
+  ): EnemyInstance | undefined {
+    const enemies = this.host.enemies();
+    if (ally.spec.role === "tank" && isTankKit(ally.spec.kit)) {
+      const hero = this.host.player();
+      return pickTankIntercept(
+        hero,
+        enemies,
+        this.host.wu(ally.spec.kit.interceptRangeWu),
+      );
+    }
+    return pickClosestEnemy(
+      { x: ally.sprite.x, y: ally.sprite.y },
+      enemies,
+      this.host.wu(CONTRACT_PICK_RANGE_WU),
+    );
+  }
+
+  private tickHealer(ally: ContractAllyInstance, deltaMs: number): void {
+    if (!isHealerKit(ally.spec.kit)) return;
+    ally.healCooldownMs = Math.max(0, ally.healCooldownMs - deltaMs);
+    if (ally.healCooldownMs > 0) return;
+    const wounded = woundedInHealRange(
+      { x: ally.sprite.x, y: ally.sprite.y },
+      this.healBodies(),
+      healerRangePx(ally.spec.kit, this.host.wu),
+    );
+    if (wounded.length === 0) return;
+    for (const body of wounded) {
+      applyHealAmount(body.damageable, ally.spec.kit.healAmount);
+    }
+    ally.healCooldownMs = ally.spec.kit.healIntervalMs;
+  }
+
+  private healBodies(): HealTarget[] {
+    const hero = this.host.player();
+    const bodies: HealTarget[] = [
+      { x: hero.x, y: hero.y, damageable: hero.damageable },
+    ];
+    for (const ally of this.livingScratch) {
+      bodies.push({
+        x: ally.sprite.x,
+        y: ally.sprite.y,
+        damageable: ally.damageable,
+      });
+    }
+    return bodies;
+  }
+
+  private tickTrapper(ally: ContractAllyInstance, deltaMs: number): void {
+    if (!isTrapperKit(ally.spec.kit)) return;
+    ally.snareCooldownMs = Math.max(0, ally.snareCooldownMs - deltaMs);
+    if (ally.snareCooldownMs > 0) return;
+    const prey = pickClosestEnemy(
+      { x: ally.sprite.x, y: ally.sprite.y },
+      this.host.enemies(),
+      this.host.wu(CONTRACT_PICK_RANGE_WU),
+    );
+    if (!prey) return;
+    this.dropSnare(ally.spec.kit, prey.sprite.x, prey.sprite.y);
+    ally.snareCooldownMs = ally.spec.kit.snareCooldownMs;
+  }
+
+  private dropSnare(
+    kit: ContractAllyInstance["spec"]["kit"],
+    x: number,
+    y: number,
+  ): void {
+    if (!isTrapperKit(kit)) return;
+    while (this.snares.length >= kit.maxSnares) {
+      this.retireSnare(this.snares.shift()!);
+    }
+    const radiusPx = trapperSnareRadiusPx(kit, this.host.wu);
+    const gfx = this.host.scene.add
+      .circle(x, y, radiusPx, 0xc4a35a, 0.28)
+      .setStrokeStyle(2, 0xe8d5a3, 0.9)
+      .setDepth(DEFENSE_RENDER_DEPTH.structureFloor);
+    this.snares.push({
+      x,
+      y,
+      radiusPx,
+      slowPct: kit.snareSlowPct,
+      slowMs: kit.snareSlowMs,
+      lifeMs: kit.snareLifeMs,
+      gfx,
+    });
+  }
+
+  private tickSnares(deltaMs: number): void {
+    let write = 0;
+    for (const snare of this.snares) {
+      snare.lifeMs -= deltaMs;
+      if (snare.lifeMs <= 0) {
+        this.retireSnare(snare);
+        continue;
+      }
+      for (const enemy of this.host.enemies()) {
+        if (!enemy.damageable.alive) continue;
+        if (
+          !enemyInSnare(
+            { x: enemy.sprite.x, y: enemy.sprite.y },
+            snare,
+            snare.radiusPx,
+          )
+        ) {
+          continue;
+        }
+        this.host.applySlow(enemy.id, snare.slowPct, snare.slowMs);
+      }
+      this.snares[write++] = snare;
+    }
+    this.snares.length = write;
+  }
+
+  private retireSnare(snare: ContractSnare): void {
+    snare.gfx.destroy();
   }
 
   private refreshLiving(): void {
@@ -192,26 +341,6 @@ export class DefenseContractAllies {
       this.host.wu(CONTRACT_FOLLOW_STANDOFF_WU),
       "hero",
     );
-  }
-
-  private pickClosest(
-    ally: ContractAllyInstance,
-    maxPx: number,
-  ): EnemyInstance | undefined {
-    let best: EnemyInstance | undefined;
-    let bestD = maxPx;
-    for (const enemy of this.host.enemies()) {
-      if (!enemy.damageable.alive) continue;
-      const d = Math.hypot(
-        enemy.sprite.x - ally.sprite.x,
-        enemy.sprite.y - ally.sprite.y,
-      );
-      if (d < bestD) {
-        bestD = d;
-        best = enemy;
-      }
-    }
-    return best;
   }
 
   /**
@@ -425,7 +554,9 @@ export class DefenseContractAllies {
   /** Night ended: drop the bodies without touching the contracts. */
   clear(): void {
     for (const ally of this.allies) retireContractAlly(ally);
+    for (const snare of this.snares) this.retireSnare(snare);
     this.allies = [];
+    this.snares = [];
     this.serial = 0;
     this.livingScratch.length = 0;
     this.peerRows.reset();

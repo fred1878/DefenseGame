@@ -92,7 +92,18 @@ describe("shipped daytime stub files", () => {
     ]);
 
     const allies = normalizeAllies(shipped("allies.json"));
-    expect(allies.allies.map((a) => a.id)).toEqual(["militia-captain"]);
+    expect(allies.allies.map((a) => a.id)).toEqual([
+      "militia-captain",
+      "chapel-medic",
+      "snare-setter",
+      "squire",
+    ]);
+    expect(allies.allies.map((a) => a.role)).toEqual([
+      "tank",
+      "healer",
+      "trapper",
+      "tank",
+    ]);
 
     const shops = normalizeDayShops(shipped("day_shops.json"));
     expect(shops.shops.map((s) => s.id)).toContain("shop-itinerant");

@@ -1916,7 +1916,19 @@ Support ally combat and contract metadata (`docs/ADVENTURE.md`).
 | `enemyTemplateId` | Enemy id from `enemies.json` reused for ally shell stats. |
 | `hpMul` | Ally max HP multiplier on the enemy template. |
 | `damageMul` | Ally damage multiplier on the enemy template. |
-| `ai` | Ally AI routine id, for example `escortHold`. |
+| `role` | Companion role: `tank`, `healer`, or `trapper`. |
+| `ai` | Ally AI routine id. Must match the role: `tankHold`, `fieldHeal`, or `snareLine`. |
+| `kit` | Role kit object. Tank kits carry intercept range; healer kits carry heal pulse fields; trapper kits carry snare fields. |
+| `interceptRangeWu` | Tank kit: how far from the hero the tank looks for an intercept target. |
+| `healAmount` | Healer kit: HP restored to each wounded body in range on a pulse. |
+| `healIntervalMs` | Healer kit: milliseconds between heal pulses. |
+| `healRangeWu` | Healer kit: heal pulse radius around the healer. |
+| `snareRadiusWu` | Trapper kit: snare trigger radius. |
+| `snareSlowPct` | Trapper kit: snare slow as a fraction of movement removed (`0.45` = 45% slower). |
+| `snareSlowMs` | Trapper kit: how long a snare slow lasts after an enemy steps in. |
+| `snareCooldownMs` | Trapper kit: milliseconds between snare drops. |
+| `snareLifeMs` | Trapper kit: how long a dropped snare stays on the field. |
+| `maxSnares` | Trapper kit: maximum live snares; the oldest snare is retired first. |
 | `contractNightsDefault` | Default contract length in nights. |
 
 ---

@@ -18,6 +18,7 @@ import {
   structureHit,
 } from "../../combat/rules/DamageSystem";
 import { applyHealAmount } from "../../combat/rules/SpellEffects";
+import { contractAlliesJoinNight } from "../../systems/contractAlliesJoinNight";
 import { setPlayerDamagedEnemySink } from "../../combat/rules/allyAggro";
 import { applyEnemyKnockbackFrom } from "../../combat/rules/enemyKnockback";
 import {
@@ -177,7 +178,7 @@ export function runNightSetup(
   adopt({ step: "world", world });
   placeNightStructures(scene, store, setup, world);
   const night = buildNightHud(scene, world, setup, access);
-  raiseNightAllies(scene, store);
+  raiseNightAllies(scene, store, setup);
   adopt({ step: "hud", hud: createHudHandles(scene, world, night, access) });
   const services = createCombatServices(scene, world, night.hud);
   adopt({ step: "services", services });
@@ -524,7 +525,11 @@ function installGearEffects(
 }
 
 /** Bone Choir: the night's allies and the combat sinks the trees read. */
-function raiseNightAllies(scene: DefenseScene, store: DataStore): void {
+function raiseNightAllies(
+  scene: DefenseScene,
+  store: DataStore,
+  setup: DefenseRunSetup,
+): void {
   // Bone Choir: raise the night's roster from the gear and talent state the
   // run already applied, and wire the two combat sinks the tree's identity
   // hangs on (spell vamp heals, and the wraith's held target).
@@ -585,17 +590,25 @@ function raiseNightAllies(scene: DefenseScene, store: DataStore): void {
     player: () => ({
       x: scene.run.player.sprite.x,
       y: scene.run.player.sprite.y,
+      damageable: scene.run.player.damageable,
     }),
     enemies: () => scene.run.enemies,
     navGrid: () => scene.getNavGrid(),
     obstacles: () => scene.run.obstacleBlockers,
     bounds: () => scene.physics.world.bounds,
+    applySlow: (id, pct, ms) =>
+      scene.run.enemySpellStatus.applySlow(id, pct, ms, { raw: true }),
   });
-  scene.run.contractAllies.spawnNight(
-    scene.run.save.allies ?? [],
-    store.allies,
-    store.enemies,
-  );
+  const contracts = scene.run.save.allies;
+  if (
+    contracts &&
+    contractAlliesJoinNight({
+      contracts,
+      campaign: !setup.endless && !setup.wavePlanner,
+    })
+  ) {
+    scene.run.contractAllies.spawnNight(contracts, store.allies, store.enemies);
+  }
   setPlayerDamagedEnemySink((enemyId) =>
     scene.run.allies?.notePlayerDamaged(enemyId),
   );

@@ -247,7 +247,8 @@
       "routeId": "route_smuggler_crawl",
       "rewards": [
         { "kind": "unlockShop", "shopId": "shop-smuggler" },
-        { "kind": "loot", "tableId": "adventure-hunt-t2", "level": 12, "rolls": 1 }
+        { "kind": "loot", "tableId": "adventure-hunt-t2", "level": 12, "rolls": 1 },
+        { "kind": "allyContract", "allyId": "snare-setter", "nights": 2 }
       ]
     },
     {
@@ -297,7 +298,8 @@
         { "kind": "gold", "amountNightScale": 30 },
         { "kind": "townMaterial", "materialId": "mortar", "qty": 2 },
         { "kind": "loot", "tableId": "adventure-hunt-t2", "level": 10, "rolls": 1 },
-        { "kind": "talentPoint", "amount": 1 }
+        { "kind": "talentPoint", "amount": 1 },
+        { "kind": "allyContract", "allyId": "chapel-medic", "nights": 2 }
       ]
     },
     {
@@ -391,7 +393,8 @@
       "rewards": [
         { "kind": "townMaterial", "materialId": "stone", "qty": 4 },
         { "kind": "townMaterial", "materialId": "heartwood", "qty": 4 },
-        { "kind": "nightBuff", "buffId": "rehearsal_focus", "durationNights": 1 }
+        { "kind": "nightBuff", "buffId": "rehearsal_focus", "durationNights": 1 },
+        { "kind": "allyContract", "allyId": "squire", "nights": 2 }
       ]
     }
 

@@ -8,7 +8,7 @@ import {
 } from "../content/enemySpriteSheets";
 import type { Damageable, DamageType } from "../combat/rules/DamageSystem";
 import type { EnemyDef } from "../core/data/DataStore";
-import type { AllyDef } from "../core/data/normalizeAllies";
+import type { AllyDef, AllyKit, AllyRole } from "../core/data/normalizeAllies";
 import {
   createNavPathState,
   type NavPathState,
@@ -31,6 +31,8 @@ export type ContractAllySpec = {
   recoveryMs: number;
   rangeWu: number;
   arcDeg: number;
+  role: AllyRole;
+  kit: AllyKit;
 };
 
 export type ContractAllyInstance = {
@@ -49,6 +51,10 @@ export type ContractAllyInstance = {
   nav: NavPathState;
   /** Last clear position, used by the settling rescue fallback. */
   safe: { x: number; y: number };
+  /** Remaining healer pulse cooldown. */
+  healCooldownMs: number;
+  /** Remaining trapper snare cooldown. */
+  snareCooldownMs: number;
 };
 
 /** Build a contract ally's stats from its ally row and enemy template. */
@@ -71,6 +77,8 @@ export function contractAllySpec(
     recoveryMs: t.meleeRecoveryMs,
     rangeWu: t.meleeStrikeRangeWu,
     arcDeg: t.meleeArcDeg,
+    role: def.role,
+    kit: def.kit,
   };
 }
 
@@ -118,6 +126,8 @@ export function createContractAlly(
     facing: Math.PI / 2,
     nav: createNavPathState(),
     safe: { x: opts.x, y: opts.y },
+    healCooldownMs: 0,
+    snareCooldownMs: 0,
   };
 }
 

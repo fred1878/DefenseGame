@@ -36,7 +36,10 @@ import {
 } from "../../combat/rules/enemyKnockback";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
 import { SpellInputQueue } from "../../combat/rules/spellInputQueue";
-import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
+import {
+  EnemySpellStatusMap,
+  dotDamageHit,
+} from "../../combat/rules/enemySpellStatus";
 import { PlayerStatusMap } from "../../combat/rules/playerDebuffs";
 import {
   playerStatusMoveSpeedMult,
@@ -342,6 +345,7 @@ export class AdventureCombatStage
       player: () => ({
         x: this.player.sprite.x,
         y: this.player.sprite.y,
+        damageable: this.player.damageable,
       }),
       enemies: () => this.enemies,
       navGrid: () => this.navGrid,
@@ -352,6 +356,8 @@ export class AdventureCombatStage
         width: ADVENTURE_MAP_RECT.w,
         height: ADVENTURE_MAP_RECT.h,
       }),
+      applySlow: (id, pct, ms) =>
+        this.enemySpellStatus.applySlow(id, pct, ms, { raw: true }),
     });
     this.obstacleGroup = scene.physics.add.staticGroup();
     for (const prop of this.obstacleBlockers) {
@@ -724,6 +730,22 @@ export class AdventureCombatStage
     const playerRadius = worldUnit(playerBodyRadiusPx(), registry);
     this.refreshLivingFrame();
     this.refreshPeerRows();
+    this.enemySpellStatus.tick(
+      delta,
+      (enemyId, amount, damageType, source, cause) => {
+        const enemy = this.enemies.find((row) => row.id === enemyId);
+        if (!enemy?.damageable.alive) return;
+        applyDamage(
+          enemy.damageable,
+          dotDamageHit(amount, damageType, source, cause ?? "spell"),
+        );
+      },
+    );
+    for (const enemy of this.livingEnemies) {
+      enemy.statusSpeedMul = this.enemySpellStatus.moveSpeedMultiplier(
+        enemy.id,
+      );
+    }
     const pathing = tuning("enemyAi").pathing;
     const waypointRadius = worldUnit(pathing.waypointRadiusWu, registry);
     const stallProgressPx = worldUnit(pathing.stallProgressWu, registry);
