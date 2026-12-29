@@ -11,6 +11,7 @@ import {
 } from "../debug/debugCombat";
 import { E2E_FLAME_RING_VERTICAL_STRETCH_KEY } from "../combat/fx/FireNovaRingFx";
 import { setShowHitboxes, setShowTouchInput } from "../debug/DebugState";
+import { setHeroAnimationOverlay as setHeroAnimationOverlayFlag } from "../debug/heroAnimationOverlayState";
 import { commitLiveDebugSettings } from "../debug/saveDebugSettings";
 import {
   mergePlayerWithoutLegacyMoveSpeed,
@@ -446,6 +447,11 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
       const scene = activeDefense(game);
       if (!scene) return;
       setShowHitboxes(scene.registry, on);
+    },
+    setHeroAnimationOverlay(on: boolean) {
+      const scene = activeDefense(game);
+      if (!scene) return;
+      setHeroAnimationOverlayFlag(scene.registry, on);
     },
     setFlameRingVerticalStretch(stretch: number | null) {
       const scene = activeDefense(game);

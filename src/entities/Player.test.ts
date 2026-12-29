@@ -7,6 +7,7 @@ import { worldDisplayPx } from "../config/worldScale";
 import {
   playerAnimDurationMs,
   playerClipPlacement,
+  playerClipPlacementAtFrame,
 } from "../content/playerSpriteSheets";
 import { Player } from "./Player";
 
@@ -33,13 +34,18 @@ function mockPlayer(hpMax = 100): Player {
     y: 0,
     body,
     anims: { timeScale: 1 },
+    on: vi.fn(),
+    off: vi.fn(),
     play: vi.fn(),
+    originY: 0.5,
     setVelocity: vi.fn((x: number, y: number) => {
       body.velocity.x = x;
       body.velocity.y = y;
     }),
     setDisplaySize: vi.fn(),
-    setOrigin: vi.fn(),
+    setOrigin: vi.fn((_x: number, y: number) => {
+      sprite.originY = y;
+    }),
     setPosition: vi.fn((x: number, y: number) => {
       sprite.x = x;
       sprite.y = y;
@@ -242,9 +248,10 @@ describe("Player attack mode and phases", () => {
 
 function lastPlay(player: Player): string | undefined {
   const play = player.sprite.play as unknown as {
-    mock: { calls: [string, boolean][] };
+    mock: { calls: [string | { key: string }, boolean][] };
   };
-  return play.mock.calls.at(-1)?.[0];
+  const key = play.mock.calls.at(-1)?.[0];
+  return typeof key === "string" ? key : key?.key;
 }
 
 describe("Player animation clips", () => {
@@ -359,7 +366,15 @@ describe("Player animation clips", () => {
     player.tryStartAttack("melee");
     expect(lastPlay(player)).toBe("player_runAttack_se");
     // runAttack's own south-east contact frame is 7, not attack's frame 3.
-    expect(anims.timeScale).toBeCloseTo((7 * 100) / t.meleeWindupMs);
+    // It starts at frame 3, so four windup frames span the windup.
+    const play = player.sprite.play as unknown as {
+      mock: { calls: [{ key: string; startFrame?: number }][] };
+    };
+    expect(play.mock.calls.at(-1)?.[0]).toEqual({
+      key: "player_runAttack_se",
+      startFrame: 3,
+    });
+    expect(anims.timeScale).toBeCloseTo((4 * 100) / t.meleeWindupMs);
 
     // The swing keeps its runAttack clip even when the stick is released.
     player.setVelocityFromStick(0, 0, 0);
@@ -383,7 +398,8 @@ describe("Player animation clips", () => {
     west.tryStartAttack("melee");
     expect(lastPlay(west)).toBe("player_runAttack_w");
     const westAnims = west.sprite.anims as { timeScale: number };
-    expect(westAnims.timeScale).toBeCloseTo((7 * 100) / t.meleeWindupMs);
+    // Windup starts at frame 3, so four frames span the windup.
+    expect(westAnims.timeScale).toBeCloseTo((4 * 100) / t.meleeWindupMs);
     west.updateAttack(t.meleeWindupMs);
     expect(westAnims.timeScale).toBeCloseTo((1 * 100) / durationMs);
 
@@ -396,6 +412,47 @@ describe("Player animation clips", () => {
     expect(nwAnims.timeScale).toBeCloseTo((3 * 100) / t.meleeWindupMs);
     northWest.updateAttack(t.meleeWindupMs);
     expect(nwAnims.timeScale).toBeCloseTo((5 * 100) / durationMs);
+  });
+
+  it("re-anchors the hero on each animation frame to lock the moving foot", () => {
+    const player = mockPlayer();
+    const on = player.sprite.on as unknown as {
+      mock: {
+        calls: [string, (anim: unknown, frame?: { index?: number }) => void][];
+      };
+    };
+    const sync = on.mock.calls.find(
+      ([event]) => event === "animationupdate",
+    )?.[1];
+    expect(sync).toBeTypeOf("function");
+
+    player.setVelocityFromStick(1, 0, 200);
+    expect(player.animClipNow).toBe("run");
+    expect(player.animDirectionNow).toBe("e");
+    const setOrigin = player.sprite.setOrigin as unknown as {
+      mock: { calls: unknown[][] };
+    };
+    const before = setOrigin.mock.calls.length;
+
+    sync!(null, { index: 2 });
+    expect(setOrigin.mock.calls.length).toBe(before + 1);
+    expect(setOrigin.mock.calls.at(-1)).toEqual([
+      0.5,
+      playerClipPlacementAtFrame("run", "e", 1).originY,
+    ]);
+    // The same frame again is already anchored; a missing index falls back to 0.
+    sync!(null, { index: 2 });
+    expect(setOrigin.mock.calls.length).toBe(before + 1);
+    sync!(null, {});
+    expect(setOrigin.mock.calls.at(-1)).toEqual([
+      0.5,
+      playerClipPlacementAtFrame("run", "e", 0).originY,
+    ]);
+    sync!(null, undefined);
+    expect(setOrigin.mock.calls.at(-1)).toEqual([
+      0.5,
+      playerClipPlacementAtFrame("run", "e", 0).originY,
+    ]);
   });
 
   it("keeps a standing melee swing on attack when the hero stops", () => {
@@ -435,7 +492,9 @@ describe("Player animation clips", () => {
 
     player.setVelocityFromStick(0, -1, 200);
     const runN = expected("run", "n");
-    expect(setOrigin.mock.calls.at(-1)).toEqual([0.5, runN.originY]);
+    // Frame 0 of the run row has its own foot offset.
+    const runFrame0 = playerClipPlacementAtFrame("run", "n", 0);
+    expect(setOrigin.mock.calls.at(-1)).toEqual([0.5, runFrame0.originY]);
     expect(setDisplaySize.mock.calls.at(-1)).toEqual([runN.side, runN.side]);
   });
 
