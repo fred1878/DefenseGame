@@ -24,23 +24,19 @@ export function defenseSceneE2eSetPlayerPosition(
 ): void {
   const body = scene.run.player.sprite
     .body as Phaser.Physics.Arcade.Body | null;
+  // Teleport the sprite to the requested point. Deriving the delta from
+  // `body.center` is unsafe after a per-frame origin change (foot lock): the
+  // center can lag the sprite, so move the sprite directly and reset the body.
+  scene.run.player.sprite.setPosition(x, y);
   if (body) {
-    const ddx = x - body.center.x;
-    const ddy = y - body.center.y;
-    scene.run.player.sprite.setPosition(
-      scene.run.player.sprite.x + ddx,
-      scene.run.player.sprite.y + ddy,
-    );
-    body.reset(scene.run.player.sprite.x, scene.run.player.sprite.y);
+    body.reset(x, y);
     body.setVelocity(0, 0);
     body.updateCenter();
-  } else {
-    scene.run.player.sprite.setPosition(x, y);
   }
   scene.physics.world.collide(scene.run.player.sprite, scene.run.obstacleGroup);
   // E2E teleports skip follow lerp — tests assert scroll vs position, not easing.
-  const cx = body?.center.x ?? scene.run.player.sprite.x;
-  const cy = body?.center.y ?? scene.run.player.sprite.y;
+  const cx = body?.center.x ?? x;
+  const cy = body?.center.y ?? y;
   scene.cameras.main.centerOn(cx, cy);
 }
 

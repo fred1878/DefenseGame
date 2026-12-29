@@ -44,9 +44,6 @@ import { finishLightningBoltProjectileHit } from "./SpellLightningBoltImpactFx";
 import { finishShadowBoltProjectileHit } from "./SpellShadowBoltImpactFx";
 
 (Phaser as { BlendModes?: { ADD: number } }).BlendModes = { ADD: 1 };
-(
-  Phaser as { Animations?: { Events: { ANIMATION_COMPLETE: string } } }
-).Animations = { Events: { ANIMATION_COMPLETE: "animationcomplete" } };
 
 const pvfxTextures = PVFX_FX_ASSETS.map((asset) => asset.key);
 const pvfxAnims = Object.values(PVFX_ANIM);

@@ -2,10 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   attackUntilTown,
   commitMistHuntFromPlanner,
+  fleeAdventure,
   waitForActiveRunCleared,
 } from "./helpers/adventure";
 import { gotoE2E } from "./helpers/game";
-import { tapGameButton } from "./helpers/touch";
 
 async function stageMistHuntMorning(page: Page) {
   await gotoE2E(page);
@@ -56,10 +56,7 @@ test("mist_hunt win grants activity rewards; Flee spends the segment only", asyn
   });
 
   await commitMistHuntFromPlanner(page);
-  await tapGameButton(page, "adventure-flee", {
-    timeout: 60_000,
-    tapLastIfUnsettled: true,
-  });
+  await fleeAdventure(page);
   await waitForActiveRunCleared(page);
 
   save = await page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.getSave());
