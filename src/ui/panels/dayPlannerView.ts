@@ -18,7 +18,7 @@ import {
 import { isDayShopUnlocked } from "../../systems/dayShopRules";
 import { hasPermanent, permanentUnlockLabel } from "../../systems/permanents";
 import {
-  canTurnInEveningQuest,
+  canTurnInQuestStep,
   questBoard,
   type QuestBoardEntry,
 } from "../../systems/questRules";
@@ -117,6 +117,11 @@ function humanize(value: string): string {
 const STEP_KIND_LABEL: Record<string, string> = {
   completeActivity: "Complete activity",
   eveningTurnIn: "Evening turn in",
+  deliverItem: "Deliver item",
+  deliverMaterial: "Deliver material",
+  traderWant: "Trader want",
+  winNight: "Win the night",
+  collectFlag: "Collect flag",
 };
 
 function stepKindLabel(kind: string): string {
@@ -298,12 +303,23 @@ function questCardFor(
   let detail = "Complete this step on the board.";
   let canTurnIn = false;
   if (step.kind === "eveningTurnIn") {
-    canTurnIn = canTurnInEveningQuest(save, quest.id, questsCfg);
+    canTurnIn = canTurnInQuestStep(save, quest.id, questsCfg);
     detail = canTurnIn ? "Free. No time spent." : "Only in the evening.";
+  } else if (step.kind === "deliverItem" || step.kind === "deliverMaterial") {
+    canTurnIn = canTurnInQuestStep(save, quest.id, questsCfg);
+    detail = canTurnIn
+      ? "Free. No time spent."
+      : step.kind === "deliverItem"
+        ? "Bring the required item."
+        : "Bring the required materials.";
   } else if (step.kind === "completeActivity") {
     const id = step.activityId!;
     const check = canStartActivity(save, id, cfg);
     detail = check.ok ? `Ready: ${check.def.label}.` : check.message;
+  } else if (step.kind === "traderWant") {
+    detail = "Fill a trader buy request.";
+  } else if (step.kind === "winNight") {
+    detail = "Win the coming night.";
   }
   return {
     id: quest.id,

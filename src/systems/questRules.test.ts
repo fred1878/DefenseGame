@@ -13,12 +13,16 @@ import {
   advanceActivityQuests,
   advanceQuestStep,
   applyWonNightQuestHooks,
+  advanceCollectFlagQuests,
+  advanceTraderWantQuests,
   canTurnInEveningQuest,
+  canTurnInQuestStep,
   isQuestAvailable,
   listAvailableQuests,
   questBoard,
   tickExpirations,
   turnInEveningQuest,
+  turnInQuestStep,
   type QuestBoardEntry,
 } from "./questRules";
 
@@ -63,7 +67,9 @@ const CFG = normalizeQuests({
       prerequisiteQuestIds: [],
       requiresFlags: [],
       activate: "story",
-      steps: [{ id: "s1", kind: "collectFlag", rewards: [] }],
+      steps: [
+        { id: "s1", kind: "collectFlag", flagId: "quest_mark", rewards: [] },
+      ],
     },
     {
       id: "q_no_seg",
@@ -74,7 +80,9 @@ const CFG = normalizeQuests({
       prerequisiteQuestIds: [],
       requiresFlags: [],
       activate: "side",
-      steps: [{ id: "s1", kind: "collectFlag", rewards: [] }],
+      steps: [
+        { id: "s1", kind: "collectFlag", flagId: "quest_mark", rewards: [] },
+      ],
     },
     {
       id: "q_gated",
@@ -85,7 +93,9 @@ const CFG = normalizeQuests({
       prerequisiteQuestIds: ["q_done"],
       requiresFlags: ["flag_ok"],
       activate: "side",
-      steps: [{ id: "s1", kind: "collectFlag", rewards: [] }],
+      steps: [
+        { id: "s1", kind: "collectFlag", flagId: "quest_mark", rewards: [] },
+      ],
     },
     {
       id: "q_done",
@@ -97,7 +107,9 @@ const CFG = normalizeQuests({
       requiresFlags: [],
       activate: "side",
       setsFlagOnComplete: "quest_done_flag",
-      steps: [{ id: "s1", kind: "collectFlag", rewards: [] }],
+      steps: [
+        { id: "s1", kind: "collectFlag", flagId: "quest_mark", rewards: [] },
+      ],
     },
     {
       id: "q_win",
@@ -125,7 +137,9 @@ const CFG = normalizeQuests({
       prerequisiteQuestIds: [],
       requiresFlags: [],
       activate: "side",
-      steps: [{ id: "s1", kind: "collectFlag", rewards: [] }],
+      steps: [
+        { id: "s1", kind: "collectFlag", flagId: "quest_mark", rewards: [] },
+      ],
     },
     {
       id: "q_expire_at",
@@ -136,7 +150,9 @@ const CFG = normalizeQuests({
       prerequisiteQuestIds: [],
       requiresFlags: [],
       activate: "side",
-      steps: [{ id: "s1", kind: "collectFlag", rewards: [] }],
+      steps: [
+        { id: "s1", kind: "collectFlag", flagId: "quest_mark", rewards: [] },
+      ],
     },
     {
       id: "q_expire_after",
@@ -147,7 +163,9 @@ const CFG = normalizeQuests({
       prerequisiteQuestIds: [],
       requiresFlags: [],
       activate: "side",
-      steps: [{ id: "s1", kind: "collectFlag", rewards: [] }],
+      steps: [
+        { id: "s1", kind: "collectFlag", flagId: "quest_mark", rewards: [] },
+      ],
     },
     {
       id: "q_deliver",
@@ -441,7 +459,10 @@ describe("questRules accept and advance", () => {
     });
 
     const flagged = advanceQuestStep(
-      saveWith({ q_done: { status: "active", stepIndex: 0 } }),
+      saveWith(
+        { q_done: { status: "active", stepIndex: 0 } },
+        { flags: ["quest_mark"] },
+      ),
       "q_done",
       CFG,
     );
@@ -454,7 +475,16 @@ describe("questRules accept and advance", () => {
       "q_no_seg",
       CFG,
     );
-    expect(noFlag.quests?.progress.q_no_seg?.status).toBe("completed");
+    expect(noFlag.quests?.progress.q_no_seg?.status).toBe("active");
+    const marked = advanceQuestStep(
+      saveWith(
+        { q_no_seg: { status: "active", stepIndex: 0 } },
+        { flags: ["quest_mark"] },
+      ),
+      "q_no_seg",
+      CFG,
+    );
+    expect(marked.quests?.progress.q_no_seg?.status).toBe("completed");
 
     const inactive = saveWith({ q_side: { status: "expired", stepIndex: 0 } });
     expect(advanceQuestStep(inactive, "q_side", CFG)).toBe(inactive);
@@ -803,5 +833,186 @@ describe("quest_courier_lost (WP15)", () => {
     expect(done.shops.unlockedShopIds).toEqual(["shop-itinerant"]);
     expect(done.flags).toContain("quest_courier_rescued");
     expect(done.quests?.progress.quest_courier_lost?.status).toBe("completed");
+  });
+});
+
+describe("questRules deliveries and hooks", () => {
+  const DELIVER = normalizeQuests({
+    quests: [
+      {
+        id: "q_stone",
+        label: "Stone",
+        giver: "evening_board",
+        nightMin: 1,
+        expiresAtNight: 10,
+        prerequisiteQuestIds: [],
+        requiresFlags: [],
+        activate: "side",
+        steps: [
+          {
+            id: "hand",
+            kind: "deliverMaterial",
+            materialId: "stone",
+            qty: 3,
+            rewards: [{ kind: "gold", amount: 5 }],
+          },
+        ],
+      },
+      {
+        id: "q_want",
+        label: "Want",
+        giver: "town_market_stall",
+        nightMin: 1,
+        expiresAtNight: 10,
+        prerequisiteQuestIds: [],
+        requiresFlags: [],
+        activate: "side",
+        steps: [{ id: "want", kind: "traderWant", rewards: [] }],
+      },
+      {
+        id: "q_flag",
+        label: "Flag",
+        giver: "evening_board",
+        nightMin: 1,
+        expiresAtNight: 10,
+        prerequisiteQuestIds: [],
+        requiresFlags: [],
+        activate: "side",
+        steps: [
+          {
+            id: "mark",
+            kind: "collectFlag",
+            flagId: "activity_hive_burned",
+            rewards: [],
+          },
+        ],
+      },
+    ],
+  });
+
+  it("turns in a material delivery and spends the stack", () => {
+    const active = saveWith(
+      { q_stone: { status: "active", stepIndex: 0, startedNight: 2 } },
+      { materials: { stone: 2 } },
+    );
+    expect(turnInQuestStep(active, "q_stone", DELIVER)).toBe(active);
+    const noStacks = saveWith({
+      q_stone: { status: "active", stepIndex: 0, startedNight: 2 },
+    });
+    expect(turnInQuestStep(noStacks, "q_stone", DELIVER)).toBe(noStacks);
+    const ready = saveWith(
+      { q_stone: { status: "active", stepIndex: 0, startedNight: 2 } },
+      { materials: { stone: 4 } },
+    );
+    expect(canTurnInQuestStep(ready, "q_stone", DELIVER)).toBe(true);
+    const done = turnInQuestStep(ready, "q_stone", DELIVER);
+    expect(done.materials?.stone).toBe(1);
+    expect(done.gold).toBe(105);
+    expect(done.quests?.progress.q_stone?.status).toBe("completed");
+  });
+
+  it("advances a trader want only after a request is recorded", () => {
+    const active = saveWith({
+      q_want: { status: "active", stepIndex: 0, startedNight: 2 },
+    });
+    expect(advanceQuestStep(active, "q_want", DELIVER)).toBe(active);
+    const done = advanceTraderWantQuests(active, DELIVER);
+    expect(done.quests?.progress.q_want?.status).toBe("completed");
+    expect(
+      advanceTraderWantQuests(saveWith(), DELIVER).quests?.progress,
+    ).toEqual({});
+  });
+
+  it("advances a collectFlag step once the flag is set", () => {
+    const active = saveWith({
+      q_flag: { status: "active", stepIndex: 0, startedNight: 2 },
+    });
+    expect(advanceCollectFlagQuests(active, DELIVER)).toBe(active);
+    const marked = { ...active, flags: ["activity_hive_burned"] };
+    const done = advanceCollectFlagQuests(marked, DELIVER);
+    expect(done.quests?.progress.q_flag?.status).toBe("completed");
+  });
+
+  it("refuses a board turn-in for a missing, inactive, or non-board step", () => {
+    const active = saveWith({
+      q_want: { status: "active", stepIndex: 0, startedNight: 2 },
+    });
+    expect(canTurnInQuestStep(active, "q_missing", DELIVER)).toBe(false);
+    expect(canTurnInQuestStep(saveWith(), "q_want", DELIVER)).toBe(false);
+    expect(canTurnInQuestStep(active, "q_want", DELIVER)).toBe(false);
+    expect(turnInQuestStep(active, "q_want", DELIVER)).toBe(active);
+  });
+
+  it("leaves a filled request alone when the active step is not a trader want", () => {
+    const active = saveWith({
+      q_stone: { status: "active", stepIndex: 0, startedNight: 2 },
+    });
+    expect(advanceTraderWantQuests(active, DELIVER)).toBe(active);
+  });
+
+  it("refuses a material step that is missing its stack fields", () => {
+    const broken = {
+      quests: [
+        {
+          ...DELIVER.quests.find((quest) => quest.id === "q_stone")!,
+          steps: [
+            {
+              id: "hand",
+              kind: "deliverMaterial" as const,
+              rewards: [],
+            },
+          ],
+        },
+      ],
+    };
+    const active = saveWith(
+      { q_stone: { status: "active", stepIndex: 0, startedNight: 2 } },
+      { materials: { stone: 4 } },
+    );
+    expect(advanceQuestStep(active, "q_stone", broken)).toBe(active);
+    const noQty = {
+      quests: [
+        {
+          ...broken.quests[0]!,
+          steps: [
+            {
+              id: "hand",
+              kind: "deliverMaterial" as const,
+              materialId: "stone",
+              rewards: [],
+            },
+          ],
+        },
+      ],
+    };
+    expect(advanceQuestStep(active, "q_stone", noQty)).toBe(active);
+    const short = saveWith(
+      { q_stone: { status: "active", stepIndex: 0, startedNight: 2 } },
+      { materials: { stone: 1 } },
+    );
+    const readyCfg = {
+      quests: [
+        {
+          ...DELIVER.quests.find((quest) => quest.id === "q_stone")!,
+        },
+      ],
+    };
+    expect(advanceQuestStep(short, "q_stone", readyCfg)).toBe(short);
+  });
+
+  it("refuses a collectFlag step that has no flag id", () => {
+    const broken = {
+      quests: [
+        {
+          ...DELIVER.quests.find((quest) => quest.id === "q_flag")!,
+          steps: [{ id: "mark", kind: "collectFlag" as const, rewards: [] }],
+        },
+      ],
+    };
+    const active = saveWith(
+      { q_flag: { status: "active", stepIndex: 0, startedNight: 2 } },
+      { flags: ["activity_hive_burned"] },
+    );
+    expect(advanceQuestStep(active, "q_flag", broken)).toBe(active);
   });
 });

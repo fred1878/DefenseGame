@@ -134,6 +134,60 @@ function itemMatches(item: ItemInstance, itemId: string): boolean {
   );
 }
 
+function matchingBagItem(save: SaveGame, itemId: string | undefined) {
+  if (!itemId) return undefined;
+  return bagItems(save.gear).find((row) => itemMatches(row, itemId));
+}
+
+function materialCount(save: SaveGame, materialId: string): number {
+  return save.materials?.[materialId] ?? 0;
+}
+
+/** True when the current step's own requirement is already satisfied. */
+function stepRequirementMet(
+  save: SaveGame,
+  progress: SaveQuestProgress,
+  step: QuestStep,
+): boolean {
+  if (step.kind === "eveningTurnIn") return save.day?.segment === "evening";
+  if (step.kind === "chooseMenu") return Boolean(progress.choices?.[step.id]);
+  if (step.kind === "deliverItem") {
+    return matchingBagItem(save, step.itemId) !== undefined;
+  }
+  if (step.kind === "deliverMaterial") {
+    const qty = step.qty ?? 0;
+    return (
+      step.materialId !== undefined &&
+      qty > 0 &&
+      materialCount(save, step.materialId) >= qty
+    );
+  }
+  if (step.kind === "collectFlag") {
+    return step.flagId !== undefined && save.flags.includes(step.flagId);
+  }
+  if (step.kind === "traderWant") {
+    return (progress.counters?.[step.id] ?? 0) >= 1;
+  }
+  return true;
+}
+
+function spendStepCost(save: SaveGame, step: QuestStep): SaveGame {
+  if (step.kind === "deliverItem") {
+    const item = matchingBagItem(save, step.itemId)!;
+    return { ...save, gear: removeItem(save.gear, item.uid) };
+  }
+  if (step.kind === "deliverMaterial") {
+    const materialId = step.materialId!;
+    const qty = step.qty!;
+    const have = materialCount(save, materialId);
+    return {
+      ...save,
+      materials: { ...save.materials, [materialId]: have - qty },
+    };
+  }
+  return save;
+}
+
 /**
  * Advance one active quest step after its requirements are met, pay its
  * rewards, and complete on the last step. Returns the same save when the
@@ -149,18 +203,8 @@ export function advanceQuestStep(
   if (!quest || progress?.status !== "active") return save;
   const index = Math.min(progress.stepIndex, quest.steps.length - 1);
   const step = quest.steps[index]!;
-  if (step.kind === "eveningTurnIn" && save.day?.segment !== "evening") {
-    return save;
-  }
-  if (step.kind === "chooseMenu" && !progress.choices?.[step.id]) return save;
-  let prepared = save;
-  if (step.kind === "deliverItem") {
-    const itemId = step.itemId;
-    if (!itemId) return save;
-    const item = bagItems(save.gear).find((row) => itemMatches(row, itemId));
-    if (!item) return save;
-    prepared = { ...save, gear: removeItem(save.gear, item.uid) };
-  }
+  if (!stepRequirementMet(save, progress, step)) return save;
+  const prepared = spendStepCost(save, step);
   let next = applyDayRewards(prepared, step.rewards);
   const nextIndex = index + 1;
   const completed = nextIndex >= quest.steps.length;
@@ -177,6 +221,26 @@ export function advanceQuestStep(
   });
 }
 
+const BOARD_TURN_IN_KINDS = new Set([
+  "eveningTurnIn",
+  "deliverItem",
+  "deliverMaterial",
+]);
+
+/** True when the quest waits on a board turn-in the player can finish now. */
+export function canTurnInQuestStep(
+  save: SaveGame,
+  questId: string,
+  cfg: QuestsConfig,
+): boolean {
+  const quest = cfg.quests.find((row) => row.id === questId);
+  const progress = progressMap(save)[questId];
+  if (!quest || progress?.status !== "active") return false;
+  const current = currentStep(quest, progress);
+  if (!BOARD_TURN_IN_KINDS.has(current.step.kind)) return false;
+  return stepRequirementMet(save, progress, current.step);
+}
+
 /** True when the quest waits on an evening board turn-in and it is evening. */
 export function canTurnInEveningQuest(
   save: SaveGame,
@@ -188,8 +252,20 @@ export function canTurnInEveningQuest(
   if (!quest || progress?.status !== "active") return false;
   const current = currentStep(quest, progress);
   return (
-    current.step.kind === "eveningTurnIn" && save.day?.segment === "evening"
+    current.step.kind === "eveningTurnIn" &&
+    canTurnInQuestStep(save, questId, cfg)
   );
+}
+
+/** Board turn-in for evening, item, and material steps. */
+export function turnInQuestStep(
+  save: SaveGame,
+  questId: string,
+  cfg: QuestsConfig,
+): SaveGame {
+  return canTurnInQuestStep(save, questId, cfg)
+    ? advanceQuestStep(save, questId, cfg)
+    : save;
 }
 
 /** Free evening board turn-in. Returns the same save when it cannot run. */
@@ -220,6 +296,53 @@ export function advanceActivityQuests(
     ) {
       next = advanceQuestStep(next, quest.id, cfg);
     }
+  }
+  return advanceCollectFlagQuests(next, cfg);
+}
+
+/** Advance active `collectFlag` steps whose flag is already on the save. */
+export function advanceCollectFlagQuests(
+  save: SaveGame,
+  cfg: QuestsConfig,
+): SaveGame {
+  let next = save;
+  let progressed = true;
+  while (progressed) {
+    progressed = false;
+    for (const quest of cfg.quests) {
+      const progress = progressMap(next)[quest.id];
+      if (progress?.status !== "active") continue;
+      const current = currentStep(quest, progress);
+      if (current.step.kind !== "collectFlag") continue;
+      const advanced = advanceQuestStep(next, quest.id, cfg);
+      if (advanced !== next) {
+        next = advanced;
+        progressed = true;
+      }
+    }
+  }
+  return next;
+}
+
+/** Record one filled trader request and advance matching `traderWant` steps. */
+export function advanceTraderWantQuests(
+  save: SaveGame,
+  cfg: QuestsConfig,
+): SaveGame {
+  let next = save;
+  for (const quest of cfg.quests) {
+    const progress = progressMap(next)[quest.id];
+    if (progress?.status !== "active") continue;
+    const current = currentStep(quest, progress);
+    if (current.step.kind !== "traderWant") continue;
+    const counted = withProgress(next, quest.id, {
+      ...progress,
+      counters: {
+        ...(progress.counters ?? {}),
+        [current.step.id]: (progress.counters?.[current.step.id] ?? 0) + 1,
+      },
+    });
+    next = advanceQuestStep(counted, quest.id, cfg);
   }
   return next;
 }
@@ -263,7 +386,7 @@ export function activateStoryQuests(
   for (const quest of listAvailableQuests(save, undefined, save.night, cfg)) {
     if (quest.activate === "story") next = acceptQuest(next, quest.id, cfg);
   }
-  return next;
+  return advanceCollectFlagQuests(next, cfg);
 }
 
 /**
