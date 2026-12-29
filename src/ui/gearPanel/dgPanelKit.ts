@@ -89,6 +89,17 @@ export class DgKit {
     this.screenSpaceTapCenter = opts?.screenSpaceTapCenter === true;
   }
 
+  /** Sum of container `y` offsets above tap zones (shop interior band). */
+  private panelStackOffsetY(): number {
+    let y = 0;
+    let node: Phaser.GameObjects.Container | null = this.root;
+    while (node) {
+      y += node.y;
+      node = node.parentContainer ?? null;
+    }
+    return y;
+  }
+
   box(x: number, y: number, w: number, h: number, style: BoxStyle): Box {
     const g = this.scene.add.graphics({ x: 0, y: 0 });
     this.root.add(g);
@@ -322,10 +333,17 @@ export class DgKit {
       zone,
       center: () => {
         if (!this.screenSpaceTapCenter) return { x: zone.x, y: zone.y };
+        const band = this.panelStackOffsetY();
         const r = interactiveObjectScreenRect(zone);
-        return r
-          ? { x: r.x + r.width / 2, y: r.y + r.height / 2 }
-          : { x: zone.x, y: zone.y };
+        if (r) {
+          const cy = r.y + r.height / 2;
+          // Headless fakes omit parent transforms in hit rects; Phaser may not.
+          return {
+            x: r.x + r.width / 2,
+            y: band > 0 && cy < band ? cy + band : cy,
+          };
+        }
+        return { x: zone.x, y: zone.y + band };
       },
       setEnabled: (on) => {
         if (on) zone.setInteractive();
