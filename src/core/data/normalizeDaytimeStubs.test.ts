@@ -27,8 +27,6 @@ describe("shipped daytime stub files", () => {
       id: "adv-mist-grove",
       locationLabel: "Morrow Copse",
       spawnZones: ["north_thicket"],
-      zonePositions: { north_thicket: { x: 0.78, y: 0.14 } },
-      playerStart: { x: 0.18, y: 0.88 },
       ground: "#14231b",
       accent: "#3f6b52",
       artImage: "assets/adventure/mist_hunt_map.webp",
@@ -768,6 +766,22 @@ describe("adventure map size and trails", () => {
     locationLabel: "Fixture",
     spawnZones: ["north"],
   };
+  it("preserves layout coordinates from the supplied map", () => {
+    const layout = {
+      zonePositions: { north: { x: 0.7, y: 0.2 } },
+      playerStart: { x: 0.2, y: 0.8 },
+    };
+    const maps = normalizeAdventureMaps({
+      maps: [
+        {
+          ...base,
+          zonePositions: layout.zonePositions,
+          playerStart: layout.playerStart,
+        },
+      ],
+    });
+    expect(maps.maps[0]).toMatchObject(layout);
+  });
   it("accepts tile size and trail polylines", () => {
     const maps = normalizeAdventureMaps({
       maps: [

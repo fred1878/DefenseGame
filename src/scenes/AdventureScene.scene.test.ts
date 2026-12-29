@@ -749,6 +749,24 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
             autoCastSpellIds: [],
           },
         });
+        const store = getDataStore(town.registry);
+        const originalMaps = store.adventureMaps;
+        // Legacy stage: x=24, y=164, 492 x 672. The fixture rock is centred
+        // at (171.6, 553.76) and there are no other obstacles.
+        store.adventureMaps = {
+          maps: originalMaps.maps.map((map) =>
+            map.id === "adv-mist-grove"
+              ? {
+                  id: "adv-mist-grove",
+                  locationLabel: map.locationLabel,
+                  spawnZones: ["north_thicket"],
+                  zonePositions: { north_thicket: { x: 0.5, y: 0.12 } },
+                  playerStart: { x: 0.16, y: 0.86 },
+                  props: [{ x: 0.3, y: 0.58, w: 0.1, h: 0.07 }],
+                }
+              : map,
+          ),
+        };
         try {
           const adv = await enterMistHunt();
           await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
@@ -761,8 +779,7 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
             enemy.sprite.setPosition(x, y);
             enemy.sprite.body?.reset(x, y);
           };
-          // Map rock on Morrow Copse: centre (171.6, 553.76), 49.2 x 47.04.
-          // Hero left of it, enemy right of it: the rock hides the enemy.
+          // Hero left of the fixture rock, enemy right of it: the rock hides the enemy.
           stage.player.sprite.setPosition(100, 554);
           pin(250, 554);
           h().step(1);
@@ -798,6 +815,7 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
             maxFrames: 600,
           });
         } finally {
+          store.adventureMaps = originalMaps;
           setSave(town.registry, before);
         }
       },
