@@ -1489,11 +1489,17 @@ describe("town interior art", () => {
     ).toBe(true);
   });
 
-  it("skips loader.image when the texture appears before the queue runs", async () => {
-    const loader = fakeLoader(1, { iterable: true });
+  it("skips loader.image when the texture appears while the batch is queued", async () => {
+    const loader = fakeLoader(0, { iterable: true });
     const scene = fakeScene(loader);
-    scene.texturesMap.set(TOWN_INTERIOR_TEXTURE.trader, {
-      setFilter: vi.fn(),
+    const key = TOWN_INTERIOR_TEXTURE.trader;
+    let existsChecks = 0;
+    vi.spyOn(scene.textures, "exists").mockImplementation((k: string) => {
+      if (k === key) {
+        existsChecks += 1;
+        return existsChecks >= 2;
+      }
+      return scene.texturesMap.has(k);
     });
     const pending = ensureTownInteriorArt(scene, "trader");
     loader.emit(Phaser.Loader.Events.COMPLETE);
