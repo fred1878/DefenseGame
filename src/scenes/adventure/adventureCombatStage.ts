@@ -69,7 +69,14 @@ import {
 } from "../../content/spells";
 import type { DefenseObstacleRect } from "../../config/defense";
 import { tuning } from "../../tuning/gameTuning";
-import { worldDisplayPx, worldUnit } from "../../config/worldScale";
+import {
+  adventureActorScale,
+  clearAdventureActorScale,
+  setAdventureActorScale,
+  worldDisplayPx,
+  worldUnit,
+} from "../../config/worldScale";
+import { DEFENSE_RENDER_DEPTH } from "../../config";
 import { playerTuning } from "../../config/player";
 import { SPRITE_DISPLAY } from "../../content/assets";
 import type { EnemyDef } from "../../core/data/DataStore";
@@ -155,6 +162,18 @@ import {
   type AdventureMapLayout,
 } from "./adventureLayout";
 import type { EncounterEnemySpawn } from "./adventureEncounterController";
+
+/** Smallest nameplate scale on zoomed-out maps, keeping labels readable. */
+const NAMEPLATE_MIN_SCALE = 0.8;
+
+function scaleBodyVelocity(
+  sprite: Phaser.Physics.Arcade.Sprite,
+  scale: number,
+): void {
+  const body = sprite.body as Phaser.Physics.Arcade.Body | null;
+  if (!body) return;
+  body.setVelocity(body.velocity.x * scale, body.velocity.y * scale);
+}
 
 /** Stage bounds inset by one body radius, shared by steering and settling. */
 function adventureBounds(
@@ -298,6 +317,7 @@ export class AdventureCombatStage
   private readonly gearEnemyLookup = (id: string) =>
     this.enemies.find((enemy) => enemy.id === id)?.damageable;
   private readonly onFrostArmorShatter = (): void => this.shatterFrostArmor();
+  private readonly scaledProjectiles = new WeakSet<object>();
   private readonly nextPlayerProjectileId = (): string =>
     `p_${this.projectileSerial++}`;
 
@@ -310,6 +330,11 @@ export class AdventureCombatStage
   ) {
     const layout = adventureMapLayout(map);
     const world = layout.world;
+    // One central factor: every world length and sprite size read through
+    // worldUnit/worldDisplayPx (speeds, ranges, radii, bodies, FX) shrinks by
+    // the map's actorScale while this stage is live. Terrain is drawn in fixed
+    // tile pixels, so only actors and combat change.
+    setAdventureActorScale(scene.registry, map?.actorScale ?? 1);
     super(scene, {
       minX: world.x,
       maxX: world.x + world.w,
@@ -716,6 +741,7 @@ export class AdventureCombatStage
         this.flushDeaths();
       },
       projectile: () => {
+        this.scaleRawSpeedProjectiles();
         const proj = tickDefenseProjectiles(this, delta);
         this.projectiles.splice(
           0,
@@ -730,6 +756,7 @@ export class AdventureCombatStage
         this.playerInvulnMs = Math.max(0, proj.playerInvulnMs - delta);
         this.flushDeaths();
         this.syncEnemyVisuals();
+        this.scaleNameplates();
       },
     });
   }
@@ -1197,7 +1224,50 @@ export class AdventureCombatStage
     });
   }
 
+  /**
+   * Scale the name and HP plates with the actors, but never below
+   * {@link NAMEPLATE_MIN_SCALE} so the labels stay readable at half size.
+   */
+  private scaleNameplates(): void {
+    const scale = Math.max(
+      adventureActorScale(this.scene.registry),
+      NAMEPLATE_MIN_SCALE,
+    );
+    for (const child of this.scene.children.list) {
+      const depth = (child as unknown as Phaser.GameObjects.Components.Depth)
+        .depth;
+      if (
+        depth === DEFENSE_RENDER_DEPTH.enemyNameplate ||
+        depth === DEFENSE_RENDER_DEPTH.allyNameplate
+      ) {
+        (child as Phaser.GameObjects.Container).setScale(scale);
+      }
+    }
+  }
+
+  /**
+   * Shots whose speed is passed in raw world units (the hero's ranged
+   * auto-attack and enemy lobbers) skip worldUnit, so scale their launch
+   * velocity once by the actor scale. Spell and enemy bolts already convert
+   * through worldUnit.
+   */
+  private scaleRawSpeedProjectiles(): void {
+    const scale = adventureActorScale(this.scene.registry);
+    if (scale === 1) return;
+    for (const p of this.projectiles) {
+      if (p.spellId || this.scaledProjectiles.has(p)) continue;
+      this.scaledProjectiles.add(p);
+      scaleBodyVelocity(p.sprite, scale);
+    }
+    for (const p of this.enemyProjectiles) {
+      if (p.lobAimX === undefined || this.scaledProjectiles.has(p)) continue;
+      this.scaledProjectiles.add(p);
+      scaleBodyVelocity(p.sprite, scale);
+    }
+  }
+
   destroy(): void {
+    clearAdventureActorScale(this.scene.registry);
     this.spellDirector?.clearSpellChannelState();
     this.spellDirector?.clearGroundCastTelegraphs();
     this.spellDirector?.clearLingerAoeTelegraph();

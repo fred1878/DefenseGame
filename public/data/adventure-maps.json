@@ -101,7 +101,8 @@
           "h": 72,
           "solid": true
         }
-      ]
+      ],
+      "actorScale": 0.5
     },
     {
       "id": "adv-pine-edge",
@@ -204,7 +205,8 @@
           "h": 72,
           "solid": true
         }
-      ]
+      ],
+      "actorScale": 0.5
     },
     {
       "id": "adv-churchyard",
@@ -297,7 +299,8 @@
           "h": 98,
           "solid": true
         }
-      ]
+      ],
+      "actorScale": 0.75
     },
     {
       "id": "adv-west-path",
@@ -413,7 +416,8 @@
           "h": 128,
           "solid": true
         }
-      ]
+      ],
+      "actorScale": 0.5
     },
     {
       "id": "adv-shanty-culvert",
@@ -628,7 +632,8 @@
           "h": 126,
           "solid": true
         }
-      ]
+      ],
+      "actorScale": 0.5
     },
     {
       "id": "adv-copper-ford",
@@ -735,7 +740,8 @@
           "h": 100,
           "solid": false
         }
-      ]
+      ],
+      "actorScale": 0.5
     },
     {
       "id": "adv-quarry-pit",
@@ -846,7 +852,8 @@
           "h": 144,
           "solid": true
         }
-      ]
+      ],
+      "actorScale": 0.5
     },
     {
       "id": "adv-pit-circle",
@@ -1397,7 +1404,8 @@
           "toEntry": "from_jetty",
           "label": "Undercroft Slip"
         }
-      ]
+      ],
+      "actorScale": 0.5
     },
     {
       "id": "adv-witching-crypt",
@@ -1678,7 +1686,8 @@
           "toEntry": "from_approach",
           "label": "Barrow Deep"
         }
-      ]
+      ],
+      "actorScale": 0.5
     },
     {
       "id": "adv-barrow-deep",
@@ -1891,7 +1900,8 @@
           "h": 104,
           "solid": true
         }
-      ]
+      ],
+      "actorScale": 0.5
     },
     {
       "id": "adv-hive-hollow",
@@ -2549,7 +2559,8 @@
           "h": 106,
           "solid": true
         }
-      ]
+      ],
+      "actorScale": 0.5
     },
     {
       "id": "adv-waystone-heath",
@@ -2688,7 +2699,8 @@
           "h": 82,
           "solid": true
         }
-      ]
+      ],
+      "actorScale": 0.5
     },
     {
       "id": "adv-sunken-chapel",
@@ -2785,7 +2797,8 @@
           "h": 102,
           "solid": true
         }
-      ]
+      ],
+      "actorScale": 0.5
     }
   ]
 }

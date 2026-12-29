@@ -77,6 +77,12 @@ export type AdventureMapDef = {
   entries?: Record<string, AdventurePointDef>;
   /** Walk-through exit zones that transition to another adventure map. */
   exits?: AdventureExitDef[];
+  /**
+   * Optional actor scale (0.25..1, default 1). Open maps use a smaller value
+   * so the hero, enemies, allies, projectiles and combat FX, and every
+   * gameplay distance and speed, shrink relative to the terrain.
+   */
+  actorScale?: number;
 };
 
 export type AdventureMapsConfig = {
@@ -234,6 +240,20 @@ function normalizeExit(raw: unknown, path: string): AdventureExitDef {
   };
 }
 
+/** Smallest and largest accepted `actorScale`. */
+export const ADVENTURE_ACTOR_SCALE_MIN = 0.25;
+export const ADVENTURE_ACTOR_SCALE_MAX = 1;
+
+function normalizeActorScale(raw: unknown, path: string): number {
+  const n = requireFiniteNumber(raw, path);
+  if (n < ADVENTURE_ACTOR_SCALE_MIN || n > ADVENTURE_ACTOR_SCALE_MAX) {
+    throw new ConfigLoadError(
+      `Expected actorScale ${ADVENTURE_ACTOR_SCALE_MIN}..${ADVENTURE_ACTOR_SCALE_MAX} at ${path}`,
+    );
+  }
+  return n;
+}
+
 function normalizeMapVisuals(
   row: Record<string, unknown>,
   path: string,
@@ -273,6 +293,9 @@ function normalizeMapVisuals(
     out.exits = requireArray(row.exits, `${path}.exits`).map((entry, index) =>
       normalizeExit(entry, `${path}.exits[${index}]`),
     );
+  }
+  if (row.actorScale !== undefined) {
+    out.actorScale = normalizeActorScale(row.actorScale, `${path}.actorScale`);
   }
   return out;
 }

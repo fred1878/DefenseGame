@@ -568,8 +568,15 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
             };
           }
         ).stage;
+        // Walk toward the archers until one lands a hit: on a half-scale map
+        // the hero moves at half speed and the enemies shoot from half the
+        // range, so a fixed walk time would stop short of their reach.
+        const hurt = () => {
+          const hp = findText(adv, /^HP \d+\/\d+$/);
+          return hp !== null && hp.text !== "HP 1000/1000";
+        };
         stage.stick.setE2eOverride(0, -1);
-        h().step(150);
+        await h().stepUntil(hurt, { maxFrames: 1800 });
         stage.stick.setE2eOverride(0, 0);
         await h().stepUntil(
           () => {
