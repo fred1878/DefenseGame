@@ -265,7 +265,6 @@ function buildAdventureHudController(
       caption: "Auto",
       offValueColor: PLATE_TOGGLE_COLORS.value,
       singleLabel: true,
-      singleLabelFontSize: 28,
       tapPadding: scaleUiX(2),
       depth: DEFENSE_UI_DEPTH.hudOverlayButton,
     },

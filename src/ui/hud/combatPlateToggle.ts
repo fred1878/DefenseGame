@@ -28,7 +28,6 @@ export type PlateToggleOptions = {
   depth: number;
   /** Show only the caption, centered, and indicate state through the style. */
   singleLabel?: boolean;
-  singleLabelFontSize?: number;
   tapPadding?: number;
 };
 
@@ -110,7 +109,7 @@ export function createCombatPlateToggle(
   c.add([caption, value]);
   if (opts.singleLabel) {
     caption.setVisible(false);
-    value.setPosition(0, 0).setFontSize(opts.singleLabelFontSize ?? 18);
+    value.setPosition(0, 0).setFontSize(28);
     value.setText(opts.caption);
   }
 
