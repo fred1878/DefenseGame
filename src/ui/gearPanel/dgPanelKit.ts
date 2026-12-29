@@ -89,15 +89,35 @@ export class DgKit {
     this.screenSpaceTapCenter = opts?.screenSpaceTapCenter === true;
   }
 
-  /** Sum of container `y` offsets above tap zones (shop interior band). */
-  private panelStackOffsetY(): number {
-    let y = 0;
-    let node: Phaser.GameObjects.Container | null = this.root;
-    while (node) {
-      y += node.y;
-      node = node.parentContainer ?? null;
+  /** Screen-space centre for interior taps (nested containers + band). */
+  private tapZoneScreenCenter(
+    zone: Phaser.GameObjects.Rectangle,
+  ): { x: number; y: number } {
+    const go = zone as Phaser.GameObjects.GameObject & {
+      x: number;
+      y: number;
+      getWorldTransformMatrix?: (
+        matrix: Phaser.GameObjects.Components.TransformMatrix,
+      ) => Phaser.GameObjects.Components.TransformMatrix;
+      parentContainer?: Phaser.GameObjects.Container | null;
+    };
+    if (go.getWorldTransformMatrix) {
+      const matrix = new Phaser.GameObjects.Components.TransformMatrix();
+      go.getWorldTransformMatrix(matrix);
+      return { x: matrix.tx, y: matrix.ty };
     }
-    return y;
+    let x = go.x;
+    let y = go.y;
+    for (
+      let node = go.parentContainer ?? null;
+      node;
+      node = node.parentContainer ?? null
+    ) {
+      x += node.x;
+      y += node.y;
+    }
+    const r = interactiveObjectScreenRect(zone);
+    return r ? { x: r.x + r.width / 2, y } : { x, y };
   }
 
   box(x: number, y: number, w: number, h: number, style: BoxStyle): Box {
@@ -333,12 +353,7 @@ export class DgKit {
       zone,
       center: () => {
         if (!this.screenSpaceTapCenter) return { x: zone.x, y: zone.y };
-        const band = this.panelStackOffsetY();
-        const anchorY = zone.y + band;
-        const r = interactiveObjectScreenRect(zone);
-        const x = r ? r.x + r.width / 2 : zone.x;
-        // Shop interiors offset the modal root on Y; hit rects often omit that.
-        return { x, y: anchorY };
+        return this.tapZoneScreenCenter(zone);
       },
       setEnabled: (on) => {
         if (on) zone.setInteractive();
