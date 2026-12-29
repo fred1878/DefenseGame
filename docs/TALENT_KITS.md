@@ -1,16 +1,15 @@
 # Talents — what shipped and the kits still owed
 
 Companion to [TALENTS.md](./TALENTS.md), which documents the rules and the
-shipped content. This file records the state of the seven-tree pass and the
-behaviour each new tree still has to gain, so the next pass starts from a
-written plan instead of a screenshot. Kairos is the first kit and it has
-shipped.
+shipped content. This file records the seven-tree pass and the kits. Blade,
+Destruction, Bone Choir, Kairos, Wager and Survivor have shipped kits; Defender
+still holds the old Marksman nodes.
 
 ## What shipped (seven-tree pass)
 
 | Area | State |
 |------|-------|
-| Trees | Seven in `public/data/talents.json`: Blade 18 nodes, Destruction 18, Bone Choir 20, Kairos 19, Wager 19, Survivor 23, Defender 10. Sorcery and Marksman are gone |
+| Trees | Seven in `public/data/talents.json`: Blade 17 nodes, Destruction 18, Bone Choir 19, Kairos 19, Wager 19, Survivor 18, Defender 10. Sorcery and Marksman are gone |
 | Defender | Holds the ten ranged nodes from the retired Marksman tree (same ids, pick-one groups renamed `defender_*`) until its own kit is written. The empty-tree stub path stays in the panel and the normalizer for a future tree with no nodes |
 | Destruction | New tree in Marksman's slot: spell power, element damage, crit and cooldowns. Bombs now blast through `gearSpellDamageMult`, so spell power and element damage lift the flasks too — the one behaviour change beyond data this pass |
 | Kairos | Slow and stun procs plus the clock: a short HP history, one shared refused-death charge (Second Chance, which Rewind requires and supersedes), a still-time multiplier on flat reduction, and Stopped Clock freezing nearby enemies and their shots on a timer. Values are the drafts below |
@@ -65,7 +64,9 @@ shared with gear. Kairos: the refused-death guard with Rewind's HP history,
 Still Field's still-time reduction, and Stopped Clock's enemy/shot freeze.
 Wager: the wager coin (heads pays, tails cuts, both scaled by the build's
 crit) with Loaded Dice' and House Odds' crit reroll, Oddsmaker's double roll,
-Sharp Edge, Lucky 7 and The Twenty-First's certain crit. Survivor's kit is in (18 nodes, values are
+Sharp Edge, Lucky 7 and The Twenty-First's certain crit. Bone Choir: risen
+zombies and wraiths, the Gravecall revive, spell vamp and shadow damage (19
+nodes). Survivor's kit is in (18 nodes, values are
 drafts). Defender still holds stats and procs only.
 
 **Ground rule for the kit pass:** outside Destruction, a node keeps its id,
@@ -74,8 +75,8 @@ v3 (new ids, ranks and prerequisites) because nothing was shipped; a save with
 retired Destruction ids has that tree refunded by the normal load-time safety.
 Bone Choir is the second exception: its rebuild below moves two nodes between
 stations, changes three rank counts and two prerequisites, retires every
-lifesteal line and adds two nodes, so it ships as data v4 with a
-Bone-Choir-only refund migration.
+lifesteal line and adds two nodes. No Bone-Choir-only migration shipped (see
+[Data migration](#data-migration)).
 The Wager review pass moved Sharp Edge to station IV and Stubborn to II, raised
 Loaded Deck to five ranks and added Lucky 7; its table in `TALENTS.md` is the
 current source.
@@ -155,8 +156,9 @@ Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
   strength still applies to every slow the player applies.
 - Slowglass's slow duration stacking with other slows is still just
   longest-wins in the status map, not a Kairos-specific rule.
-- None of these behaviours is priced by the economy model, so `power.ts` reads
-  Kairos weaker than play does.
+- The economy model prices most of these behaviours; Drift's walk-through,
+  Stolen Frame's stun and the gear-active / bomb / potion part of Stutter's
+  reset are not priced ([ECONOMY_SIM.md](./ECONOMY_SIM.md)).
 
 ## Wager — crits, and the coin's cut
 
@@ -311,7 +313,7 @@ and puts a revive charge on the bar; Deathless Vow raises the second wraith;
 Kindred Bones and The Choir carry the ally scaling. The rebuild takes the tree
 from 18 nodes / 30 ranks to **19 nodes / 33 ranks**.
 
-### What the nodes would do
+### What the nodes do
 
 | Station | Node | Ranks | Kit |
 |---------|------|-------|-----|
@@ -436,8 +438,9 @@ already match.
 
 Both load through the existing enemy-art path (`src/content/assets.ts`
 `ENEMY_SPRITE_ASSETS` sets the shape: one 64×64 PNG per direction, nearest
-filter in Boot), so no new loader is needed. Add `ALLY_SPRITE_IDS`, a
-`ALLY_SPRITE_ASSETS` list and `SPRITE_DISPLAY.ally`.
+filter in Boot), so no new loader is needed. The shipped assets are listed in
+`ALLY_SPRITE_IDS` and `ALLY_SPRITE_ASSETS` under
+`public/assets/sprites/allies/`.
 
 ### Where the behaviours live
 
@@ -470,7 +473,8 @@ filter in Boot), so no new loader is needed. Add `ALLY_SPRITE_IDS`, a
   targetable zombie but hits whichever body its path reaches first, so a
   wraith that crosses the shot can intercept it by accident; a blast (the
   lobber) damages every body inside its radius.
-- **`DamageSystem`:** an `ally` attacker source and `team` value, no crit, kill
+- **`DamageSystem`:** an `ally` attacker source and `team` value (allies roll
+  their own crits in `DefenseAllies`), kill
   credit tagged with its source so the revive charge and player-only talents
   can tell the difference. Spell vamp hooks the player's spell damage here.
 - **`gearRuntime`:** Grave Pact's halving goes in the player-hit resolver after
@@ -486,18 +490,18 @@ filter in Boot), so no new loader is needed. Add `ALLY_SPRITE_IDS`, a
 ### Data migration
 
 None, by review decision: the owner deletes old saves by hand. The data still
-changed shape (Grave Gift moved to I, Gravecall to III, Spirit Caller and Grave
-Pact added, ranks and lifesteal lines changed), and `SAVE_VERSION` stays at 3.
+changed shape (Grave Gift moved to I and Gravecall to II, Spirit Caller and Grave
+Pact added, ranks and lifesteal lines changed), and that rebuild did not bump
+`SAVE_VERSION` (it was 3 then; the current version is 7).
 The existing load-time safety still refunds a tree whose saved ranks no longer
 fit the new nodes.
 
 ### Sim and pacts
 
 Four profiles spend in Bone Choir — `spell-caster`, `fire-caster`,
-`frost-caster` and `lightning-caster`. `power.ts` needs a minion term (each
-ally as a share of player DPS, up all night) and a spell-vamp term (healing
-priced as effective HP), or those four bands drift when the kit lands. Refit
-with `sim.yml` (`strategy=all`) after implementation, not before.
+`frost-caster` and `lightning-caster`. `power.ts` prices the risen allies'
+damage and effective HP and the healing from spell vamp; see
+[ECONOMY_SIM.md](./ECONOMY_SIM.md).
 
 Pacts: Bone Guard's second rank (+0.5% lifesteal, +0.5% spell vamp) and Undying's
 second rank (up to +3% spell vamp at low health) match the tree. Burning Effigy, Grave
@@ -665,7 +669,7 @@ against the parked nodes. No design drafted yet.
 | Question | Why it matters |
 |----------|----------------|
 | The draft Rewind window (3 s) and whether it restores position | Position restore is the strongest part, but a snap-back can undo a deliberate dodge; the window itself is a feel question for play |
-| Does Stopped Clock freeze projectiles or only enemies? | Frozen projectiles are the memorable half, but they need a clock the projectile runtime reads |
+| Does Stopped Clock freeze projectiles or only enemies? | Settled: it freezes both projectiles and enemies every 10 s within 130 WU (see the Kairos table above) |
 | Does a build with both Second Chance and Rewind bank two refusals? | No: Rewind requires Second Chance and supersedes its guard, so the pair is still one refusal a night (settled in this pass) |
 | Is Still Field's bonus worth adding when standing still already powers the spell bar? | It stacks two reasons onto one play pattern, which may over-reward standing |
 
