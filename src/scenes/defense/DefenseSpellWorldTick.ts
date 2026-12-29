@@ -6,6 +6,7 @@ import { tickDefenseConeOfFireIncinerateFx } from "./DefenseSpellTelegraphs";
 import { burnStatusFxPackLoaded } from "../../content/burnStatusFxAssets";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
 import { tickDefenseTotems } from "./DefenseSpellResolve";
+import { solidBlocks } from "./DefenseEnemyTargets";
 
 type SpellWorldDirector = {
   clearLingerAoeTelegraph(): void;
@@ -71,6 +72,7 @@ export function tickDefenseSpellWorld(
     delta,
     host.enemyTargets(),
     host.enemySpellStatus,
+    (x0, y0, x1, y1) => solidBlocks(host.sightGrid?.(), x0, y0, x1, y1),
   );
   const hasActiveLingerGroundZone = host.spellGroundZones.some(
     (z) => (z.lingerDotDps ?? 0) > 0,

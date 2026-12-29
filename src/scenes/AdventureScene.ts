@@ -183,6 +183,7 @@ export class AdventureScene extends Phaser.Scene {
       potionBtn: this.combatHud.potionBtn,
       bombBtn: this.combatHud.bombBtn,
       enemyTargets: () => this.stage.enemyTargets(),
+      sightGrid: this.stage.sightGrid,
       focusEnemyId: () => this.stage.targeting.focusEnemyId,
       enemySpellStatus: () => this.stage.enemySpellStatus,
       wu: this.stage.wu,

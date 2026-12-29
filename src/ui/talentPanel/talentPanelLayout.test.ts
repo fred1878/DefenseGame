@@ -573,7 +573,7 @@ describe("talent screen vertical rhythm", () => {
     expect(L.stationPitch - L.orbR * 2).toBeGreaterThan(nameBlock);
   });
 
-  it("keeps the header sigil and red close inside the header card", () => {
+  it("keeps the red close inside the header card", () => {
     const L = TALENT_LAYOUT;
     const midY = L.headerY + L.headerH / 2;
     const headTop = L.headerY;

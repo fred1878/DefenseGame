@@ -55,7 +55,7 @@ export class FortifyRenamePanel {
     this.root.add(block);
     this.kit = new DgKit(scene, this.root);
     const kit = this.kit;
-    const head = kit.header("Rename", () => handlers.onCancel(), "sort", {
+    const head = kit.header("Rename", () => handlers.onCancel(), {
       pill: false,
     });
     head.subtitle.setText("Name this layout");

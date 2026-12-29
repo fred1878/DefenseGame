@@ -23,7 +23,10 @@ describe("Contract allies in a live night (real Phaser)", () => {
     boot = await bootToTown({
       save: (save) => ({
         ...save,
-        allies: [{ allyId: "militia-captain", nightsLeft: 2 }],
+        allies: [
+          { allyId: "militia-captain", nightsLeft: 2 },
+          { allyId: "snare-setter", nightsLeft: 2 },
+        ],
       }),
     });
     defense = await startNightFromTown(boot.h, boot.town);
@@ -35,11 +38,28 @@ describe("Contract allies in a live night (real Phaser)", () => {
     registerDefenseSceneE2eHostFactory(null);
   });
 
-  it("spawns the contracted ally beside the hero and works the night", () => {
+  it("spawns the contracted ally beside the hero and works the night", async () => {
     const living = defense.run.contractAllies.livingAllies();
-    expect(living).toHaveLength(1);
-    expect(living[0]!.displayName).toBe("Captain Thess");
+    expect(living).toHaveLength(2);
+    expect(living.map((ally) => ally.displayName)).toEqual([
+      "Captain Thess",
+      "Nell Wire",
+    ]);
     expect(living[0]!.damageable.alive).toBe(true);
+    await boot.h.stepUntil(
+      () =>
+        defense.run.enemies.some(
+          (enemy) =>
+            enemy.damageable.alive &&
+            defense.run.enemySpellStatus.isSlowed(enemy.id),
+        ),
+      { maxFrames: 240 },
+    );
+    expect(
+      defense.run.enemies.some((enemy) =>
+        defense.run.enemySpellStatus.isSlowed(enemy.id),
+      ),
+    ).toBe(true);
     e2e.killAllEnemies();
     boot.h.step(10);
     expect(living[0]!.sprite.active).toBe(true);

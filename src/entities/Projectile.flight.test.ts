@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type Phaser from "phaser";
 import type { Damageable } from "../combat/rules/DamageSystem";
 import { COMBAT_FX_TEXTURE, SPRITE_DISPLAY } from "../content/assets";
@@ -327,8 +327,12 @@ describe("updateEnemyProjectile", () => {
   it("damages (with the incoming multiplier) and does not push the player on contact", () => {
     const p = spawn(fakeScene());
     const pl = player(30);
+    const onBodyHit = vi.fn();
     moveTo(p, 25, 0);
-    expect(updateEnemyProjectile(p, 16, [pl], 1.5)).toBe(false);
+    expect(updateEnemyProjectile(p, 16, [pl], 1.5, false, { onBodyHit })).toBe(
+      false,
+    );
+    expect(onBodyHit).toHaveBeenCalledTimes(1);
     expect(pl.damageable.hp).toBe(85);
     expect(
       ((pl.sprite as unknown as FakeSprite).body as { velocity: { x: number } })

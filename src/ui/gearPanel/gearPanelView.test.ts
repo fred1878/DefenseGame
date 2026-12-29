@@ -171,6 +171,10 @@ describe("gearPanelView", () => {
     expect(itemDetailLines(catalog, prism)[0]!.text).toBe(
       "+10 Armour · +17 Max HP",
     );
+    expect(itemStatText(catalog, prism)).toBe(
+      itemDetailLines(catalog, prism)[0]!.text,
+    );
+    expect(itemStatText(catalog, prism).match(/Armour/g)?.length).toBe(1);
   });
 
   it("sums each built-in stat type and keeps separate keys apart", () => {
@@ -218,9 +222,11 @@ describe("gearPanelView", () => {
       mergedCatalog,
       owned(7, "cap", { rarity: "epic", itemLevel: 5, uniqueId: "prism_cap" }),
     )!;
-    expect(itemDetailLines(mergedCatalog, prism)[0]!.text).toBe(
+    const inherent = itemDetailLines(mergedCatalog, prism)[0]!.text;
+    expect(inherent).toBe(
       "+8% Fire damage · +2% Frost damage · +6% Physical damage · +15% Fire Bolt damage · −9% Fire cooldown · −9% Fire Bolt cooldown · −10% Healing cooldown · −4% Heal cooldown · +15 Max HP · +10% Max HP · −10% Spell cooldowns · +10% Attack speed",
     );
+    expect(itemStatText(mergedCatalog, prism)).toBe(inherent);
   });
 
   it("marks rolled card stats apart from base stats", () => {

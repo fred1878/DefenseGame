@@ -187,4 +187,11 @@ export function drawCloseMark(
 
 /** Every panel's header plate, and the belt row inside its foot. */
 export const HEADER = { x: 16, y: 20, w: 508, h: 80 } as const;
-export const BELT = { x: 32, y: 72, w: 476, h: 22 } as const;
+/**
+ * A belted header's plate grows up by this much: its foot keeps its place
+ * above the tabs, and the belt row keeps 8px of air over and under its
+ * controls. The foot's rule sits `BELT_RULE` above the row's top edge.
+ */
+export const BELT_GROWTH = 10;
+export const BELT_RULE = 10;
+export const BELT = { x: 32, y: 66, w: 476, h: 22 } as const;

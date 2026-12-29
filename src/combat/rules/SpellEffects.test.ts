@@ -956,6 +956,42 @@ describe("SpellEffects fallbacks", () => {
     expect(hp(dead)).toBe(0);
   });
 
+  it("blast and splash skip a body the origin blocker covers", () => {
+    const scene = asScene(fakeScene());
+    const covered = target("covered", 8, 0, 80);
+    const open = target("open", 40, 0, 80);
+    applySpellBlastAt(
+      scene,
+      0,
+      0,
+      def({ blastRadiusWu: 60 }),
+      [covered, open],
+      1,
+      undefined,
+      undefined,
+      (_x0, _y0, x1, y1) => x1 === 8 && y1 === 0,
+    );
+    expect(hp(covered)).toBe(80);
+    expect(hp(open)).toBeLessThan(80);
+
+    const hit = target("hit", 20, 0, 80);
+    const splash = target("splash", 28, 0, 80);
+    applyInstantTargeted(
+      scene,
+      def({ blastRadiusWu: 60, damageType: "fire" }),
+      [hit, splash],
+      "hit",
+      0,
+      0,
+      1,
+      undefined,
+      undefined,
+      (_x0, _y0, x1, y1) => x1 === 28 && y1 === 0,
+    );
+    expect(hp(hit)).toBeLessThan(80);
+    expect(hp(splash)).toBe(80);
+  });
+
   it("instant targeted uses the range default and can splash", () => {
     const scene = fakeScene();
     const live = target("live", 8, 0, 80);

@@ -131,6 +131,7 @@ import { tickDefenseSpellWorld } from "../defense/DefenseSpellWorldTick";
 import {
   defenseEnemyTarget,
   refreshDefenseEnemyTargets,
+  solidBlocks,
   type EnemyTarget,
 } from "../defense/DefenseEnemyTargets";
 import { DefenseTargeting } from "../defense/DefenseTargeting";
@@ -237,6 +238,8 @@ export class AdventureCombatStage
   readonly obstacleGroup: Phaser.Physics.Arcade.StaticGroup;
   readonly obstacleBlockers: DefenseObstacleRect[];
   readonly navGrid: NavGrid;
+  /** Nav grid (map rocks) for player sight and blast cover. */
+  readonly sightGrid = (): NavGrid => this.navGrid;
   private readonly layout: AdventureMapLayout;
   private readonly navRectIndex: SolidRectIndex | undefined;
   readonly contractAllies: DefenseContractAllies;
@@ -346,6 +349,7 @@ export class AdventureCombatStage
       player: () => ({
         x: this.player.sprite.x,
         y: this.player.sprite.y,
+        damageable: this.player.damageable,
       }),
       enemies: () => this.enemies,
       navGrid: () => this.navGrid,
@@ -356,6 +360,8 @@ export class AdventureCombatStage
         width: world.w,
         height: world.h,
       }),
+      applySlow: (id, pct, ms) =>
+        this.enemySpellStatus.applySlow(id, pct, ms, { raw: true }),
     });
     this.obstacleGroup = scene.physics.add.staticGroup();
     for (const prop of this.obstacleBlockers) {
@@ -378,6 +384,7 @@ export class AdventureCombatStage
       scale: scene.scale,
       input: scene.input,
       player: this.player,
+      navGrid: this.sightGrid,
       getEnemies: () => this.enemies,
       targetIndicator: this.targetIndicator,
       uiBlockers: this.uiBlockers,
@@ -584,7 +591,8 @@ export class AdventureCombatStage
     }
     let best = Number.POSITIVE_INFINITY;
     for (const enemy of this.enemies) {
-      if (!enemy.damageable.alive) continue;
+      if (!enemy.damageable.alive || !this.targeting.canSeeEnemy(enemy))
+        continue;
       const dist = Phaser.Math.Distance.Between(
         this.player.sprite.x,
         this.player.sprite.y,
@@ -687,6 +695,9 @@ export class AdventureCombatStage
           playerTuning().meleeDamage * playerStatusWeaponDamageMult(),
           worldUnit(playerTuning().meleeKnockbackWu, this.scene.registry),
           () => gearNoteWeaponHit(now, "melee"),
+          undefined,
+          undefined,
+          (enemy) => !this.targeting.canSeeEnemy(enemy),
         );
         this.flushDeaths();
       },
@@ -728,6 +739,11 @@ export class AdventureCombatStage
     const playerRadius = worldUnit(playerBodyRadiusPx(), registry);
     this.refreshLivingFrame();
     this.refreshPeerRows();
+    for (const enemy of this.livingEnemies) {
+      enemy.statusSpeedMul = this.enemySpellStatus.moveSpeedMultiplier(
+        enemy.id,
+      );
+    }
     const pathing = tuning("enemyAi").pathing;
     const waypointRadius = worldUnit(pathing.waypointRadiusWu, registry);
     const stallProgressPx = worldUnit(pathing.stallProgressWu, registry);
@@ -1121,6 +1137,8 @@ export class AdventureCombatStage
       this.enemyTargets(),
       1,
       this.enemySpellStatus,
+      undefined,
+      (x0, y0, x1, y1) => solidBlocks(this.sightGrid(), x0, y0, x1, y1),
     );
     const blastRadiusPx = this.wu(spellBlastRadiusWu(def));
     playFrostNovaBurstFx(

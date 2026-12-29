@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { playerTuning } from "../../config/player";
 import type { EnemyInstance } from "../../entities/Enemy";
 import type { Player } from "../../entities/Player";
+import { buildNavGrid, type NavGrid } from "../../pathfinding/grid";
 import {
   DefenseTargeting,
   type DefenseTargetingHost,
@@ -20,6 +21,7 @@ function host(
   enemies: EnemyInstance[],
   hits: Phaser.GameObjects.GameObject[],
   blockers: Phaser.GameObjects.GameObject[],
+  navGrid?: () => NavGrid,
 ): DefenseTargetingHost {
   const scale = { width: 540, height: 1200 };
   return {
@@ -30,6 +32,7 @@ function host(
       hitTestPointer: () => hits,
     } as unknown as Phaser.Input.InputPlugin,
     player: { sprite: { x: 0, y: 0 } } as unknown as Player,
+    navGrid,
     getEnemies: () => enemies,
     targetIndicator: {
       attachTo: vi.fn(),
@@ -52,6 +55,29 @@ describe("DefenseTargeting nearest pick", () => {
     t.trySelectEnemyAt(0, 0);
 
     expect(t.focusEnemyId).toBe("near");
+  });
+});
+
+describe("DefenseTargeting structure sight", () => {
+  it("does not pick, focus or face an enemy behind a solid structure", () => {
+    // Solid block over x 40..80, y -20..20; player at (0, 0).
+    const grid = buildNavGrid(
+      [{ x: 60, y: 0, w: 40, h: 40 }],
+      20,
+      0,
+      undefined,
+      undefined,
+      { minX: -100, minY: -100, maxX: 200, maxY: 100 },
+    );
+    const hidden = enemy("hidden", 120, 0);
+    const seen = enemy("seen", 0, 60);
+    const t = new DefenseTargeting(host([hidden, seen], [], [], () => grid));
+
+    t.trySelectEnemyAt(hidden.sprite.x, hidden.sprite.y);
+    expect(t.focusEnemyId).toBeNull();
+    t.setFocusEnemy("hidden");
+    expect(t.facingTarget("ranged", true)).toEqual({ x: 0, y: 60 });
+    expect(t.nearestEnemyForMode("ranged")).toEqual({ x: 0, y: 60 });
   });
 });
 

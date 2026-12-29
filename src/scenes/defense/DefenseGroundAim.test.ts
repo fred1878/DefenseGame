@@ -18,6 +18,8 @@ import {
   type DefenseGroundAimHost,
 } from "./DefenseGroundAim";
 import { groundAimFromWorldPoint } from "./defenseGroundAimInput";
+import { buildNavGrid } from "../../pathfinding/grid";
+import { playerHasSight } from "./DefenseEnemyTargets";
 
 /** Meteor row owned by this file; ground aiming reads only the range. */
 const GROUND_MAX_RANGE_WU = 240;
@@ -237,6 +239,32 @@ describe("DefenseGroundAim press-drag placement", () => {
     aim.onPointerMove(pointer(1, fieldX, fieldY));
     aim.onPointerMove(pointer(1, fieldX + dragPx, fieldY));
     expect(host.groundAim).toEqual(expectedAim(host, fieldX + dragPx, fieldY));
+  });
+
+  it("clamps an aim behind a solid structure to the player's sight line", () => {
+    // Solid block over x 145..175, y 170..230; player at (40, 200).
+    const grid = buildNavGrid(
+      [{ x: 160, y: 200, w: 30, h: 60 }],
+      16,
+      0,
+      undefined,
+      undefined,
+      { minX: 0, minY: 0, maxX: 400, maxY: 400 },
+    );
+    const host = makeHost({ sightGrid: () => grid });
+    const aim = new DefenseGroundAim(host);
+    (
+      aim as unknown as { updateFromPointer(p: unknown): void }
+    ).updateFromPointer({ x: 280, y: 200 });
+
+    const placed = host.groundAim!;
+    expect(placed.x).toBeGreaterThan(80);
+    expect(placed.x).toBeLessThan(145);
+    expect(playerHasSight(grid, 40, 200, placed.x, placed.y)).toBe(true);
+    expect(host.groundReticle.updatePosition).toHaveBeenCalledWith(
+      placed.x,
+      placed.y,
+    );
   });
 
   it("pushes the ground-aim modality while armed and pops it after", () => {

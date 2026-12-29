@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { EnemyDef } from "../../core/data/DataStore";
 import type { AlliesConfig, AllyDef } from "../../core/data/normalizeAllies";
 import { playerTuning } from "../../config/player";
@@ -58,8 +58,45 @@ const CAPTAIN: AllyDef = {
   enemyTemplateId: "grunt",
   hpMul: 2.5,
   damageMul: 0.8,
-  ai: "escortHold",
+  role: "tank",
+  ai: "tankHold",
+  kit: { interceptRangeWu: 320 },
   contractNightsDefault: 3,
+};
+
+const MEDIC: AllyDef = {
+  ...CAPTAIN,
+  id: "chapel-medic",
+  displayName: "Sister Hale",
+  defenseSpawn: { lane: "south", offsetWu: 70 },
+  enemyTemplateId: "grunt",
+  hpMul: 2,
+  damageMul: 0.5,
+  role: "healer",
+  ai: "fieldHeal",
+  kit: { healAmount: 20, healIntervalMs: 1000, healRangeWu: 160 },
+  contractNightsDefault: 2,
+};
+
+const TRAPPER: AllyDef = {
+  ...CAPTAIN,
+  id: "snare-setter",
+  displayName: "Nell Wire",
+  defenseSpawn: { lane: "north", offsetWu: 80 },
+  enemyTemplateId: "grunt",
+  hpMul: 1.5,
+  damageMul: 0.7,
+  role: "trapper",
+  ai: "snareLine",
+  kit: {
+    snareRadiusWu: 40,
+    snareSlowPct: 0.45,
+    snareSlowMs: 1500,
+    snareCooldownMs: 500,
+    snareLifeMs: 2000,
+    maxSnares: 1,
+  },
+  contractNightsDefault: 2,
 };
 
 const SOUTH: AllyDef = {
@@ -79,7 +116,7 @@ const BROKEN: AllyDef = {
 };
 
 const ALLIES_CFG: AlliesConfig = {
-  allies: [CAPTAIN, SOUTH, BROKEN],
+  allies: [CAPTAIN, SOUTH, BROKEN, MEDIC, TRAPPER],
 };
 
 const ENEMY_DEFS: Record<string, EnemyDef> = {
@@ -110,8 +147,19 @@ function setUp(
     return go;
   };
   (scene as unknown as { physics: unknown }).physics = { add: { sprite } };
-  const player = { x: 500, y: 500 };
+  const player = {
+    x: 500,
+    y: 500,
+    damageable: {
+      id: "hero",
+      hp: 40,
+      maxHp: 100,
+      alive: true,
+      team: "player" as const,
+    },
+  };
   const enemies: FakeEnemy[] = [];
+  const applySlow = vi.fn();
   const grid =
     obstacles.length > 0
       ? buildNavGrid(obstacles, 16, 18, undefined, undefined, {
@@ -129,9 +177,10 @@ function setUp(
     navGrid: () => grid,
     obstacles: () => obstacles,
     bounds: () => ({ x: 0, y: 0, width: 1000, height: 1000 }),
+    applySlow,
   };
   const allies = new DefenseContractAllies(host);
-  return { scene, sprites, player, enemies, host, allies };
+  return { scene, sprites, player, enemies, host, allies, applySlow };
 }
 
 describe("ContractAlly", () => {
@@ -152,6 +201,8 @@ describe("ContractAlly", () => {
       recoveryMs: t.meleeRecoveryMs,
       rangeWu: t.meleeStrikeRangeWu,
       arcDeg: t.meleeArcDeg,
+      role: "tank",
+      kit: { interceptRangeWu: 320 },
     });
     expect(
       contractAllySpec(SOUTH, enemyDef({ hp: 0.1, damage: 5 })),
@@ -183,11 +234,22 @@ describe("ContractAlly", () => {
     const allies = new DefenseContractAllies({
       scene: asScene(scene),
       wu: (n) => n,
-      player: () => ({ x: 100, y: 100 }),
+      player: () => ({
+        x: 100,
+        y: 100,
+        damageable: {
+          id: "hero",
+          hp: 100,
+          maxHp: 100,
+          alive: true,
+          team: "player",
+        },
+      }),
       enemies: () => [],
       navGrid: () => openNavGrid(500),
       obstacles: () => [],
       bounds: () => ({ x: 0, y: 0, width: 500, height: 500 }),
+      applySlow: () => undefined,
     });
     allies.spawnNight(
       [{ allyId: "militia-captain", nightsLeft: 1 }],
@@ -407,5 +469,159 @@ describe("DefenseContractAllies", () => {
     expect(allies.livingAllies()).toHaveLength(1);
     allies.clear();
     expect(allies.livingAllies()).toHaveLength(0);
+  });
+
+  it("lets a tank intercept the enemy closest to the hero", () => {
+    const { allies, enemies, player } = setUp();
+    allies.spawnNight(
+      [{ allyId: "militia-captain", nightsLeft: 1 }],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    const ally = allies.livingAllies()[0]!;
+    ally.sprite.x = player.x + 200;
+    ally.sprite.y = player.y;
+    const nearHero = makeEnemy("near-hero", player.x + 20, player.y);
+    const nearTank = makeEnemy("near-tank", player.x + 210, player.y);
+    enemies.push(nearHero, nearTank);
+    expect(allies.dispositionFor(ally)).toBe("attacking");
+    allies.tick(100);
+    expect(ally.sprite.x).toBeLessThan(player.x + 200);
+  });
+
+  it("pulses healer restores on wounded bodies in range", () => {
+    const { allies, player } = setUp();
+    allies.spawnNight(
+      [{ allyId: "chapel-medic", nightsLeft: 1 }],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    const medic = allies.livingAllies()[0]!;
+    medic.sprite.x = player.x;
+    medic.sprite.y = player.y;
+    medic.damageable.hp = 10;
+    allies.tick(16);
+    expect(player.damageable.hp).toBe(60);
+    expect(medic.damageable.hp).toBe(30);
+    const hpAfter = player.damageable.hp;
+    allies.tick(16);
+    expect(player.damageable.hp).toBe(hpAfter);
+    allies.tick(1000);
+    expect(player.damageable.hp).toBe(80);
+  });
+
+  it("drops trapper snares that slow enemies and expire", () => {
+    const { allies, enemies, player, applySlow } = setUp();
+    allies.spawnNight(
+      [{ allyId: "snare-setter", nightsLeft: 1 }],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    const trapper = allies.livingAllies()[0]!;
+    trapper.sprite.x = player.x;
+    trapper.sprite.y = player.y;
+    const prey = makeEnemy("prey", player.x + 30, player.y);
+    enemies.push(prey);
+    allies.tick(16);
+    expect(applySlow).toHaveBeenCalledWith("prey", 0.45, 1500);
+    applySlow.mockClear();
+    allies.tick(2000);
+    expect(applySlow).not.toHaveBeenCalled();
+    allies.clear();
+  });
+
+  it("skips trapper drops with no prey and ignores dead or distant bodies", () => {
+    const { allies, enemies, player, applySlow } = setUp();
+    allies.spawnNight(
+      [{ allyId: "snare-setter", nightsLeft: 1 }],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    const trapper = allies.livingAllies()[0]!;
+    trapper.sprite.x = player.x;
+    trapper.sprite.y = player.y;
+    allies.tick(16);
+    expect(applySlow).not.toHaveBeenCalled();
+
+    const prey = makeEnemy("prey", player.x + 20, player.y);
+    enemies.push(prey);
+    trapper.snareCooldownMs = 0;
+    allies.tick(16);
+    expect(applySlow).toHaveBeenCalled();
+    applySlow.mockClear();
+    prey.damageable.alive = false;
+    allies.tick(16);
+    expect(applySlow).not.toHaveBeenCalled();
+    prey.damageable.alive = true;
+    prey.sprite.x = player.x + 400;
+    allies.tick(16);
+    expect(applySlow).not.toHaveBeenCalled();
+
+    allies.tick(2000);
+    applySlow.mockClear();
+    trapper.spec = {
+      ...trapper.spec,
+      kit: { interceptRangeWu: 10 },
+    };
+    trapper.snareCooldownMs = 0;
+    prey.sprite.x = player.x + 20;
+    allies.tick(16);
+    expect(applySlow).not.toHaveBeenCalled();
+    (
+      allies as unknown as {
+        dropSnare(
+          kit: { interceptRangeWu: number },
+          x: number,
+          y: number,
+        ): void;
+      }
+    ).dropSnare({ interceptRangeWu: 10 }, player.x, player.y);
+    allies.tick(16);
+    expect(applySlow).not.toHaveBeenCalled();
+  });
+
+  it("does not pulse a heal when nobody in range is hurt", () => {
+    const { allies, player } = setUp();
+    player.damageable.hp = player.damageable.maxHp;
+    allies.spawnNight(
+      [{ allyId: "chapel-medic", nightsLeft: 1 }],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    const medic = allies.livingAllies()[0]!;
+    medic.sprite.x = player.x;
+    medic.sprite.y = player.y;
+    medic.damageable.hp = medic.damageable.maxHp;
+    allies.tick(16);
+    expect(player.damageable.hp).toBe(player.damageable.maxHp);
+    expect(medic.healCooldownMs).toBe(0);
+    medic.spec = {
+      ...medic.spec,
+      kit: { interceptRangeWu: 10 },
+    };
+    player.damageable.hp = 10;
+    allies.tick(16);
+    expect(player.damageable.hp).toBe(10);
+  });
+
+  it("retires the oldest snare when the trapper is at the cap", () => {
+    const { allies, enemies, player, applySlow } = setUp();
+    allies.spawnNight(
+      [{ allyId: "snare-setter", nightsLeft: 1 }],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    const trapper = allies.livingAllies()[0]!;
+    trapper.sprite.x = player.x;
+    trapper.sprite.y = player.y;
+    enemies.push(makeEnemy("prey", player.x + 20, player.y));
+    allies.tick(16);
+    trapper.snareCooldownMs = 0;
+    enemies[0]!.sprite.x = player.x + 80;
+    allies.tick(16);
+    applySlow.mockClear();
+    enemies[0]!.sprite.x = player.x + 20;
+    allies.tick(16);
+    expect(applySlow).not.toHaveBeenCalled();
   });
 });

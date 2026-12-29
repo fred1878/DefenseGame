@@ -55,7 +55,11 @@ import {
   structureNavRects,
 } from "../../structures/structureRuntime";
 import { createDefenseObstacleCollider } from "../../world/defenseObstacleBlocker";
-import type { NavStructureRect } from "../../pathfinding/grid";
+import {
+  pointRectDistance,
+  type NavGrid,
+  type NavStructureRect,
+} from "../../pathfinding/grid";
 import {
   createNavBreach,
   hpBucket,
@@ -579,6 +583,55 @@ export class DefenseStructures {
       charges: r.charges,
       alive: r.alive,
     }));
+  }
+
+  /**
+   * Standing solid structure whose footprint cells include a grid cell. Used
+   * for enemy shots: the first solid cell a shot enters names what it hit.
+   * Among overlapping footprints the nearest to the hit point wins.
+   */
+  private solidAtCell(
+    grid: NavGrid,
+    col: number,
+    row: number,
+    x: number,
+    y: number,
+  ): StructureRuntime | undefined {
+    let best: StructureRuntime | undefined;
+    let bestDist = Number.POSITIVE_INFINITY;
+    for (const r of this.solids) {
+      if (!r.alive) continue;
+      const { rect } = r;
+      const c0 = Math.floor((rect.x - rect.w / 2 - grid.minX) / grid.cellSize);
+      const c1 = Math.floor((rect.x + rect.w / 2 - grid.minX) / grid.cellSize);
+      const r0 = Math.floor((rect.y - rect.h / 2 - grid.minY) / grid.cellSize);
+      const r1 = Math.floor((rect.y + rect.h / 2 - grid.minY) / grid.cellSize);
+      if (col < c0 || col > c1 || row < r0 || row > r1) continue;
+      const d = pointRectDistance(x, y, rect);
+      if (d < bestDist) {
+        bestDist = d;
+        best = r;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * An enemy shot stopped in a solid grid cell: hurt the structure that owns
+   * the cell. False when the cell is rock or empty.
+   */
+  damageSolidInCell(
+    grid: NavGrid,
+    col: number,
+    row: number,
+    x: number,
+    y: number,
+    amount: number,
+  ): boolean {
+    const solid = this.solidAtCell(grid, col, row, x, y);
+    if (!solid) return false;
+    this.damage(solid.uid, amount);
+    return true;
   }
 
   /** Damage a structure; true when it was destroyed by this hit. */

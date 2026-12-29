@@ -113,10 +113,16 @@ export function tickSpellGroundZones(
   deltaMs: number,
   enemies: Array<EnemyHitTarget & { damageable: Damageable; id: string }>,
   status: EnemySpellStatusMap,
+  /** True when a solid rock or structure blocks the line from one point to another. */
+  blockedBySolid?: (x0: number, y0: number, x1: number, y1: number) => boolean,
 ): SpellGroundZone[] {
   return zones.filter((z) => {
     z.tickAccumMs += deltaMs;
-    const inZone = enemiesInDisk(z.x, z.y, z.radiusWu, enemies);
+    const nearby = enemiesInDisk(z.x, z.y, z.radiusWu, enemies);
+    // The zone burns from its own center: a wall between center and body gives cover.
+    const inZone = blockedBySolid
+      ? nearby.filter((e) => !blockedBySolid(z.x, z.y, e.x, e.y))
+      : nearby;
     burstGroundZone(z, inZone, enemies, status);
     while (z.tickAccumMs >= z.tickEveryMs) {
       z.tickAccumMs -= z.tickEveryMs;

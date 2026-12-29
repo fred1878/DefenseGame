@@ -1,6 +1,6 @@
 /**
  * The talent screen's chrome: the full-screen gradient, the shared DG frames
- * behind every band, the header star sigil and the available-vigil pill.
+ * behind every band and the available-vigil pill.
  */
 import type Phaser from "phaser";
 import { GAME } from "../../config";
@@ -21,7 +21,7 @@ type ChromeView = {
   headerPill: TalentLabel;
 };
 
-/** Paint the gradient, every band's frame, the sigil and the vigil pill. */
+/** Paint the gradient, every band's frame and the vigil pill. */
 export function paintChrome(ctx: TalentPanelPaintCtx, view: ChromeView): void {
   const g = view.chrome;
   const W = GAME.width;
@@ -76,10 +76,6 @@ export function paintChrome(ctx: TalentPanelPaintCtx, view: ChromeView): void {
     panel("btn", L.attuneY, L.attuneH, DG.panel, DG.iron, 12, 1);
   }
 
-  // Header sigil and vigil pill. The sigil stands on its own: the ornate
-  // `gp-oval` crest used elsewhere crops at this card's header height.
-  const midY = L.headerY + L.headerH / 2;
-  drawTalentSigil(ctx, view.frameLayer, L.pad + 30, midY);
   placeHeaderPill(ctx, view);
 }
 
@@ -99,35 +95,4 @@ function placeHeaderPill(ctx: TalentPanelPaintCtx, view: ChromeView): void {
       10,
     );
   }
-}
-
-/**
- * Header sigil: one bold gold talent star, drawn as a solid silhouette with
- * a darker gold edge so it still reads at header size.
- */
-function drawTalentSigil(
-  ctx: TalentPanelPaintCtx,
-  layer: Phaser.GameObjects.Container,
-  cx: number,
-  cy: number,
-): void {
-  const g = ctx.scene.add.graphics();
-  const points: Array<{ x: number; y: number }> = [];
-  for (let i = 0; i < 10; i++) {
-    const angle = -Math.PI / 2 + (i * Math.PI) / 5;
-    const r = i % 2 === 0 ? 11 : 4.6;
-    points.push({
-      x: cx + Math.cos(angle) * r,
-      y: cy + 1 + Math.sin(angle) * r,
-    });
-  }
-  g.fillStyle(DG.goldBright, 1);
-  g.lineStyle(1.5, DG.gold, 1);
-  g.beginPath();
-  g.moveTo(points[0]!.x, points[0]!.y);
-  for (const p of points.slice(1)) g.lineTo(p.x, p.y);
-  g.closePath();
-  g.fillPath();
-  g.strokePath();
-  ctx.add(layer, g);
 }

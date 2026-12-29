@@ -58,7 +58,7 @@ export class SettingsOverlay {
     this.root = o.root;
     this.lease = o.lease;
     const kit = o.kit;
-    const head = kit.header("Settings", () => this.destroy(), "sparkles", {
+    const head = kit.header("Settings", () => this.destroy(), {
       pill: false,
     });
     this.closeTap = head.close;

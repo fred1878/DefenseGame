@@ -15,7 +15,9 @@ import {
   playerClipTexture,
   playerAnimDurationMs,
   playerAttackPlaybackTimeScale,
+  playerAttackWindupStartFrame,
   playerClipPlacement,
+  playerClipPlacementAtFrame,
   type PlayerAnimClip,
   type PlayerMeleeClip,
 } from "../content/playerSpriteSheets";
@@ -83,6 +85,8 @@ export class Player {
       worldBounds: true,
     });
     this.sprite.setDepth(DEFENSE_RENDER_DEPTH.player);
+    this.bindFrameFootOrigin();
+    this.applyFrameFootOrigin(0);
 
     this.damageable = {
       id: "player",
@@ -95,6 +99,16 @@ export class Player {
 
   get attackPhaseNow(): AttackPhase {
     return this.attackPhase;
+  }
+
+  /** Clip currently on the hero sprite. */
+  get animClipNow(): PlayerAnimClip {
+    return this.animClip;
+  }
+
+  /** Facing row currently on the hero sprite. */
+  get animDirectionNow(): PlayerDirection {
+    return this.animDirection;
   }
 
   /**
@@ -263,6 +277,39 @@ export class Player {
     }
   }
 
+  /** Re-anchor the hero on each frame so its measured foot stays on the foot line. */
+  private bindFrameFootOrigin(): void {
+    const sync = (_anim: unknown, frame: { index?: number }) => {
+      this.applyFrameFootOrigin(Math.max(0, (frame?.index ?? 1) - 1));
+    };
+    this.sprite.on(Phaser.Animations.Events.ANIMATION_START, sync);
+    this.sprite.on(Phaser.Animations.Events.ANIMATION_UPDATE, sync);
+    this.sprite.on(Phaser.Animations.Events.ANIMATION_REPEAT, sync);
+  }
+
+  private applyFrameFootOrigin(frameIndex: number): void {
+    const reg = this.sprite.scene?.registry;
+    if (!reg) return;
+    const placement = playerClipPlacementAtFrame(
+      this.animClip,
+      this.animDirection,
+      frameIndex,
+    );
+    if (this.sprite.originY === placement.originY) return;
+    this.sprite.setOrigin(0.5, placement.originY);
+    applyArcadeCircleCollider(
+      this.sprite,
+      worldUnit(playerBodyRadiusPx(), reg),
+    );
+    const body = this.sprite.body as
+      | Phaser.Physics.Arcade.Body
+      | null
+      | undefined;
+    if (body && typeof body.updateFromGameObject === "function") {
+      body.updateFromGameObject();
+    }
+  }
+
   /**
    * Play the clip the FSM calls for. A swing or spell windup keeps the row it
    * started on. A melee swing retimes its windup so the contact frame opens the
@@ -287,14 +334,26 @@ export class Player {
     this.animDirection = this.facingDirection;
     // A channel repeats the cast pose; a windup and a strike play it once.
     const looping = clip === "cast" && this.spellCastPhase === "channeling";
+    const startFrame =
+      clip === "attack" || clip === "runAttack"
+        ? playerAttackWindupStartFrame(clip, this.facingDirection)
+        : 0;
     if (
       !playPlayerAnim(this.sprite, clip, this.facingDirection, !looping, {
         loop: looping,
+        startFrame,
       })
     ) {
       return;
     }
     this.applyClipPlacement(clip, this.facingDirection);
+    this.applyFrameFootOrigin(
+      Math.max(0, (this.sprite.anims?.currentFrame?.index ?? 1) - 1),
+    );
+    this.applyAnimTimeScale(clip, looping);
+  }
+
+  private applyAnimTimeScale(clip: PlayerAnimClip, looping: boolean): void {
     const anims = this.sprite.anims;
     if (!anims) return;
     anims.timeScale = 1;
@@ -527,11 +586,14 @@ export class Player {
     damageMul?: () => number,
     /** Per-hit knockback multiplier (Crushing Blow); 1 when omitted. */
     knockbackMul?: () => number,
+    /** Per-enemy gate: true when a solid structure blocks the hero from it. */
+    sightBlocked?: (enemy: EnemyInstance) => boolean,
   ): void {
     if (this.strikeMode() !== "melee" || this.attackPhase !== "active") return;
     const arcHalf = Phaser.Math.DegToRad(playerTuning().meleeArcDeg / 2);
     for (const e of enemies) {
       if (!e.damageable.alive || this.hitEnemyIds.has(e.id)) continue;
+      if (sightBlocked?.(e)) continue;
       const hit = arcHitboxHitsTarget(
         this.sprite.x,
         this.sprite.y,
