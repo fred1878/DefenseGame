@@ -191,7 +191,14 @@ describe("TownScene (real Phaser, jsdom + canvas)", () => {
           prerequisiteQuestIds: [],
           requiresFlags: [],
           activate: "story",
-          steps: [{ id: "s1", kind: "collectFlag", rewards: [] }],
+          steps: [
+            {
+              id: "s1",
+              kind: "collectFlag",
+              flagId: "quest_mark",
+              rewards: [],
+            },
+          ],
         },
       ],
     });

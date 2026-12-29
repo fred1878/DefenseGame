@@ -49,6 +49,8 @@ export type DefenseEnemySpawnerHost = {
   notifyKilled?: (hit: DamageHit, defId: string) => void;
   /** An elite with a death blast died (see `core/eliteModifiers.ts`). */
   onEliteDeathBlast?: (enemy: EnemyInstance, def: EnemyDef) => void;
+  /** Night weaken and plague resist applied to the spawned def. */
+  scaleSpawnDef?: (def: EnemyDef, defId: string) => EnemyDef;
 };
 
 type SceneEnemyPool = {
@@ -165,8 +167,10 @@ export function spawnDefenseEnemyAt(
   waveBody = true,
 ): void {
   const base = def ?? enemyDefById(host.dataStore, defId);
-  const spawnDef =
-    hpOverride !== undefined ? { ...base, hp: hpOverride } : base;
+  const withHp = hpOverride !== undefined ? { ...base, hp: hpOverride } : base;
+  const spawnDef = host.scaleSpawnDef
+    ? host.scaleSpawnDef(withHp, defId)
+    : withHp;
   const id = nextDefenseEnemyId(host.scene);
   let enemy!: EnemyInstance;
   const onDeath = () => {

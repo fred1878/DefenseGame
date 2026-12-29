@@ -341,7 +341,7 @@
       "exclusive": true,
       "durationSegments": 2,
       "nightMin": 5,
-      "nightMax": 14,
+      "nightMax": 16,
       "mapSize": "medium",
       "adventureMapId": "adv-quarry-pit",
       "rewards": [

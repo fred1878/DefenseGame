@@ -61,7 +61,7 @@ export function fortifyUiView(p: FortifyViewInput): FortifyUiView {
     trapChargeDiscount: trapChargeDiscount(save),
     palette: p.ctl.paletteTypes().map((typeId) => ({
       typeId,
-      cost: structureBuildCost(cfg, typeId),
+      cost: structureBuildCost(cfg, typeId, save),
       armed: p.ctl.armedType === typeId,
     })),
     card: sel ? fortifyCardView(p.ctl, sel, p.sandbox !== null) : null,

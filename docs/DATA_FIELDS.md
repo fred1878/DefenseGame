@@ -1665,7 +1665,7 @@ Each activity row:
 | `shopId` | Optional `day_shops.json` vendor id for a `shopSession` row; the row needs the shop unlocked and open in the current segment. |
 | `requiresAreaId` | Optional area id from `save.adventure.unlockedAreaIds`; the planner hides the row until that area is unlocked. |
 | `rewardsProfile` | Optional `day_reward_profiles.json` id. On success, the matching night band replaces reward kinds the band authors. |
-| `rewards` | Array of reward lines resolved on completion; each line has a `kind` (`gold`, `loot`, `nightBuff`, `townMaterial`, `unlockShop`, `allyContract`, `permanentUpgrade`, `talentPoint`, `flag`, `unlockArea`, `allySpawnLane`) plus kind-specific keys. A line may carry `requiresPermanent` (a `permanents.json` id) or `chance` (0 to 1). The line is skipped when the save does not own the permanent or the chance roll misses. |
+| `rewards` | Array of reward lines resolved on completion; each line has a `kind` (`gold`, `loot`, `nightBuff`, `townMaterial`, `unlockShop`, `allyContract`, `permanentUpgrade`, `talentPoint`, `flag`, `unlockArea`, `allySpawnLane`) plus kind-specific keys. A `loot` line rolls `tableId`, or grants `uniqueId` when that key is set. A line may carry `requiresPermanent` (a `permanents.json` id) or `chance` (0 to 1). The line is skipped when the save does not own the permanent or the chance roll misses. |
 | `cooldownNights` | Optional cooldown in nights after a commit; the anchor night is stored on the save day. |
 | `setsFlagOnComplete` | Optional save flag id set when a non-adventure, non-defense activity completes. |
 | `flags` | Optional object of flag gates for the row. |
@@ -1852,6 +1852,7 @@ Night-band reward bundles (`docs/ADVENTURE.md`) referenced by activity `rewardsP
 | `kind` | Reward line kind, e.g. `gold`, `loot`, `nightBuff`, `permanentUpgrade`, `unlockShop`. |
 | `amountNightScale` | Gold multiplier per campaign night (`save.night` times this value). |
 | `tableId` | Loot table key from `loot.json`; `check:data` checks it against `tables`. |
+| `uniqueId` | Named unique from `items.json` granted by a `loot` line instead of a table roll. |
 | `rolls` | Number of loot rolls from the table. |
 | `shopId` | Day shop id from `day_shops.json` unlocked by an `unlockShop` line. |
 | `chance` | Optional probability in the 0 to 1 range for the reward line. |
@@ -1888,6 +1889,9 @@ Quest chains and step rows (`docs/ADVENTURE.md`). `check:data` requires an expir
 | `kind` | Step kind such as `completeActivity`, `eveningTurnIn` or `deliverItem`. |
 | `activityId` | Day activity id required by a `completeActivity` step. |
 | `itemId` | Gear base, unique or trait id required by a `deliverItem` step. |
+| `materialId` | Town material id required by a `deliverMaterial` step. |
+| `qty` | Material count required by a `deliverMaterial` step. |
+| `flagId` | Save flag id required by a `collectFlag` step. |
 | `objective` | Player-facing objective text for the step. |
 | `segments` | Segments where the step can be turned in. |
 | `rewards` | Array of reward lines granted when the step advances. |

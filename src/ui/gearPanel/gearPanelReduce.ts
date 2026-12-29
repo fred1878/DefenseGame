@@ -33,6 +33,8 @@ import {
   rerollTrader,
   shopOffers,
 } from "../../gear/shops";
+import { getQuestsConfig } from "../../content/questsConfig";
+import { advanceTraderWantQuests } from "../../systems/questRules";
 import { upgradeShop } from "../../systems/townBuildingMenu";
 import {
   bagCapacityWithPermanents,
@@ -568,9 +570,12 @@ function reduceGearPanelShop(
         return { save, state: { ...state, status: "Pick a request first" } };
       }
       const r = fillTraderRequest(save, ctx.shop.ctx, state.selectedOffer);
+      const saveAfterQuest = r.ok
+        ? advanceTraderWantQuests(r.save, getQuestsConfig())
+        : r.save;
       return {
-        save: r.save,
-        state: clamp(r.save, {
+        save: saveAfterQuest,
+        state: clamp(saveAfterQuest, {
           ...state,
           selectedOffer: r.ok ? null : state.selectedOffer,
           status: r.message,

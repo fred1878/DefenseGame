@@ -13,6 +13,8 @@ import {
 } from "../../e2e/combatTally";
 import { getE2EState } from "../../e2e/e2eGlobal";
 import { playerSpellHit } from "../../combat/rules/DamageSystem";
+import { createNewSave } from "../../core/save/GameState";
+import { NEUTRAL_NIGHT_MODS } from "../../systems/applyNightBuffMods";
 import { PVFX_ANIM, PVFX_FX_ASSETS } from "../../content/combatPvfxAssets";
 import { asScene, fakeScene } from "../../test/fakeScene";
 
@@ -126,6 +128,8 @@ describe("defenseEnemySpawnerHost", () => {
       enemies: [],
       targeting: { setFocusEnemy: vi.fn() },
       telemetry,
+      save: createNewSave(),
+      nightMods: { ...NEUTRAL_NIGHT_MODS },
     };
     const damageNumbers = { floatFromSource: vi.fn() };
     const onRemovedFromPlay = vi.fn();
@@ -153,6 +157,20 @@ describe("defenseEnemySpawnerHost", () => {
   it("wires hooks, masking and damage numbers to the run", () => {
     const t = make();
     expect(t.host.enemies).toBe(t.run.enemies);
+    const grunt = {
+      behavior: "meleeChaser",
+      hp: 20,
+      speedWu: 60,
+      damage: 10,
+      damageType: "impact",
+      weight: 100,
+      challengeRating: 1,
+      textureKey: "enemy_grunt",
+      displayName: "Grunt",
+      bodyRadiusWu: 14,
+      combat: {},
+    } as never;
+    expect(t.host.scaleSpawnDef?.(grunt, "grunt")).toBe(grunt);
     t.host.hooks.onRemovedFromPlay();
     expect(t.onRemovedFromPlay).toHaveBeenCalled();
     t.host.hooks.onFocusEnemy("e1");
