@@ -66,6 +66,24 @@ describe("defenseRunModeStrategy", () => {
     expect(defenseRunModeStrategy("reverseSiege").hudSubtitle).toBe(
       "Market street",
     );
+    (
+      c.run as { reverseSiegeActivityId: string | null }
+    ).reverseSiegeActivityId = "reverse_siege_press";
+    expect(defenseRunModeStrategy("reverseSiege").hudHeader(c)).toBe(
+      "Street press",
+    );
+    (
+      c.run as { reverseSiegeActivityId: string | null }
+    ).reverseSiegeActivityId = null;
+    expect(defenseRunModeStrategy("reverseSiege").hudHeader(c)).toBe(
+      "Reverse siege",
+    );
+    (
+      c.run as { reverseSiegeActivityId: string | null }
+    ).reverseSiegeActivityId = "missing_raid";
+    expect(defenseRunModeStrategy("reverseSiege").hudHeader(c)).toBe(
+      "Reverse siege",
+    );
   });
 
   it("campaign night end passes run totals and loss reason only on a loss", () => {

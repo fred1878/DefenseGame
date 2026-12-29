@@ -26,6 +26,16 @@ describe("launchDayActivity", () => {
     expect(mocks.launchAdventureScene).not.toHaveBeenCalled();
   });
 
+  it("starts reverse siege for the street press outing", () => {
+    const scene = fakeScene();
+    launchDayActivity(asScene(scene), "reverse_siege_press");
+    expect(mocks.launchReverseSiegeDefense).toHaveBeenCalledWith(
+      asScene(scene),
+      "reverse_siege_press",
+    );
+    expect(mocks.launchAdventureScene).not.toHaveBeenCalled();
+  });
+
   it("starts adventure for every other outing", () => {
     const scene = fakeScene();
     launchDayActivity(asScene(scene), "mist_hunt");
