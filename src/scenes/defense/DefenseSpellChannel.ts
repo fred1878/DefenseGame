@@ -41,6 +41,7 @@ import {
   spellPlaysFireWhooshOnChannelLinger,
 } from "../../audio/fireWhooshSfx";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
+import { targetsInSight } from "./DefenseEnemyTargets";
 import {
   endDefenseConeOfFireIncinerateFx,
   syncDefenseConeOfFireIncinerateFx,
@@ -116,7 +117,13 @@ export class DefenseSpellChannelTicks {
     const px = host.player.sprite.x;
     const py = host.player.sprite.y;
     const angle = host.player.getFacingAngle();
-    const targets = host.enemyTargets();
+    // The cone starts at the player: a solid structure covers bodies behind it.
+    const targets = targetsInSight(
+      host.sightGrid?.(),
+      px,
+      py,
+      host.enemyTargets(),
+    );
     const firstTickIndex = this.cone.ticksDone - ticksFired;
     let dealtThisCast = 0;
     for (let i = 0; i < ticksFired; i++) {

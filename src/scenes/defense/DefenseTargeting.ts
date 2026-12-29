@@ -7,6 +7,8 @@ import { FOCUS_SELECT_LOCK_MS } from "../../input/inputTuning";
 import { defensePlayAreaLayout } from "../../ui/layout/screenLayout";
 import type { SafeInsets } from "../../ui/layout/screenLayout";
 import type { TargetIndicator } from "../../ui/hud/TargetIndicator";
+import type { NavGrid } from "../../pathfinding/grid";
+import { playerHasSight } from "./DefenseEnemyTargets";
 
 export type DefenseTargetingHost = {
   scene: Phaser.Scene;
@@ -14,6 +16,8 @@ export type DefenseTargetingHost = {
   scale: Phaser.Scale.ScaleManager;
   input: Phaser.Input.InputPlugin;
   player: Player;
+  /** Nav grid (rocks + standing solids) for player sight; absent in tests. */
+  navGrid?: (() => NavGrid) | undefined;
   /** Live list — DefenseScene may reassign `enemies` when culling dead units. */
   getEnemies: () => EnemyInstance[];
   targetIndicator: TargetIndicator;
@@ -38,6 +42,17 @@ export class DefenseTargeting {
     return this.host.getEnemies().find((e) => e.id === id);
   }
 
+  /** True when no rock or standing solid structure hides the enemy from the player. */
+  canSeeEnemy(e: EnemyInstance): boolean {
+    return playerHasSight(
+      this.host.navGrid?.(),
+      this.host.player.sprite.x,
+      this.host.player.sprite.y,
+      e.sprite.x,
+      e.sprite.y,
+    );
+  }
+
   findEnemyNearWorldPoint(
     worldX: number,
     worldY: number,
@@ -45,7 +60,7 @@ export class DefenseTargeting {
     const r = this.host.wu(playerTuning().targetTapRadiusWu);
     let best: { e: EnemyInstance; d: number } | null = null;
     for (const e of this.host.getEnemies()) {
-      if (!e.damageable.alive) continue;
+      if (!e.damageable.alive || !this.canSeeEnemy(e)) continue;
       const d = Phaser.Math.Distance.Between(
         worldX,
         worldY,
@@ -115,6 +130,7 @@ export class DefenseTargeting {
       this.setFocusEnemy(null);
       return null;
     }
+    if (!this.canSeeEnemy(e)) return null;
     const px = this.host.player.sprite.x;
     const py = this.host.player.sprite.y;
     const d = Phaser.Math.Distance.Between(px, py, e.sprite.x, e.sprite.y);
@@ -137,7 +153,7 @@ export class DefenseTargeting {
         : this.host.wu(playerTuning().autoAttackRangedRange);
     let best: { x: number; y: number; d: number } | null = null;
     for (const e of this.host.getEnemies()) {
-      if (!e.damageable.alive) continue;
+      if (!e.damageable.alive || !this.canSeeEnemy(e)) continue;
       const d = Phaser.Math.Distance.Between(px, py, e.sprite.x, e.sprite.y);
       if (d > maxR) continue;
       if (!best || d < best.d) {

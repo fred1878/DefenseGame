@@ -143,6 +143,7 @@ export class DefensePlayerCombat {
     let bestMelee: number | null = null;
     for (const e of this.host.enemies) {
       if (!e.damageable.alive) continue;
+      if (this.host.targeting.canSeeEnemy?.(e) === false) continue;
       const d = Phaser.Math.Distance.Between(px, py, e.sprite.x, e.sprite.y);
       if (d > this.host.wu(playerTuning().autoAttackMeleeRange)) continue;
       if (bestMelee === null || d < bestMelee) bestMelee = d;
