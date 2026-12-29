@@ -6,6 +6,8 @@ import {
   adventureThemeName,
   buildPatchVertices,
   edgeFrameDecor,
+  expandPropSpriteVariants,
+  propInstanceVariation,
   scatterAdventureDecor,
   wangIndexFromVertices,
 } from "./adventureDecor";
@@ -187,5 +189,49 @@ describe("wang default trails", () => {
         .flat()
         .some((n) => n > 0),
     ).toBe(true);
+  });
+});
+
+describe("stage 3 feature variety", () => {
+  it("varies decor scale (0.7..1.4), flipX, tint and clusters items", () => {
+    const trail = Array.from({ length: 16 }, () => Array<number>(16).fill(0));
+    const placed = scatterAdventureDecor({
+      map: forest,
+      origin: { x: 0, y: 0 },
+      cols: 16,
+      rows: 16,
+      tile: 32,
+      trail,
+      props: [],
+      anchors: [],
+    });
+    expect(placed.length).toBeGreaterThan(10);
+    expect(placed.every((p) => p.scale >= 0.7 && p.scale <= 1.4)).toBe(true);
+    const scales = new Set(placed.map((p) => Math.round(p.scale * 100)));
+    expect(scales.size).toBeGreaterThan(3);
+    expect(placed.some((p) => p.flipX)).toBe(true);
+    expect(placed.some((p) => !p.flipX)).toBe(true);
+    expect(new Set(placed.map((p) => p.tint)).size).toBeGreaterThan(3);
+  });
+
+  it("expands prop sprite variants and scales obstacle hitboxes deterministically", () => {
+    const expanded = expandPropSpriteVariants([
+      "assets/adventure/props/mossy_boulder.webp",
+    ]);
+    expect(expanded).toContain("assets/adventure/props/mossy_boulder_2.webp");
+    const v0 = propInstanceVariation("fixture-scale", 0);
+    const v1 = propInstanceVariation("fixture-scale", 1);
+    expect(v0.scale).toBeGreaterThanOrEqual(0.8);
+    expect(v0.scale).toBeLessThanOrEqual(1.25);
+    expect(v0).toEqual(propInstanceVariation("fixture-scale", 0));
+    expect(v0.scale).not.toBe(v1.scale);
+    const map: AdventureMapDef = {
+      id: "fixture-scale",
+      locationLabel: "Fixture Scale",
+      spawnZones: ["north"],
+      props: [{ x: 0.5, y: 0.5, w: 0.1, h: 0.1 }],
+    };
+    const layout = adventureMapLayout(map);
+    expect(layout.props[0]!.w).toBeCloseTo(492 * 0.1 * v0.scale, 5);
   });
 });

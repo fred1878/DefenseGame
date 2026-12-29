@@ -5,26 +5,139 @@ export type DecorPlacement = {
   y: number;
   key: string;
   scale: number;
+  flipX: boolean;
+  tint: number;
+};
+
+export type PropVariation = {
+  scale: number;
+  flipX: boolean;
+  tint: number;
+  variantIndex: number;
 };
 
 const THEME_DECOR: Record<string, string[]> = {
-  forest: ["grass_tuft", "fern", "mushroom", "leaves", "roots", "flowers"],
-  churchyard: ["candle", "bones", "flowers", "leaves", "grass_tuft", "pebbles"],
-  road: ["grass_tuft", "pebbles", "flowers", "debris", "leaves", "puddle"],
+  forest: [
+    "grass_tuft",
+    "grass_tuft_2",
+    "fern",
+    "mushroom",
+    "mushroom_2",
+    "leaves",
+    "roots",
+    "flowers",
+    "flowers_2",
+  ],
+  churchyard: [
+    "candle",
+    "bones",
+    "bones_2",
+    "flowers",
+    "flowers_2",
+    "leaves",
+    "grass_tuft",
+    "grass_tuft_2",
+    "pebbles",
+  ],
+  road: [
+    "grass_tuft",
+    "grass_tuft_2",
+    "pebbles",
+    "pebbles_2",
+    "flowers",
+    "flowers_2",
+    "debris",
+    "leaves",
+    "puddle",
+  ],
   stone_underground: [
     "bones",
+    "bones_2",
     "candle",
     "rubble",
+    "rubble_2",
     "puddle",
     "roots",
     "pebbles",
+    "pebbles_2",
   ],
-  waterfront: ["reeds", "puddle", "pebbles", "debris", "grass_tuft", "roots"],
-  quarry: ["rubble", "pebbles", "puddle", "grass_tuft", "debris", "roots"],
-  hive: ["roots", "mushroom", "puddle", "debris", "rubble", "bones"],
-  ruins: ["rubble", "debris", "grass_tuft", "flowers", "pebbles", "leaves"],
-  heath: ["heather", "grass_tuft", "pebbles", "flowers", "roots", "puddle"],
+  waterfront: [
+    "reeds",
+    "puddle",
+    "pebbles",
+    "pebbles_2",
+    "debris",
+    "grass_tuft",
+    "grass_tuft_2",
+    "roots",
+  ],
+  quarry: [
+    "rubble",
+    "rubble_2",
+    "pebbles",
+    "pebbles_2",
+    "puddle",
+    "grass_tuft",
+    "debris",
+    "roots",
+  ],
+  hive: [
+    "roots",
+    "mushroom",
+    "mushroom_2",
+    "puddle",
+    "debris",
+    "rubble",
+    "bones",
+    "bones_2",
+  ],
+  ruins: [
+    "rubble",
+    "rubble_2",
+    "debris",
+    "grass_tuft",
+    "grass_tuft_2",
+    "flowers",
+    "pebbles",
+    "pebbles_2",
+    "leaves",
+  ],
+  heath: [
+    "heather",
+    "grass_tuft",
+    "grass_tuft_2",
+    "pebbles",
+    "pebbles_2",
+    "flowers",
+    "flowers_2",
+    "roots",
+    "puddle",
+  ],
 };
+
+const EXTRA_PROP_VARIANTS: Record<string, string> = {
+  "assets/adventure/props/mossy_boulder.webp":
+    "assets/adventure/props/mossy_boulder_2.webp",
+  "assets/adventure/props/gravestone.webp":
+    "assets/adventure/props/gravestone_2.webp",
+  "assets/adventure/props/quarry_rock.webp":
+    "assets/adventure/props/quarry_rock_2.webp",
+  "assets/adventure/props/ruin_masonry.webp":
+    "assets/adventure/props/ruin_masonry_2.webp",
+};
+
+/** Expand a map's propSprites list to include any matching generated variants. */
+export function expandPropSpriteVariants(
+  sprites: readonly string[] | undefined,
+): string[] {
+  const out: string[] = [];
+  for (const s of sprites ?? []) {
+    out.push(s);
+    const variant = EXTRA_PROP_VARIANTS[s];
+    if (variant && !out.includes(variant)) out.push(variant);
+  }
+  return out;
+}
 
 export function adventureThemeName(tileset: string | undefined): string | null {
   if (!tileset) return null;
@@ -67,6 +180,37 @@ function mulberry32(seed: number): () => number {
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function subtleTint(rand: () => number): number {
+  const base = 0xd6 + Math.floor(rand() * 42);
+  const r = Math.min(
+    255,
+    Math.max(195, base + Math.floor((rand() - 0.5) * 20)),
+  );
+  const g = Math.min(
+    255,
+    Math.max(195, base + Math.floor((rand() - 0.5) * 16)),
+  );
+  const b = Math.min(
+    255,
+    Math.max(195, base + Math.floor((rand() - 0.5) * 20)),
+  );
+  return (r << 16) | (g << 8) | b;
+}
+
+/** Deterministic per-instance variation for one solid obstacle prop. */
+export function propInstanceVariation(
+  mapId: string,
+  index: number,
+): PropVariation {
+  const rand = mulberry32(hashSeed(`${mapId}:prop:${index}`));
+  return {
+    scale: 0.8 + rand() * 0.45,
+    flipX: rand() < 0.5,
+    tint: subtleTint(rand),
+    variantIndex: Math.floor(rand() * 1000),
   };
 }
 
@@ -149,7 +293,7 @@ function nearProp(props: readonly Blocker[], x: number, y: number): boolean {
   );
 }
 
-export function scatterAdventureDecor(input: {
+type ScatterInput = {
   map: AdventureMapDef;
   origin: { x: number; y: number };
   cols: number;
@@ -158,25 +302,58 @@ export function scatterAdventureDecor(input: {
   trail: readonly (readonly number[])[];
   props: readonly Blocker[];
   anchors: readonly { x: number; y: number }[];
-}): DecorPlacement[] {
+};
+
+function canPlaceDecor(input: ScatterInput, x: number, y: number): boolean {
+  const c = Math.floor((x - input.origin.x) / input.tile);
+  const r = Math.floor((y - input.origin.y) / input.tile);
+  if (c < 0 || r < 0 || c >= input.cols || r >= input.rows) return false;
+  if (input.trail[r]![c]! !== 0) return false;
+  if (nearProp(input.props, x, y)) return false;
+  return !input.anchors.some((a) => Math.hypot(x - a.x, y - a.y) < 46);
+}
+
+/**
+ * Scatter themed ground decor in natural clusters of 3–7 items with radial
+ * scale falloff (0.7–1.4), horizontal flips and subtle tint jitter.
+ */
+export function scatterAdventureDecor(input: ScatterInput): DecorPlacement[] {
   const names = adventureDecorNames(input.map.tileset);
   if (names.length === 0) return [];
   const rand = mulberry32(hashSeed(`${input.map.id}:decor`));
   const out: DecorPlacement[] = [];
   const area = input.cols * input.rows;
-  const target = Math.max(10, Math.round(area * 0.08));
+  const target = Math.max(12, Math.min(180, Math.round(area * 0.095)));
+  const maxClusters = Math.max(4, Math.ceil(target / 4));
   let attempts = 0;
-  while (out.length < target && attempts < target * 20) {
+
+  while (out.length < target && attempts < maxClusters * 16) {
     attempts++;
-    const c = Math.floor(rand() * input.cols);
-    const r = Math.floor(rand() * input.rows);
-    if (input.trail[r]![c]! !== 0) continue;
-    const x = input.origin.x + (c + 0.5) * input.tile;
-    const y = input.origin.y + (r + 0.5) * input.tile;
-    if (nearProp(input.props, x, y)) continue;
-    if (input.anchors.some((a) => Math.hypot(x - a.x, y - a.y) < 46)) continue;
-    const name = names[Math.floor(rand() * names.length)]!;
-    out.push({ x, y, key: name, scale: 0.55 + rand() * 0.35 });
+    const cx = input.origin.x + (0.5 + rand() * (input.cols - 1)) * input.tile;
+    const cy = input.origin.y + (0.5 + rand() * (input.rows - 1)) * input.tile;
+    if (!canPlaceDecor(input, cx, cy)) continue;
+
+    const primary = names[Math.floor(rand() * names.length)]!;
+    const secondary = names[Math.floor(rand() * names.length)]!;
+    const count = 3 + Math.floor(rand() * 5); // 3..7 per cluster
+    for (let i = 0; i < count && out.length < target; i++) {
+      const dist = i === 0 ? 0 : (14 + rand() * 38) * (0.6 + rand() * 0.5);
+      const angle = rand() * Math.PI * 2;
+      const x = cx + Math.cos(angle) * dist;
+      const y = cy + Math.sin(angle) * dist;
+      if (!canPlaceDecor(input, x, y)) continue;
+      // Radial falloff: central piece larger (1.05..1.40), satellites smaller (0.70..1.10)
+      const falloff = Math.max(0, 1 - dist / 58);
+      const scale = 0.7 + falloff * 0.35 + rand() * 0.35;
+      out.push({
+        x,
+        y,
+        key: i === 0 || rand() < 0.65 ? primary : secondary,
+        scale: Math.min(1.4, Math.max(0.7, scale)),
+        flipX: rand() < 0.5,
+        tint: subtleTint(rand),
+      });
+    }
   }
   return out;
 }
@@ -190,19 +367,22 @@ export function edgeFrameDecor(input: {
   tile: number;
   trail: readonly (readonly number[])[];
 }): DecorPlacement[] {
-  const sprites = input.map.propSprites ?? [];
+  const sprites = expandPropSpriteVariants(input.map.propSprites);
   if (sprites.length === 0) return [];
   const rand = mulberry32(hashSeed(`${input.map.id}:edge`));
   const out: DecorPlacement[] = [];
   const step = 2;
   const push = (c: number, r: number) => {
     if (input.trail[r]![c]! !== 0) return;
+    if (rand() < 0.18) return; // Organic gaps along the edge
     const sprite = sprites[Math.floor(rand() * sprites.length)]!;
     out.push({
-      x: input.origin.x + (c + 0.5) * input.tile,
-      y: input.origin.y + (r + 0.5) * input.tile,
+      x: input.origin.x + (c + 0.5) * input.tile + (rand() - 0.5) * 14,
+      y: input.origin.y + (r + 0.5) * input.tile + (rand() - 0.5) * 14,
       key: sprite,
-      scale: 0.55 + rand() * 0.2,
+      scale: 0.65 + rand() * 0.65,
+      flipX: rand() < 0.5,
+      tint: subtleTint(rand),
     });
   };
   for (let c = 0; c < input.cols; c += step) {

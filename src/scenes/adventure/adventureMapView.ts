@@ -25,6 +25,8 @@ import {
   adventureThemeName,
   buildPatchVertices,
   edgeFrameDecor,
+  expandPropSpriteVariants,
+  propInstanceVariation,
   scatterAdventureDecor,
   wangIndexFromVertices,
 } from "./adventureDecor";
@@ -74,7 +76,7 @@ export function adventurePreloadEntries(
       adventureDecorPath(name),
     ]);
   }
-  for (const prop of map.propSprites ?? []) {
+  for (const prop of expandPropSpriteVariants(map.propSprites)) {
     out.push([adventurePropKey(prop), prop]);
   }
   for (const lm of map.landmarks ?? []) {
@@ -262,18 +264,22 @@ function drawAdventureLandmarks(
 function drawStageProps(
   scene: Phaser.Scene,
   g: Phaser.GameObjects.Graphics,
+  mapId: string,
   propSprites: readonly string[] | undefined,
   accent: number,
   props: readonly { x: number; y: number; w: number; h: number }[],
 ): void {
-  const loadedKeys = (propSprites ?? [])
+  const loadedKeys = expandPropSpriteVariants(propSprites)
     .map((p) => adventurePropKey(p))
     .filter((k) => scene.textures.exists(k));
 
   for (let i = 0; i < props.length; i++) {
     const prop = props[i]!;
+    const vary = propInstanceVariation(mapId, i);
     const key =
-      loadedKeys.length > 0 ? loadedKeys[i % loadedKeys.length] : undefined;
+      loadedKeys.length > 0
+        ? loadedKeys[(i + vary.variantIndex) % loadedKeys.length]
+        : undefined;
     if (key) {
       g.fillStyle(0x070d0a, 0.42).fillEllipse(
         prop.x,
@@ -284,6 +290,8 @@ function drawStageProps(
       scene.add
         .image(prop.x, prop.y, key)
         .setDisplaySize(prop.w, prop.h)
+        .setFlipX(vary.flipX)
+        .setTint(vary.tint)
         .setDepth(2.2);
     } else {
       g.fillStyle(0x26362e, 1).fillEllipse(prop.x, prop.y, prop.w, prop.h);
@@ -406,6 +414,7 @@ export function drawAdventureMap(
   drawStageProps(
     scene,
     g,
+    boot.map.id,
     boot.map.propSprites,
     layout.accent,
     layout.props.slice(0, regularPropCount),
@@ -518,7 +527,12 @@ function drawAdventureDecor(
   for (const item of scatter) {
     const key = adventurePropKey(adventureDecorPath(item.key));
     if (!scene.textures.exists(key)) continue;
-    scene.add.image(item.x, item.y, key).setScale(item.scale).setDepth(1.4);
+    scene.add
+      .image(item.x, item.y, key)
+      .setScale(item.scale)
+      .setFlipX(item.flipX)
+      .setTint(item.tint)
+      .setDepth(1.4);
   }
   const edges = edgeFrameDecor({
     map,
@@ -534,6 +548,8 @@ function drawAdventureDecor(
     scene.add
       .image(item.x, item.y, key)
       .setDisplaySize(36 * item.scale, 36 * item.scale)
+      .setFlipX(item.flipX)
+      .setTint(item.tint)
       .setDepth(1.5)
       .setAlpha(0.92);
   }

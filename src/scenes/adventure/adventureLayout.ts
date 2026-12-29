@@ -1,6 +1,7 @@
 import { GAME } from "../../config";
 import type { DefenseObstacleRect } from "../../config/defense";
 import type { AdventureMapDef } from "../../core/data/normalizeAdventureMaps";
+import { propInstanceVariation } from "./adventureDecor";
 import { type AdventureWorldRect, adventureWorldRect } from "./adventureWorld";
 
 /** Stage rectangle inside the 540×1200 UI canvas. */
@@ -124,14 +125,17 @@ function stageProps(
 ): DefenseObstacleRect[] {
   const base = !map?.props
     ? [...ADVENTURE_PROPS]
-    : map.props.map((prop) => ({
-        x: world.x + prop.x * world.w,
-        y: world.y + prop.y * world.h,
-        // Prop sizes stay relative to the on-screen stage so hit areas keep a
-        // similar pixel size on maps that are smaller or larger than the viewport.
-        w: prop.w * ADVENTURE_MAP_RECT.w,
-        h: prop.h * ADVENTURE_MAP_RECT.h,
-      }));
+    : map.props.map((prop, index) => {
+        const { scale } = propInstanceVariation(map.id, index);
+        return {
+          x: world.x + prop.x * world.w,
+          y: world.y + prop.y * world.h,
+          // Prop sizes stay relative to the on-screen stage and scale with
+          // their deterministic per-instance variation so hitboxes match art.
+          w: prop.w * ADVENTURE_MAP_RECT.w * scale,
+          h: prop.h * ADVENTURE_MAP_RECT.h * scale,
+        };
+      });
   for (const lm of map?.landmarks ?? []) {
     if (!lm.solid) continue;
     base.push({

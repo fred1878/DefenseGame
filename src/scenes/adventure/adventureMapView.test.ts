@@ -137,12 +137,20 @@ describe("adventure texture keys", () => {
         "assets/adventure/decor/grass_tuft.webp",
       ],
       [
+        "adv_prop_assets_adventure_decor_grass_tuft_2_webp",
+        "assets/adventure/decor/grass_tuft_2.webp",
+      ],
+      [
         "adv_prop_assets_adventure_decor_fern_webp",
         "assets/adventure/decor/fern.webp",
       ],
       [
         "adv_prop_assets_adventure_decor_mushroom_webp",
         "assets/adventure/decor/mushroom.webp",
+      ],
+      [
+        "adv_prop_assets_adventure_decor_mushroom_2_webp",
+        "assets/adventure/decor/mushroom_2.webp",
       ],
       [
         "adv_prop_assets_adventure_decor_leaves_webp",
@@ -157,8 +165,16 @@ describe("adventure texture keys", () => {
         "assets/adventure/decor/flowers.webp",
       ],
       [
+        "adv_prop_assets_adventure_decor_flowers_2_webp",
+        "assets/adventure/decor/flowers_2.webp",
+      ],
+      [
         "adv_prop_assets_adventure_props_mossy_boulder_webp",
         "assets/adventure/props/mossy_boulder.webp",
+      ],
+      [
+        "adv_prop_assets_adventure_props_mossy_boulder_2_webp",
+        "assets/adventure/props/mossy_boulder_2.webp",
       ],
     ]);
   });
