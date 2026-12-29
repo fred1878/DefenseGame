@@ -221,6 +221,27 @@ describe("DgKit controls", () => {
     expect(hit().width).toBe(96);
   });
 
+  it("sums nested container offsets when the world matrix is unavailable", () => {
+    const { scene, root } = makeKit();
+    root.y = 400;
+    const inner = fake(
+      (
+        scene.add as unknown as {
+          container: (...args: unknown[]) => unknown;
+        }
+      ).container(0, 120),
+    );
+    root.add(inner);
+    const kit = new DgKit(
+      asScene(scene),
+      inner as unknown as Phaser.GameObjects.Container,
+      undefined,
+      { screenSpaceTapCenter: true },
+    );
+    const tap = kit.tap(0, 0, 12, 12, () => {});
+    expect(tap.center().y).toBe(tap.zone.y + 120 + 400);
+  });
+
   it("uses stacked zone Y for interior shop taps", () => {
     vi.spyOn(touchButton, "interactiveObjectScreenRect").mockReturnValue({
       x: 10,
