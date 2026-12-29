@@ -532,6 +532,7 @@ export class AdventureCombatStage
 
   addUiBlocker(go: Phaser.GameObjects.GameObject): void {
     this.uiBlockers.push(go);
+    this.stick.setBlockers(this.uiBlockers);
   }
 
   /** Block or restore the movement stick while a modal covers the stage. */
@@ -667,6 +668,9 @@ export class AdventureCombatStage
         }
       },
       attack: () => {
+        if (!this.spellCaster.isChanneling() && !this.player.isDashing()) {
+          this.combat.tryAutoAttack();
+        }
         this.player.updateAttack(delta);
         this.combat.syncMeleeSwipeFx();
         if (this.player.consumeRangedShot()) {

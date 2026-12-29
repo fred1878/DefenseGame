@@ -1,13 +1,13 @@
 import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import {
-  assertPvfxClipReady,
   PVFX_ANIM,
   PVFX_FX_ASSETS,
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
 import type { PlayerProjectile } from "../../entities/Projectile";
 import { projectileTravelAngle } from "./impactRotation";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.projectile;
 
@@ -34,12 +34,14 @@ export function playLightningBoltImpactFx(
   angleRad = 0,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  assertPvfxClipReady(
-    scene,
-    PVFX_TEXTURE.lightningImpact,
-    PVFX_ANIM.lightningImpact,
-    "lightning_bolt impact",
-  );
+  if (
+    !fxTextureGuard(
+      scene,
+      [PVFX_TEXTURE.lightningImpact],
+      "SpellLightningBoltImpactFx",
+    )
+  )
+    return;
   const { w, h } = impactDisplaySize();
   const hit = scene.add
     .sprite(x, y, PVFX_TEXTURE.lightningImpact)

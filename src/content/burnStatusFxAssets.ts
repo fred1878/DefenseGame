@@ -171,6 +171,7 @@ function createPackedLoopAnim(
 }
 
 export function burnStatusFxPackLoaded(scene: Phaser.Scene): boolean {
+  if (!scene?.textures?.exists) return false;
   return BURN_STATUS_FX_ASSETS.every((a) => scene.textures.exists(a.key));
 }
 

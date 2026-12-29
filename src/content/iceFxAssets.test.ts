@@ -4,6 +4,7 @@ import {
   ICE_FX_ANIM,
   ICE_FX_ASSETS,
   assertIceCombatFxReady,
+  iceFxPackLoaded,
   registerIceFxAnimations,
 } from "./iceFxAssets";
 
@@ -42,6 +43,36 @@ describe("registerIceFxAnimations", () => {
 });
 
 describe("assertIceCombatFxReady", () => {
+  it("iceFxPackLoaded returns false without texture methods", () => {
+    expect(iceFxPackLoaded({} as unknown as Phaser.Scene)).toBe(false);
+  });
+
+  it("reports missing anims when the scene has no anim manager", () => {
+    const scene = {
+      textures: {
+        exists: (key: string) =>
+          ICE_FX_ASSETS.some((entry) => entry.key === key),
+      },
+    } as unknown as Phaser.Scene;
+    expect(() => assertIceCombatFxReady(scene, "test")).toThrow(
+      /missing anims/,
+    );
+  });
+
+  it("passes when the full ice pack and animations are ready", () => {
+    const scene = {
+      textures: {
+        exists: (key: string) =>
+          ICE_FX_ASSETS.some((entry) => entry.key === key),
+      },
+      anims: {
+        exists: (key: string) =>
+          Object.values(ICE_FX_ANIM).includes(key as never),
+      },
+    } as unknown as Phaser.Scene;
+    expect(() => assertIceCombatFxReady(scene, "test")).not.toThrow();
+  });
+
   it("throws with missing texture and anim ids", () => {
     const scene = {
       textures: { exists: () => false },

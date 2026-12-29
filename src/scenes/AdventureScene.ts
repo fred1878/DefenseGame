@@ -50,8 +50,10 @@ import {
 import { continueAdventureRoute } from "./adventure/adventureRouteContinuation";
 import { showAdventureTravelCard } from "./adventure/adventureTravelCard";
 import { adventureSceneE2eTapTargets } from "./adventure/adventureSceneE2E";
+import { adventureTalentBuffEntries } from "./adventure/adventureTalentBuffs";
 import { ensureDefenseSaveSpellBar } from "./defense/DefenseRunSetup";
 import { isE2EEnabled } from "../e2e/e2eMode";
+import { ensureNightExtras } from "./loading/GameAssetLoader";
 import { publishE2E } from "../e2e/e2eGlobal";
 
 /**
@@ -96,6 +98,10 @@ export class AdventureScene extends Phaser.Scene {
   }
 
   create(): void {
+    // Re-queue the deferred (cosmetic) FX sheets and SFX on this scene's own
+    // loader: Town's loader stops with Town, so a launch started mid-prefetch
+    // would otherwise leave both half-loaded (mirrors Defense's prepareNight).
+    void ensureNightExtras(this);
     configureSceneInput(this);
     const mapView = drawAdventureMap(this, this.boot);
     this.store = getDataStore(this.registry);
@@ -142,6 +148,8 @@ export class AdventureScene extends Phaser.Scene {
       scene: this,
       registerUiDraw: () => undefined,
       spellBar: this.stage.spellBar,
+      onCycleAttackMode: () => this.stage.player.cycleAttackMode(),
+      getAttackMode: () => this.stage.player.mode,
       onManualAttack: () => this.stage.requestAttack(),
       onUsePotion: () => this.consumables.use("heal"),
       onUseBomb: () => this.consumables.use("bomb"),
@@ -176,6 +184,7 @@ export class AdventureScene extends Phaser.Scene {
       this.consumables.destroy();
       for (const btn of this.combatHud.activeAbilityBtns) btn.destroy();
       this.combatHud.attackButton.destroy();
+      this.combatHud.modeToggle.container.destroy();
       this.combatHud.fleeBtn.container.destroy();
       this.combatHud.pauseBtn.container.destroy();
       this.combatHud.autoToggle.container.destroy();
@@ -274,6 +283,9 @@ export class AdventureScene extends Phaser.Scene {
     }
     this.consumables.update(time);
     this.consumables.refresh();
+    this.combatHud.talentBuffBar.update(
+      adventureTalentBuffEntries(this.stage, this.time.now),
+    );
     this.finishIfEnded();
   }
 
@@ -308,6 +320,7 @@ export class AdventureScene extends Phaser.Scene {
   private openPause(): void {
     if (this.paused || this.finished) return;
     this.paused = true;
+    this.combatHud?.setHudChromeVisible(false);
     this.physics.world.pause();
     this.tweens.pauseAll();
     this.stage.setStickBlocked(true);
@@ -322,6 +335,7 @@ export class AdventureScene extends Phaser.Scene {
   private closePauseAndResume(): void {
     this.pauseOverlay = null;
     this.paused = false;
+    this.combatHud?.setHudChromeVisible(true);
     this.stage.setStickBlocked(false);
     this.physics.world.resume();
     this.tweens.resumeAll();
@@ -455,5 +469,6 @@ export class AdventureScene extends Phaser.Scene {
 
   e2eSetAutoAttackEnabled(on: boolean): void {
     this.stage.autoAttackEnabled = on;
+    this.combatHud?.refreshAutoToggle();
   }
 }

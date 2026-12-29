@@ -45,10 +45,10 @@ describe("resolveDefenseSpellEffect fire_nova", () => {
     expect(scene.made("sprite").length).toBe(1);
   });
 
-  it("throws when flame-ring art is missing", () => {
+  it("does not throw when flame-ring art is missing", () => {
     const host = blastHost(fakeScene({ textures: [] }));
     expect(() =>
       resolveDefenseSpellEffect(host, spellById("fire_nova")!, 1),
-    ).toThrow(/PVFX texture missing.*fire_nova/);
+    ).not.toThrow();
   });
 });

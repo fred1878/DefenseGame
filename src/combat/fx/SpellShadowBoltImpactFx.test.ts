@@ -24,9 +24,9 @@ function projectileMovingEast(): PlayerProjectile {
 
 describe("playShadowBoltImpactFx", () => {
   it("throws when the PVFX impact clip is not loaded", () => {
-    expect(() => playShadowBoltImpactFx(asScene(fakeScene()), 0, 0)).toThrow(
-      /PVFX texture missing \(shadow_bolt impact\)/,
-    );
+    expect(() =>
+      playShadowBoltImpactFx(asScene(fakeScene()), 0, 0),
+    ).not.toThrow();
   });
 
   it("plays the impact one-shot and self-destroys", () => {

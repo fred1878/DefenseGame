@@ -21,6 +21,8 @@ import {
   waitForScene,
 } from "../test/scene/sceneFlow";
 import { applySaveLoadout } from "../talents/talentRuntime";
+import type { TalentBuffBar } from "../ui/hud/talentBuffBar";
+import { TALENT_ICON_SHEET } from "../ui/talentPanel/talentIcons";
 import {
   adventureMapArtKey,
   drawAdventureMap,
@@ -100,6 +102,14 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     expect(attackTap!.x).toBeLessThan(540);
     expect(attackTap!.y).toBeGreaterThan(1080);
     expect(attackTap!.y).toBeLessThan(1200);
+
+    const modeTap = adv.e2eGetUiTapTargets()["adventure-mode"];
+    expect(modeTap).toBeDefined();
+    h().tap(modeTap!.x, modeTap!.y);
+    expect(
+      (adv as unknown as { stage: { player: { mode: string } } }).stage.player
+        .mode,
+    ).toBe("ranged");
 
     tapText(h(), adv, "Flee");
     await h().stepUntil(() => h().game.scene.isActive("Town"), {
@@ -383,6 +393,7 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     stageCommittedMistHunt(14);
     const goldBefore = peekSave(town.registry)!.gold;
     const adv = await enterMistHunt();
+    adv.e2eSetAutoAttackEnabled(false);
     await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
       maxFrames: 600,
     });
@@ -407,6 +418,7 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
         stageCommittedMistHunt(100);
         const goldBefore = peekSave(town.registry)!.gold;
         const adv = await enterMistHunt();
+        adv.e2eSetAutoAttackEnabled(false);
         await h().stepUntil(
           () => findText(adv, "Protect escort: 5/5 HP") !== null,
           { maxFrames: 600 },
@@ -603,6 +615,7 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
         });
         try {
           const adv = await enterMistHunt();
+          adv.e2eSetAutoAttackEnabled(false);
           await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
             maxFrames: 600,
           });
@@ -632,6 +645,77 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
         } finally {
           setSave(town.registry, before);
         }
+      },
+    );
+  });
+
+  it("shows the active Frost Armor buff in the Adventure buff bar", async () => {
+    await withMistEncounter(
+      {
+        id: "enc_mist_grove",
+        adventureMapId: "adv-mist-grove",
+        objective: { kind: "clearGroups" },
+        groups: [{ atSec: 0, enemyId: "skirmisher" }],
+      },
+      async () => {
+        stageCommittedMistHunt(1000);
+        const adv = await enterMistHunt();
+        adv.e2eSetAutoAttackEnabled(false);
+        await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
+          maxFrames: 600,
+        });
+        // The launch gate loaded the Town icon batch before Adventure began.
+        expect(adv.textures.exists("spell_icon_frost_armor")).toBe(true);
+        expect(adv.textures.exists(TALENT_ICON_SHEET.key)).toBe(true);
+
+        const priv = adv as unknown as {
+          stage: StagePriv;
+          combatHud: { talentBuffBar: TalentBuffBar };
+        };
+        type BuffRoot = {
+          type?: string;
+          visible?: boolean;
+          text?: string;
+          texture?: { key?: string };
+        };
+        const roots = () =>
+          priv.combatHud.talentBuffBar.roots as unknown as BuffRoot[];
+        const visibleRoots = () => roots().filter((go) => go.visible !== false);
+        expect(
+          visibleRoots().some(
+            (go) =>
+              go.type === "Image" &&
+              go.texture?.key?.includes("frost_armor") === true,
+          ),
+        ).toBe(false);
+
+        priv.stage.spellDirector.onSpellCastRequest("frost_armor", 0, 0);
+        await h().stepUntil(
+          () =>
+            visibleRoots().some(
+              (go) =>
+                go.type === "Image" &&
+                go.texture?.key?.includes("frost_armor") === true,
+            ),
+          { maxFrames: 60 },
+        );
+        expect(
+          visibleRoots().some(
+            (go) =>
+              go.type === "Image" &&
+              go.texture?.key?.includes("frost_armor") === true,
+          ),
+        ).toBe(true);
+        expect(
+          visibleRoots().some(
+            (go) => go.type === "Text" && /^\d+$/.test(go.text ?? ""),
+          ),
+        ).toBe(true);
+
+        tapText(h(), adv, "Flee");
+        await h().stepUntil(() => h().game.scene.isActive("Town"), {
+          maxFrames: 600,
+        });
       },
     );
   });
@@ -785,6 +869,7 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
       async () => {
         stageCommittedMistHunt(1000);
         const adv = await enterMistHunt();
+        adv.e2eSetAutoAttackEnabled(false);
         await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
           maxFrames: 600,
         });
@@ -967,6 +1052,7 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
         });
         try {
           const adv = await enterMistHunt();
+          adv.e2eSetAutoAttackEnabled(false);
           await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
             maxFrames: 600,
           });

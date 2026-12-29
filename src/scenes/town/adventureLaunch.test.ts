@@ -9,6 +9,23 @@ import {
   type AdventureLaunchDeps,
 } from "./adventureLaunch";
 
+const loader = vi.hoisted(() => ({
+  ensureTownFluffLoaded: vi.fn<(scene: Phaser.Scene) => Promise<void>>(
+    async () => undefined,
+  ),
+  ensureDefenseAssetsLoaded: vi.fn<(scene: Phaser.Scene) => Promise<void>>(
+    async () => undefined,
+  ),
+  ensureDefenseFxLoaded: vi.fn<(scene: Phaser.Scene) => Promise<void>>(
+    async () => undefined,
+  ),
+  ensureTownSfxLoaded: vi.fn<(scene: Phaser.Scene) => Promise<void>>(
+    async () => undefined,
+  ),
+}));
+
+vi.mock("../loading/GameAssetLoader", () => loader);
+
 const BOOT: AdventureBootstrapOk = {
   ok: true,
   activityId: "hunt",
@@ -37,7 +54,9 @@ function fakeScene(active = true) {
     scene: {
       sys: { isActive: () => active },
       scene: { start },
-      game: {} as Phaser.Game,
+      game: {
+        registry: { get: () => true },
+      } as unknown as Phaser.Game,
       registry: {},
     } as unknown as Phaser.Scene,
   };
@@ -53,6 +72,7 @@ function fakeReport(): ReportFn & ReportCalls {
 function opts(over: Partial<AdventureLaunchDeps> = {}): AdventureLaunchDeps {
   return {
     ensure: vi.fn(async () => undefined),
+    ensureAssets: vi.fn(async () => undefined),
     report: fakeReport(),
     resolve: () => BOOT,
     ...over,
@@ -62,11 +82,38 @@ function opts(over: Partial<AdventureLaunchDeps> = {}): AdventureLaunchDeps {
 describe("launchAdventureScene", () => {
   it("starts Adventure with the bootstrap payload once the chunk is ready", async () => {
     const { scene, start } = fakeScene(true);
-    const deps = opts({ ensure: vi.fn(async () => undefined) });
+    const deps = opts();
     launchAdventureScene(scene, deps);
+    await Promise.resolve();
     await Promise.resolve();
     expect(start).toHaveBeenCalledWith("Adventure", BOOT);
     expect(deps.report).not.toHaveBeenCalled();
+  });
+
+  it("waits for the Town icon batch and Defense boot art, not the deferred FX/SFX", async () => {
+    const { scene, start } = fakeScene(true);
+    let releaseFluff!: () => void;
+    loader.ensureTownFluffLoaded.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          releaseFluff = resolve;
+        }),
+    );
+    launchAdventureScene(scene, {
+      ensure: vi.fn(async () => undefined),
+      report: fakeReport(),
+      resolve: () => BOOT,
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(loader.ensureTownFluffLoaded).toHaveBeenCalledWith(scene);
+    expect(loader.ensureDefenseAssetsLoaded).toHaveBeenCalledWith(scene);
+    expect(loader.ensureDefenseFxLoaded).not.toHaveBeenCalled();
+    expect(loader.ensureTownSfxLoaded).not.toHaveBeenCalled();
+    expect(start).not.toHaveBeenCalled();
+    releaseFluff();
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+    expect(start).toHaveBeenCalledWith("Adventure", BOOT);
   });
 
   it("does not start when Town is no longer active after the chunk loads", async () => {
@@ -92,6 +139,7 @@ describe("launchAdventureScene", () => {
     expect(first.message).toBe("No committed outing.");
     expect((first.error as Error).message).toBe("No committed outing.");
     first.onRetry();
+    await Promise.resolve();
     await Promise.resolve();
     expect(start).toHaveBeenCalledWith("Adventure", BOOT);
     (first.onClose as () => void)();

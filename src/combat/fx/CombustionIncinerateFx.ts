@@ -1,7 +1,6 @@
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import { worldUnit } from "../../config/worldScale";
 import {
-  assertCombustionFxReady,
   COMBUSTION_INCINERATE_ANIM,
   COMBUSTION_INCINERATE_ORIGIN_X,
   COMBUSTION_INCINERATE_ORIGIN_Y,
@@ -14,6 +13,7 @@ import { frostNovaBurstAnchorY } from "../../content/frostNovaFxAssets";
 import { PLAYER_FEET_BELOW_CENTER_WU } from "../../content/playerSpriteSheets";
 import { meleeFxPlaybackTimeScale } from "./meleeFxTiming";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
 
@@ -30,7 +30,14 @@ export function playCombustionIncinerateFx(
   targetCenterY: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  assertCombustionFxReady(scene, "combustion");
+  if (
+    !fxTextureGuard(
+      scene,
+      [COMBUSTION_INCINERATE_TEXTURE],
+      "CombustionIncinerateFx",
+    )
+  )
+    return;
   const anchorY = frostNovaBurstAnchorY(
     targetCenterY,
     worldUnit(PLAYER_FEET_BELOW_CENTER_WU, scene.registry),

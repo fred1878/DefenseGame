@@ -6,6 +6,7 @@ import {
   registerCombatPvfxAnimations,
 } from "../../content/combatPvfxAssets";
 import type { EnemySpellStatusMap } from "../rules/enemySpellStatus";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.enemyCombatFx;
 /** Strong ice-blue stun tint (deep freeze). */
@@ -47,7 +48,9 @@ export class EnemyIceStunFxController {
     status: EnemySpellStatusMap,
     registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
   ): void {
-    if (!this.scene.textures.exists(PVFX_TEXTURE.iceShatter)) {
+    if (
+      !fxTextureGuard(this.scene, [PVFX_TEXTURE.iceShatter], "EnemyIceStunFx")
+    ) {
       this.reset();
       return;
     }

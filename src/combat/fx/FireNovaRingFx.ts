@@ -1,11 +1,8 @@
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import type { SpellDefinition } from "../../content/spells";
-import {
-  assertPvfxClipReady,
-  PVFX_ANIM,
-  PVFX_TEXTURE,
-} from "../../content/combatPvfxAssets";
+import { PVFX_ANIM, PVFX_TEXTURE } from "../../content/combatPvfxAssets";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 const RING_DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
 
@@ -76,12 +73,8 @@ export function showFireNovaRingFx(
   blastRadiusPx: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  assertPvfxClipReady(
-    scene,
-    PVFX_TEXTURE.flameRing,
-    PVFX_ANIM.flameRing,
-    "fire_nova",
-  );
+  if (!fxTextureGuard(scene, [PVFX_TEXTURE.flameRing], "FireNovaRingFx"))
+    return;
   const { width, height } = flameRingDisplaySize(
     blastRadiusPx,
     flameRingVerticalStretch(scene),

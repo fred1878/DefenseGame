@@ -48,20 +48,13 @@ import {
   nineLivesState,
   setTalentPlayer,
   setTalentSceneHooks,
-  gearMechanicBuffViews,
-  gearRampBuffViews,
-  gearStackBuffViews,
-  talentBuffViews,
   stillnessRamp,
   talentCombatAbilities,
   wagerCoinPct,
 } from "../talents/talentCombat";
 import { drainGravePactHeal } from "../talents/talentBoneChoir";
 import type { TalentBuffBar } from "../ui/hud/talentBuffBar";
-import { shadowformBuffEntry } from "../ui/hud/shadowformBuffHud";
-import { frostArmorBuffEntry } from "../ui/hud/frostArmorBuffHud";
-import { enemySpellStatusBuffEntries } from "../ui/hud/enemySpellStatusHud";
-import { playerDebuffBuffEntries } from "../ui/hud/playerDebuffHud";
+import { combatBuffEntries } from "../ui/hud/combatBuffBar";
 import { clearFrostArmorDefense } from "./defense/frostArmorDefense";
 import type { TalentHudFx } from "./defense/TalentHudFx";
 import {
@@ -619,32 +612,23 @@ export class DefenseScene extends Phaser.Scene {
   /** Buff strip: talent and gear-ramp stacks, caps and seconds left. */
   private refreshTalentBuffs(): void {
     const now = this.time.now;
-    const shadowformBuff = shadowformBuffEntry(
-      this.run.shadowformEndsAt,
-      this.run.shadowformStartedAt,
-      now,
-    );
-    const frostArmorBuff = frostArmorBuffEntry(
-      this.run.frostArmorEndsAt,
-      this.run.frostArmorStartedAt,
-      this.run.frostArmorChargesLeft,
-      now,
-    );
     const focusId = this.run.targeting.focusEnemyId;
-    const focusAfflictions =
-      focusId && this.run.targeting.getEnemyById(focusId)?.damageable.alive
-        ? enemySpellStatusBuffEntries(focusId, this.run.enemySpellStatus)
-        : [];
-    const entries = [
-      ...playerDebuffBuffEntries(this.run.playerStatus),
-      ...focusAfflictions,
-      ...talentBuffViews(),
-      ...gearStackBuffViews(now),
-      ...(shadowformBuff ? [shadowformBuff] : []),
-      ...(frostArmorBuff ? [frostArmorBuff] : []),
-      ...gearMechanicBuffViews(now),
-      ...gearRampBuffViews(now),
-    ];
+    const entries = combatBuffEntries(
+      {
+        shadowformEndsAt: this.run.shadowformEndsAt,
+        shadowformStartedAt: this.run.shadowformStartedAt,
+        frostArmorEndsAt: this.run.frostArmorEndsAt,
+        frostArmorStartedAt: this.run.frostArmorStartedAt,
+        frostArmorChargesLeft: this.run.frostArmorChargesLeft,
+        focusEnemyId: focusId,
+        focusEnemyAlive: Boolean(
+          focusId && this.run.targeting.getEnemyById(focusId)?.damageable.alive,
+        ),
+        enemySpellStatus: this.run.enemySpellStatus,
+        playerStatus: this.run.playerStatus,
+      },
+      now,
+    );
     this.talentBuffBar?.update(entries);
     // Uptime covers the player's buffs, not debuffs or enemy afflictions.
     this.run.telemetry.sampleBuffs(
