@@ -1755,6 +1755,7 @@ Adventure map catalog (`docs/ADVENTURE.md`). Each row carries the map id, place 
 | `ground` | Optional stage fill colour as `#rrggbb`. |
 | `accent` | Optional outline, trail and prop stroke colour as `#rrggbb`. |
 | `artImage` | Optional backdrop image path under `public/`; the stage draws the map ground colour when the texture has not loaded. |
+| `actorScale` | Optional actor scale, 0.25..1 (default 1). Scales adventure actors, projectiles, combat FX and gameplay distances and speeds relative to the terrain; the terrain itself is unchanged. |
 
 ---
 

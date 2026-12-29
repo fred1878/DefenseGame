@@ -11,6 +11,7 @@ import {
   normalizeAdventureMaps,
   type AdventureMapDef,
 } from "../core/data/normalizeAdventureMaps";
+import { scaleRawSpeedShots } from "../scenes/adventure/adventureCombatStage";
 
 function fakeRegistry(): Phaser.Data.DataManager {
   const data = new Map<string, unknown>();
@@ -87,5 +88,45 @@ describe("adventure actor scale", () => {
         }),
       ).toThrow(/actorScale/);
     }
+  });
+});
+describe("raw-speed projectile scaling", () => {
+  function shot(extra: Record<string, unknown> = {}) {
+    const calls: Array<[number, number]> = [];
+    const sprite = {
+      body: {
+        velocity: { x: 300, y: 400 },
+        setVelocity: (x: number, y: number) => calls.push([x, y]),
+      },
+    };
+    return { shot: { sprite, ...extra } as never, calls };
+  }
+
+  it("halves the hero ranged shot once and skips spell bolts", () => {
+    const seen = new WeakSet<object>();
+    const plain = shot();
+    const spell = shot({ spellId: "fire_bolt" });
+    scaleRawSpeedShots([plain.shot, spell.shot], "player", 0.5, seen);
+    scaleRawSpeedShots([plain.shot, spell.shot], "player", 0.5, seen);
+    expect(plain.calls).toEqual([[150, 200]]);
+    expect(spell.calls).toEqual([]);
+  });
+
+  it("scales enemy lobbers but not enemy bolts, and does nothing at scale 1", () => {
+    const seen = new WeakSet<object>();
+    const lob = shot({ lobAimX: 10 });
+    const bolt = shot();
+    scaleRawSpeedShots([lob.shot, bolt.shot], "enemy", 0.5, seen);
+    expect(lob.calls).toEqual([[150, 200]]);
+    expect(bolt.calls).toEqual([]);
+    const full = shot();
+    scaleRawSpeedShots([full.shot], "player", 1, seen);
+    expect(full.calls).toEqual([]);
+  });
+
+  it("tolerates a shot whose body is gone", () => {
+    const seen = new WeakSet<object>();
+    const gone = { sprite: { body: null } } as never;
+    expect(() => scaleRawSpeedShots([gone], "player", 0.5, seen)).not.toThrow();
   });
 });

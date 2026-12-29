@@ -175,6 +175,30 @@ function scaleBodyVelocity(
   body.setVelocity(body.velocity.x * scale, body.velocity.y * scale);
 }
 
+/**
+ * Scale the launch velocity of shots whose speed was passed in raw world
+ * units (the hero's ranged auto-attack, enemy lobbers) by the actor scale,
+ * once per shot. Spell and enemy bolts already convert through worldUnit.
+ */
+export function scaleRawSpeedShots(
+  shots: ReadonlyArray<{
+    sprite: Phaser.Physics.Arcade.Sprite;
+    spellId?: string | undefined;
+    lobAimX?: number | undefined;
+  }>,
+  kind: "player" | "enemy",
+  scale: number,
+  seen: WeakSet<object>,
+): void {
+  if (scale === 1) return;
+  for (const p of shots) {
+    const raw = kind === "player" ? !p.spellId : p.lobAimX !== undefined;
+    if (!raw || seen.has(p)) continue;
+    seen.add(p);
+    scaleBodyVelocity(p.sprite, scale);
+  }
+}
+
 /** Stage bounds inset by one body radius, shared by steering and settling. */
 function adventureBounds(
   radius: number,
@@ -1253,17 +1277,18 @@ export class AdventureCombatStage
    */
   private scaleRawSpeedProjectiles(): void {
     const scale = adventureActorScale(this.scene.registry);
-    if (scale === 1) return;
-    for (const p of this.projectiles) {
-      if (p.spellId || this.scaledProjectiles.has(p)) continue;
-      this.scaledProjectiles.add(p);
-      scaleBodyVelocity(p.sprite, scale);
-    }
-    for (const p of this.enemyProjectiles) {
-      if (p.lobAimX === undefined || this.scaledProjectiles.has(p)) continue;
-      this.scaledProjectiles.add(p);
-      scaleBodyVelocity(p.sprite, scale);
-    }
+    scaleRawSpeedShots(
+      this.projectiles,
+      "player",
+      scale,
+      this.scaledProjectiles,
+    );
+    scaleRawSpeedShots(
+      this.enemyProjectiles,
+      "enemy",
+      scale,
+      this.scaledProjectiles,
+    );
   }
 
   destroy(): void {
