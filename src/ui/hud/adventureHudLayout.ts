@@ -12,6 +12,8 @@ import type { SafeInsets } from "../layout/screenLayoutCore";
 export const ADVENTURE_HUD_METRICS = {
   attackRadius: scaleUiX(36),
   toggleWidth: scaleUiX(42),
+  // Wide enough for both AUTO ON and AUTO OFF, including their border.
+  autoWidth: scaleUiX(72),
   toggleHeight: scaleUiY(30),
   consumableWidth: scaleUiX(34),
   consumableHeight: scaleUiY(43),
@@ -112,10 +114,13 @@ export function adventureHudLayout(
     toggleWidth,
     toggleHeight,
   );
+  // The spell grid leaves too little room for a readable auto-attack label
+  // beside Flee. Stack a wider toggle above Flee, aligned with Attack.
+  const autoWidth = ADVENTURE_HUD_METRICS.autoWidth * scale;
   const auto = rectAt(
-    flee.x - toggleWidth - gapX,
-    toggleY,
-    toggleWidth,
+    right - edgeX - autoWidth / 2,
+    flee.y - toggleHeight - rowGap,
+    autoWidth,
     toggleHeight,
   );
   const pauseWidth = ADVENTURE_HUD_METRICS.pauseWidth * scale;

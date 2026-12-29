@@ -3,6 +3,10 @@ import { createNewSave } from "../../core/save/GameState";
 import { setShowMinimap } from "../../debug/DebugState";
 import { asScene, type FakeGameObject, fakeScene } from "../../test/fakeScene";
 import type { ActiveAbilityDef } from "../../gear/gearTypes";
+import {
+  type UiRoundedRect,
+  isUiRoundedRect,
+} from "../../ui/layout/uiRoundedRect";
 import { SpellBar } from "../../ui/hud/SpellBar";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
 import {
@@ -240,6 +244,66 @@ describe("createAdventureHudController", () => {
     expect(cycle).toHaveBeenCalledTimes(1);
     expect(mode).toBe("ranged");
   });
+
+  it.each([
+    [540, 1200],
+    [540, 900],
+    [320, 568],
+  ])(
+    "renders separate auto-attack and Flee buttons with room for both labels at %i x %i",
+    (width, height) => {
+      const scene = fakeScene({ width, height });
+      const hud = buildAdventure([], { scene });
+      const bounds = (container: FakeGameObject) => {
+        const bg = (container.list as unknown[]).find((child) =>
+          isUiRoundedRect(child as UiRoundedRect),
+        );
+        if (!bg || !isUiRoundedRect(bg as UiRoundedRect)) {
+          throw new Error("Missing button background");
+        }
+        const meta = (bg as UiRoundedRect).__uiRounded;
+        const scaleX = container.scaleX as number;
+        const scaleY = container.scaleY as number;
+        return {
+          left: container.x - (meta.w * scaleX) / 2,
+          right: container.x + (meta.w * scaleX) / 2,
+          top: container.y - (meta.h * scaleY) / 2,
+          bottom: container.y + (meta.h * scaleY) / 2,
+          centerX: container.x,
+          scaleX,
+        };
+      };
+      const auto = bounds(
+        hud.autoToggle.container as unknown as FakeGameObject,
+      );
+      const flee = bounds(hud.fleeBtn.container as unknown as FakeGameObject);
+      const separate = (a: typeof auto, b: typeof flee) =>
+        a.right <= b.left ||
+        b.right <= a.left ||
+        a.bottom <= b.top ||
+        b.bottom <= a.top;
+      expect(separate(auto, flee)).toBe(true);
+      // Inline measurements of the rendered pixel-font labels at design size.
+      const labels = [
+        { text: "AUTO ON", width: 70 },
+        { text: "AUTO OFF", width: 81 },
+      ];
+      for (const fixture of labels) {
+        hud.autoToggle.setLabel(fixture.text);
+        const label = {
+          left: auto.centerX - (fixture.width * auto.scaleX) / 2,
+          right: auto.centerX + (fixture.width * auto.scaleX) / 2,
+          top: auto.top,
+          bottom: auto.bottom,
+          centerX: auto.centerX,
+          scaleX: auto.scaleX,
+        };
+        expect(label.left, fixture.text).toBeGreaterThan(auto.left);
+        expect(label.right, fixture.text).toBeLessThan(auto.right);
+        expect(separate(label, flee), fixture.text).toBe(true);
+      }
+    },
+  );
 
   it("toggles the adventure auto-attack button", () => {
     let enabled = false;

@@ -250,7 +250,7 @@ function buildAdventureHudController(
     layout.auto.x,
     layout.auto.y,
     deps.getAutoAttackEnabled() ? "AUTO ON" : "AUTO OFF",
-    metrics.toggleWidth,
+    metrics.autoWidth,
     metrics.toggleHeight,
     () => {
       deps.setAutoAttackEnabled(!deps.getAutoAttackEnabled());
