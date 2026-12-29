@@ -33,6 +33,7 @@ export class TownShopInteriorScene extends Phaser.Scene {
   private panel: ShopPanel | null = null;
   private interior: Phaser.GameObjects.Image | null = null;
   private town: Phaser.Scene | null = null;
+  private mountPromise: Promise<void> | null = null;
 
   constructor() {
     super({ key: TOWN_SHOP_INTERIOR_SCENE_KEY });
@@ -49,6 +50,7 @@ export class TownShopInteriorScene extends Phaser.Scene {
     this.events.on("wake", (_s: unknown, data: TownShopInteriorLaunchData) => {
       this.launch = data;
       if (this.panel) {
+        this.syncInteriorArt();
         this.panel.reopen();
       } else {
         void this.mount();
@@ -67,7 +69,36 @@ export class TownShopInteriorScene extends Phaser.Scene {
     if (this.town) pumpPausedTownPrefetch(this.town);
   }
 
-  private async mount(): Promise<void> {
+  e2eGetUiTapTargets(): Record<string, { x: number; y: number }> {
+    return this.panel?.e2eTapTargets() ?? {};
+  }
+
+  e2eIsOpen(): boolean {
+    return this.panel?.isOpen ?? false;
+  }
+
+  private syncInteriorArt(): void {
+    const shop = this.launch.shop;
+    const key = TOWN_INTERIOR_TEXTURE[shop];
+    if (this.interior?.texture.key === key) return;
+    this.interior?.destroy();
+    this.interior = this.add
+      .image(0, 0, key)
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(0);
+  }
+
+  private mount(): Promise<void> {
+    if (this.panel?.isOpen) return Promise.resolve();
+    if (this.mountPromise) return this.mountPromise;
+    this.mountPromise = this.mountInner().finally(() => {
+      this.mountPromise = null;
+    });
+    return this.mountPromise;
+  }
+
+  private async mountInner(): Promise<void> {
     if (this.panel?.isOpen) return;
     const shop = this.launch.shop;
     if (!isTownInteriorArtReady(this, shop)) {
@@ -85,14 +116,13 @@ export class TownShopInteriorScene extends Phaser.Scene {
         return;
       }
     }
-    if (!this.scene.isActive() || this.panel) return;
-    const key = TOWN_INTERIOR_TEXTURE[shop];
-    this.interior?.destroy();
-    this.interior = this.add
-      .image(0, 0, key)
-      .setOrigin(0, 0)
-      .setScrollFactor(0)
-      .setDepth(0);
+    if (!this.scene.isActive()) return;
+    if (this.panel) {
+      this.syncInteriorArt();
+      this.panel.reopen();
+      return;
+    }
+    this.syncInteriorArt();
 
     const store = getDataStore(this.registry);
     const catalog = getGearCatalog();
@@ -125,6 +155,5 @@ export class TownShopInteriorScene extends Phaser.Scene {
   private dismiss(): void {
     this.panel?.close();
     sleepTownSetupScene(this);
-    this.panel = null;
   }
 }

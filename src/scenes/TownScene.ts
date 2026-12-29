@@ -246,6 +246,7 @@ export class TownScene extends Phaser.Scene {
     this.events.on(INPUT_MODALITY_CHANGED, this.onInputModalityChanged);
     this.game.events.on(DEBUG_MENU_CLOSE, this.onDebugMenuClose);
     this.events.on("shutdown", () => {
+      dismissTownSetupScenes(this.game);
       this.events.off(INPUT_MODALITY_CHANGED, this.onInputModalityChanged);
       this.game.events.off(DEBUG_MENU_CLOSE, this.onDebugMenuClose);
       clearInputModalities(this);

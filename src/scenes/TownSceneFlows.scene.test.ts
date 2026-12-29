@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type Phaser from "phaser";
+import type { TownShopInteriorScene } from "./TownShopInteriorScene";
 import type { TownScene } from "./TownScene";
 import type { DefenseScene } from "./DefenseScene";
 import {
@@ -7,6 +8,7 @@ import {
   type DefenseSceneE2eHost,
 } from "./defense/DefenseSceneE2EHost";
 import { registerDefenseSceneE2eHostFactory } from "./defense/defenseSceneE2eHook";
+import { activeTownUiHost } from "../e2e/townUiHost";
 import { getDataStore, getSave } from "../core/registryKeys";
 import { saveProgress } from "../core/save/autoSave";
 import { isTownReachableReady } from "./loading/GameAssetLoader";
@@ -143,20 +145,30 @@ describe("TownScene flows (real Phaser)", () => {
 
   it("blacksmith and trader open shops (stocking persists via gear change)", async () => {
     tapTown(h(), town, "town-building-town_special_moon_brazier");
-    h().step(2);
+    await h().stepUntil(
+      () =>
+        activeTownUiHost(h().game)?.e2eGetUiTapTargets()["shop-close"] !=
+        null,
+      { maxFrames: 120 },
+    );
     // Opening a shop rolls stock and persists it through applyGearChange.
     expect(getSave(town.registry).shops.blacksmith).toBeDefined();
 
-    // Close and reopen the same shop: the built panel is reused, not rebuilt.
-    const objects = town.children.list.length;
+    const interior = h().game.scene.getScene(
+      "TownShopInterior",
+    ) as TownShopInteriorScene;
+    const objects = interior.children.list.length;
     const textWork = await countTextWork();
     tapTown(h(), town, "shop-close");
-    h().step(2);
-    expect(town.e2eGetUiTapTargets()["shop-close"]).toBeUndefined();
+    await h().stepUntil(() => !interior.e2eIsOpen(), { maxFrames: 120 });
     tapTown(h(), town, "town-building-town_special_moon_brazier");
-    h().step(2);
-    expect(town.e2eGetUiTapTargets()["shop-close"]).toBeDefined();
-    expect(town.children.list.length).toBe(objects);
+    await h().stepUntil(
+      () =>
+        activeTownUiHost(h().game)?.e2eGetUiTapTargets()["shop-close"] !=
+        null,
+      { maxFrames: 120 },
+    );
+    expect(interior.children.list.length).toBe(objects);
     // Reopening paints labels that are already correct: nothing re-measures
     // and nothing re-rasterises.
     expect(textWork.stop()).toEqual({ updateText: 0, measureText: 0 });

@@ -19,6 +19,7 @@ import {
   uiTextStyle,
   UI_FONT_FAMILY,
 } from "../layout/uiTextStyle";
+import { interactiveObjectScreenRect } from "../touch/touchButton";
 import {
   DG_ICON_TINT,
   DG_THEME,
@@ -315,7 +316,12 @@ export class DgKit {
     this.root.add(zone);
     return {
       zone,
-      center: () => ({ x: zone.x, y: zone.y }),
+      center: () => {
+        const r = interactiveObjectScreenRect(zone);
+        return r
+          ? { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+          : { x: zone.x, y: zone.y };
+      },
       setEnabled: (on) => {
         if (on) zone.setInteractive();
         else zone.disableInteractive();

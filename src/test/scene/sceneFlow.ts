@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import type { DefenseScene } from "../../scenes/DefenseScene";
 import type { DefenseSceneE2eHost } from "../../scenes/defense/DefenseSceneE2EHost";
+import { activeTownUiHost } from "../../e2e/townUiHost";
 import type { TownScene } from "../../scenes/TownScene";
 import type { HeadlessGame } from "./phaserHarness";
 
@@ -29,10 +30,12 @@ export async function waitForDefense(h: HeadlessGame): Promise<DefenseScene> {
 
 /** Real tap on a Town UI target by its e2e id. */
 export function tapTown(h: HeadlessGame, town: TownScene, id: string): void {
-  const t = town.e2eGetUiTapTargets()[id];
+  const host = activeTownUiHost(h.game) ?? town;
+  const targets = host.e2eGetUiTapTargets();
+  const t = targets[id];
   if (!t) {
     throw new Error(
-      `no town target ${id}; have ${Object.keys(town.e2eGetUiTapTargets())}`,
+      `no town target ${id}; have ${Object.keys(targets)} (host ${host.scene.key})`,
     );
   }
   h.tap(t.x, t.y);
