@@ -49,9 +49,7 @@ export function noteLoadedDeckKill(): void {
 
 /** Loaded Deck: a landed hit on the player discards one card, down to zero. */
 export function noteLoadedDeckHitTaken(): void {
-  const deck = combatAbilities().loadedDeck;
-  if (deck)
-    loadedKills = Math.max(0, Math.min(deck.maxStacks, loadedKills) - 1);
+  loadedKills = Math.max(0, loadedDeckStacks() - 1);
 }
 
 /** The Twenty-First: hits counted toward the next certain crit. */

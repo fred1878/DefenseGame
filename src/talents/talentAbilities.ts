@@ -620,19 +620,11 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
     case "frostShadowRider":
       out.frostShadowRiderPct += a.pct;
       return true;
-    case "boneWall":
-      out.boneWall =
-        out.boneWall && out.boneWall.hp >= a.hp
-          ? out.boneWall
-          : {
-              hp: a.hp,
-              ms: a.ms,
-              damage: a.damage,
-              slowPct: a.slowPct,
-              cursePct: a.cursePct,
-              debuffMs: a.debuffMs,
-            };
+    case "boneWall": {
+      const { kind: _kind, ...wall } = a;
+      if (!out.boneWall || wall.hp > out.boneWall.hp) out.boneWall = wall;
       return true;
+    }
     case "gravePact":
       out.gravePact = {
         healPct: add(out.gravePact?.healPct, a.healPct),

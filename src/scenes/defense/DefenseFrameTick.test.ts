@@ -517,7 +517,11 @@ describe("tickDefenseWorld", () => {
     };
     const allies = {
       tick: vi.fn(),
-      boneWalls: { living: () => [], hurtById: () => 0 },
+      boneWalls: {
+        living: () => [],
+        hurtById: () => 0,
+        flushRetaliation: () => {},
+      },
       livingAllies: vi.fn(() => [ally]),
       targetableAllies: vi.fn(() => []),
       hurtAllyById: vi.fn(() => 4),
@@ -617,6 +621,7 @@ describe("tickDefenseWorld", () => {
     const boneWalls = {
       living: () => [wall],
       hurtById: vi.fn(() => 3),
+      flushRetaliation: vi.fn(),
     };
     const allies = {
       tick: vi.fn(),
@@ -642,6 +647,7 @@ describe("tickDefenseWorld", () => {
         },
       ]
     >(mocks.tickEnemies)[0];
+    expect(boneWalls.flushRetaliation).toHaveBeenCalledOnce();
     expect(enemyHost.allies.map((a) => a.id)).toContain("bone_wall_0");
     expect(enemyHost.swingAllies.map((a) => a.id)).toContain("bone_wall_0");
     const projHost = callOf<

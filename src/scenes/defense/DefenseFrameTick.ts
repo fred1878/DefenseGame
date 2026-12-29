@@ -555,6 +555,7 @@ export function tickDefenseWorld(
     wu: (n) => h.wu(n),
     nowMs: h.scene.time.now,
   });
+  run.allies?.boneWalls.flushRetaliation();
   syncFieldFootDepths(h, run);
 }
 

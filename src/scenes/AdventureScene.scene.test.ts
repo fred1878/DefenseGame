@@ -1514,6 +1514,7 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
       const hit = { damage: 5, critChancePct: 0, critDamagePct: 0 };
       priv.landEnemyHit(enemy, hit, wall.id);
       expect(wall.damageable.hp).toBe(55);
+      stage.boneWalls.flushRetaliation();
       expect(enemy.damageable.hp).toBeLessThan(100);
       expect(stage.enemySpellStatus.cursePct(enemy.id)).toBe(5);
       expect(stage.enemySpellStatus.isSlowed(enemy.id)).toBe(true);

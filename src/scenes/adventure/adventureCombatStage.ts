@@ -736,6 +736,7 @@ export class AdventureCombatStage
         this.contractAllies.tick(delta);
         this.boneWalls.tick(delta);
         this.updateEnemies(delta);
+        this.boneWalls.flushRetaliation();
         this.flushDeaths();
       },
       projectile: () => {
@@ -751,6 +752,7 @@ export class AdventureCombatStage
           ...proj.enemyProjectiles,
         );
         this.playerInvulnMs = Math.max(0, proj.playerInvulnMs - delta);
+        this.boneWalls.flushRetaliation();
         this.flushDeaths();
         this.syncEnemyVisuals();
       },
@@ -1005,20 +1007,21 @@ export class AdventureCombatStage
     }
   }
 
-  private adventureAllyBlockingBodies(): CircleBody[] {
-    const registry = this.scene.registry;
-    return [
-      ...this.livingAllies.map((ally) => ({
-        x: ally.sprite.x,
-        y: ally.sprite.y,
-        radius: worldUnit(ally.spec.bodyRadiusWu, registry),
-      })),
-      ...this.boneWalls.living().map((wall) => ({
-        x: wall.x,
-        y: wall.y,
-        radius: wall.radius,
-      })),
-    ];
+  /** Add bone walls after the contract allies already copied into the buffers. */
+  private addBoneWallBlockers(): number {
+    let count = this.livingAllies.length;
+    for (const wall of this.boneWalls.living()) {
+      let body = this.allySettleBodies[count];
+      if (!body) {
+        body = { x: 0, y: 0, radius: 0 };
+        this.allySettleBodies[count] = body;
+      }
+      body.x = wall.x;
+      body.y = wall.y;
+      body.radius = wall.radius;
+      count++;
+    }
+    return count;
   }
 
   /** Push bodies out of props and apart from the hero and each other. */
@@ -1040,16 +1043,18 @@ export class AdventureCombatStage
         registry,
       );
     }
-    const blocking = this.adventureAllyBlockingBodies();
-    const allyCount = blocking.length;
-    for (let i = 0; i < allyCount; i++) {
+    for (let i = 0; i < this.livingAllies.length; i++) {
+      const ally = this.livingAllies[i]!;
       let body = this.allySettleBodies[i];
       if (!body) {
         body = { x: 0, y: 0, radius: 0 };
         this.allySettleBodies[i] = body;
       }
-      Object.assign(body, blocking[i]);
+      body.x = ally.sprite.x;
+      body.y = ally.sprite.y;
+      body.radius = worldUnit(ally.spec.bodyRadiusWu, registry);
     }
+    const allyCount = this.addBoneWallBlockers();
     this.heroSettleBody.x = this.player.sprite.x;
     this.heroSettleBody.y = this.player.sprite.y;
     this.heroSettleBody.radius = playerRadius;

@@ -225,7 +225,7 @@ flies through it still hits, like any other body). The zombie chases the closest
 inside 180 WU of the player; the wraith follows the enemy you last damaged and
 returns when it drifts past 420 WU.
 
-**Bone Wall:** When any ally (zombie, wraith or contract ally) dies, a bone wall rises where it fell, blocking enemies and absorbing hits until it is destroyed or expires or the night ends. By rank 1 / 2 / 3: HP 60 / 120 / 180, duration 4 / 6 / 8 s. An enemy that touches or hits the wall takes 2 / 4 / 6 impact damage, is slowed 10% / 15% / 20% and is cursed to take 5% / 10% / 15% more damage. The slow and curse last 2 s; touch retaliation applies at most once a second per enemy per wall. These walls are not allies and do not trigger ally-death effects.
+**Bone Wall:** When any ally (zombie, wraith or contract ally) dies, a bone wall rises where it fell, blocking enemies and absorbing hits until it is destroyed or expires or the night ends. By rank 1 / 2 / 3: HP 60 / 120 / 180, duration 4 / 6 / 8 s. An enemy that touches or hits the wall takes 2 / 4 / 6 impact damage, is slowed 10% / 15% / 20% and is cursed to take 5% / 10% / 15% more damage. The slow and curse last 2 s; touch retaliation applies at most once a second per enemy per wall. Retaliation uses thorns damage, so it does not crit, and damage from an enemy attack lands after the combat loops finish. These walls are not allies and do not trigger ally-death effects.
 
 Spell vamp heals on every spell hit,
 including DoT ticks, bombs and Necrotic Bloom's shadow rider; Requiem's windows

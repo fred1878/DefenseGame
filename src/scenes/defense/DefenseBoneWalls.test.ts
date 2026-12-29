@@ -360,6 +360,8 @@ describe("Bone Wall", () => {
         sourceEnemyId: "archer",
       }),
     );
+    expect(archer.damageable.hp).toBe(100);
+    t.allies.boneWalls.flushRetaliation();
     expect(archer.damageable.hp).toBe(94);
     expect(t.status.cursePct("archer")).toBe(15);
     expect(t.status.moveSpeedMultiplier("archer")).toBeCloseTo(0.8);
@@ -367,9 +369,36 @@ describe("Bone Wall", () => {
     expect(t.allies.boneWalls.hurtById("missing", 5, "impact")).toBe(0);
     t.allies.boneWalls.hurtById(wall.id, 1000, "impact", "sweeper");
     expect(wall.damageable.alive).toBe(false);
+    t.allies.boneWalls.flushRetaliation();
     expect(sweeper.damageable.hp).toBe(94);
     expect(t.status.cursePct("sweeper")).toBe(15);
   });
+  it("raises one wall per minion and drops pending retaliation when the night ends", () => {
+    const t = setupWall();
+    const zombie = t.allies.summon("zombie", 200, 300);
+    const wraith = t.allies.summon("wraith", 250, 300);
+    zombie.damageable.alive = false;
+    wraith.damageable.alive = false;
+    t.allies.tick(16);
+    t.allies.tick(16);
+    const walls = t.allies.boneWalls.living();
+    expect(walls).toHaveLength(2);
+
+    const enemy = makeEnemy("enemy", 600, 600);
+    const reused = makeEnemy("reused", 650, 600);
+    t.enemies.push(enemy, reused);
+    t.allies.boneWalls.hurtById(walls[0]!.id, 5, "impact", reused.id);
+    reused.id = "new-enemy";
+    t.allies.boneWalls.flushRetaliation();
+    expect(reused.damageable.hp).toBe(100);
+
+    t.allies.boneWalls.hurtById(walls[1]!.id, 5, "impact", enemy.id);
+    t.allies.killAll();
+    t.allies.boneWalls.flushRetaliation();
+    expect(enemy.damageable.hp).toBe(100);
+    expect(t.allies.boneWalls.living()).toHaveLength(0);
+  });
+
   it("ignores hits from unknown or already dead attackers", () => {
     const t = setupWall();
     t.allies.raiseBoneWall(200, 300);
@@ -379,6 +408,7 @@ describe("Bone Wall", () => {
     t.enemies.push(dead);
     t.allies.boneWalls.hurtById(wall.id, 5, "impact", "unknown");
     t.allies.boneWalls.hurtById(wall.id, 5, "impact", "dead");
+    t.allies.boneWalls.flushRetaliation();
     expect(wall.damageable.hp).toBe(50);
     expect(dead.damageable.hp).toBe(100);
     expect(t.status.cursePct("dead")).toBe(0);

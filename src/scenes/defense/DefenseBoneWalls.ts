@@ -2,7 +2,7 @@ import type Phaser from "phaser";
 import {
   applyDamage,
   enemyHit,
-  playerTalentHit,
+  playerThornsHit,
   type Damageable,
   type DamageHit,
   type DamageType,
@@ -15,13 +15,13 @@ import type { TalentAbilities } from "../../talents/talentAbilities";
 /** Collision radius of a bone wall; a zombie is 16 WU. */
 export const BONE_WALL_RADIUS_WU = 24;
 /** An enemy touching a wall takes its retaliation at most this often. */
-export const BONE_WALL_TOUCH_COOLDOWN_MS = 1000;
+const BONE_WALL_TOUCH_COOLDOWN_MS = 1000;
 /** Small allowance so an enemy pushed out by collision still counts as touching. */
 const TOUCH_SLACK_WU = 4;
 
 type BoneWallSpec = NonNullable<TalentAbilities["boneWall"]>;
 
-export type BoneWall = {
+type BoneWall = {
   id: string;
   x: number;
   y: number;
@@ -33,7 +33,7 @@ export type BoneWall = {
   cooldowns: Map<string, number>;
 };
 
-export type DefenseBoneWallsHost = {
+type DefenseBoneWallsHost = {
   scene: Phaser.Scene;
   wu: (n: number) => number;
   enemies: () => readonly EnemyInstance[];
@@ -46,6 +46,12 @@ export class DefenseBoneWalls {
   private walls: BoneWall[] = [];
   private serial = 0;
   private clockMs = 0;
+  /** Hits land after the enemy and projectile loops, like thorns. */
+  private pending: Array<{
+    wall: BoneWall;
+    enemy: EnemyInstance;
+    enemyId: string;
+  }> = [];
 
   constructor(private readonly host: DefenseBoneWallsHost) {}
 
@@ -95,7 +101,7 @@ export class DefenseBoneWalls {
       const attackerId = hit.attackerId ?? hit.sourceEnemyId;
       if (attackerId === undefined) return;
       const enemy = this.host.enemies().find((e) => e.id === attackerId);
-      if (enemy) this.retaliate(wall, enemy);
+      if (enemy) this.pending.push({ wall, enemy, enemyId: enemy.id });
     };
     this.walls.push(wall);
   }
@@ -107,10 +113,18 @@ export class DefenseBoneWalls {
     this.host.applyCurse?.(enemy.id, wall.spec.cursePct, wall.spec.debuffMs);
     applyDamage(
       enemy.damageable,
-      playerTalentHit(wall.spec.damage, "impact", "instant", {
-        sourceId: "bone_wall",
-      }),
+      playerThornsHit(wall.spec.damage, "impact", { sourceId: "bone_wall" }),
     );
+  }
+
+  /** Land retaliation for enemy attacks once the current combat loops finish. */
+  flushRetaliation(): void {
+    if (this.pending.length === 0) return;
+    const pending = this.pending;
+    this.pending = [];
+    for (const { wall, enemy, enemyId } of pending) {
+      if (enemy.id === enemyId) this.retaliate(wall, enemy);
+    }
   }
 
   tick(deltaMs: number): void {
@@ -166,6 +180,7 @@ export class DefenseBoneWalls {
   }
 
   clear(): void {
+    this.pending = [];
     for (const wall of this.walls) {
       wall.damageable.alive = false;
       wall.sprite.destroy();
