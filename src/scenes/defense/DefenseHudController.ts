@@ -213,7 +213,14 @@ function buildAdventureHudController(
   const { scene } = deps;
   const registerUi = deps.registerUiDraw;
   const safe = readSafeInsets();
-  const hudChrome = createCombatHudChrome(scene, safe);
+  const activeAbilities = gearActiveAbilities();
+  const layout = adventureHudLayout(scene, safe, activeAbilities.length);
+  const hudChrome = createCombatHudChrome(
+    scene,
+    safe,
+    40,
+    layout.panel.y - layout.panel.height / 2,
+  );
   for (const root of hudChrome.roots) registerUi(root);
 
   const uiBlockers: Phaser.GameObjects.GameObject[] = [];
@@ -223,8 +230,6 @@ function buildAdventureHudController(
 
   for (const slot of deps.spellBar.getUiContainers()) addBlocker(slot);
 
-  const activeAbilities = gearActiveAbilities();
-  const layout = adventureHudLayout(scene, safe, activeAbilities.length);
   const scale = layout.scale;
   const metrics = ADVENTURE_HUD_METRICS;
   let refreshModeToggle!: (mode: AttackMode) => void;
@@ -250,7 +255,7 @@ function buildAdventureHudController(
     layout.auto.x,
     layout.auto.y,
     metrics.autoWidth,
-    metrics.toggleHeight,
+    metrics.autoHeight,
     () => {
       deps.setAutoAttackEnabled(!deps.getAutoAttackEnabled());
       refreshAutoToggle();
@@ -258,8 +263,10 @@ function buildAdventureHudController(
     {
       ...AUTO_PLATE_TOGGLE_STYLE,
       caption: "Auto",
-      offValueColor: PLATE_TOGGLE_COLORS.off,
+      offValueColor: PLATE_TOGGLE_COLORS.value,
       singleLabel: true,
+      singleLabelFontSize: 28,
+      tapPadding: scaleUiX(2),
       depth: DEFENSE_UI_DEPTH.hudOverlayButton,
     },
   );
@@ -284,7 +291,7 @@ function buildAdventureHudController(
       width: metrics.fleeWidth,
       height: metrics.fleeHeight,
       depth: DEFENSE_UI_DEPTH.hudOverlayButton,
-      fontSize: "20px",
+      fontSize: "24px",
       fillColor: 0x3f3f46,
       strokeColor: 0xa1a1aa,
       tapPadding: scaleUiX(2),
@@ -293,7 +300,7 @@ function buildAdventureHudController(
   );
   for (const child of flee.container.list) {
     if (child.type === "Text") {
-      (child as Phaser.GameObjects.Text).setX(metrics.fleeWidth * 0.15);
+      (child as Phaser.GameObjects.Text).setX(metrics.fleeWidth * 0.19);
     }
   }
   flee.container.setData("testid", "adventure-flee");

@@ -306,8 +306,8 @@ describe("createAdventureHudController", () => {
         Math.hypot(autoContainer.x - attack.x, autoContainer.y - attack.y),
       );
 
-      // Inline measurement includes the stroke of the 18px Auto label.
-      const labelWidth = 48 * auto.scaleX;
+      // Inline measurement includes the stroke of the 28px Auto label.
+      const labelWidth = 70 * auto.scaleX;
       const label = {
         ...auto,
         left: auto.centerX - labelWidth / 2,
@@ -345,6 +345,116 @@ describe("createAdventureHudController", () => {
       hud.refreshAutoToggle();
       expect(visibleText()).toEqual(["Auto"]);
       expect(frame.last("setTexture")).toEqual(["uipart_da-btn-green"]);
+    },
+  );
+
+  it.each([
+    [540, 1200],
+    [540, 900],
+    [360, 640],
+    [320, 568],
+  ])(
+    "renders Flee, Auto and Attack fully inside the HUD panel at %i x %i",
+    (width, height) => {
+      const scene = fakeScene({
+        width,
+        height,
+        textures: [
+          "uipart_da-frame-dark",
+          "uipart_da-btn",
+          "uipart_da-btn-green",
+        ],
+      });
+      let enabled = true;
+      const hud = buildAdventure([], {
+        scene,
+        getAutoAttackEnabled: () => enabled,
+      });
+      const panelFrame = scene
+        .made("nineslice")
+        .find((frame) => frame.args[2] === "uipart_da-frame-dark");
+      if (!panelFrame) throw new Error("Missing HUD panel frame");
+
+      // Inline fixture: the visible HUD border is 5 logical pixels thick.
+      const border = 5;
+      const panelScale = panelFrame.scaleX as number;
+      const panel = {
+        left: panelFrame.x + border,
+        top: panelFrame.y + border,
+        right:
+          panelFrame.x + (panelFrame.width as number) * panelScale - border,
+        bottom:
+          panelFrame.y +
+          (panelFrame.height as number) * (panelFrame.scaleY as number) -
+          border,
+      };
+
+      const attack = hud.attackButton as unknown as FakeGameObject;
+      const auto = hud.autoToggle.container as unknown as FakeGameObject;
+      const flee = hud.fleeBtn.container as unknown as FakeGameObject;
+      const rect = (container: FakeGameObject, topExtension = 0) => {
+        let w: number;
+        let h: number;
+        if (container === attack) {
+          const circle = (container.list as FakeGameObject[]).find(
+            (child) => child.kind === "circle",
+          );
+          if (!circle) throw new Error("Missing Attack circle");
+          w = (circle.args[2] as number) * 2;
+          h = w;
+        } else {
+          const bg = (container.list as unknown[]).find((child) =>
+            isUiRoundedRect(child as UiRoundedRect),
+          );
+          if (!bg || !isUiRoundedRect(bg as UiRoundedRect)) {
+            throw new Error("Missing button background");
+          }
+          w = (bg as UiRoundedRect).__uiRounded.w;
+          h = (bg as UiRoundedRect).__uiRounded.h;
+        }
+        const sx = container.scaleX as number;
+        const sy = container.scaleY as number;
+        return {
+          left: container.x - (w * sx) / 2,
+          right: container.x + (w * sx) / 2,
+          top: container.y - (h / 2 + topExtension) * sy,
+          bottom: container.y + (h * sy) / 2,
+        };
+      };
+
+      for (const on of [true, false]) {
+        enabled = on;
+        hud.refreshAutoToggle();
+        const controls = {
+          attack: rect(attack),
+          // The enabled Auto frame has a crest 10 design pixels high.
+          auto: rect(auto, on ? 10 : 0),
+          flee: rect(flee),
+        };
+        for (const [name, control] of Object.entries(controls)) {
+          expect(control.left, `${name} left`).toBeGreaterThanOrEqual(
+            panel.left,
+          );
+          expect(control.top, `${name} top`).toBeGreaterThanOrEqual(panel.top);
+          expect(control.right, `${name} right`).toBeLessThanOrEqual(
+            panel.right,
+          );
+          expect(control.bottom, `${name} bottom`).toBeLessThanOrEqual(
+            panel.bottom,
+          );
+        }
+        expect(controls.auto.left).toBeCloseTo(controls.attack.left);
+        expect(controls.auto.right).toBeCloseTo(controls.attack.right);
+        expect(controls.flee.left).toBeCloseTo(controls.attack.left);
+        expect(controls.flee.right).toBeCloseTo(controls.attack.right);
+        expect(controls.flee.bottom).toBeLessThan(controls.auto.top);
+        expect(controls.auto.bottom).toBeLessThan(controls.attack.top);
+      }
+
+      const potion = hud.potionBtn.container as unknown as FakeGameObject;
+      const bomb = hud.bombBtn.container as unknown as FakeGameObject;
+      expect(potion.y).toBeLessThan(panelFrame.y);
+      expect(bomb.y).toBeLessThan(panelFrame.y);
     },
   );
 

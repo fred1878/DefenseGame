@@ -376,7 +376,7 @@ export const UI_ASSETS = [
   },
   {
     key: "ui_flee_plaque",
-    file: "buttons/action-flee-plaque-v01-92x40.png",
+    file: "buttons/action-flee-plaque-v02-200x92.png",
   },
   {
     key: "ui_mode_rect_v01",

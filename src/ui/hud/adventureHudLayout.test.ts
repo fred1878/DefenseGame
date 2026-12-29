@@ -208,9 +208,9 @@ describe("adventureHudLayout", () => {
   ])(
     "places Flee furthest from Attack without overlapping controls at $width x $height",
     ({ width, height, safe }) => {
-      // Fixed measurement of the 18px pixel-font Auto label at design size,
+      // Fixed measurement of the 28px pixel-font Auto label at design size,
       // including its stroke.
-      const labelWidth = 48;
+      const labelWidth = 70;
       // Height of the crest drawn above the enabled Auto button.
       const crestHeight = 10;
       for (const actives of [0, 1, 2, 3, 4, 6]) {
@@ -258,6 +258,79 @@ describe("adventureHudLayout", () => {
         const boxes = layoutBoxes(layout);
         expectNoOverlaps(boxes);
         expectInsideSafe([enabledAuto, flee, ...boxes], width, height, safe);
+      }
+    },
+  );
+  it.each([
+    { width: 540, height: 1200, safe: ZERO },
+    { width: 540, height: 900, safe: ZERO },
+    { width: 360, height: 640, safe: ZERO },
+    { width: 320, height: 568, safe: ZERO },
+    {
+      width: 540,
+      height: 1200,
+      safe: { top: 24, right: 20, bottom: 20, left: 20 },
+    },
+    {
+      width: 320,
+      height: 568,
+      safe: { top: 20, right: 12, bottom: 20, left: 12 },
+    },
+  ])(
+    "keeps Attack, Auto and Flee inside the bordered HUD panel at $width x $height",
+    ({ width, height, safe }) => {
+      // Fixed visible thickness of the HUD panel border and Auto crest.
+      const border = 5;
+      const crest = 10;
+      for (const actives of [0, 2, 4]) {
+        const layout = adventureHudLayout(scene(width, height), safe, actives);
+        const panel = centerBox(
+          layout.panel.x,
+          layout.panel.y,
+          layout.panel.width,
+          layout.panel.height,
+        );
+        const inset = border * layout.scale;
+        const controls = [
+          centerBox(
+            layout.attack.x,
+            layout.attack.y,
+            layout.attack.radius * 2,
+            layout.attack.radius * 2,
+          ),
+          centerBox(
+            layout.auto.x,
+            layout.auto.y - (crest * layout.scale) / 2,
+            layout.auto.width,
+            layout.auto.height + crest * layout.scale,
+          ),
+          centerBox(
+            layout.flee.x,
+            layout.flee.y,
+            layout.flee.width,
+            layout.flee.height,
+          ),
+        ];
+        for (const control of controls) {
+          expect(control.x).toBeGreaterThanOrEqual(panel.x + inset - EPS);
+          expect(control.y).toBeGreaterThanOrEqual(panel.y + inset - EPS);
+          expect(control.x + control.width).toBeLessThanOrEqual(
+            panel.x + panel.width - inset + EPS,
+          );
+          expect(control.y + control.height).toBeLessThanOrEqual(
+            panel.y + panel.height - inset + EPS,
+          );
+        }
+        for (const control of [layout.potion, layout.bomb, ...layout.actives]) {
+          expect(control.y + control.height / 2).toBeLessThanOrEqual(
+            panel.y + EPS,
+          );
+        }
+        expect(layout.auto.x).toBe(layout.attack.x);
+        expect(layout.flee.x).toBe(layout.attack.x);
+        expect(layout.auto.width).toBe(layout.attack.radius * 2);
+        expect(layout.flee.width).toBe(layout.attack.radius * 2);
+        expect(layout.auto.height).toBe(layout.flee.height);
       }
     },
   );

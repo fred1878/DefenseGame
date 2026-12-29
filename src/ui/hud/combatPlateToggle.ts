@@ -28,6 +28,8 @@ export type PlateToggleOptions = {
   depth: number;
   /** Show only the caption, centered, and indicate state through the style. */
   singleLabel?: boolean;
+  singleLabelFontSize?: number;
+  tapPadding?: number;
 };
 
 export type PlateToggle = {
@@ -57,7 +59,7 @@ export function createCombatPlateToggle(
     depth: opts.depth,
     fillColor: 0x1c1714,
     strokeColor: 0x5c4a30,
-    tapPadding: 8,
+    tapPadding: opts.tapPadding ?? 8,
   });
   const c = btn.container;
   const frame = frameTouchButton(scene, c, opts.offFrame, w, h);
@@ -108,7 +110,7 @@ export function createCombatPlateToggle(
   c.add([caption, value]);
   if (opts.singleLabel) {
     caption.setVisible(false);
-    value.setPosition(0, 0).setFontSize(18);
+    value.setPosition(0, 0).setFontSize(opts.singleLabelFontSize ?? 18);
     value.setText(opts.caption);
   }
 
