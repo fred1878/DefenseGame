@@ -13,9 +13,14 @@ describe("createOverlayRoot shop interior band", () => {
       height: 8,
     });
     const scene = fakeScene();
-    const { kit, root } = createOverlayRoot(asScene(scene), undefined, undefined, {
-      shopBandTop: TOWN_INTERIOR_SHOP_BAND_TOP,
-    });
+    const { kit, root } = createOverlayRoot(
+      asScene(scene),
+      undefined,
+      undefined,
+      {
+        shopBandTop: TOWN_INTERIOR_SHOP_BAND_TOP,
+      },
+    );
     // Fake modal roots omit Phaser's setY; mirror the band offset the scene applies.
     root.y = TOWN_INTERIOR_SHOP_BAND_TOP;
     const onTap = vi.fn();

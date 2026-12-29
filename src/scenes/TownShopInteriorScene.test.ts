@@ -299,6 +299,26 @@ describe("TownShopInteriorScene", () => {
     expect(vi.mocked(ShopPanel).mock.calls.length).toBe(builds);
   });
 
+  it("exposes e2e helpers while the shop sheet is open", async () => {
+    hooks.artReady = true;
+    const { scene } = mountScene();
+    scene.create();
+    await vi.waitFor(() => expect(hooks.panel).not.toBeNull());
+    expect(scene.e2eIsOpen()).toBe(true);
+    expect(scene.e2eGetUiTapTargets()).toEqual({
+      "shop-close": { x: 1, y: 2 },
+    });
+  });
+
+  it("ignores load errors after the scene stops", async () => {
+    hooks.artReady = false;
+    hooks.ensureArt.mockRejectedValueOnce(new Error("offline"));
+    const { scene } = mountScene({ isActive: () => false });
+    scene.create();
+    await Promise.resolve();
+    expect(hooks.fatal).toHaveLength(0);
+  });
+
   it("drops panel state on shutdown", async () => {
     hooks.artReady = true;
     hooks.panel = null;
