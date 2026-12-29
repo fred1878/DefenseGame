@@ -138,7 +138,7 @@ pick-one pair, and a row at IV that carries every choice into a follow-up.
 |---------|-------|
 | I | **Sharpened Edge** 3: +3 melee damage · **Footwork** 2: +4% move speed, +3% attack speed · **Thick Skin** 1: +3 armour |
 | II | **Heavy Swing** 2: 15% chance for a heavy blow at +70% · **Flurry** 2: +2% attack speed per melee hit, 5 stacks, 4 s *(needs Footwork 2/2)* · **Bloodletting** 2: +1% lifesteal · **Blood Fury** 3: momentum, +3 attack speed per kill, 5 stacks, 6 s *(needs Bloodletting 1/2)* |
-| III | **Wide Arc** 1: +30% swing arc, +5% melee damage per enemy hit · **Riposte** 1: +5 armour, a hit taken opens 0.5 s to answer with a 0.5 s stun and 100% weapon damage · 2 s cooldown — those two are pick-one · **Weapon Mastery** 5: +2% melee range, no pick-one |
+| III | **Wide Arc** 1: +30% swing arc, +5% melee damage per enemy hit · **Riposte** 1: +5 armour, a hit taken opens 0.5 s to answer with a 0.5 s stun and 100% weapon damage · 2 s cooldown — those two are pick-one · **Weapon Mastery** 2: +5% melee range per rank (+10% at 2/2), no pick-one |
 | IV | **Crushing Blow** 1: a heavy blow pushes 100% further and deals its damage to the bodies it throws into *(needs Heavy Swing 2/2)* · **Sweeping Strikes** 3: 15% chance to also strike an enemy in reach *(needs Wide Arc)* · **Counterguard** 1: 0.5 s invulnerable when an answer lands *(needs Riposte)* · **Bloodthirsty** 3: a kill adds 1/2/3 current and max HP for that fight per rank *(needs Bloodletting 2/2)* |
 | V | **Executioner** 1: +15% weapon damage, +15% damage to stunned or slowed enemies · **Undying** 1: +3% lifesteal rising to ×2 at low health, +7 armour — pick one · **Ironclad** 3: +2 armour and +3% damage per rank, no attunement gate (`attunement: 0`), no parent gate |
 
@@ -209,7 +209,7 @@ and Blade keeps lifesteal.
 | I | **Grave Touch** 2: +4% spell power, allies +3% lifesteal · **Ossuary** 2: +4 armour, allies +15% of their own armour · **Choir Initiate** 1: +6 current and max HP for every ally summoned this fight · **Grave Gift** 1: raises a zombie |
 | II | **Cold Hands** 2: +10% frost damage; for 5 s after a frost cast, melee allies' hits slow 40% for 2 s · **Marrow Gift** 2: +1% spell vamp · **Spirit Caller** 1: raises a wraith · **Gravecall** 1: raises a second zombie and unlocks the revive charge *(needs Ossuary 2/2)* |
 | III | **Dirge** 1: −5% spell cooldowns, allies +10% attack speed and +3% lifesteal · **Requiem** 1: each ally hit grants 5% spell vamp for 2 s — pick one · **Chorus Master** 2: +4% attack speed per ally summoned |
-| IV | **Necrotic Bloom** 2: +8% frost damage, frost spells deal 50% / 100% additional shadow damage *(needs Cold Hands 2/2)* · **Bone Wall** 5: allies +1 damage reduction, +5 armour and +5% max HP per rank · **Deathless Vow** 1: +10 max HP, raises a second wraith with +5% lifesteal, you heal 30% of wraith damage *(needs Spirit Caller)* · **Rite of Bones** 3: +5% damage, allies +5% damage · **Grave Pact** 1: an ally's death heals 20% of your max HP over 4 s and halves damage taken for those 4 s |
+| IV | **Necrotic Bloom** 2: +8% frost damage, frost spells deal 50% / 100% additional shadow damage *(needs Cold Hands 2/2)* · **Bone Wall** 3: when an ally dies, a bone wall rises where it fell, blocking enemies and absorbing hits (60 / 120 / 180 HP for 4 / 6 / 8 s); enemies that touch or hit it take 2 / 4 / 6 damage, 10% / 15% / 20% slow and a curse of +5% / 10% / 15% damage taken · **Deathless Vow** 1: +10 max HP, raises a second wraith with +5% lifesteal, you heal 30% of wraith damage *(needs Spirit Caller)* · **Rite of Bones** 3: +5% damage, allies +5% damage · **Grave Pact** 1: an ally's death heals 20% of your max HP over 4 s and halves damage taken for those 4 s |
 | V | **The Choir** 1: +10% damage, +20% frost damage, +20% attack speed; allies +20% attack speed and 20% of their melee damage as frost · **Deathless** 1: Shadowform lasts 50 s; while it is up, +100% shadow damage and +8% move speed, and each cast also throws a fireball at the nearest enemy and a shadow bolt at the second nearest — pick one · **Kindred Bones** 3: +1% spell vamp; each rank cuts the revive charge by 5 kills |
 
 Attunement: I +4% spell power · II +6 max HP · III +5% frost damage.
@@ -217,14 +217,17 @@ Attunement: I +4% spell power · II +6 max HP · III +5% frost damage.
 The zombie inherits half of your melee damage, attack speed, lifesteal and
 crit, read live every swing; its HP (50% of yours) and armour (50% of yours)
 are snapshotted at summon. The wraith takes the melee stats whole and has no
-armour of its own, so Ossuary's share of its own armour gives it nothing and
-only Bone Wall's ally damage reduction lands. Enemies target the zombie with the same
+armour of its own, so Ossuary's share of its own armour gives it nothing. Enemies target the zombie with the same
 priority as the player — whichever is closer — while the wraith is never
 targeted and only takes damage from a hitbox it stands in (an enemy shot that
 flies through it still hits, like any other body). The zombie chases the closest enemy within
 320 WU of itself wherever the player is, and with nothing in reach walks back
 inside 180 WU of the player; the wraith follows the enemy you last damaged and
-returns when it drifts past 420 WU. Spell vamp heals on every spell hit,
+returns when it drifts past 420 WU.
+
+**Bone Wall:** When any ally (zombie, wraith or contract ally) dies, a bone wall rises where it fell, blocking enemies and absorbing hits until it is destroyed or expires or the night ends. By rank 1 / 2 / 3: HP 60 / 120 / 180, duration 4 / 6 / 8 s. An enemy that touches or hits the wall takes 2 / 4 / 6 impact damage, is slowed 10% / 15% / 20% and is cursed to take 5% / 10% / 15% more damage. The slow and curse last 2 s; touch retaliation applies at most once a second per enemy per wall. These walls are not allies and do not trigger ally-death effects.
+
+Spell vamp heals on every spell hit,
 including DoT ticks, bombs and Necrotic Bloom's shadow rider; Requiem's windows
 are tracked per ally so two allies reach 10%. Grave Pact joins armour and flat
 reduction in the player-hit resolver, so its halving is the last multiplier.
@@ -300,7 +303,7 @@ numbers raise both sides together.
 The rest of the tree moves the coin: Lucky Coin and The House Always Wins buy
 heads, Double or Nothing doubles the whole modifier (×2 per rank), and Jackpot pays gold per
 win. The roll is the normal crit roll, so the tree leans on `critChancePct` /
-`critDamagePct`; Loaded Dice and House Odds retake a failed crit, Loaded Deck loads one card on each kill (+0.2% crit chance and +0.2% crit damage per rank per card for the night, to 52 cards; a full deck adds +100% crit chance), Card Sharp grants attack and move speed after a crit, and The Twenty-First pays a certain crit once
+`critDamagePct`; Loaded Dice and House Odds retake a failed crit, Loaded Deck loads one card on each kill (+0.2% crit chance and +0.2% crit damage per rank per card for the night, to 52 cards; a full deck adds +100% crit chance; each hit the player takes discards one card, down to zero; losing a card from a full deck removes the full-deck bonus until another kill refills the deck), Card Sharp grants attack and move speed after a crit, and The Twenty-First pays a certain crit once
 every 21 hits (each rank counts five hits sooner). Oddsmaker rolls every crit
 twice and pays a bonus when both land.
 
@@ -309,7 +312,7 @@ twice and pays a bonus when both land.
 | I | **Loaded Dice** 1: +1% crit chance · 40% chance a failed crit roll is taken again · **Copper Coin** 1: +2% damage · the coin (50% heads, 2.5 s each way) · **Beginner's Luck** 2: +5% crit damage |
 | II | **Double or Nothing** 2: +2% crit damage · the coin's payout and cut are ×2 per rank · **House Odds** 2: +1.5% crit chance/rank · +30% chance/rank a failed crit roll is taken again (70%/100% with Loaded Dice) *(needs Loaded Dice)* · **Lucky Coin** 1: +4% crit damage · the coin is 60/40 *(needs Copper Coin)* · **Stubborn** 2: +3% crit chance · 12% chance to ignore an enemy crit · **Card Sharp** 2: a crit grants +4% attack speed and +4% move speed per rank for 2 s |
 | III | **Snake Eyes** 1: +6% crit damage · an enemy crit rolls your crit chance and a success takes no damage · **Jackpot** 1: +1% crit chance · every won flip banks 1 gold, paid only if the night is won — those two are pick-one · **Lucky 7** 3: every 7th crit deals +50 / +100 / +777% crit damage (the card shows the saved rank's value) |
-| IV | **Sharp Edge** 3: +1 weapon damage per rank for every 8% crit chance · **All In** 1: up to +30% crit damage as health falls from 50% to 0 *(needs Double or Nothing 2/2)* · **Wildcard** 2: +15% chance/rank a failed crit still flips the coin *(needs Lucky Coin)* · **Oddsmaker** 2: +5% crit damage · crit is rolled twice, and a double crit adds 30% per rank of the crit's damage *(needs House Odds 2/2)* · **Loaded Deck** 5: each kill loads a card: +0.2% crit chance and +0.2% crit damage per rank per card for the night, up to 52 cards; a full deck adds +100% crit chance |
+| IV | **Sharp Edge** 3: +1 weapon damage per rank for every 8% crit chance · **All In** 1: up to +30% crit damage as health falls from 50% to 0 *(needs Double or Nothing 2/2)* · **Wildcard** 2: +15% chance/rank a failed crit still flips the coin *(needs Lucky Coin)* · **Oddsmaker** 2: +5% crit damage · crit is rolled twice, and a double crit adds 30% per rank of the crit's damage *(needs House Odds 2/2)* · **Loaded Deck** 5: each kill loads a card: +0.2% crit chance and +0.2% crit damage per rank per card for the night, up to 52 cards; a full deck adds +100% crit chance; each hit the player takes discards one card, down to zero; losing a card from a full deck removes the full-deck bonus until another kill refills the deck |
 | V | **The House Always Wins** 1: the coin is 75/25 (85/15 with Lucky Coin) and heads is +10% attack speed, +10% move speed · **Fate's Favour** 1: +4% crit chance · every hit taken rolls your crit chance: a crit halves it, and a lethal crit is refused for 1 HP and 1 s of ward — pick one · **The Twenty-First** 3: +6% crit damage, +3% damage · a certain crit every 21 / 16 / 11 hits |
 
 Attunement: I +3% crit chance · II +8% crit damage · III +4% damage.
@@ -346,7 +349,7 @@ is the busiest tree in the game and the one that most needs a feel pass.
 |---------|-------|
 | I | **Adaptive Armor** 3: a hit taken adds +2 armour per rank for 5 s, to 3 stacks (18 armour at 3/3 and full), each hit refreshing it · **Endure** 2: +8 max HP · **Second Wind** 1: at 10% HP, heal 20% of max HP over 4 s *(needs Adaptive Armor 3/3)* |
 | II | **Grit** 3: a hit taken adds +0.75 damage reduction per rank, to 4 stacks (3 at 1/3, 9 at 3/3), each stack lapses 6 s after the hit that banked it · **Iron Stomach** 2: +10% healing received from every source · **Third Wind** 1: at 20% HP, heal 25% over 5 s *(needs Second Wind)* |
-| III | **Last Stand** 1: +6% damage; below 35% HP another +10% damage and +0.5 reduction · **Bulwark Stance** 2: +5 armour while the melee weapon deals slashing damage · **Fourth Wind** 1: at 30% HP, heal 30% over 6 s *(needs Third Wind)* |
+| III | **Last Stand** 1: +6% damage; below 35% HP another +10% damage and +0.5 reduction · **Bulwark Stance** 2: +5 armour while the melee weapon deals slashing damage — those two are pick-one and need attunement II · **Fourth Wind** 1: at 30% HP, heal 30% over 6 s *(needs Third Wind)* |
 | IV | **Regenerate** 2: +1% max HP a second, once unhit for 3 s *(needs Endure 2/2)* · **Shieldwall** 1: ranged hits deal 25% less while every armour slot is mail *(needs Bulwark Stance)* · **Iron Grit** 2: +1% lifesteal, +1 armour *(needs Iron Stomach 2/2)* · **Fifth Wind** 1: at 40% HP, heal 35% over 7 s *(needs Fourth Wind)* |
 | V | **Thunderous Rebuke** 1: every 5 hits taken, a lightning shockwave centred on the player for 200% weapon damage plus 15% of max HP in a 140 WU radius, knocking enemies back 70 WU · **Undying Will** 1: +45% melee damage, rising from 60% HP to 0 — pick one · **Hold the Line** 3: +1 flat reduction every 0.5 s planted (to +3 at 3/3); one planted step decays every 0.25 s moving · **Sixth Wind** 1: at 50% HP, heal 40% over 8 s *(needs Fifth Wind)* · **Nine Lives** 1: at 1 HP the player survives the hit and ignores the next 8 hits taken; any hit that would deal damage spends one, with no size floor *(needs Sixth Wind)* |
 

@@ -74,6 +74,17 @@ import {
 import { chorusAttackSpeedPct } from "../../talents/talentBoneChoir";
 import { coinHeadsBuffPct } from "../../talents/talentCoin";
 
+function boneWallBodies(run: DefenseRunState) {
+  return (run.allies?.boneWalls.living() ?? []).map((wall) => ({
+    id: wall.id,
+    x: wall.x,
+    y: wall.y,
+    radius: wall.radius,
+    damageable: wall.damageable,
+    sprite: wall.sprite,
+  }));
+}
+
 /** A risen body as the enemy tick sees it (id, position, hurt radius). */
 function allyBody(
   ally: AllyInstance,
@@ -374,6 +385,7 @@ export function tickDefenseWorld(
       damageable: a.damageable,
       sprite: a.sprite,
     })),
+    ...boneWallBodies(run),
   ];
   const applyDebuffs = (
     debuffs: readonly import("../../combat/rules/playerDebuffs").EnemyOnHitPlayerDebuff[],
@@ -494,6 +506,7 @@ export function tickDefenseWorld(
       onPlayerDebuffs: applyDebuffs,
       obstacleBlockers: run.obstacleBlockers,
       allies: [
+        ...boneWallBodies(run),
         ...(run.allies?.targetableAllies() ?? []).map((a) =>
           allyBody(a, h.wu(ALLY_BODY_RADIUS_WU)),
         ),
@@ -506,10 +519,12 @@ export function tickDefenseWorld(
         })),
       ],
       swingAllies: allyBodies,
-      damageAlly: (id, amount, damageType) => {
+      damageAlly: (id, amount, damageType, attackerId) => {
         const dealt =
           (run.allies?.hurtAllyById(id, amount, damageType) ?? 0) +
-          (run.contractAllies?.hurtAllyById(id, amount, damageType) ?? 0);
+          (run.contractAllies?.hurtAllyById(id, amount, damageType) ?? 0) +
+          (run.allies?.boneWalls.hurtById(id, amount, damageType, attackerId) ??
+            0);
         run.telemetry.recordLanded("allies", dealt);
       },
       onWallImpact: (x, y, material) =>

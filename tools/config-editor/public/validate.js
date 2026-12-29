@@ -727,6 +727,7 @@ window.CONFIG_VALIDATE = (() => {
     summonMaxHp: { ints: ["hp"] },
     chorusSpeed: { nums: ["pctPerAlly"] },
     frostShadowRider: { nums: ["pct"] },
+    boneWall: { ints: ["ms", "debuffMs"], nums: ["hp", "damage", "slowPct", "cursePct"] },
     gravePact: { ints: ["ms"], nums: ["healPct", "damageTakenMult"] },
     deathlessShadowform: { ints: ["durationMs"], nums: ["shadowDamagePct", "boltPowerPct", "moveSpeedPct"] },
     allyDamageHeal: { nums: ["healPct"] },

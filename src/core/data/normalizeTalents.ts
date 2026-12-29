@@ -415,6 +415,16 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
       return { kind, pctPerAlly: n("pctPerAlly") };
     case "frostShadowRider":
       return { kind, pct: n("pct") };
+    case "boneWall":
+      return {
+        kind,
+        hp: n("hp"),
+        ms: whole("ms"),
+        damage: n("damage"),
+        slowPct: n("slowPct"),
+        cursePct: n("cursePct"),
+        debuffMs: whole("debuffMs"),
+      };
     case "gravePact":
       return {
         kind,
