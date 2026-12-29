@@ -31,6 +31,52 @@ export async function waitForAdventureActive(
 
 export type AdventureTapOutcome = "tapped" | "run-ended";
 
+type AdventureTapPoint = { x: number; y: number };
+
+type AdventureTapPollResult = {
+  pt: AdventureTapPoint | null;
+  ended: boolean;
+};
+
+/** Runs inside the browser: poll for a tap target, honoring run-end. */
+async function pollAdventureTap(args: {
+  id: string;
+  timeout: number;
+  settle: number;
+}): Promise<AdventureTapPollResult> {
+  const { id, timeout, settle } = args;
+  type Point = { x: number; y: number };
+  const snap = (p: Point) => ({ x: Math.round(p.x), y: Math.round(p.y) });
+  const read = (): Point | null =>
+    window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets()?.[id] ?? null;
+  const runActive = () =>
+    window.__DEFENSEGAME_E2E__?.api?.getSave()?.day?.activeRun != null;
+  const start = performance.now();
+  let lastSnap: Point | null = null;
+  let lastSeen: Point | null = null;
+  while (performance.now() - start < timeout) {
+    if (!runActive()) return { pt: null, ended: true };
+    const pt = read();
+    if (pt) {
+      lastSeen = pt;
+      const sn = snap(pt);
+      if (lastSnap && sn.x === lastSnap.x && sn.y === lastSnap.y) {
+        return { pt, ended: false };
+      }
+      lastSnap = sn;
+      if (performance.now() - start >= settle) {
+        return { pt, ended: false };
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  if (!runActive()) return { pt: null, ended: true };
+  if (lastSeen) return { pt: lastSeen, ended: false };
+  throw new Error(
+    `adventure tap target "${id}" never appeared within ${timeout} ms`,
+  );
+}
+
 /**
  * Tap an Adventure HUD control, but stop if the run ends first. The HUD can
  * jitter on CI WebGL; after `settleMs` without a steady spot, tap the last
@@ -42,41 +88,11 @@ export async function tapAdventureButton(
   testId: string,
   { timeoutMs = 60_000, settleMs = ADVENTURE_SETTLE_MS } = {},
 ): Promise<AdventureTapOutcome> {
-  const res = await page.evaluate(
-    async ({ id, timeout, settle }) => {
-      type Point = { x: number; y: number };
-      const snap = (p: Point) => ({ x: Math.round(p.x), y: Math.round(p.y) });
-      const read = (): Point | null =>
-        window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets()?.[id] ?? null;
-      const runActive = () =>
-        window.__DEFENSEGAME_E2E__?.api?.getSave()?.day?.activeRun != null;
-      const start = performance.now();
-      let lastSnap: Point | null = null;
-      let lastSeen: Point | null = null;
-      while (performance.now() - start < timeout) {
-        if (!runActive()) return { pt: null, ended: true };
-        const pt = read();
-        if (pt) {
-          lastSeen = pt;
-          const sn = snap(pt);
-          if (lastSnap && sn.x === lastSnap.x && sn.y === lastSnap.y) {
-            return { pt, ended: false };
-          }
-          lastSnap = sn;
-          if (performance.now() - start >= settle) {
-            return { pt, ended: false };
-          }
-        }
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      }
-      if (!runActive()) return { pt: null, ended: true };
-      if (lastSeen) return { pt: lastSeen, ended: false };
-      throw new Error(
-        `adventure tap target "${id}" never appeared within ${timeout} ms`,
-      );
-    },
-    { id: testId, timeout: timeoutMs, settle: settleMs },
-  );
+  const res = await page.evaluate(pollAdventureTap, {
+    id: testId,
+    timeout: timeoutMs,
+    settle: settleMs,
+  });
   if (!res.pt) return "run-ended";
   // Recheck right before the tap: the run may end during the round trip.
   const stillActive = await page.evaluate(
@@ -151,6 +167,17 @@ export async function tapAdventureIfPresent(
   return tapAdventureButton(page, testId);
 }
 
+/** Tap objective controls, returning true if the run finished mid-tap. */
+async function tapObjectivesOrEnded(
+  page: Page,
+  ids: string[],
+): Promise<boolean> {
+  for (const id of ids) {
+    if ((await tapAdventureIfPresent(page, id)) === "run-ended") return true;
+  }
+  return false;
+}
+
 /** Tap the attack button, returning "ended" if the run finished mid-tap. */
 async function tapAttackOrEnded(page: Page): Promise<"ended" | "ok"> {
   try {
@@ -188,9 +215,7 @@ export async function attackUntilTown(
       return;
     }
 
-    for (const id of objectiveTapIds) {
-      if ((await tapAdventureIfPresent(page, id)) === "run-ended") return;
-    }
+    if (await tapObjectivesOrEnded(page, objectiveTapIds)) return;
 
     const state = await page.evaluate(() => {
       const s = window.__DEFENSEGAME_E2E__;
