@@ -400,20 +400,21 @@ function placeNightStructures(
     },
   });
   scene.run.structures = runStructures;
-  scene.run.wallDefenses = setup.endless
-    ? null
-    : new DefenseWallDefenses({
-        scene,
-        registry: scene.registry,
-        enemies: () => scene.run.enemies,
-        enemySpellStatus: scene.run.enemySpellStatus,
-        wallLevel: scene.run.save.buildings.wall,
-        wallDefenseChoices: scene.run.save.wallDefenseChoices,
-        wallHp: () => scene.run.wallHp,
-        wallHpStart: scene.run.wallHpStart,
-        wu: (n) => scene.wu(n),
-        registerWorldDraw: world.registerWorldDraw,
-      });
+  scene.run.wallDefenses =
+    setup.endless || setup.reverseSiege
+      ? null
+      : new DefenseWallDefenses({
+          scene,
+          registry: scene.registry,
+          enemies: () => scene.run.enemies,
+          enemySpellStatus: scene.run.enemySpellStatus,
+          wallLevel: scene.run.save.buildings.wall,
+          wallDefenseChoices: scene.run.save.wallDefenseChoices,
+          wallHp: () => scene.run.wallHp,
+          wallHpStart: scene.run.wallHpStart,
+          wu: (n) => scene.wu(n),
+          registerWorldDraw: world.registerWorldDraw,
+        });
   if (runStructures) {
     // The report names a structure's kind from the uid its hits carry.
     const structureCfg = getStructuresConfig();

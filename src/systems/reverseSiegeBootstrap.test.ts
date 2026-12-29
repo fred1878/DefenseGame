@@ -49,6 +49,22 @@ describe("resolveReverseSiegeBootstrap", () => {
     });
   });
 
+  it("fails cleanly when defense maps are not loaded yet", () => {
+    const save = createNewSave();
+    save.day = {
+      segment: "afternoon",
+      spent: [],
+      activeRun: { activityId: "reverse_siege" },
+    };
+    const unloaded = store();
+    delete (unloaded as { defenseMaps?: unknown }).defenseMaps;
+    const boot = resolveReverseSiegeBootstrap(save, unloaded, cfg);
+    expect(boot).toEqual({
+      ok: false,
+      reason: "Unknown defense map: town-market-street",
+    });
+  });
+
   it("fails cleanly when town boot has not loaded encounters", () => {
     const save = createNewSave();
     save.day = {
