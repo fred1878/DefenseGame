@@ -1463,6 +1463,16 @@ describe("town interior art", () => {
     expect(isTownInteriorArtReady(scene, "trader")).toBe(false);
   });
 
+  it("resolves immediately when the texture is already present", async () => {
+    const loader = fakeLoader();
+    const scene = fakeScene(loader);
+    scene.texturesMap.set(TOWN_INTERIOR_TEXTURE.trader, {
+      setFilter: vi.fn(),
+    });
+    await expect(ensureTownInteriorArt(scene, "trader")).resolves.toBeUndefined();
+    expect(loader.image).not.toHaveBeenCalled();
+  });
+
   it("queues a load and dedupes concurrent requests", async () => {
     const loader = fakeLoader(1, { iterable: true });
     const scene = fakeScene(loader);

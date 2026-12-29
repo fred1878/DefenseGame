@@ -117,11 +117,6 @@ export class TownShopInteriorScene extends Phaser.Scene {
       }
     }
     if (!this.scene.isActive()) return;
-    if (this.panel) {
-      this.syncInteriorArt();
-      this.panel.reopen();
-      return;
-    }
     this.syncInteriorArt();
 
     const store = getDataStore(this.registry);

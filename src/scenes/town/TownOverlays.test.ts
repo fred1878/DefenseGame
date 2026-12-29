@@ -370,6 +370,14 @@ describe("TownOverlays panels", () => {
     expect(again).not.toBe(panel);
   });
 
+  it("skips shop interior when the gear panel is already open", () => {
+    const { overlays } = setUp();
+    overlays.openGearPanel();
+    state.lifecycle.length = 0;
+    overlays.openShopInterior("trader");
+    expect(state.lifecycle).not.toContain("shopInterior");
+  });
+
   it("opens the shop interior scene with stock and gear callbacks", () => {
     const { overlays, spies } = setUp();
     overlays.openShopInterior("blacksmith");

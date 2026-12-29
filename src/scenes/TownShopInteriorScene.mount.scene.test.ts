@@ -10,13 +10,20 @@ import {
 } from "../test/scene/townBoot";
 import { findText, tapText, tapTown } from "../test/scene/sceneFlow";
 
+const artLoad = vi.hoisted(() => ({ reject: true }));
+
 vi.mock("./loading/GameAssetLoader", async (importOriginal) => {
   const mod =
     await importOriginal<typeof import("./loading/GameAssetLoader")>();
   return {
     ...mod,
     isTownInteriorArtReady: () => false,
-    ensureTownInteriorArt: () => Promise.reject(new Error("offline")),
+    ensureTownInteriorArt: (
+      ...args: Parameters<typeof mod.ensureTownInteriorArt>
+    ) =>
+      artLoad.reject
+        ? Promise.reject(new Error("offline"))
+        : mod.ensureTownInteriorArt(...args),
   };
 });
 
@@ -54,7 +61,13 @@ describe("TownShopInteriorScene mount failures (real Phaser)", () => {
         findText(interior()!, "Could not load shop interior") !== null,
       { maxFrames: 3000 },
     );
-    tapText(h(), interior()!, "Close");
+    artLoad.reject = false;
+    tapText(h(), interior()!, "Retry");
+    await h().stepUntil(
+      () => interior()?.e2eGetUiTapTargets()["shop-close"] != null,
+      { maxFrames: 3000 },
+    );
+    tapTown(h(), town, "shop-close");
     h().step(3);
     expect(interior()!.e2eIsOpen()).toBe(false);
   });

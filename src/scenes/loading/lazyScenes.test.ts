@@ -230,6 +230,15 @@ describe("ensureTownShopInteriorScene", () => {
     resetLazyScenesForTests();
   });
 
+  it("does nothing when TownShopInterior is already registered", async () => {
+    const add = vi.fn();
+    const game = {
+      scene: { getScene: vi.fn(() => ({})), add },
+    } as unknown as Phaser.Game;
+    await ensureTownShopInteriorScene(game);
+    expect(add).not.toHaveBeenCalled();
+  });
+
   it("registers TownShopInterior once and reuses the in-flight import", async () => {
     const add = vi.fn();
     const game = {
