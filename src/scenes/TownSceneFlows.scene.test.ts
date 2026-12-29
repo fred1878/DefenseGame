@@ -178,8 +178,9 @@ describe("TownScene flows (real Phaser)", () => {
         activeTownUiHost(h().game)?.e2eGetUiTapTargets()["shop-buy"] != null,
       { maxFrames: 120 },
     );
-    const buyTap =
-      activeTownUiHost(h().game)!.e2eGetUiTapTargets()["shop-buy"]!;
+    const buyTap = activeTownUiHost(h().game)!.e2eGetUiTapTargets()[
+      "shop-buy"
+    ]!;
     expect(buyTap.y).toBeGreaterThan(TOWN_INTERIOR_SHOP_BAND_TOP + 80);
     tapTown(h(), town, "shop-buy");
     h().step(8);
