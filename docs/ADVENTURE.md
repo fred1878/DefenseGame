@@ -1525,3 +1525,14 @@ Additional content knobs (post-v1): rumour flags rotating evening vendors; seaso
 ## Related docs
 
 [ROADMAP.md](../ROADMAP.md) · [AGENTS.md](./AGENTS.md) · [ADVENTURE_WORK_STATUS.md](./ADVENTURE_WORK_STATUS.md) · [ITEMS.md](./ITEMS.md) · [DATA_FIELDS.md](./DATA_FIELDS.md) · [STRUCTURES.md](./STRUCTURES.md)
+
+---
+
+## Adventure map terrain, landmarks and transitions
+
+Playable adventure maps are built from PixelLab 4×4 Wang tilesets (`public/assets/adventure/tilesets/`) and transparent `/map-objects` props and landmarks (`public/assets/adventure/props/`, `decor/`, `landmarks/`). The legacy painted backdrops (`artImage`) are stored as WebP and displayed only on the entry intro card.
+
+- **Smooth organic terrain**: `adventureGroundSmooth.ts` and `adventureGroundField.ts` bake ground textures using a 4 px signed-distance field over Catmull-Rom trail splines plus 3-octave fBM ground patches, pixel-art Bayer dithered boundaries, rim shading, and subtle world-space anti-tiling tone variation.
+- **Themed landmarks & prop variety**: Every map places 2–5 themed set-piece landmarks (`landmarks[]`, solid or walkable) alongside deterministically varied obstacle props (scaled hitboxes matching sprite scale, horizontal flips, tint jitter, and extra sprite variants) and clustered ground decor (3–7 items with radial scale falloff).
+- **Varied map shapes & sizes**: `size: { cols, rows }` (8..96 tiles) spans compact single-screen rooms (e.g. Cinderford Reliquary `14×16`), long narrow runs (e.g. West Debt Road `72×12`, Blackwater Jetty `74×12`, Undercroft Slip `12×62`), twisting town streets carved by building blocks (Cinderford Gate/Forum, Market Undercellars), and large multi-screen battlefields (Mustermead `52×50`, Waystone Heath `50×52`) with camera follow.
+- **Linked map transitions**: Maps may define named `entries` and walk-through `exits: [{ x, y, w, h, toMap, toEntry, label }]`. Stepping into a highlighted exit marker fades out and loads the linked map at its named entry point while preserving player HP, encounter progress, kills, loot, and visited maps (wired across Cinderford Gate ⇄ Forum ⇄ Reliquary, Market Undercellars ⇄ Undercroft Slip ⇄ Blackwater Jetty, and Kings' Sleeve ⇄ Barrow Deep).

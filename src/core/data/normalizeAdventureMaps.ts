@@ -34,6 +34,15 @@ export type AdventureLandmarkDef = {
   h: number;
   solid?: boolean;
 };
+export type AdventureExitDef = {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  toMap: string;
+  toEntry?: string;
+  label?: string;
+};
 
 export type AdventureMapDef = {
   id: string;
@@ -64,6 +73,10 @@ export type AdventureMapDef = {
   trails?: AdventurePointDef[][];
   /** Optional larger themed set-piece landmarks for visual identity. */
   landmarks?: AdventureLandmarkDef[];
+  /** Named spawn entry points when arriving via a linked map transition. */
+  entries?: Record<string, AdventurePointDef>;
+  /** Walk-through exit zones that transition to another adventure map. */
+  exits?: AdventureExitDef[];
 };
 
 export type AdventureMapsConfig = {
@@ -186,6 +199,41 @@ function normalizeLandmark(raw: unknown, path: string): AdventureLandmarkDef {
   };
 }
 
+function normalizeEntries(
+  raw: unknown,
+  path: string,
+): Record<string, AdventurePointDef> {
+  const row = requireRecord(raw, path);
+  const out: Record<string, AdventurePointDef> = {};
+  for (const [key, value] of Object.entries(row)) {
+    out[key] = normalizePoint(value, `${path}.${key}`);
+  }
+  return out;
+}
+
+function normalizeExit(raw: unknown, path: string): AdventureExitDef {
+  const row = requireRecord(raw, path);
+  const x = fraction(row.x, `${path}.x`);
+  const y = fraction(row.y, `${path}.y`);
+  const w = fraction(row.w, `${path}.w`);
+  const h = fraction(row.h, `${path}.h`);
+  if (w <= 0 || h <= 0) {
+    throw new ConfigLoadError(`Expected positive exit size at ${path}`);
+  }
+  const toMap = requireString(row.toMap, `${path}.toMap`);
+  const toEntry = optionalString(row.toEntry, `${path}.toEntry`);
+  const label = optionalString(row.label, `${path}.label`);
+  return {
+    x,
+    y,
+    w,
+    h,
+    toMap,
+    ...(toEntry !== undefined ? { toEntry } : {}),
+    ...(label !== undefined ? { label } : {}),
+  };
+}
+
 function normalizeMapVisuals(
   row: Record<string, unknown>,
   path: string,
@@ -216,6 +264,14 @@ function normalizeMapVisuals(
   if (row.landmarks !== undefined) {
     out.landmarks = requireArray(row.landmarks, `${path}.landmarks`).map(
       (entry, index) => normalizeLandmark(entry, `${path}.landmarks[${index}]`),
+    );
+  }
+  if (row.entries !== undefined) {
+    out.entries = normalizeEntries(row.entries, `${path}.entries`);
+  }
+  if (row.exits !== undefined) {
+    out.exits = requireArray(row.exits, `${path}.exits`).map((entry, index) =>
+      normalizeExit(entry, `${path}.exits[${index}]`),
     );
   }
   return out;

@@ -55,6 +55,13 @@ import {
   drawAdventureViewportFrame,
 } from "./adventure/adventureMapView";
 import { adventureCameraScroll } from "./adventure/adventureWorld";
+import {
+  drawAdventureExits,
+  findTriggeredExit,
+  resolveEntryPosition,
+  type AdventureSceneInitData,
+  type AdventureTransitionCarryover,
+} from "./adventure/adventureMapTransitions";
 import { continueAdventureRoute } from "./adventure/adventureRouteContinuation";
 import { showAdventureTravelCard } from "./adventure/adventureTravelCard";
 import { adventureSceneE2eTapTargets } from "./adventure/adventureSceneE2E";
@@ -88,6 +95,9 @@ export class AdventureScene extends Phaser.Scene {
   private pauseOverlay: AdventurePauseOverlay | null = null;
   private settingsOverlay: SettingsOverlay | null = null;
   private introCard: AdventureIntroCardHandle | null = null;
+  private transition: AdventureTransitionCarryover | null = null;
+  private transitioning = false;
+  private transitionGraceMs = 0;
 
   constructor() {
     super({ key: "Adventure" });
@@ -102,8 +112,11 @@ export class AdventureScene extends Phaser.Scene {
     }
   }
 
-  init(data: AdventureBootstrapOk): void {
+  init(data: AdventureSceneInitData): void {
     this.boot = data;
+    this.transition = data.transition ?? null;
+    this.transitioning = false;
+    this.transitionGraceMs = data.transition ? 900 : 0;
   }
 
   create(): void {
@@ -122,20 +135,22 @@ export class AdventureScene extends Phaser.Scene {
     const save = getSave(this.registry);
     ensureDefenseSaveSpellBar(save);
     applySaveLoadout(save);
-    this.encounter = new AdventureEncounterController({
-      encounter: this.boot.encounter,
-      activityId: this.boot.activityId,
-      randomEvents: this.store.adventureRandomEvents,
-      rng: gameplayRandom,
-      enemyDefs: this.store.enemies,
-      catalog: this.store.items,
-      loot: this.store.loot,
-      claimedUniques: foundUniqueIds(save),
-    });
+    this.encounter =
+      this.transition?.encounter ??
+      new AdventureEncounterController({
+        encounter: this.boot.encounter,
+        activityId: this.boot.activityId,
+        randomEvents: this.store.adventureRandomEvents,
+        rng: gameplayRandom,
+        enemyDefs: this.store.enemies,
+        catalog: this.store.items,
+        loot: this.store.loot,
+        claimedUniques: foundUniqueIds(save),
+      });
     const canAct = () => !this.paused && this.encounter.status === "running";
     this.stage = new AdventureCombatStage(
       this,
-      this.boot.playerHp,
+      this.transition?.playerHp ?? this.boot.playerHp,
       {
         onEnemyDefeated: (spawnId) => {
           this.encounter.noteEnemyKilled(spawnId);
@@ -152,6 +167,22 @@ export class AdventureScene extends Phaser.Scene {
       },
       save,
       this.boot.map,
+    );
+    if (this.transition) {
+      const entry = resolveEntryPosition(
+        this.boot.map,
+        stageLayout.world,
+        this.transition.entryKey,
+      );
+      this.stage.player.sprite.setPosition(entry.x, entry.y);
+      this.cameras.main.fadeIn?.(220, 10, 16, 14);
+    }
+    drawAdventureExits(
+      this,
+      this.boot.map,
+      stageLayout.world,
+      (id) =>
+        this.store.adventureMaps.maps.find((m) => m.id === id)?.locationLabel,
     );
     this.stage.spawnContractAllies(this.store.allies, this.store.enemies);
     this.followAdventureCamera();
@@ -214,7 +245,11 @@ export class AdventureScene extends Phaser.Scene {
     this.playerHpText = mapView.playerHpText;
     this.finished = false;
     const introKey = adventureMapArtKey(this.boot.map.id);
-    if (this.boot.map.artImage && this.textures.exists(introKey)) {
+    if (
+      !this.transition &&
+      this.boot.map.artImage &&
+      this.textures.exists(introKey)
+    ) {
       const mapLayout = adventureMapLayout(this.boot.map);
       this.introCard = showAdventureIntroCard(this, {
         backdropKey: introKey,
@@ -338,6 +373,7 @@ export class AdventureScene extends Phaser.Scene {
     if (this.encounter.status === "running") {
       this.stage.tick(delta);
       this.syncSpawns();
+      this.checkMapTransition(delta);
     }
     this.syncEncounterView();
     this.stage.spellBar.refreshCooldownOverlays();
@@ -350,6 +386,49 @@ export class AdventureScene extends Phaser.Scene {
       adventureTalentBuffEntries(this.stage, this.time.now),
     );
     this.finishIfEnded();
+  }
+
+  private checkMapTransition(delta: number): void {
+    if (this.transitioning || this.finished) return;
+    if (this.transitionGraceMs > 0) {
+      this.transitionGraceMs = Math.max(0, this.transitionGraceMs - delta);
+      return;
+    }
+    const world = adventureMapLayout(this.boot.map).world;
+    const exit = findTriggeredExit(this.boot.map, world, {
+      x: this.stage.player.sprite.x,
+      y: this.stage.player.sprite.y,
+    });
+    if (!exit) return;
+    const nextMap = this.store.adventureMaps.maps.find(
+      (m) => m.id === exit.toMap,
+    );
+    if (!nextMap) return;
+    this.transitioning = true;
+    const visited = [
+      ...(this.transition?.visitedMaps ?? [this.boot.map.id]),
+      nextMap.id,
+    ];
+    const nextData: AdventureSceneInitData = {
+      ...this.boot,
+      map: nextMap,
+      playerHp: this.stage.playerHp,
+      transition: {
+        entryKey: exit.toEntry,
+        playerHp: this.stage.playerHp,
+        encounter: this.encounter,
+        visitedMaps: visited,
+      },
+    };
+    const cam = this.cameras.main;
+    if (typeof cam.fadeOut === "function" && typeof cam.once === "function") {
+      cam.once("camerafadeoutcomplete", () => {
+        this.scene.restart(nextData);
+      });
+      cam.fadeOut(220, 10, 16, 14);
+    } else {
+      this.scene.restart(nextData);
+    }
   }
 
   private syncSpawns(): void {

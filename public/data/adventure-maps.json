@@ -1112,6 +1112,27 @@
           "h": 98,
           "solid": true
         }
+      ],
+      "entries": {
+        "cellar_stairs": {
+          "x": 0.18,
+          "y": 0.84
+        },
+        "from_tunnels": {
+          "x": 0.82,
+          "y": 0.24
+        }
+      },
+      "exits": [
+        {
+          "x": 0.84,
+          "y": 0.08,
+          "w": 0.14,
+          "h": 0.08,
+          "toMap": "adv-smuggler-tunnels",
+          "toEntry": "from_cellars",
+          "label": "Undercroft Slip"
+        }
       ]
     },
     {
@@ -1212,6 +1233,36 @@
           "w": 104,
           "h": 92,
           "solid": true
+        }
+      ],
+      "entries": {
+        "from_cellars": {
+          "x": 0.5,
+          "y": 0.9
+        },
+        "from_jetty": {
+          "x": 0.5,
+          "y": 0.12
+        }
+      },
+      "exits": [
+        {
+          "x": 0.5,
+          "y": 0.96,
+          "w": 0.28,
+          "h": 0.04,
+          "toMap": "adv-smuggler-cellars",
+          "toEntry": "from_tunnels",
+          "label": "Undercellars"
+        },
+        {
+          "x": 0.5,
+          "y": 0.04,
+          "w": 0.28,
+          "h": 0.04,
+          "toMap": "adv-smuggler-jetty",
+          "toEntry": "from_tunnels",
+          "label": "Blackwater Jetty"
         }
       ]
     },
@@ -1328,6 +1379,23 @@
           "w": 140,
           "h": 82,
           "solid": true
+        }
+      ],
+      "entries": {
+        "from_tunnels": {
+          "x": 0.1,
+          "y": 0.5
+        }
+      },
+      "exits": [
+        {
+          "x": 0.03,
+          "y": 0.5,
+          "w": 0.04,
+          "h": 0.28,
+          "toMap": "adv-smuggler-tunnels",
+          "toEntry": "from_jetty",
+          "label": "Undercroft Slip"
         }
       ]
     },
@@ -1589,6 +1657,27 @@
           "h": 148,
           "solid": false
         }
+      ],
+      "entries": {
+        "heath_path": {
+          "x": 0.2,
+          "y": 0.86
+        },
+        "from_deep": {
+          "x": 0.72,
+          "y": 0.2
+        }
+      },
+      "exits": [
+        {
+          "x": 0.76,
+          "y": 0.08,
+          "w": 0.16,
+          "h": 0.08,
+          "toMap": "adv-barrow-deep",
+          "toEntry": "from_approach",
+          "label": "Barrow Deep"
+        }
       ]
     },
     {
@@ -1695,6 +1784,23 @@
           "w": 108,
           "h": 80,
           "solid": true
+        }
+      ],
+      "entries": {
+        "from_approach": {
+          "x": 0.5,
+          "y": 0.9
+        }
+      },
+      "exits": [
+        {
+          "x": 0.5,
+          "y": 0.96,
+          "w": 0.28,
+          "h": 0.04,
+          "toMap": "adv-barrow-approach",
+          "toEntry": "from_deep",
+          "label": "Kings' Sleeve"
         }
       ]
     },
@@ -1988,6 +2094,27 @@
           "h": 98,
           "solid": true
         }
+      ],
+      "entries": {
+        "south_gate": {
+          "x": 0.22,
+          "y": 0.88
+        },
+        "from_forum": {
+          "x": 0.76,
+          "y": 0.2
+        }
+      },
+      "exits": [
+        {
+          "x": 0.76,
+          "y": 0.06,
+          "w": 0.16,
+          "h": 0.08,
+          "toMap": "adv-lost-hamlet",
+          "toEntry": "from_gate",
+          "label": "Cinderford Forum"
+        }
       ]
     },
     {
@@ -2148,6 +2275,36 @@
           "h": 108,
           "solid": true
         }
+      ],
+      "entries": {
+        "from_gate": {
+          "x": 0.18,
+          "y": 0.82
+        },
+        "from_reliquary": {
+          "x": 0.5,
+          "y": 0.2
+        }
+      },
+      "exits": [
+        {
+          "x": 0.18,
+          "y": 0.94,
+          "w": 0.14,
+          "h": 0.07,
+          "toMap": "adv-hamlet-gate",
+          "toEntry": "from_forum",
+          "label": "Cinderford Gate"
+        },
+        {
+          "x": 0.5,
+          "y": 0.06,
+          "w": 0.14,
+          "h": 0.07,
+          "toMap": "adv-hamlet-reliquary",
+          "toEntry": "from_forum",
+          "label": "Reliquary"
+        }
       ]
     },
     {
@@ -2224,6 +2381,23 @@
           "w": 132,
           "h": 94,
           "solid": true
+        }
+      ],
+      "entries": {
+        "from_forum": {
+          "x": 0.5,
+          "y": 0.82
+        }
+      },
+      "exits": [
+        {
+          "x": 0.5,
+          "y": 0.94,
+          "w": 0.2,
+          "h": 0.09,
+          "toMap": "adv-lost-hamlet",
+          "toEntry": "from_reliquary",
+          "label": "Cinderford Forum"
         }
       ]
     },
