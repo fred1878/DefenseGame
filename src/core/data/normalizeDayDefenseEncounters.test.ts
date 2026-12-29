@@ -18,6 +18,33 @@ describe("normalizeDayDefenseEncounters", () => {
     expect(cfg.encounters[0]?.wave.groups).toHaveLength(1);
   });
 
+  it("keeps optional group HP and damage multipliers", () => {
+    const cfg = normalizeDayDefenseEncounters({
+      encounters: [
+        {
+          id: "scaled",
+          wave: {
+            rewardGold: 0,
+            groups: [
+              {
+                atMs: 0,
+                enemyId: "grunt",
+                count: 1,
+                intervalMs: 0,
+                hpMul: 2,
+                damageMul: 3,
+              },
+            ],
+          },
+        },
+      ],
+    });
+    expect(cfg.encounters[0]?.wave.groups[0]).toMatchObject({
+      hpMul: 2,
+      damageMul: 3,
+    });
+  });
+
   it("rejects an empty group list", () => {
     expect(() =>
       normalizeDayDefenseEncounters({
