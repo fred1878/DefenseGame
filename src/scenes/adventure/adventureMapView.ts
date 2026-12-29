@@ -54,6 +54,24 @@ export function zoneLabelPlacement(
 }
 
 /**
+ * Clip map backdrop art to the rounded map rect. Phaser 4 geometry masks are
+ * Canvas-only, so clip with a Mask filter under WebGL. The image focuses on the
+ * context so the mask uses screen coordinates, like the map rect.
+ */
+export function maskAdventureMapArt(
+  scene: Phaser.Scene,
+  img: Phaser.GameObjects.Image,
+): void {
+  const maskG = scene.make.graphics({ x: 0, y: 0 }, false);
+  maskG.fillStyle(0xffffff, 1).fillRoundedRect(MAP.x, MAP.y, MAP.w, MAP.h, 28);
+  img.enableFilters();
+  img.filtersFocusContext = true;
+  const filters = img.filters;
+  if (filters) filters.internal.addMask(maskG);
+  else img.setMask(maskG.createGeometryMask());
+}
+
+/**
  * Draw the adventure stage: a map backdrop image when the map row names one,
  * else the map's ground colour plate. Props, trail, start and spawn zone
  * markers all come from the map row. The Player entity draws the hero.
@@ -73,11 +91,7 @@ export function drawAdventureMap(
       .setDepth(1);
     const scale = Math.max(MAP.w / img.width, MAP.h / img.height);
     img.setScale(scale);
-    const maskG = scene.add.graphics();
-    maskG
-      .fillStyle(0xffffff, 1)
-      .fillRoundedRect(MAP.x, MAP.y, MAP.w, MAP.h, 28);
-    img.setMask(maskG.createGeometryMask());
+    maskAdventureMapArt(scene, img);
   } else {
     bg.fillStyle(layout.ground, 1).fillRoundedRect(
       MAP.x,
