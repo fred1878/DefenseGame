@@ -5,6 +5,7 @@ import { SPELL_BAR } from "../config";
 import { applyPlayerTuning } from "../config/player";
 import { spellIconTextureKey } from "../content/assets";
 import { E2E_FLAME_RING_VERTICAL_STRETCH_KEY } from "../combat/fx/FireNovaRingFx";
+import { HERO_ANIMATION_OVERLAY_KEY } from "../debug/heroAnimationOverlayState";
 import { getE2EState, publishE2E } from "./e2eGlobal";
 import { buildApi } from "./installE2EApi";
 
@@ -375,6 +376,8 @@ describe("buildApi", () => {
     api.resolvePlayerObstacleOverlap();
     api.setShowEnemyPaths(true);
     api.setShowHitboxes(true);
+    api.setHeroAnimationOverlay(true);
+    expect(game.registryMap.has(HERO_ANIMATION_OVERLAY_KEY)).toBe(false);
     api.damageFirstLivingEnemy(2);
     api.previewHolyFx("flash");
     api.previewBlinkFx("depart");
@@ -536,6 +539,10 @@ describe("buildApi", () => {
     api.setShowEnemyPaths(true);
     api.setShowHitboxes(true);
     api.setShowTouchInput(true);
+    api.setHeroAnimationOverlay(true);
+    expect(game.registryMap.get(HERO_ANIMATION_OVERLAY_KEY)).toBe(true);
+    api.setHeroAnimationOverlay(false);
+    expect(game.registryMap.has(HERO_ANIMATION_OVERLAY_KEY)).toBe(false);
     api.damageFirstLivingEnemy(7);
     api.previewHolyFx("channel");
     api.showcaseEnemyMeleeSwipe("grunt", 12);

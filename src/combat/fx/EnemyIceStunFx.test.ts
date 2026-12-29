@@ -5,9 +5,6 @@ import { EnemyIceStunFxController } from "./EnemyIceStunFx";
 import { PVFX_ANIM, PVFX_FX_ASSETS } from "../../content/combatPvfxAssets";
 
 (Phaser as { BlendModes?: { ADD: number } }).BlendModes = { ADD: 1 };
-(
-  Phaser as { Animations?: { Events: { ANIMATION_COMPLETE: string } } }
-).Animations = { Events: { ANIMATION_COMPLETE: "animationcomplete" } };
 
 function mockScene() {
   const scene = {

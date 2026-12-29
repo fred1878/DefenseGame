@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hero 8-direction previews</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: #14161f;
+    color: #e6e8f0;
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  h1 { margin: 0 0 4px; font-size: 20px; }
+  p { margin: 0 0 24px; color: #9aa3b2; }
+  section { margin-bottom: 32px; }
+  h2 { margin: 0 0 4px; font-size: 16px; }
+  .meta { margin: 0 0 12px; color: #9aa3b2; font-size: 12px; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(264px, 1fr));
+    gap: 16px;
+  }
+  figure {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  figure img {
+    width: 264px;
+    height: 264px;
+    display: block;
+    border-radius: 8px;
+    border: 1px solid #2a2f3d;
+    image-rendering: pixelated;
+  }
+  figcaption { color: #c3c9d6; font-size: 13px; text-transform: capitalize; }
+  nav { margin: 0 0 20px; display: flex; gap: 12px; flex-wrap: wrap; }
+  nav a { color: #8fb8ff; text-decoration: none; }
+  nav a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+  <h1>Hero 8-direction previews</h1>
+  <p>All previews are 264&times;264 (132&times;132 art cell at 2&times;), so the hero is the same size in every animation.</p>
+  <nav>
+    <a href="#walk">Walk</a>
+    <a href="#idle">Idle</a>
+    <a href="#sword-swing">Sword swing</a>
+  </nav>
+
+  <section id="walk">
+    <h2>Walk</h2>
+    <p class="meta">8 frames &middot; 130 ms per frame</p>
+    <div class="grid">
+      <figure><img src="walk/south.gif" alt="Walk, south"><figcaption>south</figcaption></figure>
+      <figure><img src="walk/south-east.gif" alt="Walk, south-east"><figcaption>south-east</figcaption></figure>
+      <figure><img src="walk/east.gif" alt="Walk, east"><figcaption>east</figcaption></figure>
+      <figure><img src="walk/north-east.gif" alt="Walk, north-east"><figcaption>north-east</figcaption></figure>
+      <figure><img src="walk/north.gif" alt="Walk, north"><figcaption>north</figcaption></figure>
+      <figure><img src="walk/north-west.gif" alt="Walk, north-west"><figcaption>north-west</figcaption></figure>
+      <figure><img src="walk/west.gif" alt="Walk, west"><figcaption>west</figcaption></figure>
+      <figure><img src="walk/south-west.gif" alt="Walk, south-west"><figcaption>south-west</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="idle">
+    <h2>Idle</h2>
+    <p class="meta">3 frames &middot; 500 ms per frame</p>
+    <div class="grid">
+      <figure><img src="idle/south.gif" alt="Idle, south"><figcaption>south</figcaption></figure>
+      <figure><img src="idle/south-east.gif" alt="Idle, south-east"><figcaption>south-east</figcaption></figure>
+      <figure><img src="idle/east.gif" alt="Idle, east"><figcaption>east</figcaption></figure>
+      <figure><img src="idle/north-east.gif" alt="Idle, north-east"><figcaption>north-east</figcaption></figure>
+      <figure><img src="idle/north.gif" alt="Idle, north"><figcaption>north</figcaption></figure>
+      <figure><img src="idle/north-west.gif" alt="Idle, north-west"><figcaption>north-west</figcaption></figure>
+      <figure><img src="idle/west.gif" alt="Idle, west"><figcaption>west</figcaption></figure>
+      <figure><img src="idle/south-west.gif" alt="Idle, south-west"><figcaption>south-west</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="sword-swing">
+    <h2>Sword swing</h2>
+    <p class="meta">8 frames &middot; 100 ms per frame</p>
+    <div class="grid">
+      <figure><img src="sword-swing/south.gif" alt="Sword swing, south"><figcaption>south</figcaption></figure>
+      <figure><img src="sword-swing/south-east.gif" alt="Sword swing, south-east"><figcaption>south-east</figcaption></figure>
+      <figure><img src="sword-swing/east.gif" alt="Sword swing, east"><figcaption>east</figcaption></figure>
+      <figure><img src="sword-swing/north-east.gif" alt="Sword swing, north-east"><figcaption>north-east</figcaption></figure>
+      <figure><img src="sword-swing/north.gif" alt="Sword swing, north"><figcaption>north</figcaption></figure>
+      <figure><img src="sword-swing/north-west.gif" alt="Sword swing, north-west"><figcaption>north-west</figcaption></figure>
+      <figure><img src="sword-swing/west.gif" alt="Sword swing, west"><figcaption>west</figcaption></figure>
+      <figure><img src="sword-swing/south-west.gif" alt="Sword swing, south-west"><figcaption>south-west</figcaption></figure>
+    </div>
+  </section>
+</body>
+</html>

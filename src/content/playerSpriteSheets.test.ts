@@ -12,8 +12,12 @@ import {
   playerAnimFrameCount,
   playerAnimKey,
   playerAttackPlaybackTimeScale,
+  playerAttackWindupStartFrame,
+  playerClipFootFractionAtFrame,
   playerClipPlacement,
+  playerClipPlacementAtFrame,
   playerClipTexture,
+  playerMeleeContactFrame,
   registerPlayerSpriteSheetAnimations,
 } from "./playerSpriteSheets";
 import type { PlayerDirection } from "./assets";
@@ -135,6 +139,47 @@ describe("player sprite sheet catalog", () => {
     }
   });
 
+  it("locks each moving frame's foot on the same line", () => {
+    const moving = ["walk", "run", "runAttack", "dash", "castInstant"];
+    for (const clip of PLAYER_ANIM_CLIPS) {
+      let clipMovesFeet = false;
+      for (const dir of ALL_DIRECTIONS) {
+        const base = playerClipPlacement(clip, dir);
+        const count = playerAnimFrameCount(clip, dir);
+        for (let frame = 0; frame < count; frame += 1) {
+          const placement = playerClipPlacementAtFrame(clip, dir, frame);
+          expect(placement.displayPx).toBeCloseTo(base.displayPx, 10);
+          expect(
+            (placement.footFraction - placement.originY) * placement.displayPx,
+          ).toBeCloseTo(PLAYER_FEET_BELOW_CENTER_WU, 10);
+          if (placement.footFraction !== base.footFraction) {
+            clipMovesFeet = true;
+          }
+        }
+        if (!moving.includes(clip)) {
+          expect(playerClipFootFractionAtFrame(clip, dir, 0)).toBeCloseTo(
+            base.footFraction,
+            12,
+          );
+          expect(playerClipPlacementAtFrame(clip, dir, 0)).toEqual(base);
+        }
+      }
+      // Every moving clip has at least one row whose feet change across frames.
+      if (moving.includes(clip)) expect(clipMovesFeet).toBe(true);
+    }
+    // Past the table, and for clips with no table, use the row median.
+    const baseRun = playerClipPlacement("run", "s");
+    expect(playerClipFootFractionAtFrame("run", "s", 99)).toBe(
+      baseRun.footFraction,
+    );
+  });
+
+  it("reports melee contact frames only for attack clips", () => {
+    expect(playerMeleeContactFrame("attack", "s")).toBe(4);
+    expect(playerMeleeContactFrame("runAttack", "w")).toBe(7);
+    expect(playerMeleeContactFrame("dash", "s")).toBeNull();
+  });
+
   it("retimes attack frames so contact opens the active window", () => {
     const timings = { windupMs: 120, activeMs: 120, recoveryMs: 260 };
     expect(
@@ -161,14 +206,18 @@ describe("player sprite sheet catalog", () => {
   it("retimes runAttack from its own contact frames and 8-frame rows", () => {
     const timings = { windupMs: 120, activeMs: 120, recoveryMs: 260 };
     // West runAttack is an 8-frame row with contact on frame 7, not the
-    // 7-frame attack row with contact on frame 2.
+    // 7-frame attack row with contact on frame 2. It starts on frame 3 so
+    // only four windup frames play before contact.
+    expect(playerAttackWindupStartFrame("runAttack", "w")).toBe(3);
     expect(
       playerAttackPlaybackTimeScale("runAttack", "w", "windup", timings),
-    ).toBeCloseTo((7 * 100) / 120);
+    ).toBeCloseTo((4 * 100) / 120);
     expect(
       playerAttackPlaybackTimeScale("runAttack", "w", "strike", timings),
     ).toBeCloseTo((1 * 100) / 380);
-    // North-west cuts down on frame 3 and recovers low in front.
+    // North-west cuts down on frame 3 and recovers low in front; it already
+    // has only three windup frames, so it starts at frame 0.
+    expect(playerAttackWindupStartFrame("runAttack", "nw")).toBe(0);
     expect(
       playerAttackPlaybackTimeScale("runAttack", "nw", "windup", timings),
     ).toBeCloseTo((3 * 100) / 120);
@@ -176,12 +225,15 @@ describe("player sprite sheet catalog", () => {
       playerAttackPlaybackTimeScale("runAttack", "nw", "strike", timings),
     ).toBeCloseTo((5 * 100) / 380);
     // North cuts down on frame 5 and recovers with the blade hidden.
+    expect(playerAttackWindupStartFrame("runAttack", "n")).toBe(1);
     expect(
       playerAttackPlaybackTimeScale("runAttack", "n", "windup", timings),
-    ).toBeCloseTo((5 * 100) / 120);
+    ).toBeCloseTo((4 * 100) / 120);
     expect(
       playerAttackPlaybackTimeScale("runAttack", "n", "strike", timings),
     ).toBeCloseTo((3 * 100) / 380);
+    // Standing attack keeps every frame; its windup starts at frame 0.
+    expect(playerAttackWindupStartFrame("attack", "s")).toBe(0);
     expect(
       playerAttackPlaybackTimeScale("runAttack", "s", "strike", {
         windupMs: 0,
@@ -263,7 +315,7 @@ describe("registerPlayerSpriteSheetAnimations", () => {
 describe("playPlayerAnim", () => {
   function spritePlaying() {
     const played: {
-      key: string | { key: string; repeat: number };
+      key: string | { key: string; repeat?: number; startFrame?: number };
       ignoreIfPlaying: boolean;
     }[] = [];
     const anims = { timeScale: 3 };
@@ -271,7 +323,7 @@ describe("playPlayerAnim", () => {
       scene: { anims: { exists: () => true } },
       anims,
       play: (
-        key: string | { key: string; repeat: number },
+        key: string | { key: string; repeat?: number; startFrame?: number },
         ignoreIfPlaying: boolean,
       ) => void played.push({ key, ignoreIfPlaying }),
     } as unknown as Phaser.GameObjects.Sprite;
@@ -308,6 +360,21 @@ describe("playPlayerAnim", () => {
       { key: { key: "player_cast_n", repeat: -1 }, ignoreIfPlaying: false },
     ]);
     expect(anims.timeScale).toBe(1);
+  });
+
+  it("starts a trimmed windup from the given frame", () => {
+    const { sprite, played } = spritePlaying();
+
+    expect(
+      playPlayerAnim(sprite, "runAttack", "w", false, { startFrame: 3 }),
+    ).toBe(true);
+
+    expect(played).toEqual([
+      {
+        key: { key: "player_runAttack_w", startFrame: 3 },
+        ignoreIfPlaying: false,
+      },
+    ]);
   });
 
   it("leaves the static frame alone without a registered animation", () => {
