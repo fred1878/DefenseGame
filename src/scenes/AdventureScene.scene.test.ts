@@ -170,7 +170,15 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     });
     const hpLabel = () => findText(adv, /^HP \d+\/\d+$/)?.text;
     const before = hpLabel();
+    const stage = (adv as unknown as { stage: StageDebug }).stage;
+    const enemy = stage.enemies[0]!;
+    const hit = { damage: 5, critChancePct: 0, critDamagePct: 0 };
+    const hpBefore = stage.player.damageable.hp;
+    // Deliver a hit directly so the check does not depend on the map layout.
+    stage.landEnemyHit(enemy, hit);
+    expect(stage.player.damageable.hp).toBe(hpBefore);
     h().step(900);
+    expect(stage.player.damageable.hp).toBe(hpBefore);
     expect(hpLabel()).toBe(before);
     tapText(h(), adv, "Flee");
     await h().stepUntil(() => h().game.scene.isActive("Town"), {
