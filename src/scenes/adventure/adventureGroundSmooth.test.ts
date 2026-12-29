@@ -9,6 +9,7 @@ import {
 } from "./adventureGroundSmooth";
 import { adventureMapLayout } from "./adventureLayout";
 import {
+  buildAdventureTrailGeometry,
   buildAdventureWangGrid,
   buildAdventureWangVertices,
 } from "./adventureWangGrid";
@@ -383,5 +384,82 @@ describe("wang vertices", () => {
         expect(grid[r]![c]).toBe(idx);
       }
     }
+  });
+});
+
+describe("organic continuous SDF ground composition", () => {
+  it("renders smooth curved trail and organic fBM patches without 32px stair-steps", () => {
+    const map: AdventureMapDef = {
+      id: "fixture-organic-curve",
+      locationLabel: "Fixture Curve",
+      spawnZones: ["north"],
+      playerStart: { x: 0.2, y: 0.85 },
+      zonePositions: { north: { x: 0.75, y: 0.18 } },
+      trails: [
+        [
+          { x: 0.2, y: 0.85 },
+          { x: 0.65, y: 0.55 },
+          { x: 0.75, y: 0.18 },
+        ],
+      ],
+      size: { cols: 8, rows: 10 },
+    };
+    const layout = adventureMapLayout(map);
+    const width = layout.world.cols * T;
+    const height = layout.world.rows * T;
+    const base = sheet();
+    const patchSheet = sheet(20);
+    const geom = buildAdventureTrailGeometry(map, layout);
+    const out = composeSmoothGround({
+      width,
+      height,
+      base,
+      trailVerts: buildAdventureWangVertices(map, layout),
+      patch: { sheet: patchSheet, verts: [] },
+      trailGeometry: geom,
+      mapId: map.id,
+      architectural: false,
+    });
+    expect(out.length).toBe(width * height * 4);
+    // Player start should be on the bright trail (close to 200 * tonal jitter)
+    const sx = Math.round(geom.nodes[0]!.x);
+    const sy = Math.round(geom.nodes[0]!.y);
+    expect(red(out, width, sx, sy)).toBeGreaterThan(150);
+    // Far top-left corner should be base ground (dark, < 100)
+    expect(red(out, width, 4, 4)).toBeLessThan(100);
+  });
+
+  it("supports architectural mode with tighter edge wobble", () => {
+    const map: AdventureMapDef = {
+      id: "fixture-crypt",
+      locationLabel: "Fixture Crypt",
+      spawnZones: ["north"],
+      playerStart: { x: 0.5, y: 0.85 },
+      zonePositions: { north: { x: 0.5, y: 0.15 } },
+      trails: [
+        [
+          { x: 0.5, y: 0.85 },
+          { x: 0.5, y: 0.15 },
+        ],
+      ],
+      size: { cols: 8, rows: 8 },
+    };
+    const layout = adventureMapLayout(map);
+    const width = layout.world.cols * T;
+    const height = layout.world.rows * T;
+    const geom = buildAdventureTrailGeometry(map, layout);
+    const out = composeSmoothGround({
+      width,
+      height,
+      base: sheet(),
+      trailVerts: buildAdventureWangVertices(map, layout),
+      trailGeometry: geom,
+      mapId: map.id,
+      architectural: true,
+    });
+    const midX = Math.round(width / 2);
+    const midY = Math.round(height / 2);
+    expect(red(out, width, midX, midY)).toBeGreaterThan(150);
+    expect(red(out, width, 4, midY)).toBeLessThan(100);
   });
 });

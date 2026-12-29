@@ -1,14 +1,25 @@
 /**
  * Smooth Wang ground baking.
  *
- * Plain Wang tiles meet at tile corners, so a diagonal trail turns into a
- * staircase of square steps. This bake keeps the same corner values but
- * interpolates them across each tile (bilinear, threshold at 0.5), which joins
- * the edge midpoints with diagonal cuts and follows the curved trail. Terrain
- * pixels come from the tileset's own pure tiles (index 0 = base ground,
- * index 15 = trail), sampled in world alignment so the texture stays seamless,
- * and the boundary gets the same dark rim the tileset's transition tiles have.
+ * Terrain pixels come from the tileset's own pure tiles (index 0 = base
+ * ground, index 15 = trail), sampled in world alignment so the texture stays
+ * seamless. When `trailGeometry` is provided, the trail and secondary ground
+ * patches are evaluated as continuous signed-distance / fBM noise fields with
+ * organic edge wobble, pixel-art dithered transitions and subtle anti-tiling
+ * shading — eliminating coarse 32px Wang stair-steps. Without `trailGeometry`,
+ * falls back to bilinear corner interpolation over `trailVerts`.
  */
+
+import {
+  bayerThreshold,
+  buildTrailDistanceField,
+  fbmFieldNoise,
+  hashGroundSeed,
+  sampleScalarField,
+  smoothFieldNoise,
+  type ScalarField,
+} from "./adventureGroundField";
+import type { TrailGeometry } from "./adventureWangGrid";
 
 export const SMOOTH_TILE = 32;
 const SHEET_COLS = 4;
@@ -98,10 +109,6 @@ function colourDistance(sheet: SheetPixels, a: number, b: number): number {
   return sum;
 }
 
-/**
- * How much darker the base ground is right beside the trail in this tileset,
- * as a multiplier, so the smooth rim matches the tileset's own transition art.
- */
 function tileUpperMask(sheet: SheetPixels, index: number): Uint8Array {
   const mask = new Uint8Array(SMOOTH_TILE * SMOOTH_TILE);
   const lower = new Float64Array(3);
@@ -237,6 +244,12 @@ export type SmoothGroundInput = {
     sheet: SheetPixels;
     verts: readonly (readonly number[])[];
   } | null;
+  /** Optional continuous trail geometry for sub-tile organic terrain edges. */
+  trailGeometry?: TrailGeometry | null | undefined;
+  /** Map ID seed for deterministic organic noise and patch variation. */
+  mapId?: string | undefined;
+  /** Reduced edge wobble for architectural stone/crypt maps. */
+  architectural?: boolean | undefined;
 };
 
 type GroundLayers = {
@@ -246,7 +259,6 @@ type GroundLayers = {
   patch: Uint8Array | null;
 };
 
-/** Pick the terrain colour for one pixel and return its rim shade. */
 function groundPixel(
   layers: GroundLayers,
   width: number,
@@ -281,10 +293,118 @@ function groundPixel(
   return 1;
 }
 
+type FieldContext = {
+  base: SheetPixels;
+  patchSheet: SheetPixels | null;
+  trailField: ScalarField;
+  seed: number;
+  wobbleAmp: number;
+  edgeFeather: number;
+  trailShade: number;
+  patchShade: number;
+};
+
+function pickOrganicGroundColour(
+  ctx: FieldContext,
+  x: number,
+  y: number,
+  sd: number,
+  out: Float64Array,
+  scratch: Float64Array,
+): number {
+  const lx = x % SMOOTH_TILE;
+  const ly = y % SMOOTH_TILE;
+  const dither = bayerThreshold(x, y);
+
+  // Base vs organic fBM patch selection
+  const usePatch =
+    ctx.patchSheet !== null &&
+    sd > 4 &&
+    fbmFieldNoise(x / 108, y / 108, ctx.seed + 7) >
+      0.55 + (dither - 0.5) * 0.05;
+
+  if (usePatch && ctx.patchSheet) {
+    tilePixel(ctx.patchSheet, 15, lx, ly, out);
+  } else {
+    tilePixel(ctx.base, 0, lx, ly, out);
+  }
+
+  // Soft outer rim shadow around trail
+  let shade = 1;
+  if (sd >= 0 && sd < 6) {
+    const t = 1 - sd / 6;
+    shade = 1 - (1 - ctx.trailShade) * t * 0.85;
+  }
+
+  // Inside trail or feathered pixel-art edge transition
+  if (sd < ctx.edgeFeather) {
+    tilePixel(ctx.base, 15, lx, ly, scratch);
+    if (sd <= -ctx.edgeFeather) {
+      out[0] = scratch[0]!;
+      out[1] = scratch[1]!;
+      out[2] = scratch[2]!;
+      shade = 1;
+    } else {
+      const alpha = (ctx.edgeFeather - sd) / (ctx.edgeFeather * 2);
+      if (alpha > dither) {
+        // Blend slightly at boundary for crisp yet non-jagged pixel transition
+        const mix = 0.72 + alpha * 0.28;
+        out[0] = out[0]! * (1 - mix) + scratch[0]! * mix;
+        out[1] = out[1]! * (1 - mix) + scratch[1]! * mix;
+        out[2] = out[2]! * (1 - mix) + scratch[2]! * mix;
+        shade = 1 - (1 - shade) * 0.35;
+      }
+    }
+  }
+
+  // Gentle low-frequency world-space tonal break-up to hide 32px tile seams
+  const tone = 0.95 + smoothFieldNoise(x / 88, y / 88, ctx.seed + 131) * 0.1;
+  return shade * tone;
+}
+
+function composeOrganicGround(
+  input: SmoothGroundInput,
+  trailGeometry: TrailGeometry,
+): Uint8ClampedArray {
+  const { width, height, base } = input;
+  const out = new Uint8ClampedArray(width * height * 4);
+  const seed = hashGroundSeed(input.mapId ?? "default");
+  const trailField = buildTrailDistanceField(trailGeometry, width, height);
+  const ctx: FieldContext = {
+    base,
+    patchSheet: input.patch?.sheet ?? null,
+    trailField,
+    seed,
+    wobbleAmp: input.architectural ? 3.5 : 10,
+    edgeFeather: input.architectural ? 2.2 : 3.6,
+    trailShade: rimShade(base),
+    patchShade: input.patch ? rimShade(input.patch.sheet) : 1,
+  };
+  const colour = new Float64Array(3);
+  const scratch = new Float64Array(3);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const wobble =
+        (fbmFieldNoise(x / 34, y / 34, seed + 31) - 0.5) * ctx.wobbleAmp;
+      const sd = sampleScalarField(trailField, x, y) + wobble;
+      const shade = pickOrganicGroundColour(ctx, x, y, sd, colour, scratch);
+      const o = (y * width + x) * 4;
+      out[o] = Math.min(255, colour[0]! * shade);
+      out[o + 1] = Math.min(255, colour[1]! * shade);
+      out[o + 2] = Math.min(255, colour[2]! * shade);
+      out[o + 3] = 255;
+    }
+  }
+  return out;
+}
+
 /** Compose the smooth ground pixels (RGBA). */
 export function composeSmoothGround(
   input: SmoothGroundInput,
 ): Uint8ClampedArray {
+  if (input.trailGeometry) {
+    return composeOrganicGround(input, input.trailGeometry);
+  }
   const { width, height, base } = input;
   const out = new Uint8ClampedArray(width * height * 4);
   const trail = upperMask(input.trailVerts, width, height);
@@ -349,6 +469,9 @@ export function paintSmoothGround(
     base,
     trailVerts: input.trailVerts,
     patch,
+    trailGeometry: input.trailGeometry,
+    mapId: input.mapId,
+    architectural: input.architectural,
   });
   const image = writer.createImageData(input.width, input.height);
   image.data.set(pixels);

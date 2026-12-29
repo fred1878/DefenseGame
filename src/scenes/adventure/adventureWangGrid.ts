@@ -126,6 +126,50 @@ function defaultTrail(
   return lines;
 }
 
+export type TrailGeometry = {
+  /** Polyline segments in pixel coordinates relative to ground origin. */
+  segments: readonly Seg[];
+  /** Node circles (start, ends, spawn zones) in pixel coordinates. */
+  nodes: readonly Pt[];
+  /** Trail half-width in pixels. */
+  trailRadiusPx: number;
+  /** Node circle radius in pixels. */
+  nodeRadiusPx: number;
+};
+
+/**
+ * Smooth Catmull-Rom trail segments and node circles in pixel coordinates
+ * relative to the baked ground texture's top-left origin.
+ */
+export function buildAdventureTrailGeometry(
+  map: AdventureMapDef,
+  layout: AdventureMapLayout,
+): TrailGeometry {
+  const origin = adventureGroundOrigin(map, layout.world);
+  const toLocal = (p: Pt): Pt => ({ x: p.x - origin.x, y: p.y - origin.y });
+  const rawLines =
+    map.trails && map.trails.length > 0
+      ? map.trails.map((line) => line.map((p) => worldPoint(layout, p)))
+      : defaultTrail(map, layout);
+  const segments: Seg[] = [];
+  const nodes: Pt[] = [toLocal(layout.playerStart)];
+  for (const line of rawLines) {
+    const smooth = smoothPolyline(line, 12).map(toLocal);
+    segments.push(...segmentsOf(smooth));
+    nodes.push(smooth[0]!);
+    nodes.push(smooth[smooth.length - 1]!);
+  }
+  for (const zone of map.spawnZones) {
+    nodes.push(toLocal(layout.zonePosition(zone)));
+  }
+  return {
+    segments,
+    nodes,
+    trailRadiusPx: TRAIL_RADIUS * ADVENTURE_TILE_SIZE * 0.92,
+    nodeRadiusPx: NODE_RADIUS * ADVENTURE_TILE_SIZE * 0.92,
+  };
+}
+
 /**
  * `(rows + 1) × (cols + 1)` grid of Wang corner values (`0` base ground, `1`
  * trail) for one adventure map. Tiles take their index from the four corners

@@ -12,6 +12,7 @@ import {
 } from "./adventureLayout";
 import {
   ADVENTURE_TILE_SIZE,
+  buildAdventureTrailGeometry,
   buildAdventureWangGrid,
   buildAdventureWangVertices,
 } from "./adventureWangGrid";
@@ -21,6 +22,7 @@ import {
   adventureDecorNames,
   adventureDecorPath,
   adventurePatchTilesetPath,
+  adventureThemeName,
   buildPatchVertices,
   edgeFrameDecor,
   scatterAdventureDecor,
@@ -178,6 +180,7 @@ function bakeWangGroundTexture(
         grid,
       )
     : null;
+  const theme = adventureThemeName(tilesetPath);
   const smooth = paintSmoothGround(ctx, {
     width,
     height,
@@ -185,6 +188,9 @@ function bakeWangGroundTexture(
     trailVerts: buildAdventureWangVertices(boot.map, layout),
     patchSrc,
     patchVerts,
+    trailGeometry: buildAdventureTrailGeometry(boot.map, layout),
+    mapId: boot.map.id,
+    architectural: theme === "stone_underground" || theme === "churchyard",
   });
   if (smooth) {
     canvasTex.refresh();
