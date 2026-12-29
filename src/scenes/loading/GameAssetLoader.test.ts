@@ -1469,7 +1469,9 @@ describe("town interior art", () => {
     scene.texturesMap.set(TOWN_INTERIOR_TEXTURE.trader, {
       setFilter: vi.fn(),
     });
-    await expect(ensureTownInteriorArt(scene, "trader")).resolves.toBeUndefined();
+    await expect(
+      ensureTownInteriorArt(scene, "trader"),
+    ).resolves.toBeUndefined();
     expect(loader.image).not.toHaveBeenCalled();
   });
 
