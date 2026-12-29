@@ -47,4 +47,12 @@ describe("DefenseSceneSetup reverse siege (real Phaser)", {
     expect(defense.run.save.player.hp).toBe(defense.run.save.player.hpMax);
     expect(defense.run.wallDefenses).toBeNull();
   });
+
+  it("stops spawning once the street raid has ended", () => {
+    const before = defense.run.enemies.length;
+    defense.run.nightEnded = true;
+    defense.spawnEnemyAt(0, 0, undefined, "grunt");
+    expect(defense.run.enemies.length).toBe(before);
+    defense.run.nightEnded = false;
+  });
 });

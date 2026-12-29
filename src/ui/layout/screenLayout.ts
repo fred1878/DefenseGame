@@ -7,6 +7,7 @@
 export {
   bindViewportToScale,
   cameraWorldPoint,
+  HUD_SIDE,
   hudBandHeight,
   readSafeInsets,
   type SafeInsets,

@@ -130,6 +130,89 @@ type Bar = {
   lastText: string;
 };
 
+type HudDraw = {
+  scene: Phaser.Scene;
+  layout: DefenseTopHudLayout;
+  keep: <T extends Phaser.GameObjects.GameObject>(go: T) => T;
+  frame: (
+    name: Parameters<typeof addUiFrame>[1],
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ) => unknown;
+  part: (
+    name: UiPartName,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ) => unknown;
+  text: (
+    x: number,
+    y: number,
+    size: number,
+    color: string,
+    originX?: number,
+    originY?: number,
+  ) => Phaser.GameObjects.Text;
+};
+
+/** One labelled HP bar (wall or hero) inside the defense top band. */
+function createHudBar(
+  draw: HudDraw,
+  x: number,
+  w: number,
+  fillPart: UiPartName,
+  fallback: number,
+  label: string,
+  icon: UiPartName | null,
+): Bar {
+  const { scene, layout: L, keep, frame, part, text } = draw;
+  const y = L.barsY;
+  const h = L.barH;
+  frame("bar", x, y, w, h);
+  const innerX = x + 8;
+  const innerW = w - 16;
+  const fy = y + 5;
+  const fh = h - 10;
+  const fill = hasUiPart(scene, fillPart)
+    ? keep(
+        scene.add
+          .image(innerX, fy, uiPartKey(fillPart))
+          .setOrigin(0, 0)
+          .setDisplaySize(innerW, fh),
+      )
+    : keep(
+        scene.add.rectangle(innerX, fy, innerW, fh, fallback).setOrigin(0, 0),
+      );
+  let lx = x + 12;
+  if (icon) {
+    part(icon, x + 14, y + h / 2, 12, 18);
+    lx = x + 24;
+  }
+  text(lx, y + h / 2, 12, "#f4ead8", 0, 0.5).setText(label);
+  const value = text(x + w - 12, y + h / 2, 15, "#fdf6e3", 1, 0.5);
+  return { fill, innerX, innerW, value, lastW: -1, lastText: "" };
+}
+
+function updateWallBar(
+  wall: Bar | null,
+  wallHp: number,
+  wallHpMax: number,
+  setFill: (bar: Bar, ratio: number) => void,
+): void {
+  if (!wall) return;
+  const wallNow = Math.max(0, Math.floor(wallHp));
+  const wallMax = Math.max(wallNow, Math.floor(wallHpMax));
+  const wallLabel = `${wallNow}/${wallMax}`;
+  if (wallLabel !== wall.lastText) {
+    wall.lastText = wallLabel;
+    wall.value.setText(wallLabel);
+  }
+  setFill(wall, barRatio(wallNow, wallMax));
+}
+
 export type DefenseTopHud = {
   roots: Phaser.GameObjects.GameObject[];
   layout: DefenseTopHudLayout;
@@ -139,12 +222,19 @@ export type DefenseTopHud = {
   pulseHero: (now?: number) => void;
 };
 
+export type DefenseTopHudOptions = {
+  /** False on a no-wall street raid: hide the wall bar and stretch the hero bar. */
+  showWall?: boolean;
+};
+
 /** WoW-style night status bar inside the defense top band (Dark Ages / Gothic parts). */
 export function createDefenseTopHud(
   scene: Phaser.Scene,
   layout: DefenseTopHudLayout,
   depth = 200,
+  opts: DefenseTopHudOptions = {},
 ): DefenseTopHud {
+  const showWall = opts.showWall !== false;
   const L = layout;
   const roots: Phaser.GameObjects.GameObject[] = [];
   const keep = <T extends Phaser.GameObjects.GameObject>(go: T): T => {
@@ -231,55 +321,20 @@ export function createDefenseTopHud(
   );
   enemiesLbl.setText("ENEMIES");
 
-  // Wall / hero bars.
+  // Wall / hero bars. A no-wall raid keeps only the hero bar, full width.
   const half = Math.floor((L.width - L.pad * 2 - 8) / 2);
-  const makeBar = (
-    x: number,
-    w: number,
-    fillPart: UiPartName,
-    fallback: number,
-    label: string,
-    icon: UiPartName | null,
-  ): Bar => {
-    const y = L.barsY;
-    const h = L.barH;
-    frame("bar", x, y, w, h);
-    const innerX = x + 8;
-    const innerW = w - 16;
-    const fy = y + 5;
-    const fh = h - 10;
-    const fill = hasUiPart(scene, fillPart)
-      ? keep(
-          scene.add
-            .image(innerX, fy, uiPartKey(fillPart))
-            .setOrigin(0, 0)
-            .setDisplaySize(innerW, fh),
-        )
-      : keep(
-          scene.add.rectangle(innerX, fy, innerW, fh, fallback).setOrigin(0, 0),
-        );
-    let lx = x + 12;
-    if (icon) {
-      part(icon, x + 14, y + h / 2, 12, 18);
-      lx = x + 24;
-    }
-    text(lx, y + h / 2, 12, "#f4ead8", 0, 0.5).setText(label);
-    const value = text(x + w - 12, y + h / 2, 15, "#fdf6e3", 1, 0.5);
-    return { fill, innerX, innerW, value, lastW: -1, lastText: "" };
-  };
-  const wall = makeBar(L.pad, half, "da-fill-gold-hi", 0xc9a35a, "WALL", null);
+  const draw: HudDraw = { scene, layout: L, keep, frame, part, text };
+  const wall = showWall
+    ? createHudBar(draw, L.pad, half, "da-fill-gold-hi", 0xc9a35a, "WALL", null)
+    : null;
   // Active tier names of the tiered defenses, tucked under the wall bar.
-  const wallTiers = text(
-    L.pad + 4,
-    L.barsY + L.barH + 6,
-    8,
-    GOLD,
-    0,
-    0.5,
-  ).setVisible(false);
-  const hero = makeBar(
-    L.pad + half + 8,
-    half,
+  const wallTiers = showWall
+    ? text(L.pad + 4, L.barsY + L.barH + 6, 8, GOLD, 0, 0.5).setVisible(false)
+    : null;
+  const hero = createHudBar(
+    draw,
+    showWall ? L.pad + half + 8 : L.pad,
+    showWall ? half : L.width - L.pad * 2,
     "da-fill-red-hi",
     0xb91c1c,
     "HERO",
@@ -465,14 +520,7 @@ export function createDefenseTopHud(
       shown.enemies = living;
       enemies.setText(living);
     }
-    const wallNow = Math.max(0, Math.floor(s.wallHp));
-    const wallMax = Math.max(wallNow, Math.floor(s.wallHpMax));
-    const wallLabel = `${wallNow}/${wallMax}`;
-    if (wallLabel !== wall.lastText) {
-      wall.lastText = wallLabel;
-      wall.value.setText(wallLabel);
-    }
-    setFill(wall, barRatio(wallNow, wallMax));
+    updateWallBar(wall, s.wallHp, s.wallHpMax, setFill);
     const hp = Math.max(0, Math.floor(s.playerHp));
     const heroLabel = `${hp}/${s.playerHpMax}${s.heroTag}`;
     if (heroLabel !== hero.lastText) {
@@ -493,10 +541,9 @@ export function createDefenseTopHud(
       spawnedCount.setText(spawnedLabel);
     }
     const tiers = s.wallTiers ?? "";
-    if (tiers !== shown.wallTiers) {
-      shown.wallTiers = tiers;
-      wallTiers.setText(tiers).setVisible(hudShown && tiers.length > 0);
-    }
+    if (!wallTiers || tiers === shown.wallTiers) return;
+    shown.wallTiers = tiers;
+    wallTiers.setText(tiers).setVisible(hudShown && tiers.length > 0);
   };
 
   return {
@@ -521,10 +568,12 @@ export function createDefenseTopHud(
       restorePips();
       if (heroPulseAt === null) heroGlow.setVisible(false);
       // A never-updated fill (width -1) keeps its default full-width look.
-      for (const b of [wall, hero]) if (b.lastW === 0) b.fill.setVisible(false);
+      for (const b of [wall, hero]) {
+        if (b && b.lastW === 0) b.fill.setVisible(false);
+      }
       if (progShown.spawned === 0) spawnedFill.setVisible(false);
       if (progShown.slain === 0) slainFill.setVisible(false);
-      if (!shown.wallTiers) wallTiers.setVisible(false);
+      if (wallTiers && !shown.wallTiers) wallTiers.setVisible(false);
     },
   };
 }

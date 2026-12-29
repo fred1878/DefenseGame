@@ -1680,7 +1680,7 @@ Each activity row:
 
 **TypeScript:** [DayDefenseEncountersConfig](../src/core/data/normalizeDayDefenseEncounters.ts), [DayDefenseEncounterDef](../src/core/data/normalizeDayDefenseEncounters.ts) — [normalizeDayDefenseEncounters.ts](../src/core/data/normalizeDayDefenseEncounters.ts).
 
-Daytime defense waves (`reverse_siege` and later defense rows). Each encounter is a campaign-style wave plan.
+Daytime defense waves (`reverse_siege`, `reverse_siege_press`, and later defense rows). Each encounter is a campaign-style wave plan.
 
 | Field | Meaning |
 |-------|---------|

@@ -38,17 +38,28 @@ function nightEnd() {
     returnToTownBtn: null as ReturnType<typeof btn> | null,
   };
   const topHud = { setVisible: vi.fn() };
+  const debugBtn = { container: { setVisible: vi.fn() } };
   const registerUiDraw = vi.fn();
   const onReturnToTown = vi.fn();
+  const physics = { pause: vi.fn() };
   const ctx = defenseNightEndContext({
-    scene: { registry: {} } as unknown as Phaser.Scene,
+    scene: { registry: {}, physics } as unknown as Phaser.Scene,
     run: run as unknown as DefenseRunState,
     hudText: {} as Phaser.GameObjects.Text,
     topHud: topHud as never,
+    debugBtn,
     registerUiDraw,
     onReturnToTown,
   });
-  return { run, topHud, registerUiDraw, onReturnToTown, ctx };
+  return {
+    run,
+    topHud,
+    debugBtn,
+    physics,
+    registerUiDraw,
+    onReturnToTown,
+    ctx,
+  };
 }
 
 describe("defenseNightEndContext", () => {
@@ -57,6 +68,17 @@ describe("defenseNightEndContext", () => {
     t.ctx.markNightEnded();
     expect(t.run.nightEnded).toBe(true);
     expect(t.topHud.setVisible).toHaveBeenCalledWith(false);
+    expect(t.debugBtn.container.setVisible).toHaveBeenCalledWith(false);
+    expect(t.physics.pause).toHaveBeenCalledTimes(1);
+    const bare = defenseNightEndContext({
+      scene: { registry: {} } as unknown as Phaser.Scene,
+      run: t.run as unknown as DefenseRunState,
+      hudText: {} as Phaser.GameObjects.Text,
+      topHud: t.topHud as never,
+      registerUiDraw: t.registerUiDraw,
+      onReturnToTown: t.onReturnToTown,
+    });
+    expect(() => bare.markNightEnded()).not.toThrow();
     t.ctx.setEndlessSelectionsNull();
     expect(t.run.endlessSelections).toBeNull();
     const go = {} as Phaser.GameObjects.GameObject;

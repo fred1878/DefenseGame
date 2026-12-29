@@ -781,4 +781,19 @@ describe("tickDefenseWorld", () => {
     const telemetry = run.telemetry as { recordLanded: Mock };
     expect(telemetry.recordLanded).toHaveBeenCalledWith("allies", 3);
   });
+
+  it("freezes the street once the run has ended", () => {
+    const enemySprite = { setVelocity: vi.fn() };
+    const run = makeRun({
+      nightEnded: true,
+      enemies: [{ sprite: enemySprite }],
+    });
+    const host = makeHost(run);
+    tickDefenseWorld(host, 16, 10, 20);
+    expect(mocks.tickEnemies).not.toHaveBeenCalled();
+    expect(mocks.tickProjectiles).not.toHaveBeenCalled();
+    const player = run.player as { sprite: { setVelocity: Mock } };
+    expect(player.sprite.setVelocity).toHaveBeenCalledWith(0, 0);
+    expect(enemySprite.setVelocity).toHaveBeenCalledWith(0, 0);
+  });
 });

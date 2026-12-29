@@ -14,12 +14,19 @@ const store = {
       ? { rewardGold: 32, groups: [] }
       : { rewardGold: 10, groups: [] },
   getDayDefenseEncounter: (id: string) =>
-    id === "reverse_siege_raid"
+    id === "reverse_siege_raid" || id === "reverse_siege_press"
       ? {
           id,
           wave: {
             rewardGold: 0,
-            groups: [{ atMs: 0, enemyId: "grunt", count: 2, intervalMs: 1000 }],
+            groups: [
+              {
+                atMs: 0,
+                enemyId: "grunt",
+                count: id === "reverse_siege_press" ? 4 : 2,
+                intervalMs: 1000,
+              },
+            ],
           },
         }
       : undefined,
@@ -76,6 +83,24 @@ describe("resolveDefenseRunSetup", () => {
     expect(setup.reverseSiege).toBe(true);
     expect(setup.reverseSiegeActivityId).toBe("reverse_siege");
     expect(setup.wave?.groups).toHaveLength(1);
+    expect(setup.rewardGold).toBe(0);
+  });
+
+  it("loads the street press wave from its own day encounter", () => {
+    const { registry } = fakeScene();
+    registry.set(DEFENSE_RUN_MODE_KEY, {
+      kind: "reverseSiege",
+      activityId: "reverse_siege_press",
+      defenseMapId: "town-market-street",
+    });
+    const setup = resolveDefenseRunSetup(
+      registry as import("phaser").Data.DataManager,
+      store,
+      10,
+    );
+    expect(setup.reverseSiege).toBe(true);
+    expect(setup.reverseSiegeActivityId).toBe("reverse_siege_press");
+    expect(setup.wave?.groups[0]?.count).toBe(4);
     expect(setup.rewardGold).toBe(0);
   });
 
