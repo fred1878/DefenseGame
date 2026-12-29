@@ -248,12 +248,29 @@ describe("createAdventureHudController", () => {
   it.each([
     [540, 1200],
     [540, 900],
+    [360, 640],
     [320, 568],
   ])(
-    "renders separate auto-attack and Flee buttons with room for both labels at %i x %i",
+    "renders Auto between Attack and Flee with distinct toggle states at %i x %i",
     (width, height) => {
-      const scene = fakeScene({ width, height });
-      const hud = buildAdventure([], { scene });
+      const scene = fakeScene({
+        width,
+        height,
+        textures: ["uipart_da-btn", "uipart_da-btn-green"],
+      });
+      let enabled = true;
+      const hud = buildAdventure([], {
+        scene,
+        getAutoAttackEnabled: () => enabled,
+        setAutoAttackEnabled: (on) => {
+          enabled = on;
+        },
+      });
+
+      const autoContainer = hud.autoToggle
+        .container as unknown as FakeGameObject;
+      const fleeContainer = hud.fleeBtn.container as unknown as FakeGameObject;
+      const attack = hud.attackButton as unknown as FakeGameObject;
       const bounds = (container: FakeGameObject) => {
         const bg = (container.list as unknown[]).find((child) =>
           isUiRoundedRect(child as UiRoundedRect),
@@ -273,35 +290,61 @@ describe("createAdventureHudController", () => {
           scaleX,
         };
       };
-      const auto = bounds(
-        hud.autoToggle.container as unknown as FakeGameObject,
-      );
-      const flee = bounds(hud.fleeBtn.container as unknown as FakeGameObject);
+      const auto = bounds(autoContainer);
+      const flee = bounds(fleeContainer);
       const separate = (a: typeof auto, b: typeof flee) =>
         a.right <= b.left ||
         b.right <= a.left ||
         a.bottom <= b.top ||
         b.bottom <= a.top;
       expect(separate(auto, flee)).toBe(true);
-      // Inline measurements of the rendered pixel-font labels at design size.
-      const labels = [
-        { text: "AUTO ON", width: 70 },
-        { text: "AUTO OFF", width: 81 },
-      ];
-      for (const fixture of labels) {
-        hud.autoToggle.setLabel(fixture.text);
-        const label = {
-          left: auto.centerX - (fixture.width * auto.scaleX) / 2,
-          right: auto.centerX + (fixture.width * auto.scaleX) / 2,
-          top: auto.top,
-          bottom: auto.bottom,
-          centerX: auto.centerX,
-          scaleX: auto.scaleX,
-        };
-        expect(label.left, fixture.text).toBeGreaterThan(auto.left);
-        expect(label.right, fixture.text).toBeLessThan(auto.right);
-        expect(separate(label, flee), fixture.text).toBe(true);
-      }
+      expect(autoContainer.y).toBeLessThan(attack.y);
+      expect(fleeContainer.y).toBeLessThan(autoContainer.y);
+      expect(
+        Math.hypot(fleeContainer.x - attack.x, fleeContainer.y - attack.y),
+      ).toBeGreaterThan(
+        Math.hypot(autoContainer.x - attack.x, autoContainer.y - attack.y),
+      );
+
+      // Inline measurement includes the stroke of the 18px Auto label.
+      const labelWidth = 48 * auto.scaleX;
+      const label = {
+        ...auto,
+        left: auto.centerX - labelWidth / 2,
+        right: auto.centerX + labelWidth / 2,
+      };
+      expect(label.left).toBeGreaterThan(auto.left);
+      expect(label.right).toBeLessThan(auto.right);
+      expect(separate(label, flee)).toBe(true);
+
+      const children = autoContainer.list as FakeGameObject[];
+      // The fake container records addAt() calls instead of updating its list.
+      const frame = autoContainer
+        .callsTo("addAt")
+        .map((args) => args[0] as FakeGameObject)
+        .find((child) => child.kind === "nineslice")!;
+      expect(frame).toBeDefined();
+      const visibleText = () =>
+        children
+          .filter((child) => child.kind === "text" && child.visible)
+          .map(
+            (child) => (child.last("setText")?.[0] ?? child.args[2]) as string,
+          )
+          .filter((text) => text !== "");
+      expect(visibleText()).toEqual(["Auto"]);
+      expect(frame.last("setTexture")).toEqual(["uipart_da-btn-green"]);
+      expect(frame.last("setAlpha")).toEqual([1]);
+
+      enabled = false;
+      hud.refreshAutoToggle();
+      expect(visibleText()).toEqual(["Auto"]);
+      expect(frame.last("setTexture")).toEqual(["uipart_da-btn"]);
+      expect(frame.last("setAlpha")?.[0]).toBeLessThan(1);
+
+      enabled = true;
+      hud.refreshAutoToggle();
+      expect(visibleText()).toEqual(["Auto"]);
+      expect(frame.last("setTexture")).toEqual(["uipart_da-btn-green"]);
     },
   );
 

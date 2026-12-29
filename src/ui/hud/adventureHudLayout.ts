@@ -7,13 +7,15 @@ import {
   defenseTopChromeHeight,
 } from "./defenseHudLayout";
 import type { SafeInsets } from "../layout/screenLayoutCore";
+import { UI_FRAMES } from "../../content/uiParts";
 
 /** Visual sizes at the 540×1200 design canvas; scaled by the layout factor. */
 export const ADVENTURE_HUD_METRICS = {
   attackRadius: scaleUiX(36),
   toggleWidth: scaleUiX(42),
-  // Wide enough for both AUTO ON and AUTO OFF, including their border.
-  autoWidth: scaleUiX(72),
+  autoWidth: scaleUiX(48),
+  fleeWidth: scaleUiX(72),
+  fleeHeight: scaleUiX(32),
   toggleHeight: scaleUiY(30),
   consumableWidth: scaleUiX(34),
   consumableHeight: scaleUiY(43),
@@ -105,23 +107,23 @@ export function adventureHudLayout(
     radius: attackRadius,
   };
 
-  const toggleWidth = ADVENTURE_HUD_METRICS.toggleWidth * scale;
   const toggleHeight = ADVENTURE_HUD_METRICS.toggleHeight * scale;
   const toggleY = attack.y - attackRadius - gapX - toggleHeight / 2;
-  const flee = rectAt(
-    right - edgeX - toggleWidth / 2,
+  // Stack away from Attack: Auto directly above it, Flee furthest away.
+  const auto = rectAt(
+    attack.x,
     toggleY,
-    toggleWidth,
+    ADVENTURE_HUD_METRICS.autoWidth * scale,
     toggleHeight,
   );
-  // The spell grid leaves too little room for a readable auto-attack label
-  // beside Flee. Stack a wider toggle above Flee, aligned with Attack.
-  const autoWidth = ADVENTURE_HUD_METRICS.autoWidth * scale;
-  const auto = rectAt(
-    right - edgeX - autoWidth / 2,
-    flee.y - toggleHeight - rowGap,
-    autoWidth,
-    toggleHeight,
+  const fleeWidth = ADVENTURE_HUD_METRICS.fleeWidth * scale;
+  const fleeHeight = ADVENTURE_HUD_METRICS.fleeHeight * scale;
+  const autoCrest = UI_FRAMES.btnGreen.extendTop * scale;
+  const flee = rectAt(
+    attack.x,
+    auto.y - toggleHeight / 2 - autoCrest - rowGap - fleeHeight / 2,
+    fleeWidth,
+    fleeHeight,
   );
   const pauseWidth = ADVENTURE_HUD_METRICS.pauseWidth * scale;
   const pause = rectAt(
@@ -154,7 +156,11 @@ export function adventureHudLayout(
   const activeWidth = ADVENTURE_HUD_METRICS.activeWidth * scale;
   const activeHeight = ADVENTURE_HUD_METRICS.activeHeight * scale;
   const actionHeight = Math.max(potionHeight, activeHeight);
-  const actionY = strip.stripTop - ACTION_GAP * scale - actionHeight / 2;
+  // Keep the consumable and active-ability row clear of the Flee button.
+  const actionY = Math.min(
+    strip.stripTop - ACTION_GAP * scale - actionHeight / 2,
+    flee.y - flee.height / 2 - rowGap - actionHeight / 2,
+  );
   const potion = rectAt(
     left + edgeX + potionWidth / 2,
     actionY,

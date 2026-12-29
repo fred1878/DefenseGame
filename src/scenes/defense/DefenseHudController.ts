@@ -42,12 +42,12 @@ import {
 import {
   createTouchButton,
   createTouchCircleButton,
-  createTouchToggleButton,
 } from "../../ui/touch/touchButton";
 import type { TouchButtonHandle } from "../../ui/touch/touchButton";
 import { uiTextStyle } from "../../ui/layout/uiTextStyle";
 import {
   attackModeValue,
+  AUTO_PLATE_TOGGLE_STYLE,
   createCombatPlateToggle,
   PLATE_TOGGLE_COLORS,
   type PlateToggle,
@@ -245,18 +245,23 @@ function buildAdventureHudController(
   registerUi(attackButton);
   addBlocker(attackButton);
 
-  const autoToggle = createTouchToggleButton(
+  const autoToggle = createCombatPlateToggle(
     scene,
     layout.auto.x,
     layout.auto.y,
-    deps.getAutoAttackEnabled() ? "AUTO ON" : "AUTO OFF",
     metrics.autoWidth,
     metrics.toggleHeight,
     () => {
       deps.setAutoAttackEnabled(!deps.getAutoAttackEnabled());
       refreshAutoToggle();
     },
-    DEFENSE_UI_DEPTH.hudOverlayButton,
+    {
+      ...AUTO_PLATE_TOGGLE_STYLE,
+      caption: "Auto",
+      offValueColor: PLATE_TOGGLE_COLORS.off,
+      singleLabel: true,
+      depth: DEFENSE_UI_DEPTH.hudOverlayButton,
+    },
   );
   autoToggle.container.setData("testid", "adventure-auto-attack");
   scaleAdventureControl(autoToggle.container, scale);
@@ -266,7 +271,6 @@ function buildAdventureHudController(
   refreshAutoToggle = () => {
     const on = deps.getAutoAttackEnabled();
     autoToggle.setOn(on);
-    autoToggle.setLabel(on ? "AUTO ON" : "AUTO OFF");
   };
   refreshAutoToggle();
 
@@ -277,15 +281,21 @@ function buildAdventureHudController(
     "Flee",
     deps.onFlee,
     {
-      width: metrics.toggleWidth,
-      height: metrics.toggleHeight,
+      width: metrics.fleeWidth,
+      height: metrics.fleeHeight,
       depth: DEFENSE_UI_DEPTH.hudOverlayButton,
-      fontSize: "16px",
+      fontSize: "20px",
       fillColor: 0x3f3f46,
       strokeColor: 0xa1a1aa,
       tapPadding: scaleUiX(2),
+      frameTextureKey: UI_TEXTURE.fleePlaque,
     },
   );
+  for (const child of flee.container.list) {
+    if (child.type === "Text") {
+      (child as Phaser.GameObjects.Text).setX(metrics.fleeWidth * 0.15);
+    }
+  }
   flee.container.setData("testid", "adventure-flee");
   scaleAdventureControl(flee.container, scale);
   registerUi(flee.container);
@@ -511,13 +521,7 @@ function buildDefenseHudController(
       refreshAutoToggle();
     },
     {
-      caption: "AUTO",
-      onFrame: "btnGreen",
-      // Mockup `.tgl` (off) uses the plain stone `da-btn` plate, no crest.
-      offFrame: "btn",
-      onValueColor: PLATE_TOGGLE_COLORS.on,
-      offValueColor: PLATE_TOGGLE_COLORS.value,
-      glowWhenOn: true,
+      ...AUTO_PLATE_TOGGLE_STYLE,
       depth: 210,
     },
   );

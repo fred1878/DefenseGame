@@ -10,6 +10,7 @@ export const PLATE_TOGGLE_COLORS = {
   value: "#fdf6e3",
   on: "#9BF0A8",
   gold: "#F2C75C",
+  off: "#a59d8e",
   glow: 0x6fd27f,
   outline: "#0b0806",
 } as const;
@@ -25,6 +26,8 @@ export type PlateToggleOptions = {
   /** Soft green glow behind the plate while on (AUTO ON). */
   glowWhenOn: boolean;
   depth: number;
+  /** Show only the caption, centered, and indicate state through the style. */
+  singleLabel?: boolean;
 };
 
 export type PlateToggle = {
@@ -103,6 +106,11 @@ export function createCombatPlateToggle(
     )
     .setOrigin(0.5);
   c.add([caption, value]);
+  if (opts.singleLabel) {
+    caption.setVisible(false);
+    value.setPosition(0, 0).setFontSize(18);
+    value.setText(opts.caption);
+  }
 
   let on = false;
   let shownValue = "";
@@ -120,6 +128,11 @@ export function createCombatPlateToggle(
     }
     glow.setVisible(next && opts.glowWhenOn);
     value.setColor(next ? opts.onValueColor : opts.offValueColor);
+    if (opts.singleLabel) {
+      // Keep the disabled state visibly dim without changing its label.
+      frame?.setAlpha(next ? 1 : 0.65);
+      value.setPosition(0, next ? 1 : 0);
+    }
   };
   setOn(false);
   return {
@@ -133,6 +146,17 @@ export function createCombatPlateToggle(
     getOn: () => on,
   };
 }
+
+/** Shared appearance of the auto-attack toggle in Defense and Adventure. */
+export const AUTO_PLATE_TOGGLE_STYLE = {
+  caption: "AUTO",
+  onFrame: "btnGreen",
+  // Mockup .tgl (off) uses the plain stone da-btn plate, no crest.
+  offFrame: "btn",
+  onValueColor: PLATE_TOGGLE_COLORS.on,
+  offValueColor: PLATE_TOGGLE_COLORS.value,
+  glowWhenOn: true,
+} as const;
 
 /** Value line for the attack-mode plate (existing short copy). */
 export function attackModeValue(mode: string): string {

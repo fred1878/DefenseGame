@@ -110,7 +110,7 @@ describe("adventureHudLayout", () => {
     expect(layout.attack.radius).toBeGreaterThan(0);
     expect(layout.auto.width).toBeGreaterThan(0);
     expect(layout.flee.height).toBeGreaterThan(0);
-    expect(layout.flee.y).toBeGreaterThan(layout.auto.y);
+    expect(layout.auto.y).toBeGreaterThan(layout.flee.y);
     expectNoOverlaps(layoutBoxes(layout));
   });
 
@@ -206,14 +206,14 @@ describe("adventureHudLayout", () => {
     },
     { width: 540, height: 420, safe: ZERO },
   ])(
-    "separates auto-attack and Flee and contains both auto labels at $width x $height",
+    "places Flee furthest from Attack without overlapping controls at $width x $height",
     ({ width, height, safe }) => {
-      // Fixed measurements of the 19px pixel-font labels on a 540-wide canvas.
-      const labels = [
-        { text: "AUTO ON", width: 70 },
-        { text: "AUTO OFF", width: 81 },
-      ];
-      for (const actives of [0, 1, 3, 4, 6]) {
+      // Fixed measurement of the 18px pixel-font Auto label at design size,
+      // including its stroke.
+      const labelWidth = 48;
+      // Height of the crest drawn above the enabled Auto button.
+      const crestHeight = 10;
+      for (const actives of [0, 1, 2, 3, 4, 6]) {
         const layout = adventureHudLayout(scene(width, height), safe, actives);
         const auto = centerBox(
           layout.auto.x,
@@ -228,26 +228,36 @@ describe("adventureHudLayout", () => {
           layout.flee.height,
         );
         expect(overlaps(auto, flee)).toBe(false);
-        expectInsideSafe([auto, flee], width, height, safe);
-        for (const label of labels) {
-          const labelWidth = label.width * layout.scale;
-          const rendered = centerBox(
-            layout.auto.x,
-            layout.auto.y,
-            labelWidth,
-            20 * layout.scale,
-          );
-          expect(rendered.x, label.text).toBeGreaterThanOrEqual(
-            auto.x + 2 * layout.scale,
-          );
-          expect(rendered.x + rendered.width, label.text).toBeLessThanOrEqual(
-            auto.x + auto.width - 2 * layout.scale,
-          );
-          expect(overlaps(rendered, flee), label.text).toBe(false);
-        }
+
+        const enabledAuto = centerBox(
+          layout.auto.x,
+          layout.auto.y - (crestHeight * layout.scale) / 2,
+          layout.auto.width,
+          layout.auto.height + crestHeight * layout.scale,
+        );
+        expect(overlaps(enabledAuto, flee)).toBe(false);
+
+        const label = centerBox(
+          layout.auto.x,
+          layout.auto.y,
+          labelWidth * layout.scale,
+          20 * layout.scale,
+        );
+        expect(label.x).toBeGreaterThanOrEqual(auto.x + 2 * layout.scale);
+        expect(label.x + label.width).toBeLessThanOrEqual(
+          auto.x + auto.width - 2 * layout.scale,
+        );
+        expect(overlaps(label, flee)).toBe(false);
+
+        const distance = (box: AdventureHudBox) =>
+          Math.hypot(box.x - layout.attack.x, box.y - layout.attack.y);
+        expect(distance(layout.flee)).toBeGreaterThan(distance(layout.auto));
+        expect(layout.flee.y).toBeLessThan(layout.auto.y);
+        expect(layout.auto.y).toBeLessThan(layout.attack.y);
+
         const boxes = layoutBoxes(layout);
         expectNoOverlaps(boxes);
-        expectInsideSafe(boxes, width, height, safe);
+        expectInsideSafe([enabledAuto, flee, ...boxes], width, height, safe);
       }
     },
   );
