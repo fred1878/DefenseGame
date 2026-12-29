@@ -218,7 +218,9 @@ describe("the implicit reads the same in every panel", () => {
     const card = itemStatText(catalog, keen);
     expect(card).toContain(inherent);
     expect(card).toContain("+4% Crit chance");
-    expect(card.indexOf(inherent)).toBeLessThan(card.indexOf("+4% Crit chance"));
+    expect(card.indexOf(inherent)).toBeLessThan(
+      card.indexOf("+4% Crit chance"),
+    );
   });
 
   it("drops banned trait stats from the card line but keeps the rest", () => {
@@ -230,9 +232,8 @@ describe("the implicit reads the same in every panel", () => {
     const card = itemStatText(warded, rolled);
     expect(card).toContain("+10% Crit damage");
     expect(card).not.toMatch(/move speed/i);
-    expect(itemDetailLines(warded, rolled).some((l) => l.tag === "Warded")).toBe(
-      true,
-    );
+    expect(
+      itemDetailLines(warded, rolled).some((l) => l.tag === "Warded"),
+    ).toBe(true);
   });
-
 });
