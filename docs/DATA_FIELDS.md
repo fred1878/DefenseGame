@@ -1819,13 +1819,13 @@ Per-map encounter rows (`docs/ADVENTURE.md`). Enemy ids are authored keys from `
 
 **TypeScript:** [AdventureRandomEventsConfig](../src/core/data/normalizeAdventureRandomEvents.ts), [AdventureRandomEventDef](../src/core/data/normalizeAdventureRandomEvents.ts) — [normalizeAdventureRandomEvents.ts](../src/core/data/normalizeAdventureRandomEvents.ts).
 
-Optional random event pool for adventures (`docs/ADVENTURE.md`). MVP allows one roll per `mist_hunt` run.
+Optional random event pool for adventures (`docs/ADVENTURE.md`). Each adventure run rolls once at about 25%; a hit currently labels the Adventure HUD.
 
 | Field | Meaning |
 |-------|---------|
 | `events` | Array of random event rows; each row is one possible event. |
 | `id` | Stable event id such as `ambush` or `shrine_choice`. |
-| `activityId` | Day activity id that gates the event pool (`mist_hunt` in MVP). |
+| `activityId` | Day activity id that gates the event pool. All 14 shipped adventures have at least one row. |
 
 ---
 
@@ -1833,7 +1833,7 @@ Optional random event pool for adventures (`docs/ADVENTURE.md`). MVP allows one 
 
 **TypeScript:** [DayRewardProfilesConfig](../src/core/data/normalizeDayRewardProfiles.ts), [DayRewardProfileDef](../src/core/data/normalizeDayRewardProfiles.ts) — [normalizeDayRewardProfiles.ts](../src/core/data/normalizeDayRewardProfiles.ts).
 
-Night-band reward bundles (`docs/ADVENTURE.md`) referenced by activity `rewardsProfile`.
+Night-band reward bundles (`docs/ADVENTURE.md`) referenced by activity `rewardsProfile`. Runtime success currently grants the activity `rewards` array; these bands are a designer reference until profile resolution ships.
 
 | Field | Meaning |
 |-------|---------|
