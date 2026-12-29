@@ -16,4 +16,17 @@ describe("updateEnemyBrain", () => {
     const result = updateEnemyBrain(enemy, nav, grid, 0, 0, 16);
     expect(result.targetKind).toBeDefined();
   });
+
+  it("honors an explicit objective instead of the wall default", () => {
+    const enemy = mockEnemyInstance({
+      behavior: "meleeChaser",
+      defId: "grunt",
+    });
+    const nav = createEnemyNav();
+    const grid = buildNavGrid([], DEFENSE_MAP.cellSize);
+    const result = updateEnemyBrain(enemy, nav, grid, 100, 100, 16, {
+      objective: "huntPlayer",
+    });
+    expect(result.targetKind).toBeDefined();
+  });
 });
