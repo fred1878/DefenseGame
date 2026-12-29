@@ -229,7 +229,7 @@ describe("DgKit controls", () => {
       height: 20,
     });
     const { scene, root } = makeKit();
-    root.setY(400);
+    root.y = 400;
     const kit = new DgKit(
       asScene(scene),
       root as unknown as Phaser.GameObjects.Container,
@@ -248,6 +248,7 @@ describe("DgKit controls", () => {
       height: 40,
     });
     const { scene, root } = makeKit();
+    root.y = 400;
     const kit = new DgKit(
       asScene(scene),
       root as unknown as Phaser.GameObjects.Container,
@@ -255,9 +256,9 @@ describe("DgKit controls", () => {
       { screenSpaceTapCenter: true },
     );
     const tap = kit.tap(0, 0, 12, 12, () => {});
-    expect(tap.center()).toEqual({ x: 25, y: 40 });
+    expect(tap.center()).toEqual({ x: 25, y: 440 });
     vi.mocked(touchButton.interactiveObjectScreenRect).mockReturnValue(null);
-    expect(tap.center()).toEqual({ x: tap.zone.x, y: tap.zone.y });
+    expect(tap.center()).toEqual({ x: tap.zone.x, y: tap.zone.y + 400 });
   });
 
   it("ignores button taps while disabled or hidden", () => {
