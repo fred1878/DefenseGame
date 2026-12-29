@@ -1,6 +1,9 @@
 import { expect, type Page } from "@playwright/test";
 import { tapGameButton, waitForTapTargets } from "./touch";
 
+/** Adventure HUD targets can jitter sub-pixel on CI WebGL; allow longer settle. */
+const adventureTap = { timeout: 60_000, tapLastIfUnsettled: true } as const;
+
 /** Adventure lazy-load can exceed 20s on CI; wait for scene or attack targets. */
 export async function waitForAdventureActive(
   page: Page,
@@ -25,7 +28,7 @@ export async function waitForAdventureActive(
 export async function commitMistHuntFromPlanner(page: Page): Promise<void> {
   await tapGameButton(page, "town-building-town_special_gallows_square");
   await waitForTapTargets(page, ["day-activity-commit-mist_hunt"], 45_000);
-  await tapGameButton(page, "day-activity-commit-mist_hunt");
+  await tapGameButton(page, "day-activity-commit-mist_hunt", adventureTap);
   await waitForAdventureActive(page);
 }
 
@@ -37,7 +40,7 @@ export async function tapAdventureIfPresent(
     const targets = window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {};
     return targets[id] !== undefined;
   }, testId);
-  if (has) await tapGameButton(page, testId);
+  if (has) await tapGameButton(page, testId, adventureTap);
 }
 
 /**
@@ -70,12 +73,12 @@ export async function attackUntilTown(
     });
 
     if (state.continue) {
-      await tapGameButton(page, "adventure-travel-continue");
+      await tapGameButton(page, "adventure-travel-continue", adventureTap);
       await waitForAdventureActive(page);
       continue;
     }
     if (state.attack) {
-      await tapGameButton(page, "adventure-attack");
+      await tapGameButton(page, "adventure-attack", adventureTap);
       await page.waitForTimeout(150);
       continue;
     }
