@@ -9,6 +9,8 @@ import {
 } from "../../input/inputModality";
 import type { VirtualStick } from "../../input/VirtualStick";
 import type { GroundTargetReticle } from "../../ui/hud/GroundTargetReticle";
+import type { NavGrid } from "../../pathfinding/grid";
+import { clampPointToSight } from "./DefenseEnemyTargets";
 import {
   cameraWorldPoint,
   defensePlayAreaLayout,
@@ -31,6 +33,8 @@ export type DefenseGroundAimHost = {
   readonly stick: VirtualStick | undefined;
   readonly safe: SafeInsets;
   readonly groundReticle: GroundTargetReticle;
+  /** Nav grid (rocks + standing solids) for player sight; absent in tests. */
+  sightGrid?: (() => NavGrid) | undefined;
   pendingGroundCast: string | null;
   groundAim: { x: number; y: number } | null;
   wu: (atDefault2x: number) => number;
@@ -135,7 +139,16 @@ export class DefenseGroundAim {
     const maxR = this.host.wu(
       requireSpellNumber(def, "groundTargetMaxRangeWu"),
     );
-    const aim = groundAimFromWorldPoint(px, py, world.x, world.y, maxR);
+    const ranged = groundAimFromWorldPoint(px, py, world.x, world.y, maxR);
+    // A ground aim cannot sit behind a solid structure: clamp it to the
+    // furthest point in the player's line of sight.
+    const aim = clampPointToSight(
+      this.host.sightGrid?.(),
+      px,
+      py,
+      ranged.x,
+      ranged.y,
+    );
     this.host.groundAim = aim;
     this.host.groundReticle.updatePosition(aim.x, aim.y);
   }

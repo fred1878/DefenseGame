@@ -154,7 +154,10 @@ import {
   tickDefensePlayer,
   tickDefenseWorld,
 } from "./defense/DefenseFrameTick";
-import { refreshDefenseEnemyTargets } from "./defense/DefenseEnemyTargets";
+import {
+  refreshDefenseEnemyTargets,
+  solidBlocks,
+} from "./defense/DefenseEnemyTargets";
 import {
   defenseEnemySpawnerHost,
   defenseNightEndContext,
@@ -315,6 +318,7 @@ export class DefenseScene extends Phaser.Scene {
   readonly run: DefenseRunState = new DefenseRunState(this, {
     wu: (n) => this.wu(n),
     enemyTargets: () => this.enemyTargets(),
+    sightGrid: () => this.getNavGrid(),
     resolveStrikeMode: (auto) => this.combat.resolveStrikeMode(auto),
     flashNova: (x, y, r, def) => this.combat.flashNova(x, y, r, def),
     timeNow: () => this.time.now,
@@ -501,8 +505,10 @@ export class DefenseScene extends Phaser.Scene {
   }
 
   override update(_time: number, delta: number): void {
-    // One combat-target list per frame: projectiles, spell zones, channel ticks
-    // and casts all read it instead of rebuilding it at every call.
+    // One living target list per frame: projectiles, spell zones, channel
+    // ticks and casts read it instead of rebuilding it at every call. Line of
+    // sight is applied where it matters: player sight for targeting and aim,
+    // blast-center sight for blasts.
     refreshDefenseEnemyTargets(
       this.run.enemies,
       this.run.wu,
@@ -737,6 +743,8 @@ export class DefenseScene extends Phaser.Scene {
         this.enemyTargets(),
         gearSpellDamageMult(def) * gearBombDamageMult() * empoweredMul,
         this.run.enemySpellStatus,
+        undefined,
+        (x0, y0, x1, y1) => solidBlocks(this.getNavGrid(), x0, y0, x1, y1),
       );
       showArcBombDetonationFx(
         this,
@@ -1091,11 +1099,14 @@ export class DefenseScene extends Phaser.Scene {
     // if the fade tween is paused (a scene restart mid-blast, for example).
     this.time.delayedCall(300, () => blast.destroy());
     if (damage <= 0) return;
+    const grid = this.getNavGrid();
     for (const enemy of this.enemyTargets()) {
       if (!enemy.damageable.alive) continue;
       if (Math.hypot(enemy.x - x, enemy.y - y) > radius + enemy.radius) {
         continue;
       }
+      // The blast comes from the fallen body: a wall gives cover from it.
+      if (solidBlocks(grid, x, y, enemy.x, enemy.y)) continue;
       applyDamage(
         enemy.damageable,
         playerTalentHit(damage, "shadow", "blast", {

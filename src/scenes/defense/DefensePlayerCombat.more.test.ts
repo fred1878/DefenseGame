@@ -96,6 +96,23 @@ describe("DefensePlayerCombat auto attack guards", () => {
     expect(combat.resolveStrikeMode(true)).toBe("melee");
   });
 
+  it("stays ranged when a solid structure hides the foe in melee range", () => {
+    const { combat } = makeCombat(makePlayer({ mode: "auto" }), {
+      enemies: [
+        {
+          id: "hidden",
+          damageable: { alive: true },
+          sprite: { x: 8, y: 0 },
+        },
+      ],
+      targeting: {
+        facingTarget: vi.fn(() => null),
+        canSeeEnemy: (e: { id: string }) => e.id !== "hidden",
+      },
+    });
+    expect(combat.resolveStrikeMode(true)).toBe("ranged");
+  });
+
   it("tints a ranged shot when the gear projectile authors one", () => {
     const setTint = vi.fn();
     spawnPlayerProjectile.mockReturnValue({ sprite: { setTint } });

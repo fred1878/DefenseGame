@@ -82,7 +82,7 @@ import { DefenseConsumables } from "./DefenseConsumables";
 import { DefenseDebugOverlays } from "./DefenseDebugOverlays";
 import { createEnemyBreachInfoLookup } from "./DefenseEnemyBreach";
 import { poolDefenseEnemy } from "./DefenseEnemySpawner";
-import { defenseEnemyTarget } from "./DefenseEnemyTargets";
+import { defenseEnemyTarget, solidBlocks } from "./DefenseEnemyTargets";
 import type { DefenseFrameHost } from "./DefenseFrameTick";
 import {
   createDefenseHudController,
@@ -346,9 +346,12 @@ function installTalentHooks(scene: DefenseScene): void {
       const amount =
         (playerTuning().meleeDamage * weaponDamagePct) / 100 +
         (body.damageable.maxHp * maxHpPct) / 100;
+      const grid = scene.getNavGrid();
       for (const target of scene.enemyTargets()) {
         const reach = target.radius + radius;
         if (Math.hypot(target.x - px, target.y - py) > reach) continue;
+        // The shockwave is centred on the player: a wall blocks it.
+        if (solidBlocks(grid, px, py, target.x, target.y)) continue;
         applyDamage(
           target.damageable,
           playerTalentHit(amount, "lightning", "instant", {
@@ -646,6 +649,7 @@ function createHudHandles(
     potionBtn: night.hud.potionBtn,
     bombBtn: night.hud.bombBtn,
     enemyTargets: () => scene.enemyTargets(),
+    sightGrid: () => scene.getNavGrid(),
     focusEnemyId: () => scene.run.targeting?.focusEnemyId ?? null,
     enemySpellStatus: () => scene.run.enemySpellStatus,
     wu: (n) => scene.wu(n),
@@ -671,6 +675,7 @@ function createCombatServices(
     scale: scene.scale,
     input: scene.input,
     player: scene.run.player,
+    navGrid: () => scene.getNavGrid(),
     getEnemies: () => scene.run.enemies,
     targetIndicator,
     uiBlockers: hud.uiBlockers,

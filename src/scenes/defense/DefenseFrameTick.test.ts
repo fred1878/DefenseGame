@@ -629,6 +629,37 @@ describe("tickDefenseWorld", () => {
     expect(telemetry.recordBodyRescue).toHaveBeenCalledTimes(1);
   });
 
+  it("damages the structure an enemy shot stops on", () => {
+    const damageSolidInCell = vi.fn(() => true);
+    const run = makeRun({
+      structures: { tickEffects: vi.fn(), damageSolidInCell },
+    });
+    tickDefenseWorld(makeHost(run), 16, 10, 20);
+    const projHost = callOf<
+      [
+        {
+          onEnemyShotStructureHit: (
+            hit: { col: number; row: number; x: number; y: number },
+            shot: { damage: number },
+          ) => void;
+        },
+      ]
+    >(mocks.tickProjectiles)[0];
+
+    projHost.onEnemyShotStructureHit(
+      { col: 2, row: 3, x: 40, y: 8 },
+      { damage: 9 },
+    );
+    expect(damageSolidInCell).toHaveBeenCalledWith({}, 2, 3, 40, 8, 9);
+
+    // A run with no structures ignores the hit without throwing.
+    tickDefenseWorld(makeHost(makeRun()), 16, 10, 20);
+    projHost.onEnemyShotStructureHit(
+      { col: 0, row: 0, x: 0, y: 0 },
+      { damage: 1 },
+    );
+  });
+
   it("counts a missing ally roster as no damage", () => {
     const run = makeRun();
     const host = makeHost(run);
