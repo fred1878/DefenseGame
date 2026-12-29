@@ -76,13 +76,17 @@ export class DgKit {
   private readonly fontTexts: Phaser.GameObjects.Text[] = [];
   /** A shop material; undefined draws the shared DG panel palette. */
   readonly skin: ShopSkin | undefined;
+  /** Shop interiors offset the panel root; e2e taps need screen-space centres. */
+  private readonly screenSpaceTapCenter: boolean;
 
   constructor(
     readonly scene: Phaser.Scene,
     readonly root: Phaser.GameObjects.Container,
     skin?: ShopSkin,
+    opts?: { screenSpaceTapCenter?: boolean },
   ) {
     this.skin = skin;
+    this.screenSpaceTapCenter = opts?.screenSpaceTapCenter === true;
   }
 
   box(x: number, y: number, w: number, h: number, style: BoxStyle): Box {
@@ -317,6 +321,7 @@ export class DgKit {
     return {
       zone,
       center: () => {
+        if (!this.screenSpaceTapCenter) return { x: zone.x, y: zone.y };
         const r = interactiveObjectScreenRect(zone);
         return r
           ? { x: r.x + r.width / 2, y: r.y + r.height / 2 }

@@ -111,5 +111,10 @@ export function createOverlayRoot(
     paintBackdrop(grad, 0, GAME.height, skin);
   }
   root.add(grad);
-  return { root, kit: new DgKit(scene, root, skin), lease, modal };
+  return {
+    root,
+    kit: new DgKit(scene, root, skin, { screenSpaceTapCenter: interior }),
+    lease,
+    modal,
+  };
 }
