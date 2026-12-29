@@ -4,6 +4,7 @@ import {
   ensureDebugMenuScene,
   ensureEndlessModeSetupScene,
   ensureFortifyScene,
+  ensureTownShopInteriorScene,
   ensureWavePlannerSetupScene,
   resetLazyScenesForTests,
 } from "./lazyScenes";
@@ -22,6 +23,10 @@ vi.mock("../WavePlannerSetupScene", () => ({
 
 vi.mock("../FortifyScene", () => ({
   FortifyScene: class FortifyScene {},
+}));
+
+vi.mock("../TownShopInteriorScene", () => ({
+  TownShopInteriorScene: class TownShopInteriorScene {},
 }));
 
 vi.mock("../AdventureScene", () => ({
@@ -214,6 +219,28 @@ describe("ensureWavePlannerSetupScene", () => {
     expect(add).toHaveBeenCalledTimes(2);
     expect(add).toHaveBeenLastCalledWith(
       "TownWavePlannerSetup",
+      expect.any(Function),
+      false,
+    );
+  });
+});
+
+describe("ensureTownShopInteriorScene", () => {
+  beforeEach(() => {
+    resetLazyScenesForTests();
+  });
+
+  it("registers TownShopInterior once and reuses the in-flight import", async () => {
+    const add = vi.fn();
+    const game = {
+      scene: { getScene: vi.fn(() => null), add },
+    } as unknown as Phaser.Game;
+    const first = ensureTownShopInteriorScene(game);
+    const second = ensureTownShopInteriorScene(game);
+    await Promise.all([first, second]);
+    expect(add).toHaveBeenCalledOnce();
+    expect(add).toHaveBeenCalledWith(
+      "TownShopInterior",
       expect.any(Function),
       false,
     );

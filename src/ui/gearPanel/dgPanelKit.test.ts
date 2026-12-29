@@ -17,6 +17,7 @@ import {
   setTextGlow,
   statLine,
 } from "./dgPanelKit";
+import * as touchButton from "../touch/touchButton";
 import type { TileView } from "./gearPanelView";
 
 /** Scene whose UI part / icon-strip textures are all loaded. */
@@ -218,6 +219,26 @@ describe("DgKit controls", () => {
     // A chip that grows a character keeps taking taps on its new width.
     tap.move(16, 186, 96, 30);
     expect(hit().width).toBe(96);
+  });
+
+  it("uses screen-space tap centres when the shop interior band is offset", () => {
+    vi.spyOn(touchButton, "interactiveObjectScreenRect").mockReturnValue({
+      x: 10,
+      y: 20,
+      width: 30,
+      height: 40,
+    });
+    const { scene, root } = makeKit();
+    const kit = new DgKit(
+      asScene(scene),
+      root as unknown as Phaser.GameObjects.Container,
+      undefined,
+      { screenSpaceTapCenter: true },
+    );
+    const tap = kit.tap(0, 0, 12, 12, () => {});
+    expect(tap.center()).toEqual({ x: 25, y: 40 });
+    vi.mocked(touchButton.interactiveObjectScreenRect).mockReturnValue(null);
+    expect(tap.center()).toEqual({ x: tap.zone.x, y: tap.zone.y });
   });
 
   it("ignores button taps while disabled or hidden", () => {
