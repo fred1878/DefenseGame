@@ -1,16 +1,61 @@
 import type Phaser from "phaser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { AdventureBootstrapOk } from "../../systems/adventureBootstrap";
 import { fakeScene } from "../../test/fakeScene";
 import {
   ADVENTURE_MAP_RECT as MAP,
   adventureMapLayout,
 } from "./adventureLayout";
 import {
+  adventureBakedGroundKey,
+  adventureMapArtKey,
   adventurePropKey,
   adventureTilesetKey,
+  drawAdventureMap,
   maskAdventureMapArt,
 } from "./adventureMapView";
 import { buildAdventureWangGrid } from "./adventureWangGrid";
+
+function mapScene(opts?: Parameters<typeof fakeScene>[0]) {
+  const s = fakeScene(opts);
+  (s.cameras.main as unknown as Record<string, unknown>).setBackgroundColor =
+    vi.fn();
+  return s;
+}
+
+function makeBoot(
+  over: Partial<AdventureBootstrapOk["map"]> = {},
+  routeObjective?: string,
+): AdventureBootstrapOk {
+  return {
+    ok: true,
+    activityId: "mist_hunt",
+    activity: { id: "mist_hunt", label: "Mist hunt" },
+    map: {
+      id: "adv-test",
+      locationLabel: "Test Grove",
+      spawnZones: ["north"],
+      zonePositions: { north: { x: 0.5, y: 0.12 } },
+      playerStart: { x: 0.16, y: 0.86 },
+      props: [{ x: 0.5, y: 0.5, w: 0.1, h: 0.08 }],
+      ground: "#14231b",
+      accent: "#3f6b52",
+      ...over,
+    },
+    encounter: {} as AdventureBootstrapOk["encounter"],
+    playerHp: 100,
+    playerHpMax: 100,
+    ...(routeObjective
+      ? {
+          route: {
+            def: {} as NonNullable<AdventureBootstrapOk["route"]>["def"],
+            legIndex: 0,
+            objective: routeObjective,
+          },
+        }
+      : {}),
+  } as AdventureBootstrapOk;
+}
 
 describe("maskAdventureMapArt", () => {
   it("clips with a context-focused Mask filter under WebGL", () => {
@@ -47,13 +92,17 @@ describe("maskAdventureMapArt", () => {
   });
 });
 
-describe("adventure tileset & prop keys", () => {
-  it("produces stable shared texture keys", () => {
+describe("adventure texture keys", () => {
+  it("produces stable texture keys for backdrops, tilesets, props and baked ground", () => {
+    expect(adventureMapArtKey("adv-mist-grove")).toBe("adv_art_adv_mist_grove");
     expect(adventureTilesetKey("assets/adventure/tilesets/forest.webp")).toBe(
       "adv_ts_assets_adventure_tilesets_forest_webp",
     );
     expect(adventurePropKey("assets/adventure/props/mossy_boulder.webp")).toBe(
       "adv_prop_assets_adventure_props_mossy_boulder_webp",
+    );
+    expect(adventureBakedGroundKey("adv-mist-grove")).toBe(
+      "adv_ground_adv_mist_grove",
     );
   });
 });
@@ -71,9 +120,114 @@ describe("buildAdventureWangGrid", () => {
     const grid = buildAdventureWangGrid(map, layout, 16, 21);
     expect(grid).toHaveLength(21);
     expect(grid[0]).toHaveLength(16);
-    // Center tile should be full upper terrain (15)
     expect(grid[10]![8]).toBe(15);
-    // Far top-left corner should be pure lower terrain (0)
     expect(grid[0]![0]).toBe(0);
+  });
+
+  it("handles empty spawnZones and a zero-length segment (start at map center)", () => {
+    const map = {
+      id: "adv-empty",
+      locationLabel: "Empty",
+      spawnZones: [],
+      playerStart: { x: 0.5, y: 0.5 },
+    };
+    const layout = adventureMapLayout(map);
+    const grid = buildAdventureWangGrid(map, layout, 8, 10);
+    expect(grid).toHaveLength(10);
+    expect(grid[0]).toHaveLength(8);
+  });
+});
+
+describe("drawAdventureMap", () => {
+  it("draws fallback ground plate, procedural trail, and ellipse props when no tileset/props exist", () => {
+    const scene = mapScene({ existingTextures: [] });
+    const handle = drawAdventureMap(
+      scene as unknown as Phaser.Scene,
+      makeBoot({ spawnZones: [] }),
+    );
+    expect(handle.playerHpText).toBeDefined();
+  });
+
+  it("bakes Wang tileset ground and renders map-object prop sprites when textures are loaded", () => {
+    const tsPath = "assets/adventure/tilesets/forest.webp";
+    const propPath = "assets/adventure/props/mossy_boulder.webp";
+    const tsKey = adventureTilesetKey(tsPath);
+    const propKey = adventurePropKey(propPath);
+    const bakedKey = adventureBakedGroundKey("adv-test");
+
+    const drawImage = vi.fn();
+    const refresh = vi.fn();
+    const existing = new Set([tsKey, propKey]);
+    const scene = mapScene();
+    (scene.textures as unknown as Record<string, unknown>).exists = (
+      k: string,
+    ) => existing.has(k);
+    (scene.textures as unknown as Record<string, unknown>).get = () => ({
+      getSourceImage: () => ({}),
+    });
+    (scene.textures as unknown as Record<string, unknown>).createCanvas = (
+      k: string,
+    ) => {
+      existing.add(k);
+      return {
+        getContext: () => ({ imageSmoothingEnabled: true, drawImage }),
+        refresh,
+      };
+    };
+
+    const boot = makeBoot(
+      { tileset: tsPath, propSprites: [propPath] },
+      "Clear the ambush",
+    );
+    drawAdventureMap(scene as unknown as Phaser.Scene, boot);
+    expect(drawImage).toHaveBeenCalledTimes(16 * 21);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(existing.has(bakedKey)).toBe(true);
+
+    // Calling again reuses the cached baked texture without re-baking.
+    drawAdventureMap(scene as unknown as Phaser.Scene, boot);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back cleanly when tileset texture is missing or createCanvas/ctx is unavailable", () => {
+    const tsPath = "assets/adventure/tilesets/missing.webp";
+    const tsKey = adventureTilesetKey(tsPath);
+    const boot = makeBoot({ tileset: tsPath });
+
+    // Missing tileset texture
+    const s1 = mapScene({ existingTextures: [] });
+    drawAdventureMap(s1 as unknown as Phaser.Scene, boot);
+
+    // createCanvas unavailable
+    const s2 = mapScene();
+    (s2.textures as unknown as Record<string, unknown>).exists = (k: string) =>
+      k === tsKey;
+    drawAdventureMap(s2 as unknown as Phaser.Scene, boot);
+
+    // createCanvas returns null ctx
+    const s3 = mapScene();
+    (s3.textures as unknown as Record<string, unknown>).exists = (k: string) =>
+      k === tsKey;
+    (s3.textures as unknown as Record<string, unknown>).get = () => ({
+      getSourceImage: () => ({}),
+    });
+    (s3.textures as unknown as Record<string, unknown>).createCanvas = () => ({
+      getContext: () => null,
+      refresh: vi.fn(),
+    });
+    drawAdventureMap(s3 as unknown as Phaser.Scene, boot);
+
+    // getSourceImage returns null
+    const s4 = mapScene();
+    (s4.textures as unknown as Record<string, unknown>).exists = (k: string) =>
+      k === tsKey;
+    (s4.textures as unknown as Record<string, unknown>).get = () => ({
+      getSourceImage: () => null,
+    });
+    (s4.textures as unknown as Record<string, unknown>).createCanvas = () => ({
+      getContext: () => ({}),
+      refresh: vi.fn(),
+    });
+    drawAdventureMap(s4 as unknown as Phaser.Scene, boot);
   });
 });
