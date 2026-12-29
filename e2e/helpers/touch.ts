@@ -157,6 +157,7 @@ export async function getTapTarget(
 export async function waitForTapTargets(
   page: Page,
   ids: string[],
+  timeoutMs = 20_000,
 ): Promise<void> {
   await expect
     .poll(
@@ -166,7 +167,7 @@ export async function waitForTapTargets(
             window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {};
           return wanted.every((id) => targets[id] != null);
         }, ids),
-      { timeout: 20_000 },
+      { timeout: timeoutMs },
     )
     .toBe(true);
 }
@@ -186,30 +187,43 @@ export async function waitForTapTargets(
 export async function tapGameButton(
   page: Page,
   testId: string,
-  { timeout = 20_000 }: { timeout?: number } = {},
+  {
+    timeout = 20_000,
+    tapLastIfUnsettled = false,
+  }: { timeout?: number; tapLastIfUnsettled?: boolean } = {},
 ): Promise<{ x: number; y: number }> {
   const res = await page.evaluate(
-    async ({ id, timeoutMs }) => {
+    async ({ id, timeoutMs, tapLast }) => {
       type Point = { x: number; y: number };
+      const snap = (p: Point) => ({
+        x: Math.round(p.x),
+        y: Math.round(p.y),
+      });
       const read = (): Point | null =>
         window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets()?.[id] ?? null;
       const start = performance.now();
       let last: Point | null = null;
+      let lastSnap: Point | null = null;
       let seen = false;
       while (performance.now() - start < timeoutMs) {
         const pt = read();
         if (pt) {
           seen = true;
-          if (last && pt.x === last.x && pt.y === last.y) {
+          const sn = snap(pt);
+          if (lastSnap && sn.x === lastSnap.x && sn.y === lastSnap.y) {
             return { pt, seen: true, last: pt };
           }
+          lastSnap = sn;
         }
         last = pt;
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
+      if (tapLast && last) {
+        return { pt: last, seen: true, last };
+      }
       return { pt: null, seen, last };
     },
-    { id: testId, timeoutMs: timeout },
+    { id: testId, timeoutMs: timeout, tapLast: tapLastIfUnsettled },
   );
   if (res.pt) {
     await tapCanvas(page, res.pt.x, res.pt.y);
