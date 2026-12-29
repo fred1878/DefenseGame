@@ -289,13 +289,22 @@ describe("TownScene flows (real Phaser)", () => {
     };
 
     // Each menu stays built after close. A later menu must not resurrect the
-    // earlier ones' hit rects on the town.
-    openAndClose("town-building-town_special_moon_brazier", "shop-close");
+    // earlier ones' hit rects on the town. Shops live on TownShopInteriorScene,
+    // so use spell-sort and inventory panels on Town here.
     openAndClose(
       "town-building-town_special_witchlight_beacon_daylit",
       "spell-sort-done",
     );
-    openAndClose("town-building-town_market_stall", "shop-close");
+    const openAndCloseTarget = (openId: string, closeId: string) => {
+      tapTown(h(), town, openId);
+      h().step(2);
+      const open = town.e2eTownTouchDebugRectCount();
+      expect(open).not.toBe(townOnly);
+      tapTown(h(), town, closeId);
+      h().step(2);
+      expect(town.e2eTownTouchDebugRectCount()).toBe(townOnly);
+    };
+    openAndCloseTarget("town-gear", "inv-close");
 
     setShowTouchInput(town.registry, false);
     h().step(1);
