@@ -255,22 +255,17 @@ describe("ensureTownShopInteriorScene", () => {
     );
   });
 
-  it("skips add when another caller registered TownShopInterior during import", async () => {
+  it("skips add when TownShopInterior is registered during import", async () => {
     const add = vi.fn();
-    const seen = { registered: false };
+    const getScene = vi.fn((key: string) => {
+      if (key !== "TownShopInterior") return null;
+      return getScene.mock.calls.length > 1 ? {} : null;
+    });
     const game = {
-      scene: {
-        getScene: vi.fn((key: string) =>
-          key === "TownShopInterior" && seen.registered ? {} : null,
-        ),
-        add: (...args: unknown[]) => {
-          seen.registered = true;
-          add(...args);
-        },
-      },
+      scene: { getScene, add },
     } as unknown as Phaser.Game;
     await ensureTownShopInteriorScene(game);
-    expect(add).toHaveBeenCalledOnce();
+    expect(add).not.toHaveBeenCalled();
   });
 
   it("retries the shop-interior chunk after a failure", async () => {

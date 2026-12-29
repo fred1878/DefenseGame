@@ -1489,6 +1489,18 @@ describe("town interior art", () => {
     ).toBe(true);
   });
 
+  it("skips loader.image when the texture appears before the queue runs", async () => {
+    const loader = fakeLoader(1, { iterable: true });
+    const scene = fakeScene(loader);
+    const pending = ensureTownInteriorArt(scene, "trader");
+    scene.texturesMap.set(TOWN_INTERIOR_TEXTURE.trader, {
+      setFilter: vi.fn(),
+    });
+    loader.emit(Phaser.Loader.Events.COMPLETE);
+    await pending;
+    expect(loader.image).not.toHaveBeenCalled();
+  });
+
   it("rejects an unknown shop id", async () => {
     const scene = fakeScene(fakeLoader());
     await expect(

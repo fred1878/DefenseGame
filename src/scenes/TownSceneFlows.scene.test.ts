@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type Phaser from "phaser";
+import { TOWN_INTERIOR_SHOP_BAND_TOP } from "../content/townInteriorAssets";
 import type { TownShopInteriorScene } from "./TownShopInteriorScene";
 import type { TownScene } from "./TownScene";
 import type { DefenseScene } from "./DefenseScene";
@@ -170,6 +171,20 @@ describe("TownScene flows (real Phaser)", () => {
     // Reopening paints labels that are already correct: nothing re-measures
     // and nothing re-rasterises.
     expect(textWork.stop()).toEqual({ updateText: 0, measureText: 0 });
+    const gold0 = getSave(town.registry).gold;
+    tapTown(h(), town, "shop-card-0");
+    await h().stepUntil(
+      () =>
+        activeTownUiHost(h().game)?.e2eGetUiTapTargets()["shop-buy"] != null,
+      { maxFrames: 120 },
+    );
+    const buyTap =
+      activeTownUiHost(h().game)!.e2eGetUiTapTargets()["shop-buy"]!;
+    expect(buyTap.y).toBeGreaterThan(TOWN_INTERIOR_SHOP_BAND_TOP + 80);
+    tapTown(h(), town, "shop-buy");
+    h().step(8);
+    expect(getSave(town.registry).gold).toBeLessThan(gold0);
+    tapTown(h(), town, "shop-close");
     await restartTown();
     tapTown(h(), town, "town-building-town_market_stall");
     h().step(2);

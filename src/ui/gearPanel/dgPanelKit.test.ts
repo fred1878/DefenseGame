@@ -244,6 +244,41 @@ describe("DgKit controls", () => {
     expect(tap.center()).toEqual({ x: tap.zone.x, y: tap.zone.y + 120 + 400 });
   });
 
+  it("walks every parent container when the screen rect is missing", () => {
+    vi.spyOn(touchButton, "interactiveObjectScreenRect").mockReturnValue(null);
+    const { scene, root } = makeKit();
+    root.y = 100;
+    const mid = fake(
+      (
+        scene.add as unknown as {
+          container: (...args: unknown[]) => unknown;
+        }
+      ).container(0, 200),
+    );
+    const inner = fake(
+      (
+        scene.add as unknown as {
+          container: (...args: unknown[]) => unknown;
+        }
+      ).container(0, 50),
+    );
+    (root as unknown as { add: (child: unknown) => void }).add(mid);
+    (mid as unknown as { add: (child: unknown) => void }).add(inner);
+    (mid as unknown as { parentContainer: unknown }).parentContainer = root;
+    (inner as unknown as { parentContainer: unknown }).parentContainer = mid;
+    const kit = new DgKit(
+      asScene(scene),
+      inner as unknown as Phaser.GameObjects.Container,
+      undefined,
+      { screenSpaceTapCenter: true },
+    );
+    const tap = kit.tap(0, 0, 12, 12, () => {});
+    expect(tap.center()).toEqual({
+      x: tap.zone.x,
+      y: tap.zone.y + 50 + 200 + 100,
+    });
+  });
+
   it("uses stacked zone Y for interior shop taps", () => {
     vi.spyOn(touchButton, "interactiveObjectScreenRect").mockReturnValue({
       x: 10,

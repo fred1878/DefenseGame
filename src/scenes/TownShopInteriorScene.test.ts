@@ -304,6 +304,10 @@ describe("TownShopInteriorScene", () => {
     hooks.ensureArt.mockImplementation(() => new Promise(() => {}));
     await (scene as unknown as { mount: () => Promise<void> }).mount();
     expect(vi.mocked(ShopPanel).mock.calls.length).toBe(builds);
+    await (
+      scene as unknown as { mountInner: () => Promise<void> }
+    ).mountInner();
+    expect(vi.mocked(ShopPanel).mock.calls.length).toBe(builds);
   });
 
   it("does not remount when Retry is pressed on an open shop sheet", async () => {
