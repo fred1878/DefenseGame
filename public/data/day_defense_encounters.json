@@ -31,6 +31,46 @@
           }
         ]
       }
+    },
+    {
+      "id": "reverse_siege_press",
+      "wave": {
+        "rewardGold": 0,
+        "groups": [
+          {
+            "atMs": 0,
+            "enemyId": "grunt_t2",
+            "count": 8,
+            "intervalMs": 1600
+          },
+          {
+            "atMs": 2500,
+            "enemyId": "skirmisher_t2",
+            "count": 6,
+            "intervalMs": 1400
+          },
+          {
+            "atMs": 7000,
+            "enemyId": "charger",
+            "count": 4,
+            "intervalMs": 1800
+          },
+          {
+            "atMs": 11000,
+            "enemyId": "fast_sapper_t2",
+            "count": 4,
+            "intervalMs": 1800
+          },
+          {
+            "atMs": 16000,
+            "enemyId": "bruiser_t2",
+            "count": 3,
+            "intervalMs": 2200,
+            "hpMul": 2,
+            "damageMul": 2
+          }
+        ]
+      }
     }
   ]
 }

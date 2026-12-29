@@ -36,6 +36,16 @@ export function relicSlotUnlocked(save: SaveGame): boolean {
   return hasPermanent(save, "relic_slot");
 }
 
+/** Percent off Yard build and upgrade gold while `yard_discount` is owned. */
+export const YARD_DISCOUNT_PCT = 20;
+
+/** Yard gold cost after `yard_discount` (never below 1). */
+export function yardDiscountedCost(save: SaveGame, cost: number): number {
+  const base = Math.max(0, cost);
+  if (!hasPermanent(save, "yard_discount") || base <= 0) return base;
+  return Math.max(1, Math.round((base * (100 - YARD_DISCOUNT_PCT)) / 100));
+}
+
 /** Player-facing effect text for permanent `id` (`permanents.json` unlocks). */
 export function permanentUnlockLabel(
   id: string,

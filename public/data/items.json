@@ -9131,6 +9131,26 @@
       "procs": [],
       "note": "Nothing crosses the line it draws."
     },
+    "pit_laurel": {
+      "name": "Pit Laurel",
+      "rarity": "rare",
+      "baseId": "spear",
+      "itemLevel": 14,
+      "maxItemLevel": 21,
+      "price": 210,
+      "modifiers": [
+        {
+          "stat": "meleeDamage",
+          "value": 12
+        },
+        {
+          "stat": "meleeRangePct",
+          "value": 10
+        }
+      ],
+      "procs": [],
+      "note": "The pit keeps the spear that ended the bout."
+    },
     "quake_maul": {
       "name": "Quake Maul",
       "rarity": "rare",

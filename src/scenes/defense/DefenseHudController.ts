@@ -32,6 +32,7 @@ import {
   bottomHudStripLayout,
   combatChromeLayout,
   combatDebugButtonPosition,
+  HUD_SIDE,
   readSafeInsets,
   type SafeInsets,
 } from "../../ui/layout/screenLayout";
@@ -584,7 +585,8 @@ function buildDefenseHudController(
       }),
     )
     .setScrollFactor(0)
-    .setDepth(DEFENSE_UI_DEPTH.hud);
+    .setDepth(DEFENSE_UI_DEPTH.hud)
+    .setWordWrapWidth(scene.scale.width - hudPos.x - HUD_SIDE - safe.right);
   registerUi(hudText);
 
   const topHud = createDefenseTopHud(
@@ -594,6 +596,8 @@ function buildDefenseHudController(
       safe.top,
       hudBandHeight(safe.top) - DEFENSE_TOP_TRIM,
     ),
+    undefined,
+    { showWall: deps.reverseSiege !== true },
   );
   for (const r of topHud.roots) registerUi(r);
 

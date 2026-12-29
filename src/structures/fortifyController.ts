@@ -191,7 +191,9 @@ export class FortifyController {
 
   /** Price of the armed type, for the footer. */
   armedCost(): number {
-    return this.armedType ? structureBuildCost(this.cfg, this.armedType) : 0;
+    return this.armedType
+      ? structureBuildCost(this.cfg, this.armedType, this.save)
+      : 0;
   }
 
   sellRefund(): number {

@@ -41,7 +41,7 @@ import {
   openWavePlannerSetupScene,
 } from "./townSetupSceneLifecycle";
 import { getDataStore } from "../../core/registryKeys";
-import { turnInEveningQuest } from "../../systems/questRules";
+import { turnInQuestStep } from "../../systems/questRules";
 import { debugEconomyPolicy } from "../../debug/debugEconomy";
 import { WallUpgradePanel } from "../../ui/panels/WallUpgradePanel";
 import { SettingsOverlay } from "../../ui/panels/SettingsOverlay";
@@ -320,7 +320,7 @@ export class TownOverlays {
         onTalentLecture: () => this.openTalentPanel(),
         onQuestTurnIn: (questId) => {
           const save = this.host.getSave();
-          const next = turnInEveningQuest(save, questId, store.quests);
+          const next = turnInQuestStep(save, questId, store.quests);
           this.host.onDayChanged(next);
         },
         onOpenShopSession: (shopId) => this.openDayShopPanel(shopId),

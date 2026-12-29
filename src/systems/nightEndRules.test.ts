@@ -160,7 +160,9 @@ describe("night-end save rules", () => {
         prerequisiteQuestIds: [],
         requiresFlags: [],
         activate: "side",
-        steps: [{ id: "s1", kind: "collectFlag", rewards: [] }],
+        steps: [
+          { id: "s1", kind: "collectFlag", flagId: "quest_mark", rewards: [] },
+        ],
       },
     ],
   });

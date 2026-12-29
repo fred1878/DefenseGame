@@ -578,6 +578,61 @@ describe("createDefenseHudController minimap visibility", () => {
     expect(mapBlocksStick(hud)).toBe(false);
   });
 
+  it("hides the wall bar and offers Return to town on a reverse siege", () => {
+    gear.actives = [];
+    const scene = fakeScene();
+    Object.assign(scene.textures, { createCanvas: () => null });
+    const hud = createDefenseHudController({
+      scene: asScene(scene),
+      save: {
+        ...createNewSave(),
+        spellBar: { slots: [], autoCastSpellIds: [] },
+      },
+      player: {
+        mode: "melee",
+        sprite: { x: 0, y: 0 },
+        cycleAttackMode: () => "ranged",
+      } as never,
+      endless: false,
+      wavePlanner: false,
+      reverseSiege: true,
+      registerUiDraw: () => undefined,
+      onManualAttack: () => undefined,
+      onSpellCastRequest: () => undefined,
+      onSpellAutoCastToggle: () => undefined,
+      onGroundCastArm: () => undefined,
+      onGroundCastCancel: () => undefined,
+      onOpenDebugMenu: () => undefined,
+      onLeaveEndless: () => undefined,
+      onUsePotion: () => undefined,
+      onUseBomb: () => undefined,
+      onUseActive: () => undefined,
+      getAutoAttackEnabled: () => true,
+      setAutoAttackEnabled: () => undefined,
+    });
+    hud.topHud.update({
+      title: "Reverse siege",
+      subtitle: "Market street",
+      livingEnemies: 2,
+      wallHp: 100,
+      wallHpMax: 100,
+      playerHp: 90,
+      playerHpMax: 100,
+      heroTag: "",
+      spawned: 1,
+      slain: 0,
+      spawnTotal: 15,
+    });
+    const texts = hud.topHud.roots
+      .map((r) => (r as unknown as FakeGameObject).last?.("setText")?.[0])
+      .filter(Boolean);
+    expect(texts).toEqual(
+      expect.arrayContaining(["Reverse siege", "Market street", "HERO"]),
+    );
+    expect(texts).not.toEqual(expect.arrayContaining(["WALL"]));
+    expect(hud.leaveEndlessBtn).not.toBeNull();
+  });
+
   it("starts visible and blocks touches when already on before HUD build", () => {
     const scene = fakeScene();
     setShowMinimap(asScene(scene).registry, true);
