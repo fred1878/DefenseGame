@@ -164,6 +164,8 @@ describe("resolveAdventureEndSave", () => {
     expect(res.soldGold).toBeGreaterThan(0);
     expect(res.save.gold).toBe(100 + 30 + res.soldGold);
     expect(res.haulLine).toContain("+");
+    expect(res.haulLine).toContain("1 item");
+    expect(res.haulLine).toContain("sold");
     expect(res.save.gear.items).toHaveLength(1);
     expect(res.save.flags).toContain("activity_hunt_done");
     expect(res.save.day).toEqual({
@@ -184,6 +186,7 @@ describe("resolveAdventureEndSave", () => {
     expect(res.soldCount).toBe(1);
     expect(res.soldGold).toBeGreaterThan(0);
     expect(res.save.gold).toBe(100 + res.soldGold);
+    expect(res.haulLine).toContain("sold");
     expect(res.save.flags).not.toContain("activity_hunt_done");
     expect(res.save.day).toEqual({
       segment: "afternoon",
@@ -305,6 +308,13 @@ describe("resolveAdventureEndSave", () => {
     });
     expect(plain.save.gold).toBe(105);
     expect(plain.haulLine).toBe("Haul: +5g");
+    const dropped = resolveAdventureEndSave({
+      save: withDay(),
+      result: { activityId: "plain", won: true, drops: [draft] },
+      ...opts,
+      loot: { ...loot, inventoryCapacity: 4 },
+    });
+    expect(dropped.haulLine).toContain("1 item");
     const kept = resolveAdventureEndSave({
       save: withDay(),
       result: { activityId: "hunt", won: true },

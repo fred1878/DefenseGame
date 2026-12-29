@@ -50,6 +50,13 @@ function positiveNumber(value: unknown): number | undefined {
     : undefined;
 }
 
+/** Authored reward chance, including 0. Missing or invalid values mean always. */
+function rewardChance(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? value
+    : undefined;
+}
+
 function positiveFloor(value: unknown): number | undefined {
   const n = positiveNumber(value);
   return n === undefined ? undefined : Math.max(1, Math.floor(n));
@@ -233,8 +240,14 @@ export function applyDayRewardsDetailed(
   for (const reward of rewards) {
     const requires = nonEmpty(reward.requiresPermanent);
     if (requires && !hasPermanent(ctx.save, requires)) continue;
-    const chance = positiveNumber(reward.chance);
-    if (chance !== undefined && chance < 1 && ctx.rng() >= chance) continue;
+    const chance = rewardChance(reward.chance);
+    if (
+      chance !== undefined &&
+      chance < 1 &&
+      (chance <= 0 || ctx.rng() >= chance)
+    ) {
+      continue;
+    }
     if (reward.kind === "loot") {
       resolveLootLine(ctx, reward);
       continue;

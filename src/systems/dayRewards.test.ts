@@ -237,6 +237,10 @@ describe("applyDayRewards", () => {
       ).gold,
     ).toBe(110);
     expect(
+      applyDayRewards(save, [{ kind: "gold", amount: 10, chance: 0 }], () => 0)
+        .gold,
+    ).toBe(100);
+    expect(
       applyDayRewards(save, [{ kind: "allySpawnLane", lane: "south" }]).allies,
     ).toEqual([
       { allyId: "militia-captain", nightsLeft: 2, spawnLane: "south" },

@@ -60,7 +60,6 @@ export function resolveAdventureEndSave(
     (activity) => activity.id === input.result.activityId,
   );
   let unlockedLine = "";
-  let haulLine = "";
   const completed = input.result.won && input.result.nextRouteLeg === undefined;
   if (completed && def) {
     const flag = def.setsFlagOnComplete;
@@ -76,11 +75,6 @@ export function resolveAdventureEndSave(
       level: save.night,
     });
     unlockedLine = unlockedPermanentLine(beforeRewards, rewarded.save);
-    haulLine = adventureHaulLine(
-      beforeRewards,
-      rewarded.save,
-      rewarded.soldCount,
-    );
     save = advanceActivityQuests(
       rewarded.save,
       input.result.activityId,
@@ -89,6 +83,9 @@ export function resolveAdventureEndSave(
     soldGold += rewarded.soldGold;
     soldCount += rewarded.soldCount;
   }
+  // Drops are applied before the reward bundle, so the haul starts from the
+  // save that entered this resolution and counts every overflow sale.
+  const haulLine = adventureHaulLine(input.save, save, soldCount);
   return {
     result: input.result,
     save,
