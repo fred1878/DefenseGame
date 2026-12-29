@@ -1,4 +1,7 @@
-import type { DayActivitiesConfig } from "../core/data/normalizeDayActivities";
+import type {
+  DayActivitiesConfig,
+  DayActivityDef,
+} from "../core/data/normalizeDayActivities";
 import type { QuestsConfig } from "../core/data/normalizeQuests";
 import { gameplayRandom, type Rng } from "../core/rng";
 import type { SaveGame } from "../core/save/saveTypes";
@@ -35,6 +38,57 @@ export type ReverseSiegeEndResolution = {
   headline: string;
 };
 
+function carryReverseSiegeSave(save: SaveGame, playerHp: number): SaveGame {
+  const hp = survivedPlayerHp(playerHp);
+  const next: SaveGame = {
+    ...save,
+    player: { ...save.player, hp: hp > 0 ? hp : save.player.hp },
+    townWallHp: save.townWallHpMax,
+  };
+  const day = next.day;
+  if (!day) return next;
+  const { beforeCommit, activeRun: _run, ...rest } = day;
+  return { ...next, day: rest };
+}
+
+function reverseSiegeHeadline(input: ResolveReverseSiegeEndInput): string {
+  if (input.quit) return "Left the street.";
+  if (input.won) return "Raid repelled — the market street holds.";
+  if (input.lossReason === "player") return "You fell on the market street.";
+  return "The raid broke through — you were driven back.";
+}
+
+function applyReverseSiegeWin(
+  save: SaveGame,
+  input: ResolveReverseSiegeEndInput,
+  def: DayActivityDef,
+  catalog: GearCatalog,
+  loot: LootConfig,
+  rng: Rng,
+  quests: QuestsConfig,
+): Pick<
+  ReverseSiegeEndResolution,
+  "save" | "soldGold" | "soldCount" | "unlockedLine"
+> {
+  let next = save;
+  const flag = def.setsFlagOnComplete;
+  if (flag && !next.flags.includes(flag)) {
+    next = { ...next, flags: [...next.flags, flag] };
+  }
+  const rewarded = applyDayRewardsDetailed(next, def.rewards, {
+    rng,
+    catalog,
+    loot,
+    level: next.night,
+  });
+  return {
+    save: advanceActivityQuests(rewarded.save, input.activityId, quests),
+    soldGold: rewarded.soldGold,
+    soldCount: rewarded.soldCount,
+    unlockedLine: unlockedPermanentLine(next, rewarded.save),
+  };
+}
+
 /** Daytime reverse siege: clear activeRun, carry HP, pay activity rewards on a win. */
 export function resolveReverseSiegeEndSave(
   input: ResolveReverseSiegeEndInput,
@@ -45,47 +99,33 @@ export function resolveReverseSiegeEndSave(
   const loot = input.loot ?? getLootConfig();
   const rng = input.rng ?? gameplayRandom;
   const def = cfg.activities.find((row) => row.id === input.activityId);
-  let save = input.save;
-  const hp = survivedPlayerHp(input.playerHp);
-  save = {
-    ...save,
-    player: { ...save.player, hp: hp > 0 ? hp : save.player.hp },
-    townWallHp: save.townWallHpMax,
-  };
-  const day = save.day;
-  if (day) {
-    const { beforeCommit, activeRun: _run, ...rest } = day;
-    save = { ...save, day: rest };
-  }
+  let save = carryReverseSiegeSave(input.save, input.playerHp);
   let soldGold = 0;
   let soldCount = 0;
   let unlockedLine = "";
   if (input.won && def) {
-    const flag = def.setsFlagOnComplete;
-    if (flag && !save.flags.includes(flag)) {
-      save = { ...save, flags: [...save.flags, flag] };
-    }
-    const beforeRewards = save;
-    const rewarded = applyDayRewardsDetailed(save, def.rewards, {
-      rng,
+    const paid = applyReverseSiegeWin(
+      save,
+      input,
+      def,
       catalog,
       loot,
-      level: save.night,
-    });
-    unlockedLine = unlockedPermanentLine(beforeRewards, rewarded.save);
-    save = advanceActivityQuests(rewarded.save, input.activityId, quests);
-    soldGold = rewarded.soldGold;
-    soldCount = rewarded.soldCount;
+      rng,
+      quests,
+    );
+    save = paid.save;
+    soldGold = paid.soldGold;
+    soldCount = paid.soldCount;
+    unlockedLine = paid.unlockedLine;
   }
   if (!input.won && !input.quit && input.lossReason === "player") {
     save = destroyFragileOnDeath(catalog, save).save;
   }
-  const headline = input.quit
-    ? "Left the street."
-    : input.won
-      ? "Raid repelled — the market street holds."
-      : input.lossReason === "player"
-        ? "You fell on the market street."
-        : "The raid broke through — you were driven back.";
-  return { save, soldGold, soldCount, unlockedLine, headline };
+  return {
+    save,
+    soldGold,
+    soldCount,
+    unlockedLine,
+    headline: reverseSiegeHeadline(input),
+  };
 }

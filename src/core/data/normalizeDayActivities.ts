@@ -287,7 +287,14 @@ function normalizeActivity(
   }
   validateDurationRules({ durationSegments, segments, kind, mapSize }, path);
   validateKindRules(
-    { kind, mapSize, adventureMapId, defenseMapId, defenseEncounterId, routeId },
+    {
+      kind,
+      mapSize,
+      adventureMapId,
+      defenseMapId,
+      defenseEncounterId,
+      routeId,
+    },
     path,
   );
 

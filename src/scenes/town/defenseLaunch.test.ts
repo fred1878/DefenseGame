@@ -90,4 +90,61 @@ describe("launchReverseSiegeDefense", () => {
     );
     expect(mocks.reportFatal).not.toHaveBeenCalled();
   });
+
+  it("shows the fatal panel when the outing cannot be resolved", async () => {
+    const { scene, start } = townScene();
+    scene.registry.set("dataStore", {
+      defenseMaps: { maps: [{ id: "town-market-street" }] },
+      getDayDefenseEncounter: () => undefined,
+    });
+
+    launchReverseSiegeDefense(asScene(scene), "reverse_siege");
+    await vi.waitFor(() => {
+      expect(mocks.reportFatal).toHaveBeenCalled();
+    });
+    expect(start).not.toHaveBeenCalledWith("Defense");
+    const opts = mocks.reportFatal.mock.calls[0]?.[1] as {
+      onRetry: () => void;
+      onClose: () => void;
+    };
+    opts.onClose();
+    expect(start).toHaveBeenCalledWith("Town");
+    opts.onRetry();
+    await vi.waitFor(() => {
+      expect(mocks.ensureNightReady).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it("does not start Defense after Town has already left", async () => {
+    const { scene, start } = townScene();
+    scene.registry.set("dataStore", {
+      defenseMaps: { maps: [{ id: "town-market-street" }] },
+      getDayDefenseEncounter: () => ({
+        id: "reverse_siege_raid",
+        wave: { rewardGold: 0, groups: [{ enemyId: "grunt" }] },
+      }),
+    });
+    (scene.sys as { isActive: () => boolean }).isActive = () => false;
+
+    launchReverseSiegeDefense(asScene(scene), "reverse_siege");
+    await vi.waitFor(() => {
+      expect(mocks.ensureNightReady).toHaveBeenCalled();
+    });
+    expect(start).not.toHaveBeenCalledWith("Defense");
+    expect(mocks.reportFatal).not.toHaveBeenCalled();
+  });
+
+  it("stays quiet when the night gate fails after Town has left", async () => {
+    const { scene, start } = townScene();
+    mocks.ensureNightReady.mockRejectedValueOnce(new Error("offline"));
+    scene.registry.set("dataStore", {});
+    (scene.sys as { isActive: () => boolean }).isActive = () => false;
+
+    launchReverseSiegeDefense(asScene(scene));
+    await vi.waitFor(() => {
+      expect(mocks.ensureNightReady).toHaveBeenCalled();
+    });
+    expect(mocks.reportFatal).not.toHaveBeenCalled();
+    expect(start).not.toHaveBeenCalledWith("Defense");
+  });
 });

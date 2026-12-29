@@ -56,7 +56,11 @@ function isReverseSiegePayload(
   raw: unknown,
 ): raw is { kind: "reverseSiege"; activityId: string; defenseMapId: string } {
   if (typeof raw !== "object" || raw === null) return false;
-  const r = raw as { kind?: string; activityId?: string; defenseMapId?: string };
+  const r = raw as {
+    kind?: string;
+    activityId?: string;
+    defenseMapId?: string;
+  };
   return (
     r.kind === "reverseSiege" &&
     typeof r.activityId === "string" &&

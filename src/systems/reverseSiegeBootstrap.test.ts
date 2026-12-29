@@ -85,6 +85,58 @@ describe("resolveReverseSiegeBootstrap", () => {
     });
   });
 
+  it("fails when no outing is committed", () => {
+    const boot = resolveReverseSiegeBootstrap(createNewSave(), store(), cfg);
+    expect(boot).toEqual({
+      ok: false,
+      reason: "No committed defense outing.",
+    });
+  });
+
+  it("fails when the defense row is missing map data", () => {
+    const save = createNewSave();
+    const boot = resolveReverseSiegeBootstrap(
+      save,
+      store(),
+      {
+        activities: [
+          {
+            id: "reverse_siege",
+            kind: "defense" as const,
+            label: "Reverse siege (L)",
+            segments: ["afternoon" as const],
+            exclusive: true,
+            durationSegments: 2,
+            nightMin: 5,
+            mapSize: "medium" as const,
+            defenseEncounterId: "reverse_siege_raid",
+            rewards: [],
+          },
+        ],
+      },
+      "reverse_siege",
+    );
+    expect(boot).toEqual({
+      ok: false,
+      reason: "Defense outing missing map data: reverse_siege",
+    });
+  });
+
+  it("reads the committed outing from the shipped day activities", () => {
+    const save = createNewSave();
+    save.day = {
+      segment: "afternoon",
+      spent: ["morning"],
+      activeRun: { activityId: "reverse_siege" },
+    };
+    const boot = resolveReverseSiegeBootstrap(save, store());
+    expect(boot).toMatchObject({
+      ok: true,
+      activityId: "reverse_siege",
+      defenseMapId: "town-market-street",
+    });
+  });
+
   it("rejects an adventure activity id", () => {
     const save = createNewSave();
     const boot = resolveReverseSiegeBootstrap(

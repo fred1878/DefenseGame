@@ -26,6 +26,18 @@ describe("resolveReverseSiegeEndSave", () => {
     expect(resolved.headline).toContain("repelled");
   });
 
+  it("carries HP when the save has no calendar day", () => {
+    const save = createNewSave();
+    const resolved = resolveReverseSiegeEndSave({
+      save,
+      activityId: "reverse_siege",
+      won: false,
+      playerHp: 18,
+    });
+    expect(resolved.save.day).toBeUndefined();
+    expect(resolved.save.player.hp).toBe(18);
+  });
+
   it("clears activeRun without gold on a loss", () => {
     const save = createNewSave();
     save.day = {
@@ -41,6 +53,40 @@ describe("resolveReverseSiegeEndSave", () => {
     });
     expect(resolved.save.day?.activeRun).toBeUndefined();
     expect(resolved.save.gold).toBe(0);
+  });
+
+  it("sets the completion flag on a win", () => {
+    const save = createNewSave();
+    save.day = {
+      segment: "evening",
+      spent: ["afternoon"],
+      activeRun: { activityId: "reverse_siege" },
+    };
+    const resolved = resolveReverseSiegeEndSave({
+      save,
+      activityId: "reverse_siege",
+      won: true,
+      playerHp: 30,
+      cfg: {
+        activities: [
+          {
+            id: "reverse_siege",
+            kind: "defense",
+            label: "Reverse siege (L)",
+            segments: ["afternoon"],
+            exclusive: true,
+            durationSegments: 2,
+            nightMin: 5,
+            mapSize: "medium",
+            defenseMapId: "town-market-street",
+            defenseEncounterId: "reverse_siege_raid",
+            setsFlagOnComplete: "held_the_street",
+            rewards: [],
+          },
+        ],
+      },
+    });
+    expect(resolved.save.flags).toContain("held_the_street");
   });
 
   it("uses the player-fall headline and keeps quit as a no-payout leave", () => {

@@ -218,4 +218,24 @@ describe("TownScene (real Phaser, jsdom + canvas)", () => {
       store.quests = originalQuests;
     }
   });
+
+  it("starts a committed reverse siege from the planner callback", () => {
+    const overlays = (
+      town as unknown as {
+        overlays: { host: { onStartDefense: () => void } };
+      }
+    ).overlays;
+    const current = getSave(town.registry);
+    setSave(town.registry, {
+      ...current,
+      night: 6,
+      day: {
+        segment: "afternoon",
+        spent: ["morning"],
+        activeRun: { activityId: "reverse_siege" },
+      },
+    });
+    overlays.host.onStartDefense();
+    expect(town.scene.isActive()).toBe(true);
+  });
 });

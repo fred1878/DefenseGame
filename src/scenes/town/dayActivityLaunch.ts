@@ -4,7 +4,10 @@ import { launchAdventureScene } from "./adventureLaunch";
 import { launchReverseSiegeDefense } from "./defenseLaunch";
 
 /** Resume or start the committed day activity after the planner commits. */
-export function launchDayActivity(scene: Phaser.Scene, activityId: string): void {
+export function launchDayActivity(
+  scene: Phaser.Scene,
+  activityId: string,
+): void {
   const def = getDayActivitiesConfig().activities.find(
     (row) => row.id === activityId,
   );
