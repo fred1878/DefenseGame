@@ -571,7 +571,14 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     hooks: { canAct: () => boolean };
     enemySpellStatus: {
       isStunned(id: string): boolean;
+      isSlowed(id: string): boolean;
       applyStun(id: string, ms: number): void;
+      applySlow(
+        enemyId: string,
+        slowPct: number,
+        durationMs: number,
+        opts?: { raw?: boolean },
+      ): void;
     };
     navGrid: Parameters<typeof playerHasSight>[0];
     targeting: { canSeeEnemy(enemy: unknown): boolean };
@@ -845,6 +852,11 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
           );
           enemy.sprite.body?.reset(enemy.sprite.x, enemy.sprite.y);
           tapTarget("adventure-bomb");
+          await h().stepUntil(
+            () => priv.stage.enemySpellStatus.isStunned(enemy.id),
+            { maxFrames: 60 },
+          );
+          expect(priv.stage.enemySpellStatus.isStunned(enemy.id)).toBe(true);
           h().step(40);
           // Auto-attack toggle: off then back on through the HUD button.
           tapTarget("adventure-auto-attack");
@@ -855,7 +867,6 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
             peekSave(town.registry)?.consumables.thunder_bomb,
           ).toBeUndefined();
           expect(enemy.damageable.hp).toBeLessThan(500);
-          expect(priv.stage.enemySpellStatus.isStunned(enemy.id)).toBe(true);
 
           tapText(h(), adv, "Flee");
           await h().stepUntil(() => h().game.scene.isActive("Town"), {
@@ -1029,6 +1040,11 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
         h().step(2);
         stage.stick.setE2eOverride(0, 0);
         expect(stage.spellCaster.isChanneling()).toBe(false);
+
+        stage.enemySpellStatus.applySlow(enemy.id, 0.45, 800, { raw: true });
+        expect(stage.enemySpellStatus.isSlowed(enemy.id)).toBe(true);
+        h().step(30);
+        expect(stage.enemySpellStatus.isSlowed(enemy.id)).toBe(true);
 
         enemy.damageable.alive = false;
         stage.updateEnemies(16);
@@ -1256,6 +1272,58 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
             maxFrames: 600,
           });
           expect(stage.allyNameplates.plates.size).toBe(0);
+        } finally {
+          setSave(town.registry, before);
+        }
+      },
+    );
+  });
+
+  it("lets a contracted trapper snare and slow adventure prey", async () => {
+    await withMistEncounter(
+      {
+        id: "enc_mist_grove",
+        adventureMapId: "adv-mist-grove",
+        objective: { kind: "clearGroups" },
+        groups: [{ atSec: 0, enemyId: "skirmisher" }],
+      },
+      async () => {
+        stageCommittedMistHunt(1000);
+        const before = peekSave(town.registry)!;
+        setSave(town.registry, {
+          ...before,
+          allies: [{ allyId: "snare-setter", nightsLeft: 2 }],
+        });
+        try {
+          const adv = await enterMistHunt();
+          adv.e2eSetAutoAttackEnabled(false);
+          await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
+            maxFrames: 600,
+          });
+          const stage = (
+            adv as unknown as {
+              stage: StageDebug & {
+                contractAllies: {
+                  livingAllies(): Array<{
+                    sprite: { x: number; y: number };
+                  }>;
+                };
+              };
+            }
+          ).stage;
+          expect(adv.e2eLivingAllyNames()).toEqual(["Nell Wire"]);
+          const trapper = stage.contractAllies.livingAllies()[0]!;
+          const prey = stage.enemies[0]!;
+          prey.sprite.setPosition(trapper.sprite.x + 12, trapper.sprite.y);
+          prey.sprite.body?.reset(prey.sprite.x, prey.sprite.y);
+          await h().stepUntil(() => stage.enemySpellStatus.isSlowed(prey.id), {
+            maxFrames: 180,
+          });
+          expect(stage.enemySpellStatus.isSlowed(prey.id)).toBe(true);
+          tapText(h(), adv, "Flee");
+          await h().stepUntil(() => h().game.scene.isActive("Town"), {
+            maxFrames: 600,
+          });
         } finally {
           setSave(town.registry, before);
         }
