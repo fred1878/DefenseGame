@@ -140,7 +140,7 @@ describe("buildAdventureWangGrid", () => {
 
 describe("drawAdventureMap", () => {
   it("draws fallback ground plate, procedural trail, and ellipse props when no tileset/props exist", () => {
-    const scene = mapScene({ existingTextures: [] });
+    const scene = mapScene({ textures: [] });
     const handle = drawAdventureMap(
       scene as unknown as Phaser.Scene,
       makeBoot({ spawnZones: [] }),
@@ -195,7 +195,7 @@ describe("drawAdventureMap", () => {
     const boot = makeBoot({ tileset: tsPath });
 
     // Missing tileset texture
-    const s1 = mapScene({ existingTextures: [] });
+    const s1 = mapScene({ textures: [] });
     drawAdventureMap(s1 as unknown as Phaser.Scene, boot);
 
     // createCanvas unavailable

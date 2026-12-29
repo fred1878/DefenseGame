@@ -35,14 +35,14 @@ describe("showAdventureIntroCard", () => {
     expect(tweenCalls[1]?.alpha).toBe(0);
 
     // Invoke fade-out onComplete -> destroys active container.
-    (tweenCalls[1]?.onComplete as () => void)();
+    (tweenCalls[1]!.onComplete as () => void)();
     // Second dismiss is a safe no-op.
     handle.dismiss();
     expect(tweenCalls).toHaveLength(2);
   });
 
   it("handles missing backdrop texture, missing tweens/time, and already-inactive container", () => {
-    const scene = fakeScene({ existingTextures: [] });
+    const scene = fakeScene({ textures: [] });
     (scene as unknown as Record<string, unknown>).tweens = undefined;
     (scene as unknown as Record<string, unknown>).time = undefined;
     const handle = showAdventureIntroCard(scene as unknown as Phaser.Scene, {
