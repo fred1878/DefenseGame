@@ -336,19 +336,9 @@ export class DgKit {
         const band = this.panelStackOffsetY();
         const anchorY = zone.y + band;
         const r = interactiveObjectScreenRect(zone);
-        if (r) {
-          const cx = r.x + r.width / 2;
-          let cy = r.y + r.height / 2;
-          if (band > 0) {
-            const shifted = cy + band;
-            cy =
-              Math.abs(shifted - anchorY) < Math.abs(cy - anchorY)
-                ? shifted
-                : cy;
-          }
-          return { x: cx, y: cy };
-        }
-        return { x: zone.x, y: anchorY };
+        const x = r ? r.x + r.width / 2 : zone.x;
+        // Shop interiors offset the modal root on Y; hit rects often omit that.
+        return { x, y: anchorY };
       },
       setEnabled: (on) => {
         if (on) zone.setInteractive();

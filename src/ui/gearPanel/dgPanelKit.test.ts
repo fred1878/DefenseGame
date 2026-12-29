@@ -221,7 +221,7 @@ describe("DgKit controls", () => {
     expect(hit().width).toBe(96);
   });
 
-  it("does not double-apply the interior band when the hit rect is already screen-space", () => {
+  it("uses stacked zone Y for interior shop taps", () => {
     vi.spyOn(touchButton, "interactiveObjectScreenRect").mockReturnValue({
       x: 10,
       y: 450,
@@ -237,7 +237,7 @@ describe("DgKit controls", () => {
       { screenSpaceTapCenter: true },
     );
     const tap = kit.tap(0, 0, 12, 12, () => {});
-    expect(tap.center()).toEqual({ x: 20, y: 460 });
+    expect(tap.center()).toEqual({ x: 20, y: tap.zone.y + 400 });
   });
 
   it("uses screen-space tap centres when the shop interior band is offset", () => {
@@ -256,7 +256,7 @@ describe("DgKit controls", () => {
       { screenSpaceTapCenter: true },
     );
     const tap = kit.tap(0, 0, 12, 12, () => {});
-    expect(tap.center()).toEqual({ x: 25, y: 440 });
+    expect(tap.center()).toEqual({ x: 25, y: tap.zone.y + 400 });
     vi.mocked(touchButton.interactiveObjectScreenRect).mockReturnValue(null);
     expect(tap.center()).toEqual({ x: tap.zone.x, y: tap.zone.y + 400 });
   });
