@@ -53,6 +53,7 @@ import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
 import { CombatHostBase } from "../../combat/combatHost";
 import type { DefenseTotem } from "./DefenseSpellResolve";
 import type { SpellBlastFxDef } from "./DefensePlayerCombat";
+import type { NavGrid } from "../../pathfinding/grid";
 
 export type EnemyPathGoal = {
   targetKind: "wall" | "player";
@@ -72,6 +73,8 @@ export type IceWallExpiry = {
 export type DefenseServices = {
   wu: (atDefault2x: number) => number;
   enemyTargets: () => SpellEnemyTarget[];
+  /** Nav grid (rocks + standing solids) for player sight; absent in tests. */
+  sightGrid?: (() => NavGrid) | undefined;
   resolveStrikeMode: (auto: boolean) => "melee" | "ranged";
   flashNova: (
     x: number,
@@ -125,7 +128,12 @@ export class DefenseRunState
   allies!: DefenseAllies;
   /** Contracted support allies (`save.allies`) fighting beside the hero. */
   contractAllies!: DefenseContractAllies;
-  /** Combat targets for the current frame (see `refreshDefenseEnemyTargets`). */
+  /**
+   * Living combat targets for the current frame (see
+   * `refreshDefenseEnemyTargets`): spells, shots, gear and talents read these.
+   * Line of sight is checked per use: targeting from the player, blasts from
+   * the blast center.
+   */
   enemyTargetCache: EnemyTarget[] = [];
   /** Target objects dropped by the last refresh, reused by the next one. */
   enemyTargetPool: EnemyTarget[] = [];
@@ -205,6 +213,7 @@ export class DefenseRunState
 
   // Services (see DefenseServices).
   readonly enemyTargets: DefenseServices["enemyTargets"];
+  readonly sightGrid?: (() => NavGrid) | undefined;
   readonly resolveStrikeMode: DefenseServices["resolveStrikeMode"];
   readonly flashNova: DefenseServices["flashNova"];
   readonly beginSpellCast: DefenseServices["beginSpellCast"];
@@ -220,6 +229,7 @@ export class DefenseRunState
     this.enemyCurseFx = new EnemyCurseFxController(scene);
     this.wu = services.wu;
     this.enemyTargets = services.enemyTargets;
+    this.sightGrid = services.sightGrid;
     this.resolveStrikeMode = services.resolveStrikeMode;
     this.flashNova = services.flashNova;
     this.timeNow = services.timeNow;

@@ -13,6 +13,7 @@ import {
 } from "../../test/scene/townBoot";
 import { waitForDefense, tapTown } from "../../test/scene/sceneFlow";
 import { structureWorldRect } from "../../structures/structureRuntime";
+import { spawnEnemyProjectile } from "../../entities/Projectile";
 import { getStructuresConfig } from "../../structures/structuresConfig";
 import { palisadeMaxHp } from "../../test/structuresFixture";
 import { applyDefenseMapFixture } from "../../test/defenseMapFixture";
@@ -151,6 +152,28 @@ describe("DefenseScene structures (real Phaser)", () => {
     setDebugInfiniteStructureHp(defense.registry, false);
     expect(e2e.damageStructure("p2", 10)).toBe(false);
     expect(hpOf("p2")).toBe(maxHp - 10);
+  });
+
+  it("an enemy shot stops at a palisade and damages it", () => {
+    const cfg = getStructuresConfig();
+    const rect = structureWorldRect(cfg, "palisade", 3, 13);
+    const before = defense.run.structures!.get("p3")!.hp;
+    // p4 to the east fell earlier: the shot from that side reaches p3 first.
+    const shot = spawnEnemyProjectile(
+      defense,
+      rect.x + rect.w / 2 + 80,
+      rect.y,
+      rect.x,
+      rect.y,
+      600,
+      9,
+      600,
+      "ej_structure_test",
+    );
+    defense.run.enemyProjectiles.push(shot);
+    boot.h.step(20);
+    expect(defense.run.structures!.get("p3")!.hp).toBe(before - 9);
+    expect(defense.run.enemyProjectiles).toHaveLength(0);
   });
 
   it("a damaged wall shows an HP bar that hides when it falls", () => {
