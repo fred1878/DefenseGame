@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { createNewSave } from "../core/save/GameState";
 import type { SaveGame } from "../core/save/saveTypes";
 import { REGISTRY_DATA_STORE_KEY } from "../core/registryKeys";
 import { FakeEmitter } from "../test/fakeInput";
@@ -7,7 +8,7 @@ import { TOWN_INTERIOR_TEXTURE } from "../content/townInteriorAssets";
 
 const hooks = vi.hoisted(() => ({
   artReady: false,
-  ensureArt: vi.fn(() => Promise.resolve()),
+  ensureArt: vi.fn(async () => undefined),
   stockMode: "same" as "same" | "changed",
   fatal: [] as Array<{
     title?: string;
@@ -44,7 +45,7 @@ vi.mock("../input/inputTuning", () => ({
 
 vi.mock("./loading/GameAssetLoader", () => ({
   isTownInteriorArtReady: () => hooks.artReady,
-  ensureTownInteriorArt: (...args: unknown[]) => hooks.ensureArt(...args),
+  ensureTownInteriorArt: () => hooks.ensureArt(),
 }));
 
 vi.mock("../ui/panels/FatalErrorPanel", () => ({
@@ -120,18 +121,7 @@ import {
 } from "./town/townSetupSceneLifecycle";
 
 function bareSave(): SaveGame {
-  return {
-    gold: 5000,
-    night: 1,
-    gear: { items: [], equipped: {} },
-    shops: {},
-    quests: { active: [], completed: [] },
-    buildings: {},
-    talents: {},
-    stats: {},
-    outings: [],
-    calendar: null,
-  } as SaveGame;
+  return { ...createNewSave(), gold: 5000, shops: {} };
 }
 
 function mountScene(opts?: { active?: boolean }) {
@@ -204,7 +194,7 @@ describe("TownShopInteriorScene", () => {
     await vi.waitFor(() => expect(hooks.panel).not.toBeNull());
     expect(launch.onShopStockChanged).toHaveBeenCalledOnce();
     const next = { ...save, gold: 1 };
-    hooks.panel?.onGear(next);
+    hooks.panel!.onGear(next);
     expect(launch.onGearChanged).toHaveBeenCalledWith(next);
   });
 
@@ -242,7 +232,7 @@ describe("TownShopInteriorScene", () => {
     const { scene } = mountScene();
     scene.create();
     await vi.waitFor(() => expect(hooks.panel).not.toBeNull());
-    hooks.panel?.dismiss();
+    hooks.panel!.dismiss();
     expect(sleepTownSetupScene).toHaveBeenCalledWith(scene);
   });
 
