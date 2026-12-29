@@ -128,10 +128,7 @@ function bareSave(): SaveGame {
   return save;
 }
 
-function mountScene(opts?: {
-  active?: boolean;
-  isActive?: () => boolean;
-}) {
+function mountScene(opts?: { active?: boolean; isActive?: () => boolean }) {
   const fake = fakeScene({
     textures: [TOWN_INTERIOR_TEXTURE.blacksmith, TOWN_INTERIOR_TEXTURE.trader],
   });
