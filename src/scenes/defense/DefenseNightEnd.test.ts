@@ -1,5 +1,9 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import type Phaser from "phaser";
+import {
+  getDayActivitiesConfig,
+  setDayActivitiesConfig,
+} from "../../content/dayActivitiesConfig";
 import { DEFENSE_RUN_MODE_KEY } from "../../core/defenseRunMode";
 import { createNewSave } from "../../core/save/GameState";
 import type { SaveGame } from "../../core/save/saveTypes";
@@ -13,6 +17,7 @@ import {
   type DefenseNightEndShared,
   runDefenseCampaignNightEnd,
   runDefenseEndlessNightEnd,
+  runDefenseReverseSiegeEnd,
   runDefenseSimulatedNightEnd,
   scheduleAfterPointerHandler,
   transitionDefenseToTown,
@@ -342,6 +347,135 @@ describe("run exit night ends", () => {
     expect(t.hudText.setText).toHaveBeenCalledTimes(1);
     expect(t.setReturnToTownBtn).toHaveBeenCalledTimes(1);
     expect(t.uiDraws).toHaveLength(1);
+  });
+
+  it("uses quests from the live store when a reverse siege ends", () => {
+    const t = nightRun();
+    t.ctx.registry.set(REGISTRY_DATA_STORE_KEY, {
+      quests: { quests: [] },
+    });
+    t.save.day = {
+      segment: "evening",
+      spent: ["afternoon"],
+      activeRun: { activityId: "reverse_siege" },
+    };
+    runDefenseReverseSiegeEnd(t.ctx, {
+      won: false,
+      activityId: "reverse_siege",
+      progress: { slain: 0, spawned: 1 },
+    });
+    expect(t.hudText.setText.mock.calls[0]?.[0]).toContain("driven back");
+  });
+
+  it("pays reverse siege rewards on a win and plays the gold delta", () => {
+    const t = nightRun();
+    t.save.gold = 10;
+    t.save.night = 6;
+    t.save.day = {
+      segment: "evening",
+      spent: ["morning", "afternoon"],
+      activeRun: { activityId: "reverse_siege" },
+    };
+    runDefenseReverseSiegeEnd(t.ctx, {
+      won: true,
+      activityId: "reverse_siege",
+      progress: { slain: 4, spawned: 4 },
+    });
+    expect(t.ctx.markNightEnded).toHaveBeenCalledTimes(1);
+    expect(t.ctx.save.gold).toBeGreaterThan(10);
+    expect(mocks.coinSfx).toHaveBeenCalled();
+    expect(t.hudText.setText.mock.calls[0]?.[0]).toContain("repelled");
+    expect(t.hudText.setText.mock.calls[0]?.[0]).toContain(
+      "Activity rewards granted.",
+    );
+    expect(t.setReturnToTownBtn).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a permanent unlock line when reverse siege rewards grant one", () => {
+    const saved = getDayActivitiesConfig();
+    setDayActivitiesConfig({
+      activities: saved.activities.map((row) =>
+        row.id === "reverse_siege"
+          ? {
+              ...row,
+              rewards: [{ kind: "permanentUpgrade", upgradeId: "relic_slot" }],
+            }
+          : row,
+      ),
+    });
+    try {
+      const t = nightRun();
+      t.save.day = {
+        segment: "evening",
+        spent: ["afternoon"],
+        activeRun: { activityId: "reverse_siege" },
+      };
+      runDefenseReverseSiegeEnd(t.ctx, {
+        won: true,
+        activityId: "reverse_siege",
+        progress: { slain: 2, spawned: 2 },
+      });
+      expect(t.hudText.setText.mock.calls[0]?.[0]).toContain(
+        "Permanent unlocked",
+      );
+      expect(mocks.coinSfx).not.toHaveBeenCalled();
+    } finally {
+      setDayActivitiesConfig(saved);
+    }
+  });
+
+  it("ends a reverse siege loss without a payout or gold sting", () => {
+    const t = nightRun();
+    t.save.day = {
+      segment: "evening",
+      spent: ["afternoon"],
+      activeRun: { activityId: "reverse_siege" },
+    };
+    runDefenseReverseSiegeEnd(t.ctx, {
+      won: false,
+      lossReason: "player",
+      activityId: "reverse_siege",
+      progress: { slain: 1, spawned: 4 },
+    });
+    expect(mocks.coinSfx).not.toHaveBeenCalled();
+    expect(t.hudText.setText.mock.calls[0]?.[0]).toContain("fell");
+  });
+
+  it("treats a reverse siege leave as a no-payout quit", () => {
+    const t = nightRun();
+    t.save.day = {
+      segment: "evening",
+      spent: ["afternoon"],
+      activeRun: { activityId: "reverse_siege" },
+    };
+    runDefenseReverseSiegeEnd(t.ctx, {
+      won: true,
+      quit: true,
+      activityId: "reverse_siege",
+      progress: { slain: 0, spawned: 4 },
+    });
+    expect(t.hudText.setText.mock.calls[0]?.[0]).toContain("Left the street");
+  });
+
+  it("hands a reverse siege end straight back to town under e2e", () => {
+    vi.stubEnv("VITE_E2E", "true");
+    vi.stubGlobal("window", {});
+    const t = nightRun();
+    t.save.day = {
+      segment: "evening",
+      spent: ["afternoon"],
+      activeRun: { activityId: "reverse_siege" },
+    };
+    runDefenseReverseSiegeEnd(t.ctx, {
+      won: false,
+      activityId: "reverse_siege",
+      progress: { slain: 0, spawned: 2 },
+    });
+    expect(t.setReturnToTownBtn).not.toHaveBeenCalled();
+    expect(
+      (window as unknown as { __DEFENSEGAME_E2E__: { scene: string } })
+        .__DEFENSEGAME_E2E__.scene,
+    ).toBe("Town");
   });
 
   it("hands straight back to town under e2e, with no banner", () => {

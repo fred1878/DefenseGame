@@ -60,6 +60,9 @@ describe("defenseRunModeStrategy", () => {
     expect(defenseRunModeStrategy("wavePlanner").hudHeader(c)).toBe(
       "Wave planner",
     );
+    expect(defenseRunModeStrategy("reverseSiege").hudHeader(c)).toBe(
+      "Reverse siege",
+    );
   });
 
   it("campaign night end passes run totals and loss reason only on a loss", () => {
