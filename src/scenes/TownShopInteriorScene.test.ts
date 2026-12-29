@@ -281,6 +281,31 @@ describe("TownShopInteriorScene", () => {
     expect(pumpPausedTownPrefetch).toHaveBeenCalled();
   });
 
+  it("skips town prefetch when Town is not registered", async () => {
+    hooks.artReady = true;
+    const { scene } = mountScene();
+    (scene as unknown as { scene: { get: (k: string) => null } }).scene.get =
+      () => null;
+    scene.create();
+    await vi.waitFor(() => expect(hooks.panel).not.toBeNull());
+    vi.mocked(pumpPausedTownPrefetch).mockClear();
+    scene.update(0, 16);
+    expect(pumpPausedTownPrefetch).not.toHaveBeenCalled();
+  });
+
+  it("does not rebuild the shop panel while it is already open", async () => {
+    hooks.artReady = true;
+    hooks.panel = null;
+    const { scene } = mountScene();
+    scene.create();
+    await vi.waitFor(() => expect(hooks.panel).not.toBeNull());
+    const builds = vi.mocked(ShopPanel).mock.calls.length;
+    hooks.artReady = false;
+    hooks.ensureArt.mockImplementation(() => new Promise(() => {}));
+    await (scene as unknown as { mount: () => Promise<void> }).mount();
+    expect(vi.mocked(ShopPanel).mock.calls.length).toBe(builds);
+  });
+
   it("does not remount when Retry is pressed on an open shop sheet", async () => {
     hooks.artReady = false;
     hooks.ensureArt.mockRejectedValueOnce(new Error("offline"));

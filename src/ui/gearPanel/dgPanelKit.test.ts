@@ -222,6 +222,7 @@ describe("DgKit controls", () => {
   });
 
   it("sums nested container offsets when the world matrix is unavailable", () => {
+    vi.spyOn(touchButton, "interactiveObjectScreenRect").mockReturnValue(null);
     const { scene, root } = makeKit();
     root.y = 400;
     const inner = fake(
@@ -232,6 +233,7 @@ describe("DgKit controls", () => {
       ).container(0, 120),
     );
     (root as unknown as { add: (child: unknown) => void }).add(inner);
+    (inner as unknown as { parentContainer: unknown }).parentContainer = root;
     const kit = new DgKit(
       asScene(scene),
       inner as unknown as Phaser.GameObjects.Container,
@@ -239,7 +241,7 @@ describe("DgKit controls", () => {
       { screenSpaceTapCenter: true },
     );
     const tap = kit.tap(0, 0, 12, 12, () => {});
-    expect(tap.center().y).toBe(tap.zone.y + 120 + 400);
+    expect(tap.center()).toEqual({ x: tap.zone.x, y: tap.zone.y + 120 + 400 });
   });
 
   it("uses stacked zone Y for interior shop taps", () => {
@@ -258,7 +260,7 @@ describe("DgKit controls", () => {
       { screenSpaceTapCenter: true },
     );
     const tap = kit.tap(0, 0, 12, 12, () => {});
-    expect(tap.center()).toEqual({ x: 20, y: tap.zone.y + 400 });
+    expect(tap.center()).toEqual({ x: 20, y: 460 });
   });
 
   it("uses screen-space tap centres when the shop interior band is offset", () => {
@@ -277,7 +279,7 @@ describe("DgKit controls", () => {
       { screenSpaceTapCenter: true },
     );
     const tap = kit.tap(0, 0, 12, 12, () => {});
-    expect(tap.center()).toEqual({ x: 25, y: tap.zone.y + 400 });
+    expect(tap.center()).toEqual({ x: 25, y: 40 });
     vi.mocked(touchButton.interactiveObjectScreenRect).mockReturnValue(null);
     expect(tap.center()).toEqual({ x: tap.zone.x, y: tap.zone.y + 400 });
   });

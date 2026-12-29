@@ -94,19 +94,15 @@ export class DgKit {
     x: number;
     y: number;
   } {
+    const r = interactiveObjectScreenRect(zone);
+    if (r) {
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }
     const go = zone as Phaser.GameObjects.GameObject & {
       x: number;
       y: number;
-      getWorldTransformMatrix?: (
-        matrix: Phaser.GameObjects.Components.TransformMatrix,
-      ) => Phaser.GameObjects.Components.TransformMatrix;
       parentContainer?: Phaser.GameObjects.Container | null;
     };
-    if (go.getWorldTransformMatrix) {
-      const matrix = new Phaser.GameObjects.Components.TransformMatrix();
-      go.getWorldTransformMatrix(matrix);
-      return { x: matrix.tx, y: matrix.ty };
-    }
     let x = go.x;
     let y = go.y;
     for (
@@ -117,8 +113,7 @@ export class DgKit {
       x += node.x;
       y += node.y;
     }
-    const r = interactiveObjectScreenRect(zone);
-    return r ? { x: r.x + r.width / 2, y } : { x, y };
+    return { x, y };
   }
 
   box(x: number, y: number, w: number, h: number, style: BoxStyle): Box {

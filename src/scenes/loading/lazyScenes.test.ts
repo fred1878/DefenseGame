@@ -255,6 +255,24 @@ describe("ensureTownShopInteriorScene", () => {
     );
   });
 
+  it("skips add when another caller registered TownShopInterior during import", async () => {
+    const add = vi.fn();
+    const seen = { registered: false };
+    const game = {
+      scene: {
+        getScene: vi.fn((key: string) =>
+          key === "TownShopInterior" && seen.registered ? {} : null,
+        ),
+        add: (...args: unknown[]) => {
+          seen.registered = true;
+          add(...args);
+        },
+      },
+    } as unknown as Phaser.Game;
+    await ensureTownShopInteriorScene(game);
+    expect(add).toHaveBeenCalledOnce();
+  });
+
   it("retries the shop-interior chunk after a failure", async () => {
     let attempts = 0;
     const add = vi.fn(() => {
