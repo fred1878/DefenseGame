@@ -1,17 +1,17 @@
 # Daytime / adventure work status (agent coordination)
 
-**Living tracker** for [ADVENTURE.md](./ADVENTURE.md) work packages (WP) and integration gates (G). Update this file in the **same PR branch** when you start or finish a WP so other agents do not duplicate work.
+**Living tracker** for [ADVENTURE.md](./ADVENTURE.md) work packages (WP), integration gates (G), and remaining follow-ups. Update this file in the **same PR branch** when you start or finish a WP or follow-up so other agents do not duplicate work.
 
-**Base:** all listed WPs and gates are merged on `main` (PR #1005, #1006, #1008). Cut follow-up branches from fresh `origin/main`.
+**Base:** WP0–WP22 and gates G0–G4 are merged on `main` (including companions in PR #1051). Cut follow-up branches from fresh `origin/main`.
 
 ## Rules for agents
 
-1. **Before coding:** Read this file. Pick a WP that is `not_started`, whose **depends on** rows are all `done` (see ADVENTURE.md), and that no other row marks `in_progress`.
-2. **Claim work:** Set that WP to `in_progress`, set **Owner** to your branch name (e.g. `cursor/day-planner-wp4-42c2`) or Cloud Agent id, set **Updated** to ISO date (`YYYY-MM-DD`).
-3. **While working:** Do not change another WP's row from `in_progress` unless you are explicitly taking it over (leave a one-line note in **Notes**).
+1. **Before coding:** Read this file. Pick a WP or follow-up that is `not_started`, whose **depends on** rows are all `done` (see ADVENTURE.md), and that no other row marks `in_progress`.
+2. **Claim work:** Set that row to `in_progress`, set **Owner** to your branch name (e.g. `cursor/day-planner-wp4-42c2`) or Cloud Agent id, set **Updated** to ISO date (`YYYY-MM-DD`).
+3. **While working:** Do not change another row from `in_progress` unless you are explicitly taking it over (leave a one-line note in **Notes**).
 4. **When merged or abandoned:** Set `done` (merged to main via PR) or back to `not_started` (abandoned — say why in **Notes**). Clear **Owner** on `done` or `not_started`.
 5. **Gates (strict):** Mark gate `done` only when **every** WP listed for that gate in ADVENTURE.md is merged **and** the gate **Proof** is green — no partial gate sign-off.
-6. **Conflicts:** If two agents marked the same WP `in_progress`, newer agent stops and coordinates in PR comments; reset the stale row.
+6. **Conflicts:** If two agents marked the same row `in_progress`, newer agent stops and coordinates in PR comments; reset the stale row.
 
 Status values: `not_started` | `in_progress` | `done`
 
@@ -50,9 +50,26 @@ Status values: `not_started` | `in_progress` | `done`
 | WP14 | Night buffs in Defense | done | | 2026-12-22 | `applyNightBuffMods` handlers honor `stackRule` for repair discount, wall cap, spell power; Defense wiring, night start wall HP uses buffed cap, won-night duration tick |
 | WP15 | Quest courier content | done | | 2026-12-22 | `quest_courier_lost` evening turn-in; `unlockShop` → persistent `shop-itinerant`; `dayShopRules` + quest flow tests |
 | WP16 | Allies in Defense | done | | 2026-12-23 | `ContractAlly` + `DefenseContractAllies`, contract night tick; merged in PR #1005 |
-| WP22 | Companions from adventures | in_progress | cursor/adventure-companions-allies | 2026-12-28 | Tank / healer / trapper contracts from adventures; campaign night join when a contract is active |
 | WP17 | Whole-day barrow | done | | 2026-12-23 | `barrow_descent` activity + route reward; merged in PR #1005 |
 | WP18 | E2E day-planner-start-night | done | | 2026-12-22 | `e2e/day-planner-start-night.spec.ts` |
 | WP19 | E2E adventure-mist-hunt | done | | 2026-12-22 | `e2e/adventure-mist-hunt.spec.ts` + shared adventure E2E helpers |
 | WP20 | E2E quest-courier-lost | done | | 2026-12-22 | `e2e/quest-courier-lost.spec.ts` accept → mist_hunt → evening turn-in |
 | WP21 | Material caps + spend UI | done | | 2026-12-22 | `materialCaps.test.ts`, wall upgrade heartwood, Fortify stone/mortar/resin; G3 Vitest proof |
+| WP22 | Companions from adventures | done | | 2026-12-29 | Tank / healer / trapper contracts from adventures; later adventures and campaign nights spawn active contracts. Merged in PR #1051 |
+
+---
+
+## Follow-ups
+
+These are the remaining daytime items after the core loop and WP22. They are not new gates. Claim one row at a time.
+
+| ID | Name | Status | Owner | Updated | Notes |
+|----|------|--------|-------|---------|-------|
+| FU1 | Quest chains and story spines | done | | 2026-12-29 | Shipped memorial, kindling, caravan, churchyard, refugee, barrow, and well quests on existing activities |
+| FU2 | Unshipped town and menu activities | done | | 2026-12-29 | Shipped the previously design-only town/menu rows, including `night_watch_briefing` lane override and `wall_mourning` after a lost night |
+| FU3 | Random-event gameplay | done | | 2026-12-29 | Ambush spawns, shrine buffs, and cache loot apply on a hit |
+| FU4 | Reward-profile resolution | done | | 2026-12-29 | Success resolves the matching night band, then keeps activity reward kinds the band does not author |
+| FU5 | Companion balance | done | | 2026-12-29 | Tank / healer / trapper kits retuned so roles separate more clearly |
+| FU6 | Planner reward detail | done | | 2026-12-29 | Cards show amounts and `locationLabel`; return shows a haul line; next-night rows tease as Coming tomorrow |
+| FU7 | Segment-exclusive E2E | done | | 2026-12-29 | `e2e/day-segment-exclusive.spec.ts` |
+| FU8 | Economy sim adventurer | done | | 2026-12-29 | `--strategy adventurer` spends calendar days on town activities. Sim was not run |

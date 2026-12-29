@@ -6,11 +6,16 @@ import {
   type DefenseNightEndShared,
   runDefenseCampaignNightEnd,
   runDefenseEndlessNightEnd,
+  runDefenseReverseSiegeEnd,
   runDefenseSimulatedNightEnd,
 } from "./DefenseNightEnd";
 import type { DefenseRunState } from "./DefenseRunState";
 
-export type DefenseRunModeKind = "campaign" | "endless" | "wavePlanner";
+export type DefenseRunModeKind =
+  | "campaign"
+  | "endless"
+  | "wavePlanner"
+  | "reverseSiege";
 
 export type DefenseRunModeContext = {
   run: DefenseRunState;
@@ -95,10 +100,39 @@ const WAVE_PLANNER: DefenseRunModeStrategy = {
     runDefenseSimulatedNightEnd(ctx.nightEnd(), { won: false, quit: true }),
 };
 
+function reverseSiegeActivityId(ctx: DefenseRunModeContext): string {
+  const id = ctx.run.reverseSiegeActivityId;
+  if (!id) {
+    throw new Error("Reverse siege ended without an activity id");
+  }
+  return id;
+}
+
+const REVERSE_SIEGE: DefenseRunModeStrategy = {
+  kind: "reverseSiege",
+  hudSubtitle: "Town defense",
+  hudHeader: () => "Reverse siege",
+  endNight: (ctx, won, lossReason) =>
+    runDefenseReverseSiegeEnd(ctx.nightEnd(), {
+      won,
+      ...(lossReason !== undefined ? { lossReason } : {}),
+      activityId: reverseSiegeActivityId(ctx),
+      progress: ctx.progress,
+    }),
+  leave: (ctx) =>
+    runDefenseReverseSiegeEnd(ctx.nightEnd(), {
+      won: false,
+      quit: true,
+      activityId: reverseSiegeActivityId(ctx),
+      progress: ctx.progress,
+    }),
+};
+
 const STRATEGIES: Record<DefenseRunModeKind, DefenseRunModeStrategy> = {
   campaign: CAMPAIGN,
   endless: ENDLESS,
   wavePlanner: WAVE_PLANNER,
+  reverseSiege: REVERSE_SIEGE,
 };
 
 export function defenseRunModeStrategy(

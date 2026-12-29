@@ -112,6 +112,17 @@ const CFG = normalizeDayActivities({
       flags: { requiresAny: ["missing"] },
     },
     {
+      id: "briefing",
+      kind: "menu",
+      label: "Briefing",
+      segments: ["morning"],
+      exclusive: false,
+      durationSegments: 0,
+      nightMin: 1,
+      mapSize: "none",
+      rewards: [{ kind: "allySpawnLane", lane: "north" }],
+    },
+    {
       id: "empty_any",
       kind: "meta",
       label: "Empty Any",
@@ -132,6 +143,17 @@ const CFG = normalizeDayActivities({
       nightMin: 1,
       mapSize: "none",
       requiresAreaId: "west_debt_road",
+    },
+    {
+      id: "blacksmith_rush_order",
+      kind: "menu",
+      label: "Rush Order",
+      segments: ["morning"],
+      exclusive: false,
+      durationSegments: 0,
+      nightMin: 1,
+      mapSize: "none",
+      rewards: [{ kind: "flag", flagId: "blacksmith_masterwork_reroll" }],
     },
     {
       id: "two",
@@ -169,6 +191,20 @@ const CFG = normalizeDayActivities({
       cooldownNights: 1,
       setsFlagOnComplete: "hunt_done",
       rewards: [{ kind: "gold", amount: 99 }],
+    },
+    {
+      id: "raid",
+      kind: "defense",
+      label: "Raid",
+      segments: ["afternoon"],
+      exclusive: true,
+      durationSegments: 2,
+      nightMin: 1,
+      mapSize: "medium",
+      defenseMapId: "town-market-street",
+      defenseEncounterId: "reverse_siege_raid",
+      cooldownNights: 2,
+      rewards: [{ kind: "gold", amount: 40 }],
     },
     {
       id: "late",
@@ -255,6 +291,38 @@ describe("canStartActivity", () => {
       reason: "ended-night",
       message: "Ended after night 4.",
     });
+  });
+
+  it("blocks a spawn-lane briefing until a companion is active", () => {
+    expect(canStartActivity(withDay({}), "briefing", CFG)).toMatchObject({
+      ok: false,
+      reason: "flags",
+      message: "Needs an active companion.",
+    });
+    expect(
+      canStartActivity(
+        withDay({}, { allies: [{ allyId: "militia-captain", nightsLeft: 1 }] }),
+        "briefing",
+        CFG,
+      ).ok,
+    ).toBe(true);
+  });
+
+  it("blocks a blacksmith rush order until the forge has stock", () => {
+    expect(
+      canStartActivity(withDay({}), "blacksmith_rush_order", CFG),
+    ).toMatchObject({
+      ok: false,
+      reason: "flags",
+      message: "Upgrade the blacksmith first.",
+    });
+    expect(
+      canStartActivity(
+        withDay({}, { buildings: { blacksmith: 1 } }),
+        "blacksmith_rush_order",
+        CFG,
+      ).ok,
+    ).toBe(true);
   });
 
   it("checks flag gates", () => {
@@ -555,6 +623,24 @@ describe("commitActivity", () => {
       CFG,
     );
     expect(again.ok && again.message).toBe("Permanent — Time spent.");
+  });
+
+  it("commits a defense outing as activeRun with no immediate payout", () => {
+    const save = withDay(
+      { segment: "afternoon", spent: ["morning"] },
+      { night: 6, gold: 50 },
+    );
+    const r = commitActivity(save, "raid", CFG);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.save.gold).toBe(50);
+    expect(r.save.day).toEqual({
+      segment: "evening",
+      spent: ["morning", "afternoon", "evening"],
+      beforeCommit: { segment: "afternoon", spent: ["morning"] },
+      activeRun: { activityId: "raid" },
+      activityCooldownAnchor: { raid: 6 },
+    });
   });
 
   it("commits an adventure as activeRun with cooldown and no immediate payout", () => {

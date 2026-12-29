@@ -98,7 +98,12 @@ import {
   normalizePermanents,
   type PermanentsConfig,
 } from "./normalizePermanents";
+import {
+  normalizeDayDefenseEncounters,
+  type DayDefenseEncountersConfig,
+} from "./normalizeDayDefenseEncounters";
 import { setDayActivitiesConfig } from "../../content/dayActivitiesConfig";
+import { setDayRewardProfilesConfig } from "../../content/dayRewardProfilesConfig";
 import { setNightBuffsConfig } from "../../content/nightBuffsConfig";
 import { setPermanentsConfig } from "../../content/permanentsConfig";
 import { setDayShopsConfig } from "../../content/dayShopsConfig";
@@ -184,6 +189,7 @@ export class DataStore {
   allies!: AlliesConfig;
   dayShops!: DayShopsConfig;
   permanents!: PermanentsConfig;
+  dayDefenseEncounters!: DayDefenseEncountersConfig;
 
   defenseDataReady = false;
   private defenseDataPromise: Promise<void> | null = null;
@@ -205,6 +211,7 @@ export class DataStore {
       gameplayFile,
       structuresFile,
       dayActivitiesFile,
+      dayDefenseEncountersFile,
       adventureMapsFile,
       adventureRoutesFile,
       adventureEncountersFile,
@@ -231,6 +238,7 @@ export class DataStore {
       fetchJson<unknown>(`${prefix}data/gameplay.json`),
       fetchJson<unknown>(`${prefix}data/structures.json`),
       fetchJson<unknown>(`${prefix}data/day_activities.json`),
+      fetchJson<unknown>(`${prefix}data/day_defense_encounters.json`),
       fetchJson<unknown>(`${prefix}data/adventure-maps.json`),
       fetchJson<unknown>(`${prefix}data/adventure_routes.json`),
       fetchJson<unknown>(`${prefix}data/adventure_encounters.json`),
@@ -259,6 +267,9 @@ export class DataStore {
     setShopsConfig(normalizeShops(shopsFile));
     setStructuresConfig(normalizeStructures(structuresFile));
     setDayActivitiesConfig(normalizeDayActivities(dayActivitiesFile));
+    this.dayDefenseEncounters = normalizeDayDefenseEncounters(
+      dayDefenseEncountersFile,
+    );
     this.adventureMaps = normalizeAdventureMaps(adventureMapsFile);
     this.adventureRoutes = normalizeAdventureRoutes(adventureRoutesFile);
     this.adventureEncounters = normalizeAdventureEncounters(
@@ -268,6 +279,7 @@ export class DataStore {
       adventureRandomEventsFile,
     );
     this.dayRewardProfiles = normalizeDayRewardProfiles(dayRewardProfilesFile);
+    setDayRewardProfilesConfig(this.dayRewardProfiles);
     this.quests = normalizeQuests(questsFile);
     this.nightBuffs = normalizeNightBuffs(nightBuffsFile);
     setNightBuffsConfig(this.nightBuffs);
@@ -357,6 +369,10 @@ export class DataStore {
 
   /** The map Boot applied: the `?map=` override or the file's default. */
   campaignDefenseMapId = "";
+
+  getDayDefenseEncounter(id: string) {
+    return this.dayDefenseEncounters?.encounters.find((row) => row.id === id);
+  }
 
   getWaveForNight(night: number): WaveDef | undefined {
     const direct = this.waves[String(night)];

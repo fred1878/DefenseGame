@@ -19,6 +19,7 @@ import {
   uiTextStyle,
   UI_FONT_FAMILY,
 } from "../layout/uiTextStyle";
+import { interactiveObjectScreenRect } from "../touch/touchButton";
 import {
   DG_ICON_TINT,
   DG_THEME,
@@ -75,13 +76,44 @@ export class DgKit {
   private readonly fontTexts: Phaser.GameObjects.Text[] = [];
   /** A shop material; undefined draws the shared DG panel palette. */
   readonly skin: ShopSkin | undefined;
+  /** Shop interiors offset the panel root; e2e taps need screen-space centres. */
+  private readonly screenSpaceTapCenter: boolean;
 
   constructor(
     readonly scene: Phaser.Scene,
     readonly root: Phaser.GameObjects.Container,
     skin?: ShopSkin,
+    opts?: { screenSpaceTapCenter?: boolean },
   ) {
     this.skin = skin;
+    this.screenSpaceTapCenter = opts?.screenSpaceTapCenter === true;
+  }
+
+  /** Screen-space centre for interior taps (nested containers + band). */
+  private tapZoneScreenCenter(zone: Phaser.GameObjects.Rectangle): {
+    x: number;
+    y: number;
+  } {
+    const r = interactiveObjectScreenRect(zone);
+    if (r) {
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }
+    const go = zone as Phaser.GameObjects.GameObject & {
+      x: number;
+      y: number;
+      parentContainer?: Phaser.GameObjects.Container | null;
+    };
+    let x = go.x;
+    let y = go.y;
+    for (
+      let node = go.parentContainer ?? null;
+      node;
+      node = node.parentContainer ?? null
+    ) {
+      x += node.x;
+      y += node.y;
+    }
+    return { x, y };
   }
 
   box(x: number, y: number, w: number, h: number, style: BoxStyle): Box {
@@ -315,7 +347,10 @@ export class DgKit {
     this.root.add(zone);
     return {
       zone,
-      center: () => ({ x: zone.x, y: zone.y }),
+      center: () => {
+        if (!this.screenSpaceTapCenter) return { x: zone.x, y: zone.y };
+        return this.tapZoneScreenCenter(zone);
+      },
       setEnabled: (on) => {
         if (on) zone.setInteractive();
         else zone.disableInteractive();

@@ -2,11 +2,13 @@ import type Phaser from "phaser";
 import type { EndlessModeSetupScene } from "../scenes/EndlessModeSetupScene";
 import type { FortifyScene } from "../scenes/FortifyScene";
 import type { TownScene } from "../scenes/TownScene";
+import type { TownShopInteriorScene } from "../scenes/TownShopInteriorScene";
 import type { WavePlannerSetupScene } from "../scenes/WavePlannerSetupScene";
 import {
   isAnyTownSetupSceneActive,
   TOWN_ENDLESS_SETUP_SCENE_KEY,
   TOWN_FORTIFY_SCENE_KEY,
+  TOWN_SHOP_INTERIOR_SCENE_KEY,
   TOWN_WAVE_PLANNER_SETUP_SCENE_KEY,
 } from "../scenes/town/townSetupSceneLifecycle";
 
@@ -14,7 +16,8 @@ export type TownUiE2EHost =
   | TownScene
   | EndlessModeSetupScene
   | WavePlannerSetupScene
-  | FortifyScene;
+  | FortifyScene
+  | TownShopInteriorScene;
 
 /** Active Town or a Town setup scene that owns roster / planner UI for e2e. */
 export function activeTownUiHost(game: Phaser.Game): TownUiE2EHost | null {
@@ -32,6 +35,18 @@ export function activeTownUiHost(game: Phaser.Game): TownUiE2EHost | null {
     TOWN_FORTIFY_SCENE_KEY,
   ) as FortifyScene | null;
   if (fortify?.scene.isActive()) return fortify;
+
+  const shopInterior = game.scene.getScene(
+    TOWN_SHOP_INTERIOR_SCENE_KEY,
+  ) as TownShopInteriorScene | null;
+  const interiorSleeping = shopInterior?.scene.isSleeping?.() === true;
+  if (
+    shopInterior?.scene.isActive() &&
+    !interiorSleeping &&
+    shopInterior.e2eIsOpen?.() === true
+  ) {
+    return shopInterior;
+  }
 
   const town = game.scene.getScene("Town") as TownScene | null;
   const townPaused = town?.scene.isPaused?.() === true;

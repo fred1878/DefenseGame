@@ -64,6 +64,7 @@ export const SHIPPED_DATA_JSON_FILES = [
   "town_buildings.json",
   "town_layout.json",
   "day_activities.json",
+  "day_defense_encounters.json",
   "adventure-maps.json",
   "adventure_routes.json",
   "adventure_encounters.json",

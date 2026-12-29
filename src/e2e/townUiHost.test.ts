@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   TOWN_ENDLESS_SETUP_SCENE_KEY,
+  TOWN_FORTIFY_SCENE_KEY,
+  TOWN_SHOP_INTERIOR_SCENE_KEY,
   TOWN_WAVE_PLANNER_SETUP_SCENE_KEY,
 } from "../scenes/town/townSetupSceneLifecycle";
 import {
@@ -30,6 +32,41 @@ function gameWith(
 }
 
 describe("activeTownUiHost", () => {
+  it("prefers fortify over an open shop interior", () => {
+    const interior = {
+      scene: {
+        key: TOWN_SHOP_INTERIOR_SCENE_KEY,
+        isActive: () => true,
+        isPaused: () => false,
+        isSleeping: () => false,
+      },
+      e2eIsOpen: () => true,
+    };
+    const game = {
+      scene: {
+        getScene: (key: string) => {
+          if (key === TOWN_FORTIFY_SCENE_KEY) {
+            return {
+              scene: {
+                key: TOWN_FORTIFY_SCENE_KEY,
+                isActive: () => true,
+                isPaused: () => false,
+              },
+            };
+          }
+          if (key === TOWN_SHOP_INTERIOR_SCENE_KEY) return interior;
+          return null;
+        },
+      },
+    } as unknown as Phaser.Game;
+    expect(activeTownUiHost(game)?.scene.key).toBe(TOWN_FORTIFY_SCENE_KEY);
+    expect(
+      activeTownUiHost(
+        gameWith({ [TOWN_SHOP_INTERIOR_SCENE_KEY]: { isActive: true } }),
+      ),
+    ).toBeNull();
+  });
+
   it("prefers an active endless setup, then the wave planner, then Town", () => {
     expect(
       activeTownUiHost(

@@ -93,6 +93,230 @@
           ]
         }
       ]
+    },
+    {
+      "id": "quest_memorial_name",
+      "label": "A name for the memorial",
+      "giver": "evening_board",
+      "nightMin": 3,
+      "expiresAfterNights": 3,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "side",
+      "chainId": "chain_memorial",
+      "chainRole": "short",
+      "setsFlagOnComplete": "quest_memorial_named",
+      "steps": [
+        {
+          "id": "rite",
+          "kind": "completeActivity",
+          "activityId": "memorial_rite",
+          "objective": "Hold the memorial rite",
+          "segments": ["evening"],
+          "rewards": []
+        },
+        {
+          "id": "speak",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "nightBuff", "buffId": "morale_break", "durationNights": 1 },
+            { "kind": "gold", "amount": 40 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_beacon_kindling",
+      "label": "Kindling for the beacon",
+      "giver": "town_special_gallows_square",
+      "nightMin": 3,
+      "nightMax": 10,
+      "expiresAfterNights": 3,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "side",
+      "chainId": "chain_kindling",
+      "chainRole": "short",
+      "setsFlagOnComplete": "quest_beacon_lit",
+      "steps": [
+        {
+          "id": "cut",
+          "kind": "completeActivity",
+          "activityId": "heartwood_cutting",
+          "objective": "Cut heartwood on Lantern Pine Ridge",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "deliver",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "nightBuff", "buffId": "wall_repair_boost", "durationNights": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_caravan_rights",
+      "label": "Caravan rights",
+      "giver": "town_market_stall",
+      "nightMin": 6,
+      "nightMax": 16,
+      "expiresAfterNights": 4,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "side",
+      "chainId": "chain_caravan",
+      "chainRole": "short",
+      "setsFlagOnComplete": "quest_caravan_rights_won",
+      "steps": [
+        {
+          "id": "escort",
+          "kind": "completeActivity",
+          "activityId": "caravan_escort",
+          "objective": "Escort the caravan to Copper Ford",
+          "segments": ["afternoon"],
+          "rewards": []
+        },
+        {
+          "id": "charter",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "gold", "amount": 80 },
+            { "kind": "unlockShop", "shopId": "shop-caravan" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_churchyard_tags",
+      "label": "Churchyard tags",
+      "giver": "evening_board",
+      "nightMin": 8,
+      "nightMax": 16,
+      "expiresAfterNights": 3,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "side",
+      "chainId": "chain_churchyard",
+      "chainRole": "short",
+      "setsFlagOnComplete": "quest_churchyard_tagged",
+      "steps": [
+        {
+          "id": "survey",
+          "kind": "completeActivity",
+          "activityId": "grave_plot_survey",
+          "objective": "Survey the churchyard plots",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "file",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "townMaterial", "materialId": "mortar", "qty": 2 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_refugee_escort",
+      "label": "The refugee column",
+      "giver": "evening_board",
+      "nightMin": 5,
+      "nightMax": 15,
+      "expiresAfterNights": 4,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "story",
+      "chainId": "chain_refugee",
+      "chainRole": "long",
+      "setsFlagOnComplete": "quest_refugees_settled",
+      "steps": [
+        {
+          "id": "escort",
+          "kind": "completeActivity",
+          "activityId": "refugee_column",
+          "objective": "Bring the refugee column in",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "settle",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "allyContract", "allyId": "militia-captain", "nights": 3 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_barrow_witness",
+      "label": "Witness at the barrow",
+      "giver": "evening_board",
+      "nightMin": 12,
+      "nightMax": 20,
+      "expiresAfterNights": 4,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "story",
+      "chainId": "chain_barrow",
+      "chainRole": "capstone",
+      "setsFlagOnComplete": "quest_barrow_witnessed",
+      "steps": [
+        {
+          "id": "descend",
+          "kind": "completeActivity",
+          "activityId": "barrow_descent",
+          "objective": "Descend the barrow",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "report",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "gold", "amount": 120 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_well_patron",
+      "label": "Patron of the well",
+      "giver": "town_special_gallows_square",
+      "nightMin": 2,
+      "expiresAfterNights": 6,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "side",
+      "chainId": "chain_well",
+      "chainRole": "long",
+      "setsFlagOnComplete": "quest_well_patron",
+      "steps": [
+        {
+          "id": "bless",
+          "kind": "completeActivity",
+          "activityId": "well_blessing",
+          "objective": "Bless the haunted well",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "thanks",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "gold", "amount": 30 }
+          ]
+        }
+      ]
     }
   ]
 }

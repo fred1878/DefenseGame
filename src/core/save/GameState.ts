@@ -17,6 +17,7 @@ import {
   createEmptySaveDefense,
   normalizeSaveDefense,
 } from "../../structures/saveDefense";
+import { clearTonightFlags } from "./dayTonightFlags";
 import { createDefaultSaveDebug, normalizeSaveDebug } from "./saveDebug";
 import type {
   AdventureResult,
@@ -269,6 +270,27 @@ function normalizeActiveRun(raw: unknown): SaveDayActiveRun | undefined {
     ...(row.adventureState !== undefined
       ? { adventureState: row.adventureState }
       : {}),
+    ...normalizeActiveRunEvent(row),
+  };
+}
+
+function normalizeActiveRunEvent(
+  row: Record<string, unknown>,
+): Pick<
+  SaveDayActiveRun,
+  "randomEventRolled" | "randomEventId" | "randomEventLeg"
+> {
+  const randomEventId =
+    typeof row.randomEventId === "string" ? row.randomEventId : undefined;
+  const randomEventLeg =
+    typeof row.randomEventLeg === "number" &&
+    Number.isFinite(row.randomEventLeg)
+      ? Math.max(0, Math.floor(row.randomEventLeg))
+      : undefined;
+  return {
+    ...(row.randomEventRolled === true ? { randomEventRolled: true } : {}),
+    ...(randomEventId !== undefined ? { randomEventId } : {}),
+    ...(randomEventLeg !== undefined ? { randomEventLeg } : {}),
   };
 }
 
@@ -481,7 +503,11 @@ export function applyAdventureResultDetailed(
   const activeRun =
     nextLeg === undefined
       ? undefined
-      : { activityId: result.activityId, routeLeg: nextLeg };
+      : {
+          ...(day.activeRun ?? { activityId: result.activityId }),
+          activityId: result.activityId,
+          routeLeg: nextLeg,
+        };
   const { beforeCommit, activeRun: _activeRun, ...rest } = day;
   return {
     ...added,
@@ -540,6 +566,15 @@ export function applyNightResultDetailed(
     ),
     ...(result.won ? { day: dayAfterWonNight(save.day) } : {}),
   };
+  const lostFlag = "night_lost";
+  if (result.won) {
+    next.flags = clearTonightFlags({
+      ...next,
+      flags: next.flags.filter((flag) => flag !== lostFlag),
+    }).flags;
+  } else if (!next.flags.includes(lostFlag)) {
+    next.flags = [...next.flags, lostFlag];
+  }
   if (result.won && save.nightBuffs?.length) {
     const nightBuffs = tickNightBuffDurations(save.nightBuffs);
     if (nightBuffs.length > 0) next.nightBuffs = nightBuffs;

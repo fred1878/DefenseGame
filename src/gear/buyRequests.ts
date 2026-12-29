@@ -1,3 +1,4 @@
+import { buyRequestDeadlineBonusPct } from "../core/save/dayTonightFlags";
 import type { SaveGame } from "../core/save/saveTypes";
 import { itemTypeLabel } from "./gearText";
 import {
@@ -169,8 +170,13 @@ export function requestMatches(
 export function requestPayout(
   item: ResolvedItem,
   config: BuyRequestsConfig,
+  save?: SaveGame,
 ): number {
-  return Math.max(1, Math.round((item.price * config.payoutPct) / 100));
+  const bonus = save ? buyRequestDeadlineBonusPct(save) : 0;
+  return Math.max(
+    1,
+    Math.round((item.price * (config.payoutPct + bonus)) / 100),
+  );
 }
 
 /**
@@ -267,7 +273,7 @@ export function fillBuyRequest(
       gold: 0,
     };
   }
-  const gold = requestPayout(best, config);
+  const gold = requestPayout(best, config, save);
   return {
     save: {
       ...save,

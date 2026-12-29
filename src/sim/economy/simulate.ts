@@ -43,6 +43,7 @@ import {
   type ShopId,
 } from "../../gear/shops";
 import { upgradeShop, upgradeWall } from "../../systems/townBuildingMenu";
+import { playAdventurerDay } from "../../systems/adventurerDay";
 import {
   consumableBoost,
   DEFAULT_POWER_MODEL,
@@ -107,6 +108,7 @@ export const STRATEGY_IDS = [
   "request-flipper",
   "hybrid",
   "fortifier",
+  "adventurer",
 ] as const;
 export type StrategyId = (typeof STRATEGY_IDS)[number];
 
@@ -245,6 +247,7 @@ export const STRATEGY_LABELS: Record<AnyStrategyId, string> = {
     "Walls to level 5, then best-per-gold, then shop levels and trader rerolls",
   fortifier:
     "Balanced, plus the Yard and best-per-gold structures (35% of gold from night 3)",
+  adventurer: "Balanced, and spends each calendar day on ready town activities",
   "kairos-walls": "Kairos: walls first, then gear, frost bar, bombs",
   "kairos-gear": "Kairos: gear first, then walls, frost bar, bombs",
   "kairos-investor": "Kairos: shop levels first, then balanced",
@@ -627,6 +630,7 @@ const BASE_PROFILES: Record<StrategyId, Profile> = {
   },
   hybrid: { plan: "hybrid", spareToShops: true },
   fortifier: { plan: "balanced", spareToShops: true, fortifyShare: 0.35 },
+  adventurer: { plan: "balanced", spareToShops: true },
 };
 
 /** The kairos profile every sweep variant starts from and deviates from in one field. */
@@ -1737,7 +1741,7 @@ class Run {
       });
       if (!resolved) continue;
       if (!requests.some((r) => requestMatches(r, resolved))) continue;
-      const profit = requestPayout(resolved, config) - offer.price;
+      const profit = requestPayout(resolved, config, this.save) - offer.price;
       if (profit > 0 && (!best || profit > best.profit)) {
         best = { offer, profit };
       }
@@ -2052,6 +2056,9 @@ type TownStats = {
 /** Shop, equip and spend for one town visit; records the economy signals. */
 function townPhase(run: Run): TownStats {
   const { opts } = run;
+  if (opts.strategy === "adventurer") {
+    run.save = playAdventurerDay(run.save);
+  }
   run.allocateTalents();
   run.save = ensureShopStock(run.save, run.shopCtx, run.streams.shops);
   const traderShares = traderGearCategoryShares(

@@ -23,6 +23,11 @@ export type WavePlannerGroupSelection = WaveGroup;
 export type DefenseRunMode =
   | { kind: "night" }
   | {
+      kind: "reverseSiege";
+      activityId: string;
+      defenseMapId: string;
+    }
+  | {
       kind: "endless";
       selections: EndlessRunSelection[];
       /** When true, player HP does not drop during endless defense. */
@@ -46,6 +51,24 @@ function layoutField(
 export const DEFENSE_RUN_MODE_KEY = "defenseRunMode";
 
 type LegacyEndlessRunMode = { kind: "endless"; enemyId: string };
+
+function isReverseSiegePayload(
+  raw: unknown,
+): raw is { kind: "reverseSiege"; activityId: string; defenseMapId: string } {
+  if (typeof raw !== "object" || raw === null) return false;
+  const r = raw as {
+    kind?: string;
+    activityId?: string;
+    defenseMapId?: string;
+  };
+  return (
+    r.kind === "reverseSiege" &&
+    typeof r.activityId === "string" &&
+    r.activityId.length > 0 &&
+    typeof r.defenseMapId === "string" &&
+    r.defenseMapId.length > 0
+  );
+}
 
 function isWavePlannerPayload(
   raw: unknown,
@@ -127,6 +150,13 @@ export function readDefenseRunMode(
     | DefenseRunMode
     | LegacyEndlessRunMode
     | undefined;
+  if (isReverseSiegePayload(raw)) {
+    return {
+      kind: "reverseSiege",
+      activityId: raw.activityId,
+      defenseMapId: raw.defenseMapId,
+    };
+  }
   if (isWavePlannerPayload(raw)) {
     return {
       kind: "wavePlanner",
@@ -155,6 +185,18 @@ export function readDefenseRunMode(
     };
   }
   return { kind: "night" };
+}
+
+export function setReverseSiegeDefenseRun(
+  registry: Phaser.Data.DataManager,
+  activityId: string,
+  defenseMapId: string,
+): void {
+  registry.set(DEFENSE_RUN_MODE_KEY, {
+    kind: "reverseSiege",
+    activityId,
+    defenseMapId,
+  } satisfies DefenseRunMode);
 }
 
 export function setNightDefenseRun(registry: Phaser.Data.DataManager): void {

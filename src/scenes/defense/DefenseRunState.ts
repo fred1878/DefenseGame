@@ -169,6 +169,8 @@ export class DefenseRunState
   endlessSelections: EndlessRunSelection[] | null = null;
   endlessInfiniteHp = false;
   wavePlannerMode = false;
+  reverseSiegeMode = false;
+  reverseSiegeActivityId: string | null = null;
   returnToTownBtn: TouchButtonHandle | null = null;
   leaveEndlessBtn: TouchButtonHandle | null = null;
   /** The campaign night-end card, while it is on screen (e2e panel taps). */

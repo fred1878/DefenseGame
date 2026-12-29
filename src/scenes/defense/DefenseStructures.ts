@@ -828,14 +828,22 @@ export type RunStructuresInput = Omit<
   "runtimes" | "persists"
 > & {
   save: SaveGame;
-  setup: Pick<DefenseRunSetup, "endless" | "wavePlanner" | "layout">;
+  setup: Pick<
+    DefenseRunSetup,
+    "endless" | "wavePlanner" | "layout" | "reverseSiege"
+  >;
 };
 
 /** Structures a run starts with: the saved base layout on a campaign night. */
 export function placedStructuresForRun(
-  setup: Pick<DefenseRunSetup, "endless" | "wavePlanner" | "layout">,
+  setup: Pick<
+    DefenseRunSetup,
+    "endless" | "wavePlanner" | "layout" | "reverseSiege"
+  >,
   save: SaveGame,
 ): readonly PlacedStructure[] {
+  // Town-street reverse siege is an open market, not the night fort.
+  if (setup.reverseSiege) return [];
   if (setup.endless || setup.wavePlanner) {
     // Debug modes: the chosen layout as a throw-away full-HP copy (never persisted).
     return resolveRunLayout(getStructuresConfig(), save, setup.layout)
@@ -846,9 +854,9 @@ export function placedStructuresForRun(
 
 /** Only the real campaign night writes structure state back to the save. */
 export function structuresPersist(
-  setup: Pick<DefenseRunSetup, "endless" | "wavePlanner">,
+  setup: Pick<DefenseRunSetup, "endless" | "wavePlanner" | "reverseSiege">,
 ): boolean {
-  return !setup.endless && !setup.wavePlanner;
+  return !setup.endless && !setup.wavePlanner && !setup.reverseSiege;
 }
 
 /** Create the run's structures, or null when there are none. */

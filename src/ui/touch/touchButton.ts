@@ -3,7 +3,6 @@ export type { TouchButtonHandle } from "./touchButtonFactories";
 
 export {
   createTouchButton,
-  createTouchToggleButton,
   createTouchCircleButton,
 } from "./touchButtonFactories";
 

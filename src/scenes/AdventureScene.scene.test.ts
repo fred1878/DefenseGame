@@ -87,7 +87,7 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     expect(findText(adv, "Attack")).not.toBeNull();
 
     const save = peekSave(town.registry)!;
-    expect(save.day?.activeRun).toEqual({ activityId: "mist_hunt" });
+    expect(save.day?.activeRun).toMatchObject({ activityId: "mist_hunt" });
     expect(save.day?.spent).toEqual(["morning"]);
     expect(save.gold).toBe(0);
     expect(adv.e2eGetUiTapTargets()["adventure-flee"]).toBeDefined();
@@ -131,13 +131,25 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
         segment: "morning",
         spent: ["morning"],
         beforeCommit: { segment: "morning", spent: [] },
-        activeRun: { activityId: "mist_hunt" },
+        activeRun: {
+          activityId: "mist_hunt",
+          randomEventRolled: true,
+          randomEventId: "",
+          randomEventLeg: 0,
+        },
         activityCooldownAnchor: { mist_hunt: 6 },
       },
     });
   }
 
   async function enterMistHunt(): Promise<AdventureScene> {
+    if (town.e2eGetUiTapTargets()["inv-close"] !== undefined) {
+      tapTown(h(), town, "inv-close");
+      await h().stepUntil(
+        () => town.e2eGetUiTapTargets()["inv-close"] === undefined,
+        { maxFrames: 120 },
+      );
+    }
     tapTown(h(), town, "town-building-town_special_gallows_square");
     await h().stepUntil(
       () =>
@@ -334,7 +346,7 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     await h().stepUntil(() => findText(adv, "Morrow Copse") !== null, {
       maxFrames: 600,
     });
-    expect(peekSave(town.registry)?.day?.activeRun).toEqual({
+    expect(peekSave(town.registry)?.day?.activeRun).toMatchObject({
       activityId: "mist_hunt",
     });
 
@@ -388,6 +400,67 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     // A second end check after the scene returned is a no-op.
     (adv as unknown as { finishIfEnded(): void }).finishIfEnded();
     expect(h().game.scene.isActive("Town")).toBe(true);
+  });
+
+  it("applies a shrine buff when the outing ends and not when it is abandoned", async () => {
+    stageCommittedMistHunt(1000);
+    const staged = getSave(town.registry);
+    setSave(town.registry, {
+      ...staged,
+      day: {
+        ...staged.day!,
+        activeRun: {
+          activityId: "mist_hunt",
+          randomEventRolled: true,
+          randomEventId: "shrine_choice",
+          randomEventLeg: 0,
+        },
+      },
+    });
+    const adv = await enterMistHunt();
+    await h().stepUntil(() => findText(adv, "Event: shrine choice") !== null, {
+      maxFrames: 600,
+    });
+    expect(peekSave(town.registry)?.nightBuffs ?? []).toEqual([]);
+    tapText(h(), adv, "Flee");
+    await h().stepUntil(() => h().game.scene.isActive("Town"), {
+      maxFrames: 600,
+    });
+    expect(peekSave(town.registry)?.nightBuffs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ buffId: "wall_repair_boost" }),
+      ]),
+    );
+
+    stageCommittedMistHunt(1000);
+    const again = getSave(town.registry);
+    setSave(town.registry, {
+      ...again,
+      nightBuffs: [],
+      day: {
+        ...again.day!,
+        activeRun: {
+          activityId: "mist_hunt",
+          randomEventRolled: true,
+          randomEventId: "shrine_choice",
+          randomEventLeg: 0,
+        },
+      },
+    });
+    const abandoned = await enterMistHunt();
+    await h().stepUntil(
+      () => findText(abandoned, "Event: shrine choice") !== null,
+      {
+        maxFrames: 600,
+      },
+    );
+    tapAdventure(abandoned, "adventure-pause");
+    tapAdventure(abandoned, "adventure-abandon");
+    tapAdventure(abandoned, "adventure-abandon-confirm");
+    await h().stepUntil(() => h().game.scene.isActive("Town"), {
+      maxFrames: 600,
+    });
+    expect(peekSave(town.registry)?.nightBuffs ?? []).toEqual([]);
   });
 
   it("wipe returns to Town with spent time and no reward", async () => {

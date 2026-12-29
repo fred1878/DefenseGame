@@ -565,6 +565,7 @@ export class DefenseScene extends Phaser.Scene {
 
     checkDefenseRunEnd({
       endless: this.isEndlessMode(),
+      ignoreWallLoss: this.run.reverseSiegeMode,
       nightEnded: this.run.nightEnded,
       wallHp: this.run.wallHp,
       playerHp: this.run.player.damageable.hp,

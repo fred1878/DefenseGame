@@ -26,7 +26,11 @@ import {
   type FortifyUiHandlers,
   type FortifyUiView,
 } from "./FortifyUi";
-import { fortifyCardView, fortifyUiView } from "./fortifySceneView";
+import {
+  fortifyCardView,
+  fortifyInspectorHint,
+  fortifyUiView,
+} from "./fortifySceneView";
 import { syncStructureArt } from "./fortifyStructureArt";
 
 useStructuresFixture();
@@ -506,6 +510,34 @@ describe("fortifySceneView edge branches", () => {
     } finally {
       setStructuresConfig(base);
     }
+  });
+});
+
+describe("fortify inspector hint", () => {
+  it("shows tonight's repair quote only after an inspection", () => {
+    const save = createNewSave();
+    expect(fortifyInspectorHint(save, 12, false)).toBe("");
+    expect(
+      fortifyInspectorHint(
+        { ...save, flags: ["activity_fortify_inspected"] },
+        12,
+        true,
+      ),
+    ).toBe("");
+    expect(
+      fortifyInspectorHint(
+        { ...save, flags: ["activity_fortify_inspected"] },
+        12,
+        false,
+      ),
+    ).toBe("Inspector: repairs cost 12g tonight");
+    expect(
+      fortifyInspectorHint(
+        { ...save, flags: ["activity_fortify_inspected"] },
+        0,
+        false,
+      ),
+    ).toBe("Inspector: the yard is sound");
   });
 });
 

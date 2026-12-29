@@ -93,7 +93,12 @@ export type SaveGame = {
   /** Next-night buffs from day content (`night_buffs.json`). */
   nightBuffs?: SaveNightBuff[];
   /** Support ally contracts (`allies.json`). */
-  allies?: Array<{ allyId: string; nightsLeft: number }>;
+  allies?: Array<{
+    allyId: string;
+    nightsLeft: number;
+    /** Optional lane override from `night_watch_briefing`. */
+    spawnLane?: "north" | "south";
+  }>;
   /** One-time unlock ids (`permanents.json`). */
   permanents?: string[];
   /**
@@ -142,6 +147,12 @@ export type SaveDayActiveRun = {
   activityId: string;
   routeLeg?: number;
   adventureState?: unknown;
+  /** True after this outing has rolled its one random event. */
+  randomEventRolled?: boolean;
+  /** Rolled event id, or empty when the outing rolled a miss. */
+  randomEventId?: string;
+  /** Route leg that owns the rolled event's combat effects. */
+  randomEventLeg?: number;
 };
 
 /** Rollback target for abandoning a committed activity. */

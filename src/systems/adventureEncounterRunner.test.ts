@@ -4,6 +4,7 @@ import type { AdventureRandomEventsConfig } from "../core/data/normalizeAdventur
 import type { Rng } from "../core/rng";
 import {
   ADVENTURE_RANDOM_EVENT_CHANCE,
+  appendEncounterGroup,
   createEncounterRunner,
   damageEncounterEscort,
   encounterObjectiveLabel,
@@ -492,5 +493,37 @@ describe("rollAdventureRandomEvent", () => {
     expect(
       rollAdventureRandomEvent("quarry_run", CFG, rngFrom([0.1, 0])),
     ).toEqual({ id: "other", activityId: "quarry_run" });
+  });
+});
+
+describe("appendEncounterGroup", () => {
+  it("adds a spawned extra group and returns its spawn event", () => {
+    const state = createEncounterRunner(makeEncounter());
+    const event = appendEncounterGroup(state, "skirmisher", 2, "north");
+    expect(event).toMatchObject({
+      type: "spawn",
+      enemyId: "skirmisher",
+      count: 2,
+      groupIndex: state.groups.length - 1,
+    });
+    expect(state.groups.at(-1)).toMatchObject({
+      enemyId: "skirmisher",
+      spawned: true,
+      remaining: 2,
+      blocksWin: true,
+    });
+  });
+
+  it("blocks a win until the appended group is cleared", () => {
+    const state = createEncounterRunner(
+      makeEncounter({
+        groups: [{ atSec: 0, enemyId: "grunt" }],
+      }),
+    );
+    appendEncounterGroup(state, "skirmisher", 1, undefined);
+    tickEncounterRunner(state, 0);
+    expect(noteEncounterEnemyKilled(state, 0)).toEqual([]);
+    expect(state.status).toBe("running");
+    expect(noteEncounterEnemyKilled(state, 1)).toMatchObject([{ type: "won" }]);
   });
 });

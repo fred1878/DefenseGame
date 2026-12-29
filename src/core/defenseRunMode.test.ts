@@ -5,6 +5,7 @@ import {
   resolveWavePlannerGroups,
   setEndlessDefenseRun,
   setNightDefenseRun,
+  setReverseSiegeDefenseRun,
   setWavePlannerDefenseRun,
   DEFENSE_RUN_MODE_KEY,
 } from "./defenseRunMode";
@@ -226,6 +227,24 @@ describe("readDefenseRunMode leftover branches", () => {
       get: () => ({ kind: "endless" }),
     } as unknown as Phaser.Data.DataManager;
     expect(readDefenseRunMode(registry)).toEqual({ kind: "night" });
+  });
+});
+
+describe("setReverseSiegeDefenseRun", () => {
+  it("writes a reverse siege run payload", () => {
+    const data: Record<string, unknown> = {};
+    const registry = {
+      set: (k: string, v: unknown) => {
+        data[k] = v;
+      },
+      get: (k: string) => data[k],
+    } as Phaser.Data.DataManager;
+    setReverseSiegeDefenseRun(registry, "reverse_siege", "town-market-street");
+    expect(readDefenseRunMode(registry)).toEqual({
+      kind: "reverseSiege",
+      activityId: "reverse_siege",
+      defenseMapId: "town-market-street",
+    });
   });
 });
 

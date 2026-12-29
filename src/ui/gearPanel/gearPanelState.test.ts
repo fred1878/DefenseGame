@@ -16,6 +16,7 @@ import {
   type GearPanelCommand,
   type GearPanelState,
   rememberTabChoices,
+  shopPanelLayoutY,
 } from "./gearPanelState";
 
 const smith = shopPanelCtx("blacksmith");
@@ -66,5 +67,14 @@ describe("gear panel tab memory", () => {
     const fresh = createGearPanelState("shop");
     expect(fresh.filter).toBe("all");
     expect(fresh.sort).toBe("slot");
+  });
+});
+
+describe("shopPanelLayoutY", () => {
+  it("shifts foot controls up when the shop root sits below interior art", () => {
+    expect(shopPanelLayoutY(198, 0)).toBe(198);
+    expect(shopPanelLayoutY(214, 400)).toBe(214);
+    expect(shopPanelLayoutY(1136, 400)).toBe(736);
+    expect(shopPanelLayoutY(1124, 400)).toBe(724);
   });
 });

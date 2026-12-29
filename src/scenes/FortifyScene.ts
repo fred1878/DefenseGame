@@ -54,7 +54,10 @@ import {
   type GuardLayer,
 } from "./fortify/FortifyLayoutsManager";
 import type { OverlayTile } from "./fortify/fortifyOverlay";
-import { fortifyUiView } from "./fortify/fortifySceneView";
+import {
+  fortifyInspectorHint,
+  fortifyUiView,
+} from "./fortify/fortifySceneView";
 import { syncStructureArt } from "./fortify/fortifyStructureArt";
 import {
   FortifyUi,
@@ -626,7 +629,11 @@ export class FortifyScene extends Phaser.Scene {
   }
 
   private defaultHint(): string {
-    return "";
+    return fortifyInspectorHint(
+      this.realSave,
+      this.ctl.repairCost(),
+      this.sandboxId !== null,
+    );
   }
 
   /** Repaint the field overlay, structure art and UI from the controller. */

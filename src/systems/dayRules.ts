@@ -11,7 +11,11 @@ import type {
 } from "../core/save/saveTypes";
 import { getDayActivitiesConfig } from "../content/dayActivitiesConfig";
 import { getDayShopsConfig } from "../content/dayShopsConfig";
+import { BLACKSMITH_REROLL_FLAG } from "../core/save/dayTonightFlags";
+import { getGearCatalog } from "../gear/gearCatalog";
+import { blacksmithStockCount, defaultShopContext } from "../gear/shops";
 import { applyDayRewards } from "./dayRewards";
+import { resolveActivityRewards } from "./dayRewardResolve";
 import { unlockedPermanentLine } from "./permanents";
 import {
   type DayShopContext,
@@ -126,6 +130,21 @@ export type DayStartOptions = {
   dayShops?: DayShopsConfig;
 };
 
+function blacksmithRushBlock(
+  save: SaveGame,
+  def: DayActivityDef,
+): DayStartCheck | null {
+  const grantsRush = def.rewards.some(
+    (reward) =>
+      reward.kind === "flag" && reward.flagId === BLACKSMITH_REROLL_FLAG,
+  );
+  if (!grantsRush) return null;
+  if (blacksmithStockCount(save, defaultShopContext(getGearCatalog())) > 0) {
+    return null;
+  }
+  return block("flags", def, "Upgrade the blacksmith first.");
+}
+
 function shopSessionBlock(
   save: SaveGame,
   def: DayActivityDef,
@@ -201,9 +220,17 @@ export function canStartActivity(
   if (!flagsSatisfied(save, def)) {
     return block("flags", def, "Locked for now.");
   }
+  if (
+    def.rewards.some((reward) => reward.kind === "allySpawnLane") &&
+    !save.allies?.length
+  ) {
+    return block("flags", def, "Needs an active companion.");
+  }
   if (!areaUnlocked(save, def)) {
     return block("area", def, "Explore this area first.");
   }
+  const rushBlock = blacksmithRushBlock(save, def);
+  if (rushBlock) return rushBlock;
   const shopBlock = shopSessionBlock(save, def, day, options);
   if (shopBlock) return shopBlock;
   const blockedTime = timeBlock(day, def);
@@ -271,7 +298,9 @@ function nextDayAfterCommit(
   night: number,
 ): SaveDay {
   const snapshot =
-    def.durationSegments > 0 || def.kind === "adventure"
+    def.durationSegments > 0 ||
+    def.kind === "adventure" ||
+    def.kind === "defense"
       ? { segment: day.segment, spent: [...day.spent] }
       : undefined;
   const anchors =
@@ -279,7 +308,9 @@ function nextDayAfterCommit(
       ? { ...day.activityCooldownAnchor, [def.id]: night }
       : day.activityCooldownAnchor;
   const activeRun =
-    def.kind === "adventure" ? { activityId: def.id } : day.activeRun;
+    def.kind === "adventure" || def.kind === "defense"
+      ? { activityId: def.id }
+      : day.activeRun;
   return {
     segment: charged.segment,
     spent: charged.spent,
@@ -291,13 +322,13 @@ function nextDayAfterCommit(
 }
 
 function completeNonAdventure(next: SaveGame, def: DayActivityDef): SaveGame {
-  if (def.kind === "adventure") return next;
+  if (def.kind === "adventure" || def.kind === "defense") return next;
   const flag = def.setsFlagOnComplete;
   const withFlag =
     flag && !next.flags.includes(flag)
       ? { ...next, flags: [...next.flags, flag] }
       : next;
-  return applyDayRewards(withFlag, def.rewards);
+  return applyDayRewards(withFlag, resolveActivityRewards(def, withFlag.night));
 }
 
 function openShopSession(

@@ -1,3 +1,4 @@
+import { GAME } from "../../config/game";
 import type { ItemSortMode } from "../../gear/inventory";
 import type { LootConfig } from "../../gear/loot";
 import type { CodexGroup } from "../../gear/uniqueCodex";
@@ -109,6 +110,8 @@ export type GearPanelContext = {
     buildings?: Readonly<Record<string, BuildingDef>>;
     rng?: Rng;
   };
+  /** Town shop interior: shop chrome starts below the art band. */
+  shopBandTop?: number;
 };
 
 /** The filter and sort each tab was last left on. */
@@ -180,4 +183,11 @@ export function createGearPanelState(
     sellAllArmed: false,
     status: "",
   };
+}
+
+/** Canvas-local Y inside a shop root that was shifted below an interior art band. */
+export function shopPanelLayoutY(y: number, bandTop = 0): number {
+  if (bandTop <= 0) return y;
+  const shopPaneH = GAME.height - bandTop;
+  return y > shopPaneH ? y - bandTop : y;
 }

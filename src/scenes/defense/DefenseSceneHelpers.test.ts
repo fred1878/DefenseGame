@@ -64,6 +64,7 @@ describe("formatDefenseHudText", () => {
 describe("checkDefenseRunEnd", () => {
   const base = () => ({
     endless: false,
+    ignoreWallLoss: false,
     nightEnded: false,
     wallHp: 10,
     playerHp: 10,

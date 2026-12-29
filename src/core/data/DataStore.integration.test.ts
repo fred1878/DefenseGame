@@ -460,7 +460,16 @@ describe("DataStore.loadTownBoot", () => {
     ]);
     expect(store.defenseDataReady).toBe(false);
     expect(Object.keys(store.enemies)).toHaveLength(0);
+    expect(store.getDayDefenseEncounter("reverse_siege_raid")?.id).toBe(
+      "reverse_siege_raid",
+    );
+    expect(store.getDayDefenseEncounter("missing")).toBeUndefined();
     vi.unstubAllGlobals();
+  });
+
+  it("returns no day defense encounter before town boot", () => {
+    const store = new DataStore();
+    expect(store.getDayDefenseEncounter("reverse_siege_raid")).toBeUndefined();
   });
 
   it("rejects a malformed daytime stub file at Boot", async () => {
