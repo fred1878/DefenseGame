@@ -6,6 +6,7 @@ import {
   structureCapBonus,
   trapChargeRepairDiscountPct,
 } from "../systems/materialCaps";
+import { yardDiscountedCost } from "../systems/permanents";
 import {
   maxAllowedLevelForType,
   maxTier,
@@ -59,8 +60,10 @@ export function isFortifyOpen(save: SaveGame): boolean {
 export function structureBuildCost(
   cfg: StructuresConfig,
   typeId: StructureTypeId,
+  save?: SaveGame,
 ): number {
-  return levelStats(cfg.types[typeId], 1).cost;
+  const cost = levelStats(cfg.types[typeId], 1).cost;
+  return save ? yardDiscountedCost(save, cost) : cost;
 }
 
 /** Total gold put into a structure (build + upgrades up to its level). */
@@ -156,7 +159,7 @@ export function placeStructure(
     level: 1,
   });
   if (error) return fail(save, placementErrorText(error));
-  const cost = structureBuildCost(cfg, typeId);
+  const cost = structureBuildCost(cfg, typeId, save);
   if (!hasEnoughGold(save, cost, policy)) {
     return fail(save, `Need ${cost}g (have ${save.gold}g)`);
   }
@@ -466,7 +469,7 @@ export function structureUpgradeQuote(
   } else if (rules.yardLevel < need) {
     blocked = `Needs Yard L${need}`;
   }
-  return { cost: next.cost, toLevel, blocked };
+  return { cost: yardDiscountedCost(save, next.cost), toLevel, blocked };
 }
 
 /**

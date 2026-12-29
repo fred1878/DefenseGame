@@ -1394,6 +1394,8 @@ window.CONFIG_VALIDATE = (() => {
       "spellDamagePct15",
       "memorialCourage",
       "wellWard",
+      "comebackMorale",
+      "swarmWeak",
     ]);
     listOf("night_buffs.json", "buffs").forEach((buff, i) => {
       const at = `buffs.${i}.handler`;
@@ -1417,7 +1419,16 @@ window.CONFIG_VALIDATE = (() => {
         else if (kind === "unlockShop") requireRef(file, `${at}.shopId`, reward.shopId, dayShopIds, "day shop");
         else if (kind === "allyContract" || kind === "allyUnlock") requireRef(file, `${at}.allyId`, reward.allyId, allyIds, "ally");
         else if (kind === "permanentUpgrade") requireRef(file, `${at}.upgradeId`, reward.upgradeId, permanentIds, "permanent");
-        else if (kind === "loot") requireLootTable(file, `${at}.tableId`, reward);
+        else if (kind === "loot") {
+          if (typeof reward.uniqueId === "string" && reward.uniqueId) {
+            const uniques = docs["items.json"]?.uniques;
+            if (uniques && !uniques[reward.uniqueId]) {
+              add(file, `${at}.uniqueId`, `unknown unique "${reward.uniqueId}"`);
+            }
+          } else {
+            requireLootTable(file, `${at}.tableId`, reward);
+          }
+        }
       });
     };
     const DAY_FLAG_PREFIXES = ["quest_", "activity_", "scout_", "shop_", "rumour_"];

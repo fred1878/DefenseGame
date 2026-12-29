@@ -204,6 +204,7 @@ const QUESTS_CFG = normalizeQuests({
         {
           id: "s1",
           kind: "collectFlag",
+          flagId: "quest_mark",
           objective: "Collect the flag",
           rewards: [],
         },
@@ -218,7 +219,9 @@ const QUESTS_CFG = normalizeQuests({
       prerequisiteQuestIds: [],
       requiresFlags: ["missing"],
       activate: "side",
-      steps: [{ id: "s1", kind: "collectFlag", rewards: [] }],
+      steps: [
+        { id: "s1", kind: "collectFlag", flagId: "quest_mark", rewards: [] },
+      ],
     },
     {
       id: "quest_prereq",
@@ -229,7 +232,9 @@ const QUESTS_CFG = normalizeQuests({
       prerequisiteQuestIds: ["quest_other"],
       requiresFlags: [],
       activate: "side",
-      steps: [{ id: "s1", kind: "collectFlag", rewards: [] }],
+      steps: [
+        { id: "s1", kind: "collectFlag", flagId: "quest_mark", rewards: [] },
+      ],
     },
     {
       id: "quest_prereq_ready",
@@ -240,7 +245,9 @@ const QUESTS_CFG = normalizeQuests({
       prerequisiteQuestIds: ["quest_done"],
       requiresFlags: [],
       activate: "side",
-      steps: [{ id: "s1", kind: "collectFlag", rewards: [] }],
+      steps: [
+        { id: "s1", kind: "collectFlag", flagId: "quest_mark", rewards: [] },
+      ],
     },
     {
       id: "quest_done",
@@ -251,7 +258,9 @@ const QUESTS_CFG = normalizeQuests({
       prerequisiteQuestIds: [],
       requiresFlags: [],
       activate: "side",
-      steps: [{ id: "s1", kind: "collectFlag", rewards: [] }],
+      steps: [
+        { id: "s1", kind: "collectFlag", flagId: "quest_mark", rewards: [] },
+      ],
     },
     {
       id: "quest_expired",
@@ -262,7 +271,9 @@ const QUESTS_CFG = normalizeQuests({
       prerequisiteQuestIds: [],
       requiresFlags: [],
       activate: "side",
-      steps: [{ id: "s1", kind: "collectFlag", rewards: [] }],
+      steps: [
+        { id: "s1", kind: "collectFlag", flagId: "quest_mark", rewards: [] },
+      ],
     },
     {
       id: "quest_early",
@@ -273,7 +284,9 @@ const QUESTS_CFG = normalizeQuests({
       prerequisiteQuestIds: [],
       requiresFlags: [],
       activate: "side",
-      steps: [{ id: "s1", kind: "collectFlag", rewards: [] }],
+      steps: [
+        { id: "s1", kind: "collectFlag", flagId: "quest_mark", rewards: [] },
+      ],
     },
     {
       id: "quest_flag_ok",
@@ -284,7 +297,9 @@ const QUESTS_CFG = normalizeQuests({
       prerequisiteQuestIds: [],
       requiresFlags: ["scout_intel"],
       activate: "side",
-      steps: [{ id: "s1", kind: "collectFlag", rewards: [] }],
+      steps: [
+        { id: "s1", kind: "collectFlag", flagId: "quest_mark", rewards: [] },
+      ],
     },
   ],
 });
@@ -697,7 +712,7 @@ describe("dayPlannerView", () => {
       canTurnIn: false,
     });
     expect(byId.get("quest_active_wait")).toMatchObject({
-      meta: "Active · Collect Flag",
+      meta: "Active · Collect flag",
       objective: "Collect the flag",
       detail: "Complete this step on the board.",
     });
@@ -742,6 +757,277 @@ describe("dayPlannerView", () => {
     expect(
       noDay.quests.find((q) => q.id === "quest_active_turnin"),
     ).toMatchObject({ detail: "Only in the evening.", canTurnIn: false });
+  });
+
+  it("offers board turn-in for a ready material delivery", () => {
+    const quests = normalizeQuests({
+      quests: [
+        {
+          id: "quest_stone",
+          label: "Stone",
+          giver: "evening_board",
+          nightMin: 1,
+          expiresAtNight: 10,
+          prerequisiteQuestIds: [],
+          requiresFlags: [],
+          activate: "side",
+          steps: [
+            {
+              id: "hand",
+              kind: "deliverMaterial",
+              materialId: "stone",
+              qty: 2,
+              objective: "Deliver stone",
+              rewards: [],
+            },
+          ],
+        },
+        {
+          id: "quest_want",
+          label: "Want",
+          giver: "evening_board",
+          nightMin: 1,
+          expiresAtNight: 10,
+          prerequisiteQuestIds: [],
+          requiresFlags: [],
+          activate: "side",
+          steps: [
+            {
+              id: "want",
+              kind: "traderWant",
+              objective: "Fill a want",
+              rewards: [],
+            },
+          ],
+        },
+        {
+          id: "quest_night",
+          label: "Night",
+          giver: "evening_board",
+          nightMin: 1,
+          expiresAtNight: 10,
+          prerequisiteQuestIds: [],
+          requiresFlags: [],
+          activate: "side",
+          steps: [
+            {
+              id: "hold",
+              kind: "winNight",
+              objective: "Hold",
+              rewards: [],
+            },
+          ],
+        },
+        {
+          id: "quest_item",
+          label: "Item",
+          giver: "evening_board",
+          nightMin: 1,
+          expiresAtNight: 10,
+          prerequisiteQuestIds: [],
+          requiresFlags: [],
+          activate: "side",
+          steps: [
+            {
+              id: "hand",
+              kind: "deliverItem",
+              itemId: "rusty_sword",
+              objective: "Deliver the sword",
+              rewards: [],
+            },
+          ],
+        },
+      ],
+    });
+    const progress = {
+      quest_stone: { status: "active" as const, stepIndex: 0 },
+      quest_want: { status: "active" as const, stepIndex: 0 },
+      quest_night: { status: "active" as const, stepIndex: 0 },
+      quest_item: { status: "active" as const, stepIndex: 0 },
+    };
+    const short = dayPlannerView(
+      withDay({}, { night: 3, materials: { stone: 1 }, quests: { progress } }),
+      CFG,
+      "quests",
+      quests,
+    );
+    const byId = new Map(short.quests.map((q) => [q.id, q]));
+    expect(byId.get("quest_stone")).toMatchObject({
+      detail: "Bring the required materials.",
+      canTurnIn: false,
+    });
+    expect(byId.get("quest_want")?.detail).toBe("Fill a trader buy request.");
+    expect(byId.get("quest_night")?.detail).toBe("Win the coming night.");
+    expect(byId.get("quest_item")).toMatchObject({
+      detail: "Bring the required item.",
+      canTurnIn: false,
+    });
+    const readySave = withDay(
+      {},
+      { night: 3, materials: { stone: 2 }, quests: { progress } },
+    );
+    readySave.gear = {
+      items: [
+        {
+          uid: 1,
+          baseId: "rusty_sword",
+          rarity: "common",
+          itemLevel: 1,
+          affixes: [],
+        },
+      ],
+      equipped: {},
+      nextUid: 2,
+    };
+    const ready = dayPlannerView(readySave, CFG, "quests", quests);
+    expect(ready.quests.find((q) => q.id === "quest_stone")).toMatchObject({
+      detail: "Free. No time spent.",
+      canTurnIn: true,
+    });
+    expect(ready.quests.find((q) => q.id === "quest_item")).toMatchObject({
+      detail: "Free. No time spent.",
+      canTurnIn: true,
+    });
+    const gated = dayPlannerView(
+      withDay({}, { night: 3, materials: { stone: 2 }, quests: { progress } }),
+      CFG,
+      "quests",
+      normalizeQuests({
+        quests: [
+          {
+            id: "quest_stone",
+            label: "Stone",
+            giver: "evening_board",
+            nightMin: 1,
+            expiresAtNight: 10,
+            prerequisiteQuestIds: [],
+            requiresFlags: [],
+            activate: "side",
+            steps: [
+              {
+                id: "hand",
+                kind: "deliverMaterial",
+                materialId: "stone",
+                qty: 2,
+                segments: ["afternoon", "evening"],
+                objective: "Deliver stone",
+                rewards: [],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(gated.quests[0]).toMatchObject({
+      detail: "Only in the afternoon or evening.",
+      canTurnIn: false,
+    });
+    const oneWindow = dayPlannerView(
+      withDay({}, { night: 3, quests: { progress } }),
+      CFG,
+      "quests",
+      normalizeQuests({
+        quests: [
+          {
+            id: "quest_item",
+            label: "Item",
+            giver: "evening_board",
+            nightMin: 1,
+            expiresAtNight: 10,
+            prerequisiteQuestIds: [],
+            requiresFlags: [],
+            activate: "side",
+            steps: [
+              {
+                id: "hand",
+                kind: "deliverItem",
+                itemId: "rusty_sword",
+                segments: ["evening"],
+                objective: "Deliver the sword",
+                rewards: [],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(oneWindow.quests[0]?.detail).toBe("Only in the evening.");
+    const noDay = withDay(
+      {},
+      { night: 3, materials: { stone: 2 }, quests: { progress } },
+    );
+    const { day: _day, ...dayless } = noDay;
+    expect(
+      dayPlannerView(
+        dayless,
+        CFG,
+        "quests",
+        normalizeQuests({
+          quests: [
+            {
+              id: "quest_stone",
+              label: "Stone",
+              giver: "evening_board",
+              nightMin: 1,
+              expiresAtNight: 10,
+              prerequisiteQuestIds: [],
+              requiresFlags: [],
+              activate: "side",
+              steps: [
+                {
+                  id: "hand",
+                  kind: "deliverMaterial",
+                  materialId: "stone",
+                  qty: 2,
+                  segments: ["evening"],
+                  rewards: [],
+                },
+              ],
+            },
+          ],
+        }),
+      ).quests[0]?.detail,
+    ).toBe("Only in the evening.");
+    const choice = dayPlannerView(
+      withDay(
+        {},
+        {
+          night: 3,
+          quests: {
+            progress: {
+              quest_choice: { status: "active", stepIndex: 0 },
+            },
+          },
+        },
+      ),
+      CFG,
+      "quests",
+      normalizeQuests({
+        quests: [
+          {
+            id: "quest_choice",
+            label: "Choice",
+            giver: "evening_board",
+            nightMin: 1,
+            expiresAtNight: 10,
+            prerequisiteQuestIds: [],
+            requiresFlags: [],
+            activate: "side",
+            steps: [
+              {
+                id: "pick",
+                kind: "chooseMenu",
+                rewards: [],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(choice.quests[0]).toMatchObject({
+      meta: "Active · Choose Menu",
+      detail: "Complete this step on the board.",
+    });
   });
 
   it("keeps the header view on the quests tab with an empty message", () => {
@@ -852,5 +1138,41 @@ describe("dayPlannerView", () => {
     );
     expect(unlocked.cards.map((c) => c.id)).toEqual(["stall"]);
     expect(unlocked.cards[0]?.chips).toBe("Shop");
+  });
+
+  it("shows a named unique chip and tonight's wave intel", () => {
+    const uniqueCfg = normalizeDayActivities({
+      activities: [
+        {
+          id: "prize",
+          kind: "meta",
+          label: "Prize",
+          segments: ["morning"],
+          exclusive: false,
+          durationSegments: 0,
+          nightMin: 1,
+          mapSize: "none",
+          rewards: [{ kind: "loot", uniqueId: "pit_laurel" }],
+        },
+      ],
+    });
+    const prize = dayPlannerView(withDay({}), uniqueCfg, "activities");
+    expect(prize.cards[0]?.chips).toBe("Loot Pit laurel");
+    expect(prize.intelText).toBe("");
+    const intel = dayPlannerView(
+      withDay({}, { permanents: ["wave_intel"] }),
+      CFG,
+      "activities",
+      { quests: [] },
+      { allies: [] },
+      {
+        wave: {
+          rewardGold: 0,
+          groups: [{ atMs: 0, enemyId: "grunt", count: 3, intervalMs: 50 }],
+        },
+        enemies: { grunt: { displayName: "Grunt" } },
+      },
+    );
+    expect(intel.intelText).toBe("Tonight: 3 Grunt");
   });
 });
