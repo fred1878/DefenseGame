@@ -11,6 +11,7 @@ import {
   queueMinimalTownBootAssets,
   resetGameAssetLoaderForTests,
   runQueuedLoader,
+  SCENE_STATUS_RUNNING,
   WAKE_STALL_GRACE_MS,
 } from "./GameAssetLoader";
 import {
@@ -119,7 +120,7 @@ function fakeScene(
         return {};
       }),
     },
-    sys: { settings: { status: 5 } },
+    sys: { settings: { status: SCENE_STATUS_RUNNING } },
     events: { once: vi.fn() },
     cache: { audio: { exists: () => false } },
     textures: {
