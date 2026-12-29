@@ -9,6 +9,7 @@ import {
 import {
   adventureBakedGroundKey,
   adventureMapArtKey,
+  adventurePreloadEntries,
   adventurePropKey,
   adventureTilesetKey,
   drawAdventureMap,
@@ -104,6 +105,33 @@ describe("adventure texture keys", () => {
     expect(adventureBakedGroundKey("adv-mist-grove")).toBe(
       "adv_ground_adv_mist_grove",
     );
+    expect(
+      adventurePreloadEntries({
+        id: "adv-empty",
+        locationLabel: "Empty",
+        spawnZones: [],
+      }),
+    ).toEqual([]);
+    expect(
+      adventurePreloadEntries({
+        id: "adv-full",
+        locationLabel: "Full",
+        spawnZones: [],
+        artImage: "assets/adventure/a.webp",
+        tileset: "assets/adventure/tilesets/forest.webp",
+        propSprites: ["assets/adventure/props/mossy_boulder.webp"],
+      }),
+    ).toEqual([
+      ["adv_art_adv_full", "assets/adventure/a.webp"],
+      [
+        "adv_ts_assets_adventure_tilesets_forest_webp",
+        "assets/adventure/tilesets/forest.webp",
+      ],
+      [
+        "adv_prop_assets_adventure_props_mossy_boulder_webp",
+        "assets/adventure/props/mossy_boulder.webp",
+      ],
+    ]);
   });
 });
 

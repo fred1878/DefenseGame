@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { GAME } from "../../config";
+import type { AdventureMapDef } from "../../core/data/normalizeAdventureMaps";
 import { capitalisedIdLabel } from "../../core/idLabel";
 import type { AdventureBootstrapOk } from "../../systems/adventureBootstrap";
 import { uiSmallLabelShadow, uiTextStyle } from "../../ui/layout/uiTextStyle";
@@ -44,6 +45,19 @@ export function adventureTilesetKey(tilesetPath: string): string {
 /** Shared texture key for a map-object prop image path. */
 export function adventurePropKey(propPath: string): string {
   return `adv_prop_${propPath.replace(/[^a-z0-9]+/gi, "_")}`;
+}
+
+/** All `[textureKey, assetPath]` pairs an adventure map needs preloaded. */
+export function adventurePreloadEntries(
+  map: AdventureMapDef,
+): Array<[string, string]> {
+  const out: Array<[string, string]> = [];
+  if (map.artImage) out.push([adventureMapArtKey(map.id), map.artImage]);
+  if (map.tileset) out.push([adventureTilesetKey(map.tileset), map.tileset]);
+  for (const prop of map.propSprites ?? []) {
+    out.push([adventurePropKey(prop), prop]);
+  }
+  return out;
 }
 
 /** Baked CanvasTexture key for one map's tiled Wang ground. */

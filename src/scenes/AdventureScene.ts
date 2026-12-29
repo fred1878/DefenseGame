@@ -50,8 +50,7 @@ import {
 import {
   ADVENTURE_TOP_HUD_Y,
   adventureMapArtKey,
-  adventurePropKey,
-  adventureTilesetKey,
+  adventurePreloadEntries,
   drawAdventureMap,
 } from "./adventure/adventureMapView";
 import { continueAdventureRoute } from "./adventure/adventureRouteContinuation";
@@ -94,22 +93,9 @@ export class AdventureScene extends Phaser.Scene {
 
   preload(): void {
     this.load.setBaseURL(import.meta.env.BASE_URL);
-    const introArt = this.boot.map.artImage;
-    const introKey = adventureMapArtKey(this.boot.map.id);
-    if (introArt && !this.textures.exists(introKey)) {
-      this.load.image(introKey, introArt);
-    }
-    const tileset = this.boot.map.tileset;
-    if (tileset) {
-      const tsKey = adventureTilesetKey(tileset);
-      if (!this.textures.exists(tsKey)) {
-        this.load.image(tsKey, tileset);
-      }
-    }
-    for (const propPath of this.boot.map.propSprites ?? []) {
-      const pKey = adventurePropKey(propPath);
-      if (!this.textures.exists(pKey)) {
-        this.load.image(pKey, propPath);
+    for (const [key, path] of adventurePreloadEntries(this.boot.map)) {
+      if (!this.textures.exists(key)) {
+        this.load.image(key, path);
       }
     }
   }
