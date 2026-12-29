@@ -8,7 +8,7 @@
  * tiles, tabs and the header. Those modules take a narrow `KitPaint`, never the
  * class, and this file re-exports the helpers the panels import from the kit.
  */
-import Phaser from "phaser";
+import type Phaser from "phaser";
 import { PALETTE } from "../theme/uiPalette";
 import { DAMAGE_NUMBER_FONT_FAMILY } from "../../config/damageNumbers";
 import type { UiFrameName } from "../../content/uiParts";
