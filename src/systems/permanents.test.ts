@@ -8,6 +8,7 @@ import {
   relicSlotUnlocked,
   structureSlotCapBonus,
   traderRequestCount,
+  yardDiscountedCost,
 } from "./permanents";
 
 function withPermanents(...ids: string[]): SaveGame {
@@ -49,5 +50,14 @@ describe("permanents", () => {
     expect(traderRequestCount(-1, withPermanents("trader_request_slot"))).toBe(
       1,
     );
+  });
+
+  it("takes twenty percent off Yard gold with yard_discount", () => {
+    const base = createNewSave();
+    expect(yardDiscountedCost(base, 50)).toBe(50);
+    expect(yardDiscountedCost(withPermanents("yard_discount"), 50)).toBe(40);
+    expect(yardDiscountedCost(withPermanents("yard_discount"), 1)).toBe(1);
+    expect(yardDiscountedCost(withPermanents("yard_discount"), 0)).toBe(0);
+    expect(yardDiscountedCost(base, -4)).toBe(0);
   });
 });

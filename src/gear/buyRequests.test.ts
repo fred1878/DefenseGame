@@ -169,6 +169,11 @@ describe("buyRequests", () => {
       flags: ["buy_request_deadline"],
     };
     expect(requestPayout(r, config, rushed)).toBe(Math.round(r.price * 1.65));
+    const favoured = {
+      ...createNewSave(),
+      permanents: ["trader_favour"],
+    };
+    expect(requestPayout(r, config, favoured)).toBe(Math.round(r.price * 1.65));
   });
 
   it("names the locked copies a request cannot take", () => {

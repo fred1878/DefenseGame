@@ -22,6 +22,7 @@ export const DAY_REWARD_LINE_BOOT_KEYS = [
   "kind",
   "amountNightScale",
   "tableId",
+  "uniqueId",
   "rolls",
   "shopId",
   "chance",

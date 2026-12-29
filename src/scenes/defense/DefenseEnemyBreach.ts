@@ -59,15 +59,18 @@ export function createEnemyBreachInfoLookup(
     const def = store.enemies[defId];
     if (!def) throw new Error(`No enemies.json row for "${defId}"`);
     const combat = resolveEnemyCombat(def.behavior, def.combat, defId);
-    const info = resolveEnemyBreachInfo(
-      {
-        detourCells: def.breachDetourCells,
-        wallDamage: combat.wall.damage,
-        damageMul: def.structureDamageMul,
-        cycleMs: enemyWallCycleMs(combat),
-      },
-      getStructuresConfig().breach,
-    );
+    const info = {
+      ...resolveEnemyBreachInfo(
+        {
+          detourCells: def.breachDetourCells,
+          wallDamage: combat.wall.damage,
+          damageMul: def.structureDamageMul,
+          cycleMs: enemyWallCycleMs(combat),
+        },
+        getStructuresConfig().breach,
+      ),
+      wallDamage: combat.wall.damage,
+    };
     cache.set(defId, info);
     return info;
   };
@@ -133,8 +136,30 @@ export function resolveBreachAttack(
     return null;
   }
   const info = structures.breachInfo(e.defId);
+  const scaled = scaledBreachDamage(info, e.combatTuning.wall.damage);
   // Counted for the whole attack cycle (cooldown included), so the attacker
   // dps on a wall stays steady instead of flickering every swing.
-  structures.noteAttacker(runtime.uid, info.dps);
-  return { uid: runtime.uid, x: near.x, y: near.y, hitDamage: info.hitDamage };
+  structures.noteAttacker(runtime.uid, scaled.dps);
+  return {
+    uid: runtime.uid,
+    x: near.x,
+    y: near.y,
+    hitDamage: scaled.hitDamage,
+  };
+}
+
+/**
+ * Structure hits follow the spawned wall damage, so night weakens and wave
+ * scaling apply. Catalog breach info stays the unscaled baseline.
+ */
+function scaledBreachDamage(
+  info: EnemyBreachInfo,
+  wallDamage: number,
+): { hitDamage: number; dps: number } {
+  const catalog = info.wallDamage;
+  if (catalog === undefined || catalog <= 0 || wallDamage === catalog) {
+    return { hitDamage: info.hitDamage, dps: info.dps };
+  }
+  const mul = wallDamage / catalog;
+  return { hitDamage: info.hitDamage * mul, dps: info.dps * mul };
 }

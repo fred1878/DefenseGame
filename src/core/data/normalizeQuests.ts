@@ -42,6 +42,9 @@ export const QUEST_STEP_ROW_BOOT_KEYS = [
   "kind",
   "activityId",
   "itemId",
+  "materialId",
+  "qty",
+  "flagId",
   "objective",
   "segments",
   "rewards",
@@ -70,6 +73,9 @@ export type QuestStep = {
   kind: QuestStepKind;
   activityId?: string;
   itemId?: string;
+  materialId?: string;
+  qty?: number;
+  flagId?: string;
   objective?: string;
   segments?: DaySegment[];
   rewards: DayReward[];
@@ -111,6 +117,22 @@ function normalizeStep(row: Record<string, unknown>, path: string): QuestStep {
       `A deliverItem step needs itemId at ${path}.itemId`,
     );
   }
+  const materialId = optionalString(row.materialId, `${path}.materialId`);
+  const qty = optionalPositiveInt(row.qty, `${path}.qty`);
+  if (
+    kind === "deliverMaterial" &&
+    (materialId === undefined || qty === undefined)
+  ) {
+    throw new ConfigLoadError(
+      `A deliverMaterial step needs materialId and qty at ${path}`,
+    );
+  }
+  const flagId = optionalString(row.flagId, `${path}.flagId`);
+  if (kind === "collectFlag" && flagId === undefined) {
+    throw new ConfigLoadError(
+      `A collectFlag step needs flagId at ${path}.flagId`,
+    );
+  }
   const objective = optionalString(row.objective, `${path}.objective`);
   const segments = optionalSegmentList(row.segments, `${path}.segments`);
   return {
@@ -119,6 +141,9 @@ function normalizeStep(row: Record<string, unknown>, path: string): QuestStep {
     rewards: normalizeRewardLines(row.rewards, `${path}.rewards`),
     ...(activityId !== undefined ? { activityId } : {}),
     ...(itemId !== undefined ? { itemId } : {}),
+    ...(materialId !== undefined ? { materialId } : {}),
+    ...(qty !== undefined ? { qty } : {}),
+    ...(flagId !== undefined ? { flagId } : {}),
     ...(objective !== undefined ? { objective } : {}),
     ...(segments !== undefined ? { segments } : {}),
   };
