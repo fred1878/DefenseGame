@@ -116,8 +116,8 @@ export class DefenseContractAllies {
       const spec = contractAllySpec(def, enemy);
       const x = p.x + spawned * this.host.wu(CONTRACT_SPAWN_GAP_WU);
       const laneOffset = this.host.wu(def.defenseSpawn.offsetWu);
-      const y =
-        def.defenseSpawn.lane === "north" ? p.y - laneOffset : p.y + laneOffset;
+      const lane = contract.spawnLane ?? def.defenseSpawn.lane;
+      const y = lane === "north" ? p.y - laneOffset : p.y + laneOffset;
       this.spawn(spec, x, y);
       spawned += 1;
     }

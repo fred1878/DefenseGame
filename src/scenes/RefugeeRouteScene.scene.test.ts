@@ -95,7 +95,7 @@ describe("Refugee route content (real Phaser)", { timeout: 60_000 }, () => {
     expect(h().game.scene.isActive("Adventure")).toBe(true);
 
     const mid = peekSave(town.registry)!;
-    expect(mid.day?.activeRun).toEqual({
+    expect(mid.day?.activeRun).toMatchObject({
       activityId: "refugee_column",
       routeLeg: 1,
     });

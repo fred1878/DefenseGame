@@ -1,5 +1,9 @@
 import type Phaser from "phaser";
 import { getDataStore } from "../../core/registryKeys";
+import {
+  FORTIFY_INSPECTED_FLAG,
+  saveHasFlag,
+} from "../../core/save/dayTonightFlags";
 import type { SaveGame } from "../../core/save/saveTypes";
 import type { FortifyController } from "../../structures/fortifyController";
 import {
@@ -74,6 +78,18 @@ export function fortifyUiView(p: FortifyViewInput): FortifyUiView {
     sandbox: p.sandbox,
     hint: p.hint,
   };
+}
+
+/** Default yard hint after a Fortify inspector visit. */
+export function fortifyInspectorHint(
+  save: SaveGame,
+  repairCost: number,
+  sandbox: boolean,
+): string {
+  if (sandbox || !saveHasFlag(save, FORTIFY_INSPECTED_FLAG)) return "";
+  return repairCost > 0
+    ? `Inspector: repairs cost ${repairCost}g tonight`
+    : "Inspector: the yard is sound";
 }
 
 /** Selection card of the build sheet. */

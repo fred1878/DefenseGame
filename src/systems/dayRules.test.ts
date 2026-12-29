@@ -112,6 +112,17 @@ const CFG = normalizeDayActivities({
       flags: { requiresAny: ["missing"] },
     },
     {
+      id: "briefing",
+      kind: "menu",
+      label: "Briefing",
+      segments: ["morning"],
+      exclusive: false,
+      durationSegments: 0,
+      nightMin: 1,
+      mapSize: "none",
+      rewards: [{ kind: "allySpawnLane", lane: "north" }],
+    },
+    {
       id: "empty_any",
       kind: "meta",
       label: "Empty Any",
@@ -132,6 +143,17 @@ const CFG = normalizeDayActivities({
       nightMin: 1,
       mapSize: "none",
       requiresAreaId: "west_debt_road",
+    },
+    {
+      id: "blacksmith_rush_order",
+      kind: "menu",
+      label: "Rush Order",
+      segments: ["morning"],
+      exclusive: false,
+      durationSegments: 0,
+      nightMin: 1,
+      mapSize: "none",
+      rewards: [{ kind: "flag", flagId: "blacksmith_masterwork_reroll" }],
     },
     {
       id: "two",
@@ -269,6 +291,38 @@ describe("canStartActivity", () => {
       reason: "ended-night",
       message: "Ended after night 4.",
     });
+  });
+
+  it("blocks a spawn-lane briefing until a companion is active", () => {
+    expect(canStartActivity(withDay({}), "briefing", CFG)).toMatchObject({
+      ok: false,
+      reason: "flags",
+      message: "Needs an active companion.",
+    });
+    expect(
+      canStartActivity(
+        withDay({}, { allies: [{ allyId: "militia-captain", nightsLeft: 1 }] }),
+        "briefing",
+        CFG,
+      ).ok,
+    ).toBe(true);
+  });
+
+  it("blocks a blacksmith rush order until the forge has stock", () => {
+    expect(
+      canStartActivity(withDay({}), "blacksmith_rush_order", CFG),
+    ).toMatchObject({
+      ok: false,
+      reason: "flags",
+      message: "Upgrade the blacksmith first.",
+    });
+    expect(
+      canStartActivity(
+        withDay({}, { buildings: { blacksmith: 1 } }),
+        "blacksmith_rush_order",
+        CFG,
+      ).ok,
+    ).toBe(true);
   });
 
   it("checks flag gates", () => {

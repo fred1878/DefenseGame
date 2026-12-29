@@ -161,7 +161,7 @@ export class DayPlannerOverlay {
   private tornDown = false;
 
   constructor(
-    scene: Phaser.Scene,
+    private readonly scene: Phaser.Scene,
     private readonly getSave: () => SaveGame,
     private readonly onSaveChange: (save: SaveGame) => void,
     private readonly onDismiss: (() => void) | undefined,
@@ -172,12 +172,12 @@ export class DayPlannerOverlay {
       | undefined,
     private readonly options: DayPlannerOverlayOptions = {},
   ) {
-    const o = createOverlayRoot(scene, INPUT_MODALITY.townDayPlanner);
+    const o = createOverlayRoot(this.scene, INPUT_MODALITY.townDayPlanner);
     this.quests = options.quests ?? { quests: [] };
     this.allies = options.allies ??
-      peekDataStore(scene.registry)?.allies ?? { allies: [] };
-    playUiSfx(scene, "panelOpen");
-    playMusic(scene, "day_planner");
+      peekDataStore(this.scene.registry)?.allies ?? { allies: [] };
+    playUiSfx(this.scene, "panelOpen");
+    playMusic(this.scene, "day_planner");
     this.root = o.root;
     this.kit = o.kit;
     this.lease = o.lease;
@@ -528,6 +528,11 @@ export class DayPlannerOverlay {
       this.tab,
       this.quests,
       this.allies,
+      {
+        maps: peekDataStore(this.scene.registry)?.adventureMaps,
+        routes: peekDataStore(this.scene.registry)?.adventureRoutes,
+        profiles: peekDataStore(this.scene.registry)?.dayRewardProfiles,
+      },
     );
     this.paintChrome(v);
     this.paintCards(v);

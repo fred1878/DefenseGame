@@ -162,9 +162,9 @@ export class ShopLevelBelt {
       label: lv.cost !== null ? `UPGRADE · ${lv.cost}g` : "MAX LEVEL",
       enabled: lv.maxLevel > 0,
     });
-    const showsReroll = lv.reroll > 0;
+    const showsReroll = lv.reroll > 0 || lv.canReroll;
     this.rerollBtn.set({
-      label: `REROLL · ${lv.reroll}g`,
+      label: lv.reroll > 0 ? `REROLL · ${lv.reroll}g` : "REROLL · free",
       visible: showsReroll,
       enabled: showsReroll,
     });

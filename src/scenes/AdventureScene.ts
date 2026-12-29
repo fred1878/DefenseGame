@@ -13,6 +13,7 @@ import { playMusic, stopMusic } from "../audio/music";
 import { configureSceneInput } from "../input/inputTuning";
 import { applySaveLoadout } from "../talents/talentRuntime";
 import { resolveAdventureEndSave } from "../systems/adventureEndRules";
+import { applyDayRewards } from "../systems/dayRewards";
 import { abandonRun } from "../systems/dayRules";
 import { clearInputModalities } from "../input/inputModality";
 import { AdventurePauseOverlay } from "../ui/panels/AdventurePauseOverlay";
@@ -36,6 +37,7 @@ import {
 import { DefenseConsumables } from "./defense/DefenseConsumables";
 import {
   AdventureEncounterController,
+  resolveOutingRandomEvent,
   type AdventureInteractionTarget,
 } from "./adventure/adventureEncounterController";
 import {
@@ -108,9 +110,21 @@ export class AdventureScene extends Phaser.Scene {
     this.routeRunner = this.boot.route
       ? createRouteRunner(this.boot.route.def, this.boot.route.legIndex)
       : null;
-    const save = getSave(this.registry);
+    let save = getSave(this.registry);
     ensureDefenseSaveSpellBar(save);
     applySaveLoadout(save);
+    const outing = resolveOutingRandomEvent(
+      save,
+      this.boot.activityId,
+      this.store.adventureRandomEvents,
+      gameplayRandom,
+      this.boot.route?.legIndex ?? 0,
+    );
+    if (outing.save !== save) {
+      saveProgress(outing.save);
+      setSave(this.registry, outing.save);
+      save = outing.save;
+    }
     this.encounter = new AdventureEncounterController({
       encounter: this.boot.encounter,
       activityId: this.boot.activityId,
@@ -120,6 +134,9 @@ export class AdventureScene extends Phaser.Scene {
       catalog: this.store.items,
       loot: this.store.loot,
       claimedUniques: foundUniqueIds(save),
+      level: save.night,
+      randomEvent: outing.event,
+      applyEventEffects: outing.applyEffects,
     });
     const canAct = () => !this.paused && this.encounter.status === "running";
     this.stage = new AdventureCombatStage(
@@ -394,8 +411,19 @@ export class AdventureScene extends Phaser.Scene {
       won && this.routeRunner
         ? advanceRouteRunner(this.routeRunner)
         : undefined;
+    let endSave = getSave(this.registry);
+    const shrineBuff = this.encounter.randomEvent?.buffId;
+    if (
+      travel === undefined &&
+      this.encounter.randomEvent?.kind === "shrine" &&
+      shrineBuff
+    ) {
+      endSave = applyDayRewards(endSave, [
+        { kind: "nightBuff", buffId: shrineBuff, durationNights: 1 },
+      ]);
+    }
     const resolved = resolveAdventureEndSave({
-      save: getSave(this.registry),
+      save: endSave,
       quests: this.store.quests,
       result: {
         activityId: this.boot.activityId,
@@ -410,7 +438,10 @@ export class AdventureScene extends Phaser.Scene {
       this.showTravelBeat(travel);
       return;
     }
-    this.scene.start("Town", { statusMessage: resolved.unlockedLine });
+    const statusMessage = [resolved.haulLine, resolved.unlockedLine]
+      .filter((line) => line.length > 0)
+      .join("\n");
+    this.scene.start("Town", { statusMessage });
   }
 
   private showTravelBeat(

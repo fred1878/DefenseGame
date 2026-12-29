@@ -143,7 +143,7 @@ export function requestAsks(
     // The matches come best-paying first, so the first is the one it wants.
     const best = requestMatchesInBag(save, ctx.catalog, request)[0];
     if (!best) continue;
-    asks.push({ uid: best.item.uid, gold: requestPayout(best, config) });
+    asks.push({ uid: best.item.uid, gold: requestPayout(best, config, save) });
   }
   return asks;
 }

@@ -5,11 +5,11 @@
       "displayName": "Captain Thess",
       "defenseSpawn": { "lane": "north", "offsetWu": 120 },
       "enemyTemplateId": "bruiser",
-      "hpMul": 2.2,
-      "damageMul": 1.1,
+      "hpMul": 2.5,
+      "damageMul": 0.95,
       "role": "tank",
       "ai": "tankHold",
-      "kit": { "interceptRangeWu": 280 },
+      "kit": { "interceptRangeWu": 300 },
       "contractNightsDefault": 3
     },
     {
@@ -17,14 +17,14 @@
       "displayName": "Sister Hale",
       "defenseSpawn": { "lane": "south", "offsetWu": 70 },
       "enemyTemplateId": "skirmisher",
-      "hpMul": 2.4,
-      "damageMul": 0.45,
+      "hpMul": 2.1,
+      "damageMul": 0.4,
       "role": "healer",
       "ai": "fieldHeal",
       "kit": {
-        "healAmount": 22,
-        "healIntervalMs": 2000,
-        "healRangeWu": 150
+        "healAmount": 28,
+        "healIntervalMs": 1800,
+        "healRangeWu": 160
       },
       "contractNightsDefault": 2
     },
@@ -33,17 +33,17 @@
       "displayName": "Nell Wire",
       "defenseSpawn": { "lane": "north", "offsetWu": 80 },
       "enemyTemplateId": "skirmisher",
-      "hpMul": 1.8,
-      "damageMul": 0.75,
+      "hpMul": 1.7,
+      "damageMul": 0.7,
       "role": "trapper",
       "ai": "snareLine",
       "kit": {
-        "snareRadiusWu": 48,
-        "snareSlowPct": 0.45,
-        "snareSlowMs": 1800,
-        "snareCooldownMs": 2600,
-        "snareLifeMs": 8000,
-        "maxSnares": 3
+        "snareRadiusWu": 52,
+        "snareSlowPct": 0.5,
+        "snareSlowMs": 2000,
+        "snareCooldownMs": 2400,
+        "snareLifeMs": 8500,
+        "maxSnares": 4
       },
       "contractNightsDefault": 2
     },
@@ -52,11 +52,11 @@
       "displayName": "Squire Bram",
       "defenseSpawn": { "lane": "south", "offsetWu": 110 },
       "enemyTemplateId": "bruiser",
-      "hpMul": 2.6,
-      "damageMul": 1.2,
+      "hpMul": 2.8,
+      "damageMul": 1.05,
       "role": "tank",
       "ai": "tankHold",
-      "kit": { "interceptRangeWu": 320 },
+      "kit": { "interceptRangeWu": 340 },
       "contractNightsDefault": 2
     }
   ]

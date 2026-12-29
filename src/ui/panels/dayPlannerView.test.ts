@@ -28,7 +28,7 @@ const CFG = normalizeDayActivities({
       nightMin: 2,
       mapSize: "none",
       rewards: [
-        { kind: "gold", amount: 5 },
+        { kind: "gold", amount: 5, chance: 0.5 },
         { kind: "nightBuff", buffId: "x" },
         { kind: "townMaterial", materialId: "iron" },
         { kind: "unlockShop", shopId: "trader" },
@@ -94,6 +94,16 @@ const CFG = normalizeDayActivities({
       durationSegments: 1,
       nightMin: 6,
       nightMax: 7,
+      mapSize: "none",
+    },
+    {
+      id: "evening_teaser",
+      kind: "meta",
+      label: "Evening Teaser",
+      segments: ["evening"],
+      exclusive: true,
+      durationSegments: 1,
+      nightMin: 6,
       mapSize: "none",
     },
     {
@@ -346,7 +356,7 @@ describe("dayPlannerView", () => {
       label: "Well Blessing",
       meta: "Town · Morning · 1 segment",
       chips:
-        "Gold · Night buff · Material · Shop unlock · Ally · Permanent · Talent point · Unlock · New area · Loot · Mystery reward x",
+        "Gold 5 50% · Night buff X · Material iron ×1 · Shop unlock Trader · Ally A · Permanent · Talent point 1 · Unlock · New area · Loot ×1 · Mystery reward x",
       detail: "",
       preview: "Permanent: u",
       ready: true,
@@ -360,6 +370,102 @@ describe("dayPlannerView", () => {
       preview: "",
       ready: true,
     });
+    const labelled = dayPlannerView(
+      withDay({}),
+      CFG,
+      "activities",
+      undefined,
+      undefined,
+      {
+        maps: {
+          maps: [
+            {
+              id: "adv-mist-grove",
+              locationLabel: "Morrow Copse",
+              spawnZones: [],
+            },
+          ],
+        },
+      },
+    );
+    expect(labelled.cards.find((c) => c.id === "adv_map")?.meta).toContain(
+      "Morrow Copse",
+    );
+    const routed = dayPlannerView(
+      withDay({}),
+      CFG,
+      "activities",
+      undefined,
+      undefined,
+      {
+        routes: {
+          routes: [
+            {
+              id: "salt-road",
+              legs: [
+                {
+                  adventureMapId: "adv-mist-grove",
+                  locationLabel: "Salt Ell Road",
+                },
+              ],
+            },
+          ],
+        },
+      },
+    );
+    expect(routed.cards.find((c) => c.id === "route_row")?.meta).toContain(
+      "Salt Ell Road",
+    );
+    const routedMap = dayPlannerView(
+      withDay({}),
+      CFG,
+      "activities",
+      undefined,
+      undefined,
+      {
+        maps: {
+          maps: [
+            {
+              id: "adv-mist-grove",
+              locationLabel: "Morrow Copse",
+              spawnZones: [],
+            },
+          ],
+        },
+        routes: {
+          routes: [
+            {
+              id: "salt-road",
+              legs: [{ adventureMapId: "adv-mist-grove" }],
+            },
+          ],
+        },
+      },
+    );
+    expect(routedMap.cards.find((c) => c.id === "route_row")?.meta).toContain(
+      "Morrow Copse",
+    );
+    const missingMap = dayPlannerView(
+      withDay({}),
+      CFG,
+      "activities",
+      undefined,
+      undefined,
+      {
+        maps: { maps: [] },
+        routes: {
+          routes: [
+            {
+              id: "salt-road",
+              legs: [{ adventureMapId: "adv-missing" }],
+            },
+          ],
+        },
+      },
+    );
+    expect(missingMap.cards.find((c) => c.id === "route_row")?.meta).toContain(
+      "Salt road",
+    );
     expect(v.cards[3]).toEqual({
       id: "route_row",
       label: "Road Escort",
@@ -461,6 +567,24 @@ describe("dayPlannerView", () => {
   });
 
   it("applies the night window and cooldown states", () => {
+    const night5 = dayPlannerView(withDay({}, { night: 5 }), CFG, "activities");
+    expect(night5.cards.find((c) => c.id === "late_row")).toMatchObject({
+      detail: "Coming tomorrow.",
+      ready: false,
+    });
+    expect(night5.cards.map((c) => c.id)).not.toContain("evening_teaser");
+    expect(night5.cards.at(-1)?.id).toBe("late_row");
+    const evening5 = dayPlannerView(
+      withDay({ segment: "evening" }, { night: 5 }),
+      CFG,
+      "activities",
+    );
+    expect(evening5.cards.find((c) => c.id === "evening_teaser")).toMatchObject(
+      {
+        detail: "Coming tomorrow.",
+      },
+    );
+
     const night6 = dayPlannerView(withDay({}, { night: 6 }), CFG, "activities");
     const byId6 = new Map(night6.cards.map((c) => [c.id, c]));
     expect(byId6.has("adv_map")).toBe(false);

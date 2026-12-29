@@ -62,12 +62,55 @@ describe("shipped daytime stub files", () => {
     const events = normalizeAdventureRandomEvents(
       shipped("adventure_random_events.json"),
     );
+    expect(
+      normalizeAdventureRandomEvents({
+        events: [{ id: "trap_cache", activityId: "mist_hunt" }],
+      }).events[0],
+    ).toMatchObject({ kind: "cache" });
+    expect(
+      normalizeAdventureRandomEvents({
+        events: [{ id: "grave_shrine", activityId: "mist_hunt" }],
+      }).events[0],
+    ).toMatchObject({ kind: "shrine" });
+    expect(
+      normalizeAdventureRandomEvents({
+        events: [{ id: "pine_ambush", activityId: "mist_hunt" }],
+      }).events[0],
+    ).toMatchObject({ kind: "ambush" });
+    expect(() =>
+      normalizeAdventureRandomEvents({
+        events: [{ id: "x", activityId: "mist_hunt", kind: "nope" }],
+      }),
+    ).toThrow();
     expect(events.events).toEqual(
       expect.arrayContaining([
-        { id: "ambush", activityId: "mist_hunt" },
-        { id: "shrine_choice", activityId: "mist_hunt" },
-        { id: "quarry_ambush", activityId: "quarry_run" },
-        { id: "refugee_ambush", activityId: "refugee_column" },
+        {
+          id: "ambush",
+          activityId: "mist_hunt",
+          kind: "ambush",
+          enemyId: "skirmisher",
+          count: 2,
+        },
+        {
+          id: "shrine_choice",
+          activityId: "mist_hunt",
+          kind: "shrine",
+          buffId: "wall_repair_boost",
+        },
+        {
+          id: "quarry_ambush",
+          activityId: "quarry_run",
+          kind: "ambush",
+          enemyId: "grunt",
+          count: 2,
+        },
+        {
+          id: "refugee_ambush",
+          activityId: "refugee_column",
+          kind: "ambush",
+          enemyId: "skirmisher",
+          count: 2,
+        },
       ]),
     );
 
@@ -83,6 +126,13 @@ describe("shipped daytime stub files", () => {
       "quest_courier_lost",
       "quest_talent_lecture",
       "quest_pilgrimage_relic",
+      "quest_memorial_name",
+      "quest_beacon_kindling",
+      "quest_caravan_rights",
+      "quest_churchyard_tags",
+      "quest_refugee_escort",
+      "quest_barrow_witness",
+      "quest_well_patron",
     ]);
 
     const buffs = normalizeNightBuffs(shipped("night_buffs.json"));

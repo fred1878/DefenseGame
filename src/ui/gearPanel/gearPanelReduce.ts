@@ -29,6 +29,7 @@ import {
   buyOffer,
   ensureShopStock,
   fillTraderRequest,
+  rerollBlacksmith,
   rerollTrader,
   shopOffers,
 } from "../../gear/shops";
@@ -495,6 +496,31 @@ function reduceGearPanelBuy(
 }
 
 /** Shop purchases, upgrades, trader rerolls and requests. */
+function reduceShopReroll(frame: GearPanelReduceFrame): GearPanelReduceResult {
+  const { ctx, save, state, clamp } = frame;
+  if (ctx.shop?.id !== "trader" && ctx.shop?.id !== "blacksmith") {
+    return { save, state: { ...state, status: "Only the trader rerolls" } };
+  }
+  const r =
+    ctx.shop.id === "blacksmith"
+      ? rerollBlacksmith(save, ctx.shop.ctx, ctx.shop.rng ?? gameplayRandom)
+      : rerollTrader(
+          save,
+          ctx.shop.ctx,
+          ctx.shop.rng ?? gameplayRandom,
+          ctx.registry && debugEconomyPolicy(ctx.registry),
+        );
+  return {
+    save: r.save,
+    state: clamp(r.save, {
+      ...state,
+      selectedOffer: null,
+      page: 0,
+      status: r.message,
+    }),
+  };
+}
+
 function reduceGearPanelShop(
   frame: GearPanelReduceFrame,
   cmd: ShopCommand,
@@ -534,26 +560,8 @@ function reduceGearPanelShop(
         }),
       };
     }
-    case "reroll": {
-      if (ctx.shop?.id !== "trader") {
-        return { save, state: { ...state, status: "Only the trader rerolls" } };
-      }
-      const r = rerollTrader(
-        save,
-        ctx.shop.ctx,
-        ctx.shop.rng ?? gameplayRandom,
-        ctx.registry && debugEconomyPolicy(ctx.registry),
-      );
-      return {
-        save: r.save,
-        state: clamp(r.save, {
-          ...state,
-          selectedOffer: null,
-          page: 0,
-          status: r.message,
-        }),
-      };
-    }
+    case "reroll":
+      return reduceShopReroll(frame);
     case "fillRequest": {
       if (ctx.shop?.id !== "trader") return { save, state };
       if (state.selectedOffer === null) {

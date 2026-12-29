@@ -103,6 +103,7 @@ import {
   type DayDefenseEncountersConfig,
 } from "./normalizeDayDefenseEncounters";
 import { setDayActivitiesConfig } from "../../content/dayActivitiesConfig";
+import { setDayRewardProfilesConfig } from "../../content/dayRewardProfilesConfig";
 import { setNightBuffsConfig } from "../../content/nightBuffsConfig";
 import { setPermanentsConfig } from "../../content/permanentsConfig";
 import { setDayShopsConfig } from "../../content/dayShopsConfig";
@@ -278,6 +279,7 @@ export class DataStore {
       adventureRandomEventsFile,
     );
     this.dayRewardProfiles = normalizeDayRewardProfiles(dayRewardProfilesFile);
+    setDayRewardProfilesConfig(this.dayRewardProfiles);
     this.quests = normalizeQuests(questsFile);
     this.nightBuffs = normalizeNightBuffs(nightBuffsFile);
     setNightBuffsConfig(this.nightBuffs);

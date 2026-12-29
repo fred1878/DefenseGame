@@ -229,6 +229,7 @@
       "nightMax": 16,
       "mapSize": "medium",
       "routeId": "route_caravan_escort",
+      "rewardsProfile": "afternoon_escort_standard",
       "rewards": [
         { "kind": "gold", "amountNightScale": 40 },
         { "kind": "unlockShop", "shopId": "shop-caravan" }
@@ -415,7 +416,162 @@
         { "kind": "nightBuff", "buffId": "rehearsal_focus", "durationNights": 1 },
         { "kind": "allyContract", "allyId": "squire", "nights": 2 }
       ]
+    },
+    {
+      "id": "fortify_inspector",
+      "kind": "meta",
+      "label": "Fortify inspector",
+      "segments": ["morning", "afternoon", "evening"],
+      "exclusive": false,
+      "durationSegments": 0,
+      "nightMin": 4,
+      "mapSize": "none",
+      "cooldownNights": 1,
+      "setsFlagOnComplete": "activity_fortify_inspected",
+      "rewards": []
+    },
+    {
+      "id": "yard_rush",
+      "kind": "town",
+      "label": "Yard rush",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 4,
+      "nightMax": 16,
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "flag", "flagId": "fortify_repair_discount_50" },
+        { "kind": "nightBuff", "buffId": "wall_repair_boost", "durationNights": 1 }
+      ]
+    },
+    {
+      "id": "town_council",
+      "kind": "menu",
+      "label": "Town council",
+      "segments": ["evening"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 8,
+      "nightMax": 18,
+      "mapSize": "none",
+      "cooldownNights": 2,
+      "rewards": [
+        { "kind": "gold", "amount": 25 },
+        { "kind": "townMaterial", "materialId": "mortar", "qty": 1 }
+      ]
+    },
+    {
+      "id": "gallows_oath",
+      "kind": "menu",
+      "label": "Gallows oath",
+      "segments": ["evening"],
+      "exclusive": false,
+      "durationSegments": 0,
+      "nightMin": 5,
+      "mapSize": "none",
+      "cooldownNights": 2,
+      "rewards": [
+        { "kind": "nightBuff", "buffId": "wall_hp_cap_-5pct", "durationNights": 1 },
+        { "kind": "gold", "amountNightScale": 15 }
+      ]
+    },
+    {
+      "id": "night_watch_briefing",
+      "kind": "menu",
+      "label": "Night watch briefing",
+      "segments": ["evening"],
+      "exclusive": true,
+      "durationSegments": 0,
+      "nightMin": 8,
+      "nightMax": 20,
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "allySpawnLane", "lane": "north" }
+      ]
+    },
+    {
+      "id": "wall_mourning",
+      "kind": "menu",
+      "label": "Wall mourning",
+      "segments": ["evening"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 2,
+      "mapSize": "none",
+      "flags": { "requiresAll": ["night_lost"] },
+      "rewards": [
+        { "kind": "nightBuff", "buffId": "morale_break", "durationNights": 1 }
+      ]
+    },
+    {
+      "id": "blacksmith_rush_order",
+      "kind": "town",
+      "label": "Blacksmith rush order",
+      "segments": ["morning"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 8,
+      "mapSize": "none",
+      "cooldownNights": 3,
+      "rewards": [
+        { "kind": "flag", "flagId": "blacksmith_masterwork_reroll" }
+      ]
+    },
+    {
+      "id": "buy_request_deadline",
+      "kind": "meta",
+      "label": "Buy-request deadline",
+      "segments": ["evening"],
+      "exclusive": false,
+      "durationSegments": 0,
+      "nightMin": 6,
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "flag", "flagId": "buy_request_deadline" }
+      ]
+    },
+    {
+      "id": "dawn_auction",
+      "kind": "menu",
+      "label": "Dawn auction",
+      "segments": ["morning"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 8,
+      "nightMax": 18,
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "loot", "tableId": "adventure-hunt-t1", "rolls": 1 }
+      ]
+    },
+    {
+      "id": "bandit_toll",
+      "kind": "menu",
+      "label": "Bandit toll",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 4,
+      "nightMax": 12,
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "loot", "tableId": "adventure-hunt-t1", "rolls": 1 }
+      ]
+    },
+    {
+      "id": "plague_clinic_trial",
+      "kind": "menu",
+      "label": "Plague clinic trial",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 7,
+      "nightMax": 20,
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "nightBuff", "buffId": "well_ward", "durationNights": 1 }
+      ]
     }
-
   ]
 }

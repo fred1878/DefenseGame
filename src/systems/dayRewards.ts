@@ -50,6 +50,13 @@ function positiveNumber(value: unknown): number | undefined {
     : undefined;
 }
 
+/** Authored reward chance, including 0. Missing or invalid values mean always. */
+function rewardChance(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? value
+    : undefined;
+}
+
 function positiveFloor(value: unknown): number | undefined {
   const n = positiveNumber(value);
   return n === undefined ? undefined : Math.max(1, Math.floor(n));
@@ -127,6 +134,20 @@ function applyAllyContract(save: SaveGame, reward: DayReward): SaveGame {
   return { ...save, allies };
 }
 
+function applyAllySpawnLane(save: SaveGame, reward: DayReward): SaveGame {
+  const lane =
+    reward.lane === "north" || reward.lane === "south"
+      ? reward.lane
+      : undefined;
+  if (!lane) return save;
+  const list = save.allies ?? [];
+  if (list.length === 0) return save;
+  return {
+    ...save,
+    allies: list.map((ally) => ({ ...ally, spawnLane: lane })),
+  };
+}
+
 function applyAreaUnlock(save: SaveGame, reward: DayReward): SaveGame {
   const id = nonEmpty(reward.areaId);
   if (!id) return save;
@@ -165,6 +186,7 @@ const REWARD_HANDLERS: Record<string, RewardHandler> = {
   unlockArea: applyAreaUnlock,
   unlockShop: applyUnlockShop,
   talentPoint: applyTalentPoint,
+  allySpawnLane: applyAllySpawnLane,
 };
 
 /** Roll one `loot` line into the bag; overflow sells like a night drop. */
@@ -218,6 +240,14 @@ export function applyDayRewardsDetailed(
   for (const reward of rewards) {
     const requires = nonEmpty(reward.requiresPermanent);
     if (requires && !hasPermanent(ctx.save, requires)) continue;
+    const chance = rewardChance(reward.chance);
+    if (
+      chance !== undefined &&
+      chance < 1 &&
+      (chance <= 0 || ctx.rng() >= chance)
+    ) {
+      continue;
+    }
     if (reward.kind === "loot") {
       resolveLootLine(ctx, reward);
       continue;

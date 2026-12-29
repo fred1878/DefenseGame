@@ -7,6 +7,7 @@ import {
 } from "../../gear/buyRequests";
 import type { GearCatalog, ItemType } from "../../gear/gearTypes";
 import { sellValue } from "../../gear/itemStats";
+import { buyRequestDeadlineBonusPct } from "../../core/save/dayTonightFlags";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { iconForItemType } from "../icons/uiIcons";
 import { DG_THEME } from "../theme/dgTheme";
@@ -47,8 +48,11 @@ function requestItemType(
   return (baseId && catalog.bases[baseId]?.type) || null;
 }
 
-function payoutPct(ctx: GearPanelContext): number {
-  return ctx.shop!.ctx.shops.trader.requests.payoutPct;
+function payoutPct(ctx: GearPanelContext, save: SaveGame): number {
+  return (
+    ctx.shop!.ctx.shops.trader.requests.payoutPct +
+    buyRequestDeadlineBonusPct(save)
+  );
 }
 
 /**
@@ -131,7 +135,7 @@ function requestCard(
   const matches = onPage ? requestMatchesInBag(save, ctx.catalog, request) : [];
   const locked = onPage ? lockedMatchesInBag(save, ctx.catalog, request) : [];
   const best = matches[0];
-  const payout = best ? requestPayout(best, config) : null;
+  const payout = best ? requestPayout(best, config, save) : null;
   // A locked copy is the reason a request can show nothing to sell.
   const stat = best
     ? `Your ${best.name}`
@@ -206,7 +210,9 @@ export function requestPayoutFor(
   const request = traderRequests(ctx, save)[index];
   if (!request) return null;
   const best = requestMatchesInBag(save, ctx.catalog, request)[0];
-  return best ? requestPayout(best, ctx.shop.ctx.shops.trader.requests) : null;
+  return best
+    ? requestPayout(best, ctx.shop.ctx.shops.trader.requests, save)
+    : null;
 }
 
 /** Detail box for the selected request, or how requests work when none is. */
@@ -217,7 +223,7 @@ export function requestDetail(
 ): DetailView {
   const d = emptyDetail();
   if (!ctx.shop) return d;
-  const pct = payoutPct(ctx);
+  const pct = payoutPct(ctx, save);
   const request =
     state.selectedOffer === null
       ? undefined
@@ -237,12 +243,12 @@ export function requestDetail(
   d.tile = { icon: type ? iconForItemType(type) : "coins", color, badge: "" };
   d.name = name;
   d.nameColor = color;
-  d.subline = `${kindLabel(request)} · pays ${pct}% of the item's value`;
+  d.subline = `${kindLabel(request)} · pays ${payoutPct(ctx, save)}% of the item's value`;
   d.info = matches.length
     ? [
         `In your bag: ${matches
           .slice(0, 3)
-          .map((m) => `${m.name} (${requestPayout(m, config)}g)`)
+          .map((m) => `${m.name} (${requestPayout(m, config, save)}g)`)
           .join(", ")}`,
       ]
     : [];
