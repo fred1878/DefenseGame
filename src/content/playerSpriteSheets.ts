@@ -114,7 +114,7 @@ const PLAYER_CLIP_FOOT_FRACTION: Record<
     sw: 92 / 108,
   },
   dash: {
-    s: 80 / 92,
+    s: 79.5 / 92,
     se: 76.5 / 92,
     e: 76 / 92,
     ne: 76 / 92,
@@ -200,7 +200,7 @@ const PLAYER_CLIP_BODY_HEIGHT_FRACTION: Record<
     sw: 74 / 108,
   },
   dash: {
-    s: 58.5 / 92,
+    s: 59 / 92,
     se: 54.5 / 92,
     e: 56 / 92,
     ne: 57 / 92,
