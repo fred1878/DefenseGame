@@ -147,8 +147,7 @@ describe("TownScene flows (real Phaser)", () => {
     tapTown(h(), town, "town-building-town_special_moon_brazier");
     await h().stepUntil(
       () =>
-        activeTownUiHost(h().game)?.e2eGetUiTapTargets()["shop-close"] !=
-        null,
+        activeTownUiHost(h().game)?.e2eGetUiTapTargets()["shop-close"] != null,
       { maxFrames: 120 },
     );
     // Opening a shop rolls stock and persists it through applyGearChange.
@@ -164,8 +163,7 @@ describe("TownScene flows (real Phaser)", () => {
     tapTown(h(), town, "town-building-town_special_moon_brazier");
     await h().stepUntil(
       () =>
-        activeTownUiHost(h().game)?.e2eGetUiTapTargets()["shop-close"] !=
-        null,
+        activeTownUiHost(h().game)?.e2eGetUiTapTargets()["shop-close"] != null,
       { maxFrames: 120 },
     );
     expect(interior.children.list.length).toBe(objects);
