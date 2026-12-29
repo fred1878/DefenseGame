@@ -1256,7 +1256,7 @@ Ship **all** of these in **WP8** before **G2** sign-off. `encounter.objective` (
 
 **Random events:** after encounter load, **one Bernoulli roll ~25%**; on success pick **one** entry from `adventure_random_events.json` tagged with the run's `activityId` (else no event).
 
-**Map layout:** every row in `adventure-maps.json` supplies `spawnZones`, normalized `zonePositions`, `playerStart`, `props`, `ground`/`accent` colors, and optional `artImage`. Maps without layout fields fall back to the legacy stage geometry.
+**Map layout:** every row in `adventure-maps.json` supplies `spawnZones`, normalized `zonePositions`, `playerStart`, `props`, `ground`/`accent` colors, optional `artImage` (WebP scenic backdrop shown on the entry intro card), optional `tileset` (4×4 top-down Wang tileset WebP under `public/assets/adventure/tilesets/`, generated via `ArtGenerationPipeline` `POST /create-tileset`), and optional `propSprites` (map-object WebP obstacle props under `public/assets/adventure/props/`, generated via `POST /map-objects`). Maps without layout fields fall back to the legacy stage geometry.
 
 ### Map / leg → encounter → enemies → loot
 
@@ -1494,7 +1494,7 @@ Additional content knobs (post-v1): rumour flags rotating evening vendors; seaso
 ## Open follow-ups (not blocking P0)
 
 - **Evening after whole-day:** confirmed and tested (`dayRules.test.ts`): a whole-day activity consumes morning+afternoon, so an evening activity still fits.
-- Map layouts: all 23 `adventure-maps.json` rows define `spawnZones`, `zonePositions`, `playerStart`, `props`, `ground`/`accent` colors, and a distinct `artImage` backdrop under `public/assets/adventure/`; each map has its own stage geometry.
+- Map layouts: all 23 `adventure-maps.json` rows define `spawnZones`, `zonePositions`, `playerStart`, `props`, `ground`/`accent` colors, a WebP `artImage` scenic intro backdrop under `public/assets/adventure/` (shown on an auto-dismissing/tap-to-dismiss entry card), a shared themed top-down Wang `tileset` under `public/assets/adventure/tilesets/` (9 themes, trail rendered from layout data), and themed `propSprites` under `public/assets/adventure/props/` (12 map-object props placed at the exact obstacle hit areas).
 - Encounters: all six objective kinds are used; `enc_mustermead`, `enc_witching_crypt`, `enc_smuggler_jetty`, `enc_copper_ford` and `enc_barrow_deep` have non-empty groups and carried objectives.
 - Random events: `adventure_random_events.json` covers 15 activities; any activity with pool entries gets the 25% roll.
 - Pause menu: Adventure HUD **Pause** opens Resume, Settings and **Abandon outing** (two-step confirm, rollback via `abandonRun`).

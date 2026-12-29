@@ -41,10 +41,17 @@ import {
 import {
   ADVENTURE_MAP_RECT,
   adventureInteractionPosition,
+  adventureMapLayout,
 } from "./adventure/adventureLayout";
+import {
+  type AdventureIntroCardHandle,
+  showAdventureIntroCard,
+} from "./adventure/adventureIntroCard";
 import {
   ADVENTURE_TOP_HUD_Y,
   adventureMapArtKey,
+  adventurePropKey,
+  adventureTilesetKey,
   drawAdventureMap,
 } from "./adventure/adventureMapView";
 import { continueAdventureRoute } from "./adventure/adventureRouteContinuation";
@@ -79,6 +86,7 @@ export class AdventureScene extends Phaser.Scene {
   private paused = false;
   private pauseOverlay: AdventurePauseOverlay | null = null;
   private settingsOverlay: SettingsOverlay | null = null;
+  private introCard: AdventureIntroCardHandle | null = null;
 
   constructor() {
     super({ key: "Adventure" });
@@ -86,10 +94,23 @@ export class AdventureScene extends Phaser.Scene {
 
   preload(): void {
     this.load.setBaseURL(import.meta.env.BASE_URL);
-    const art = this.boot.map.artImage;
-    const key = adventureMapArtKey(this.boot.map.id);
-    if (art && !this.textures.exists(key)) {
-      this.load.image(key, art);
+    const introArt = this.boot.map.artImage;
+    const introKey = adventureMapArtKey(this.boot.map.id);
+    if (introArt && !this.textures.exists(introKey)) {
+      this.load.image(introKey, introArt);
+    }
+    const tileset = this.boot.map.tileset;
+    if (tileset) {
+      const tsKey = adventureTilesetKey(tileset);
+      if (!this.textures.exists(tsKey)) {
+        this.load.image(tsKey, tileset);
+      }
+    }
+    for (const propPath of this.boot.map.propSprites ?? []) {
+      const pKey = adventurePropKey(propPath);
+      if (!this.textures.exists(pKey)) {
+        this.load.image(pKey, propPath);
+      }
     }
   }
 
@@ -192,12 +213,25 @@ export class AdventureScene extends Phaser.Scene {
       this.settingsOverlay = null;
       this.pauseOverlay?.destroy();
       this.pauseOverlay = null;
+      this.introCard?.destroy();
+      this.introCard = null;
       clearInputModalities(this);
       this.stage.destroy();
       stopMusic(this);
     });
     this.playerHpText = mapView.playerHpText;
     this.finished = false;
+    const introKey = adventureMapArtKey(this.boot.map.id);
+    if (this.boot.map.artImage && this.textures.exists(introKey)) {
+      const mapLayout = adventureMapLayout(this.boot.map);
+      this.introCard = showAdventureIntroCard(this, {
+        backdropKey: introKey,
+        locationLabel: this.boot.map.locationLabel,
+        activityLabel: this.boot.activity.label,
+        objectiveLabel: this.boot.route?.objective,
+        accentColor: mapLayout.accent,
+      });
+    }
     // E2E: `installE2E` only sees Town, Defense and Boot here; an adventure run
     // must publish itself so specs can poll `scene === "Adventure"`.
     if (isE2EEnabled()) {

@@ -31,7 +31,12 @@ describe("shipped daytime stub files", () => {
       playerStart: { x: 0.16, y: 0.86 },
       ground: "#14231b",
       accent: "#3f6b52",
-      artImage: "assets/adventure/mist_hunt_map.jpg",
+      artImage: "assets/adventure/mist_hunt_map.webp",
+      tileset: "assets/adventure/tilesets/forest.webp",
+      propSprites: [
+        "assets/adventure/props/mossy_boulder.webp",
+        "assets/adventure/props/pine_stump.webp",
+      ],
     });
     expect(
       maps.maps.find((m) => m.id === "adv-mist-grove")?.props,
@@ -174,7 +179,9 @@ describe("normalizeAdventureMaps", () => {
           props: [{ x: 0.5, y: 0.5, w: 0.1, h: 0.2 }],
           ground: "#102030",
           accent: "#A0B0C0",
-          artImage: "assets/adventure/full.jpg",
+          artImage: "assets/adventure/full.webp",
+          tileset: "assets/adventure/tilesets/forest.webp",
+          propSprites: ["assets/adventure/props/mossy_boulder.webp"],
         },
       ],
     });
@@ -187,7 +194,9 @@ describe("normalizeAdventureMaps", () => {
       props: [{ x: 0.5, y: 0.5, w: 0.1, h: 0.2 }],
       ground: "#102030",
       accent: "#A0B0C0",
-      artImage: "assets/adventure/full.jpg",
+      artImage: "assets/adventure/full.webp",
+      tileset: "assets/adventure/tilesets/forest.webp",
+      propSprites: ["assets/adventure/props/mossy_boulder.webp"],
     });
   });
 
@@ -657,10 +666,23 @@ describe("shipped adventure map layouts and encounters", () => {
     );
     for (const map of maps.maps) {
       expect(map.artImage, map.id).toMatch(
-        /^assets\/adventure\/[a-z0-9_]+\.jpg$/,
+        /^assets\/adventure\/[a-z0-9_]+\.webp$/,
       );
       const file = path.join(process.cwd(), "public", map.artImage!);
       expect(existsSync(file), `${map.id}: ${map.artImage}`).toBe(true);
+      expect(map.tileset, map.id).toMatch(
+        /^assets\/adventure\/tilesets\/[a-z0-9_]+\.webp$/,
+      );
+      const tsFile = path.join(process.cwd(), "public", map.tileset!);
+      expect(existsSync(tsFile), `${map.id}: ${map.tileset}`).toBe(true);
+      expect(map.propSprites?.length, map.id).toBeGreaterThan(0);
+      for (const prop of map.propSprites ?? []) {
+        expect(prop, map.id).toMatch(
+          /^assets\/adventure\/props\/[a-z0-9_]+\.webp$/,
+        );
+        const propFile = path.join(process.cwd(), "public", prop);
+        expect(existsSync(propFile), `${map.id}: ${prop}`).toBe(true);
+      }
     }
   });
 

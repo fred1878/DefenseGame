@@ -43,6 +43,10 @@ export type AdventureMapDef = {
   accent?: string;
   /** Optional backdrop image path, relative to the site base. */
   artImage?: string;
+  /** Optional 4x4 Wang tileset WebP (32x32 tiles) under `public/assets/adventure/tilesets/`. */
+  tileset?: string;
+  /** Optional list of map-object prop WebP paths under `public/assets/adventure/props/`. */
+  propSprites?: string[];
 };
 
 export type AdventureMapsConfig = {
@@ -140,6 +144,11 @@ function normalizeMap(
       ? undefined
       : normalizeHexColor(row.accent, `${path}.accent`);
   const artImage = optionalString(row.artImage, `${path}.artImage`);
+  const tileset = optionalString(row.tileset, `${path}.tileset`);
+  const propSprites =
+    row.propSprites === undefined
+      ? undefined
+      : normalizeStringList(row.propSprites, `${path}.propSprites`);
   return {
     id: requireString(row.id, `${path}.id`),
     locationLabel: requireString(row.locationLabel, `${path}.locationLabel`),
@@ -150,6 +159,8 @@ function normalizeMap(
     ...(ground !== undefined ? { ground } : {}),
     ...(accent !== undefined ? { accent } : {}),
     ...(artImage !== undefined ? { artImage } : {}),
+    ...(tileset !== undefined ? { tileset } : {}),
+    ...(propSprites !== undefined ? { propSprites } : {}),
   };
 }
 
