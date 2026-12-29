@@ -42,8 +42,8 @@ import {
 import {
   createTouchButton,
   createTouchCircleButton,
-  createTouchToggleButton,
 } from "../../ui/touch/touchButton";
+import { createTouchToggleButton } from "../../ui/touch/touchButtonFactories";
 import type { TouchButtonHandle } from "../../ui/touch/touchButton";
 import { uiTextStyle } from "../../ui/layout/uiTextStyle";
 import {
