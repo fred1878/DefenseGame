@@ -122,7 +122,7 @@ function procLine(p: OnHitProc, tag: string): DetailLine {
 
 /** Base-modifier index where the trait modifiers start (they come last). */
 export function traitModifierStart(r: ResolvedItem): number {
-  return r.baseModifierCount - r.traitModifierSources.length;
+  return r.baseModifierCount - (r.traitModifierSources?.length ?? 0);
 }
 
 type TraitDetailLook = {
@@ -347,7 +347,7 @@ export function setProgressDetailLines(
  * school cooldown and a spell cooldown keep separate keys even when their ids
  * match (`school:heal` vs `spell:heal`).
  */
-function statIdentity(m: StatModifier): string {
+export function statIdentity(m: StatModifier): string {
   if (m.stat === "elementDamagePct") return `${m.stat}:${m.element}`;
   if (m.stat === "classDamagePct") return `${m.stat}:${m.class}`;
   if (m.stat === "spellCooldownPct" && "school" in m) {

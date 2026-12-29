@@ -1,6 +1,5 @@
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import {
-  assertPvfxClipReady,
   PVFX_ANIM,
   PVFX_FROST_ARMOR_ORIGIN_X,
   PVFX_FROST_ARMOR_ORIGIN_Y,
@@ -14,6 +13,7 @@ import {
 } from "../../content/combatPvfxAssets";
 import { worldDisplayPx, worldUnit } from "../../config/worldScale";
 import Phaser from "phaser";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx - 1;
 
@@ -32,12 +32,14 @@ export class FrostArmorShellFx {
   ) {}
 
   start(worldX: number, worldY: number): void {
-    assertPvfxClipReady(
-      this.scene,
-      PVFX_TEXTURE.frostArmor,
-      PVFX_ANIM.frostArmorLoop,
-      "frost armor shell loop",
-    );
+    if (
+      !fxTextureGuard(
+        this.scene,
+        [PVFX_TEXTURE.frostArmor],
+        "FrostArmorShellFx",
+      )
+    )
+      return;
     this.stop();
     const cocoonPx =
       worldDisplayPx(PVFX_FROST_ARMOR_SHELL_DISPLAY_PX, this.scene.registry) *

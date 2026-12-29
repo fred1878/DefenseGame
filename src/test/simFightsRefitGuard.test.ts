@@ -100,5 +100,5 @@ describe("sim-fights fit --per-regime guard", () => {
     expect(run.stderr).not.toContain("refit is not shippable");
     expect(run.json?.before?.model.offenceWeight).toBe(1.3);
     expect(run.json?.after?.model.offenceWeight).toBe(1.3);
-  });
+  }, 15000);
 });

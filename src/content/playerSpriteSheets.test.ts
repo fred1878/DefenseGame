@@ -168,13 +168,20 @@ describe("player sprite sheet catalog", () => {
     expect(
       playerAttackPlaybackTimeScale("runAttack", "w", "strike", timings),
     ).toBeCloseTo((1 * 100) / 380);
-    // North-west swings through on frame 3 and recovers behind the hero.
+    // North-west cuts down on frame 3 and recovers low in front.
     expect(
       playerAttackPlaybackTimeScale("runAttack", "nw", "windup", timings),
     ).toBeCloseTo((3 * 100) / 120);
     expect(
       playerAttackPlaybackTimeScale("runAttack", "nw", "strike", timings),
     ).toBeCloseTo((5 * 100) / 380);
+    // North cuts down on frame 5 and recovers with the blade hidden.
+    expect(
+      playerAttackPlaybackTimeScale("runAttack", "n", "windup", timings),
+    ).toBeCloseTo((5 * 100) / 120);
+    expect(
+      playerAttackPlaybackTimeScale("runAttack", "n", "strike", timings),
+    ).toBeCloseTo((3 * 100) / 380);
     expect(
       playerAttackPlaybackTimeScale("runAttack", "s", "strike", {
         windupMs: 0,

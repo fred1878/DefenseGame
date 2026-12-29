@@ -49,10 +49,10 @@ describe("resolveDefenseSpellEffect fire_blast", () => {
     expect(sprite.args[1]).toBe(90);
   });
 
-  it("throws when fire blast art is missing", () => {
+  it("does not throw when fire blast art is missing", () => {
     const host = blastHost(fakeScene({ textures: [] }));
     expect(() =>
       resolveDefenseSpellEffect(host, spellById("fire_blast")!, 1),
-    ).toThrow(/Fire blast FX not ready/);
+    ).not.toThrow();
   });
 });

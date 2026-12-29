@@ -34,7 +34,7 @@ describe("SpellIceBoltProjectileFx", () => {
   it("refuses to attach when the ice pack is not loaded", () => {
     expect(() =>
       attachIceBoltProjectileFx(asScene(fakeScene()), projectileMovingEast()),
-    ).toThrow(/Ice combat FX not ready \(ice_bolt travel\)/);
+    ).not.toThrow();
   });
 
   it("hides the physics body and plays start, then switches to the travel loop", () => {
@@ -100,6 +100,14 @@ describe("SpellIceBoltProjectileFx", () => {
     body.x = 99;
     syncIceBoltProjectileFx(projectile);
     expect(overlay!.last("setPosition")).toEqual([50, 60]);
+  });
+
+  it("skips the hit burst when the hit texture is missing", () => {
+    const scene = fakeScene();
+    const register = vi.fn();
+    playIceBoltHitFx(asScene(scene), 1, 2, 0, register);
+    expect(scene.made("sprite")).toHaveLength(0);
+    expect(register).not.toHaveBeenCalled();
   });
 
   it("plays a one-shot hit that destroys itself", () => {

@@ -167,7 +167,7 @@ describe("cone of fire fan", () => {
     const scene = fakeScene({ textures: [], anims: [] });
     expect(() =>
       playConeOfFireFan(asScene(scene), 0, 0, 0, 100, CONE_ARC_DEG),
-    ).toThrow(/PVFX texture missing.*cone_of_fire/);
+    ).not.toThrow();
   });
 });
 

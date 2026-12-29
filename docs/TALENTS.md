@@ -9,9 +9,11 @@ text, runtime), `src/ui/panels/TalentPanel.ts` +
 
 ## Rules
 
-- **Vigils.** One vigil buys one rank. A new save starts with `startingPoints`;
-  each campaign night won adds `pointsPerNightWon` and each night lost adds
-  `pointsPerNightLost`. Endless and wave-planner runs give nothing. Saves made
+- **Vigils.** One vigil buys one rank. A new save starts with `startingPoints` (2);
+  each campaign night won adds `pointsPerNightWon` (2) and each night lost adds
+  `pointsPerNightLost` (0). Daytime activity and quest `talentPoint` rewards add
+  more ([ADVENTURE.md](./ADVENTURE.md#reward-archetypes)). Endless and
+  wave-planner runs give nothing for the night itself. Saves made
   before talents existed get `startingPoints + (night − 1) × pointsPerNightWon`
   on load. The save version does not change.
 - **Rows are global.** Station N opens when the save has spent `rowGates[N]`
@@ -24,7 +26,7 @@ text, runtime), `src/ui/panels/TalentPanel.ts` +
   `requires: [{ node, minRank }]` pointing at a node in the same tree, on its
   own station or a lower one (Blood Fury sits beside Bloodletting at II and
   needs it). Every listed parent must be at its `minRank`; the normaliser
-  rejects a parent on a station below the child and any dependency loop. Both
+  rejects a parent on a station above the child and any dependency loop. Both
   the row gate and the chain must pass.
 - **Pick one of two.** Nodes sharing a `group` on one station are exclusive:
   learning one locks the other. Stations III and V use this in every tree.
@@ -68,8 +70,10 @@ text, runtime), `src/ui/panels/TalentPanel.ts` +
 - **Effects.** Talents go into the gear stat sum (`gearStatsFor` /
   `applyGearLoadout`), so combat, max HP, the Gear panel totals and the economy
   sim all include them. Spell power and element damage reach bombs because a
-  bomb's blast is resolved as a spell (`gearSpellDamageMult`). Only `spellCooldownPct` still has an `items.json`
-  `statCaps` ceiling (99); every other stat is uncapped. Attunement and pacts
+  bomb's blast is resolved as a spell (`gearSpellDamageMult`). `items.json`
+  `statCaps` sets ceilings for `spellCooldownPct` (99), `critChancePct` (100),
+  `windupPct` (40) and `recoveryPct` (40); see
+  [ITEMS.md](./ITEMS.md#5-stat-caps). Attunement and pacts
   use the same `StatBonus` vocabulary as nodes.
 - **Behaviours.** A stat modifier is always on, which cannot express a parry or
   a stack that expires. Nodes (and, when needed, attunement tiers and pacts) may
@@ -120,7 +124,8 @@ with the build's crit chance and crit damage. Bone Choir ships its kit (the
 risen, spell vamp and shadow) and Survivor ships the tank wage described below;
 Defender holds the ten ranged nodes from the retired Marksman tree until its
 own kit is written. [TALENT_KITS.md](./TALENT_KITS.md) records what
-this pass shipped and the node-by-node plan for those kits, Kairos first;
+shipped and the node-by-node details of those kits, plus the remaining
+Defender kit;
 [TALENT_FLAVOUR.md](./TALENT_FLAVOUR.md) fixes which tree owns which idea, so a
 new node has one place to go.
 
@@ -470,16 +475,16 @@ bonus of the current rank and, below it, only the lines the next rank adds. A
 gate line says `R2 · 8 EACH · 2 + 1 TO GO` (vigils still missing in each tree)
 until it reads `EARNED`.
 
-A won night pays one vigil straight into the purse (the night-end summary shows
+A won night pays two vigils (`pointsPerNightWon`) straight into the purse (the night-end summary shows
 no reminder line), and the town's Talents button badges any unspent vigils.
 
 ## Placeholders awaiting confirmation
 
 | Key | Value | Why |
 |-----|-------|-----|
-| `pointsPerNightWon` | 1 | About 13 vigils by night 12 (21 by night 20): one tree nearly full plus a second started |
+| `pointsPerNightWon` | 2 | After winning night 12 a save has 26 vigils (42 after night 20), before daytime and quest rewards |
 | `pointsPerNightLost` | 0 | Losing a night already repeats it, and `freeResetAfterLoss` refunds the vigils |
-| `startingPoints` | 1 | Night 1 has something to learn, so the screen isn't empty |
+| `startingPoints` | 2 | Night 1 has something to learn, so the screen isn't empty |
 | `rowGates` | 0 / 6 / 12 / 18 / 24 | The station ladder: total vigils spent, wherever they went |
 | `capstoneAttunement` | 3 | Station V pick-one nodes need attunement III in their tree, not just the row gate |
 | `pactGates` | 4 / 8 / 12 | Vigils needed in each tree of a previewed pact pair |

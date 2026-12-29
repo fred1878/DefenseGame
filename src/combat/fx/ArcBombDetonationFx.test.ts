@@ -65,8 +65,8 @@ describe("showArcBombDetonationFx", () => {
         (k) => k !== PVFX_TEXTURE.smallExplosion,
       ),
     });
-    expect(() => showArcBombDetonationFx(asScene(scene), 0, 0, 60)).toThrow(
-      /PVFX texture missing.*arc_bomb detonation/,
-    );
+    expect(() =>
+      showArcBombDetonationFx(asScene(scene), 0, 0, 60),
+    ).not.toThrow();
   });
 });

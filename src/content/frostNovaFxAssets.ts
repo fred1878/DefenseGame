@@ -42,6 +42,7 @@ export const FROST_NOVA_BURST_ORIGIN_Y =
 export const FROST_NOVA_BURST_ALPHA = 0.92;
 
 export function frostNovaFxPackLoaded(scene: Phaser.Scene): boolean {
+  if (!scene?.textures?.exists) return false;
   return scene.textures.exists(FROST_NOVA_FX_TEXTURE.burst);
 }
 

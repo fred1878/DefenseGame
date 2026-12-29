@@ -17,9 +17,14 @@ import type {
   ItemType,
   OnHitProc,
   RolledAffix,
+  StatModifier,
 } from "../../gear/gearTypes";
 import { DG_THEME } from "../theme/dgTheme";
-import { splitRollValue } from "./gearDetailLines";
+import {
+  splitRollValue,
+  statIdentity,
+  traitModifierStart,
+} from "./gearDetailLines";
 
 /** Name colour for potions / bombs (no rarity). */
 export const CONSUMABLE_COLOR = PALETTE_CSS.amber200;
@@ -133,8 +138,23 @@ export function itemKeyStatParts(
       { text: `${g.damage} dmg · ${swing.toFixed(2)}s · ${g.rangeWu} range` },
     ]);
   }
-  for (const mod of r.modifiers.slice(0, r.baseModifierCount)) {
-    entries.push([{ text: modifierLabel(mod) }]);
+  // Built-in stats (implicit, base and unique) are summed by stat, so a unique
+  // that adds to a base stat reads once, like the detail card's inherent line.
+  const summed = new Map<string, StatModifier>();
+  for (const m of r.modifiers.slice(0, traitModifierStart(r))) {
+    const key = statIdentity(m);
+    const prev = summed.get(key);
+    summed.set(key, prev ? { ...prev, value: prev.value + m.value } : m);
+  }
+  for (const m of summed.values()) {
+    entries.push([{ text: modifierLabel(m) }]);
+  }
+  // Trait modifiers stay as their own rows (tagged in the detail card).
+  for (const m of r.modifiers.slice(
+    traitModifierStart(r),
+    r.baseModifierCount,
+  )) {
+    entries.push([{ text: modifierLabel(m) }]);
   }
   // A unique's mechanic is what the piece is, so the slip leads with it: the
   // base stats alone do not say why a one-of-a-kind costs what it does.

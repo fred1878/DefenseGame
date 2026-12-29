@@ -164,6 +164,7 @@ describe("AdventureScene route handoff (real Phaser)", {
     tapTown(h(), town, `day-activity-commit-${ACTIVITY_ID}`);
 
     const adv = await waitForScene<AdventureScene>(h(), "Adventure");
+    adv.e2eSetAutoAttackEnabled(false);
     await h().stepUntil(() => findText(adv, "West Debt Road") !== null, {
       maxFrames: 600,
     });
@@ -207,6 +208,7 @@ describe("AdventureScene route handoff (real Phaser)", {
         findText(adv, "Break the culvert ambush") !== null,
       { maxFrames: 600 },
     );
+    adv.e2eSetAutoAttackEnabled(false);
     await h().stepUntil(() => findText(adv, "Grunt") !== null, {
       maxFrames: 300,
     });
@@ -241,6 +243,7 @@ describe("AdventureScene route handoff (real Phaser)", {
     await openPlannerOnActivity();
     tapTown(h(), town, `day-activity-commit-${ACTIVITY_ID}`);
     const adv = await waitForScene<AdventureScene>(h(), "Adventure");
+    adv.e2eSetAutoAttackEnabled(false);
     await h().stepUntil(
       () =>
         findText(adv, "Shanty Culvert") !== null &&

@@ -1,7 +1,6 @@
 import type Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import {
-  assertPvfxClipReady,
   PVFX_ANIM,
   PVFX_FX_ASSETS,
   PVFX_TEXTURE,
@@ -9,6 +8,7 @@ import {
 import type { PlayerProjectile } from "../../entities/Projectile";
 import { projectileTravelAngle } from "./impactRotation";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 /** Same layer as arc bomb / spell detonations so the burst reads above units. */
 const DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
@@ -42,12 +42,14 @@ export function playFireBoltImpactFx(
   angleRad = 0,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  assertPvfxClipReady(
-    scene,
-    PVFX_TEXTURE.fireballImpact,
-    PVFX_ANIM.fireballImpact,
-    "fire_bolt impact",
-  );
+  if (
+    !fxTextureGuard(
+      scene,
+      [PVFX_TEXTURE.fireballImpact],
+      "SpellFireBoltImpactFx",
+    )
+  )
+    return;
   const { w, h } = impactDisplaySize();
   spawnOneShotSpriteFx(
     scene,
