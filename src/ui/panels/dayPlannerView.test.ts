@@ -1039,4 +1039,40 @@ describe("dayPlannerView", () => {
     expect(unlocked.cards.map((c) => c.id)).toEqual(["stall"]);
     expect(unlocked.cards[0]?.chips).toBe("Shop");
   });
+
+  it("shows a named unique chip and tonight's wave intel", () => {
+    const uniqueCfg = normalizeDayActivities({
+      activities: [
+        {
+          id: "prize",
+          kind: "meta",
+          label: "Prize",
+          segments: ["morning"],
+          exclusive: false,
+          durationSegments: 0,
+          nightMin: 1,
+          mapSize: "none",
+          rewards: [{ kind: "loot", uniqueId: "pit_laurel" }],
+        },
+      ],
+    });
+    const prize = dayPlannerView(withDay({}), uniqueCfg, "activities");
+    expect(prize.cards[0]?.chips).toBe("Loot Pit laurel");
+    expect(prize.intelText).toBe("");
+    const intel = dayPlannerView(
+      withDay({}, { permanents: ["wave_intel"] }),
+      CFG,
+      "activities",
+      { quests: [] },
+      { allies: [] },
+      {
+        wave: {
+          rewardGold: 0,
+          groups: [{ atMs: 0, enemyId: "grunt", count: 3, intervalMs: 50 }],
+        },
+        enemies: { grunt: { displayName: "Grunt" } },
+      },
+    );
+    expect(intel.intelText).toBe("Tonight: 3 Grunt");
+  });
 });

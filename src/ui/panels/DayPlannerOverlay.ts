@@ -158,6 +158,7 @@ export class DayPlannerOverlay {
   private page = 0;
   private confirming = false;
   private noteText: string | null = null;
+  private intelText = "";
   private tornDown = false;
 
   constructor(
@@ -532,8 +533,13 @@ export class DayPlannerOverlay {
         maps: peekDataStore(this.scene.registry)?.adventureMaps,
         routes: peekDataStore(this.scene.registry)?.adventureRoutes,
         profiles: peekDataStore(this.scene.registry)?.dayRewardProfiles,
+        wave: peekDataStore(this.scene.registry)?.getWaveForNight?.(
+          this.getSave().night,
+        ),
+        enemies: peekDataStore(this.scene.registry)?.enemies,
       },
     );
+    this.intelText = v.intelText;
     this.paintChrome(v);
     this.paintCards(v);
     this.paintContracts(v);
@@ -671,7 +677,7 @@ export class DayPlannerOverlay {
       w: confirming ? ROW_W - STAY_W - 12 : ROW_W,
       label: confirming ? "Start night anyway" : "Start night",
     });
-    this.note.setText(this.noteText ?? "");
+    this.note.setText(this.noteText ?? this.intelText);
   }
 
   destroy(): void {

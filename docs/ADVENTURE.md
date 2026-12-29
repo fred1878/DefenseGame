@@ -1302,7 +1302,7 @@ Ship **all** of these in **WP8** before **G2** sign-off. `encounter.objective` (
 
 ### `loot.json` keys to add (campaign adventure tables)
 
-**Current data:** `loot.json` contains `adventure-hunt-t1`, `adventure-hunt-t2`, `adventure-escort-t2`, `adventure-weapons-bias`, `adventure-spell-risk` and `adventure-delve-t3`. The tables `adventure-materials-t1`, `adventure-materials-t2`, `adventure-oath` and `adventure-bandit` are not in the data; `heartwood_cutting`, `grave_plot_survey` and `quarry_run` pay `townMaterial` rewards instead.
+**Current data:** `loot.json` contains `adventure-hunt-t1`, `adventure-hunt-t2`, `adventure-escort-t2`, `adventure-weapons-bias`, `adventure-spell-risk`, `adventure-delve-t3` and `adventure-oath`. The tables `adventure-materials-t1`, `adventure-materials-t2` and `adventure-bandit` are not in the data; `heartwood_cutting`, `grave_plot_survey` and `quarry_run` pay `townMaterial` rewards instead. The duel quest grants the unique polearm `pit_laurel` instead of a table roll.
 
 | Table id | Used by | Rarity bias |
 |----------|---------|-------------|

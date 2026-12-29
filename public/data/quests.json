@@ -120,7 +120,7 @@
           "kind": "eveningTurnIn",
           "segments": ["evening"],
           "rewards": [
-            { "kind": "nightBuff", "buffId": "morale_break", "durationNights": 1 },
+            { "kind": "nightBuff", "buffId": "comeback_morale", "durationNights": 1 },
             { "kind": "gold", "amount": 40 }
           ]
         }
@@ -218,7 +218,8 @@
           "kind": "eveningTurnIn",
           "segments": ["evening"],
           "rewards": [
-            { "kind": "townMaterial", "materialId": "mortar", "qty": 2 }
+            { "kind": "townMaterial", "materialId": "mortar", "qty": 2 },
+            { "kind": "permanentUpgrade", "upgradeId": "fortify_cap_+1" }
           ]
         }
       ]
@@ -282,7 +283,8 @@
           "kind": "eveningTurnIn",
           "segments": ["evening"],
           "rewards": [
-            { "kind": "gold", "amount": 120 }
+            { "kind": "gold", "amount": 200 },
+            { "kind": "permanentUpgrade", "upgradeId": "relic_slot" }
           ]
         }
       ]
@@ -329,7 +331,7 @@
           "kind": "eveningTurnIn",
           "segments": ["evening"],
           "rewards": [
-            { "kind": "gold", "amount": 30 }
+            { "kind": "permanentUpgrade", "upgradeId": "well_blessing_both" }
           ]
         }
       ]
@@ -359,7 +361,8 @@
           "kind": "eveningTurnIn",
           "segments": ["evening"],
           "rewards": [
-            { "kind": "gold", "amount": 40 }
+            { "kind": "gold", "amount": 40 },
+            { "kind": "permanentUpgrade", "upgradeId": "trader_favour" }
           ]
         }
       ]
@@ -431,8 +434,8 @@
           "kind": "eveningTurnIn",
           "segments": ["evening"],
           "rewards": [
-            { "kind": "gold", "amount": 50 },
-            { "kind": "loot", "tableId": "adventure-weapons-bias", "level": 8, "rolls": 1 }
+            { "kind": "loot", "tableId": "adventure-oath", "level": 8, "rolls": 1 },
+            { "kind": "permanentUpgrade", "upgradeId": "oath_keeper" }
           ]
         }
       ]
@@ -470,7 +473,7 @@
           "kind": "eveningTurnIn",
           "segments": ["evening"],
           "rewards": [
-            { "kind": "loot", "tableId": "adventure-weapons-bias", "level": 14, "rolls": 1 }
+            { "kind": "loot", "uniqueId": "pit_laurel", "level": 14 }
           ]
         }
       ]
@@ -511,8 +514,7 @@
           "kind": "eveningTurnIn",
           "segments": ["evening"],
           "rewards": [
-            { "kind": "gold", "amount": 60 },
-            { "kind": "nightBuff", "buffId": "wall_repair_boost", "durationNights": 1 }
+            { "kind": "permanentUpgrade", "upgradeId": "yard_discount" }
           ]
         }
       ]
@@ -551,7 +553,7 @@
           "segments": ["evening"],
           "rewards": [
             { "kind": "talentPoint", "amount": 1 },
-            { "kind": "nightBuff", "buffId": "well_ward", "durationNights": 1 }
+            { "kind": "permanentUpgrade", "upgradeId": "resist_plague" }
           ]
         }
       ]
@@ -591,7 +593,7 @@
           "segments": ["evening"],
           "rewards": [
             { "kind": "townMaterial", "materialId": "resin", "qty": 2 },
-            { "kind": "nightBuff", "buffId": "well_ward", "durationNights": 1 }
+            { "kind": "nightBuff", "buffId": "swarm_weak", "durationNights": 2 }
           ]
         }
       ]
@@ -657,7 +659,7 @@
           "kind": "winNight",
           "objective": "Win the night after the drill",
           "rewards": [
-            { "kind": "gold", "amount": 70 }
+            { "kind": "allyContract", "allyId": "squire", "nights": 2 }
           ]
         }
       ]
@@ -760,7 +762,7 @@
           "kind": "eveningTurnIn",
           "segments": ["evening"],
           "rewards": [
-            { "kind": "gold", "amount": 80 }
+            { "kind": "permanentUpgrade", "upgradeId": "wave_intel" }
           ]
         }
       ]

@@ -364,6 +364,32 @@ describe("applyDayRewards loot lines", () => {
     expect(result.soldCount).toBe(0);
   });
 
+  it("grants a named unique instead of rolling a table", () => {
+    const result = applyDayRewardsDetailed(
+      base(),
+      [{ kind: "loot", uniqueId: "spark_band", level: 2 }],
+      { catalog, loot, rng: createRng(1) },
+    );
+    expect(result.save.gear.items).toHaveLength(1);
+    expect(result.save.gear.items[0]?.uniqueId).toBe("spark_band");
+    expect(result.save.gear.items[0]?.itemLevel).toBe(2);
+    const fallback = applyDayRewardsDetailed(
+      base(),
+      [{ kind: "loot", uniqueId: "spark_band" }],
+      { catalog, loot, rng: createRng(1) },
+    );
+    expect(fallback.save.gear.items[0]?.itemLevel).toBe(5);
+    const missing = applyDayRewardsDetailed(
+      base(),
+      [
+        { kind: "loot", uniqueId: "missing_unique" },
+        { kind: "loot", uniqueId: "" },
+      ],
+      { catalog, loot, rng: createRng(1) },
+    );
+    expect(missing.save.gear.items).toHaveLength(0);
+  });
+
   it("falls back to the loaded catalog, loot config and gameplay rng", () => {
     const save = base();
     expect(applyDayRewardsDetailed(save, [{ kind: "loot" }]).save).toBe(save);

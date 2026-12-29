@@ -6,6 +6,7 @@ import type {
 import type { AlliesConfig } from "../../core/data/normalizeAllies";
 import type { AdventureMapsConfig } from "../../core/data/normalizeAdventureMaps";
 import type { AdventureRoutesConfig } from "../../core/data/normalizeAdventureRoutes";
+import type { EnemyDef, WaveDef } from "../../core/data/DataStore";
 import type { DayRewardProfilesConfig } from "../../core/data/normalizeDayRewardProfiles";
 import type { QuestsConfig } from "../../core/data/normalizeQuests";
 import type { DaySegment, SaveGame } from "../../core/save/saveTypes";
@@ -25,6 +26,7 @@ import {
 import { contractRoster, type ContractRoster } from "./contractRoster";
 import { resolveActivityRewards } from "../../systems/dayRewardResolve";
 import { dayRewardProfilesOrEmpty } from "../../content/dayRewardProfilesConfig";
+import { waveIntelLine } from "../../systems/waveIntel";
 
 /** Tabs of the day planner (`docs/ADVENTURE.md`). */
 export type DayPlannerTab = "activities" | "quests";
@@ -75,6 +77,8 @@ export type DayPlannerView = {
   cards: DayPlannerCard[];
   quests: DayPlannerQuestCard[];
   emptyText: string;
+  /** Tonight's wave, when the save owns permanent wave intel. */
+  intelText: string;
 };
 
 const SEGMENT_LABEL: Record<DaySegment, string> = {
@@ -147,6 +151,9 @@ function rewardAmountText(reward: DayReward, night: number): string {
     return ` ${Math.round(reward.amountNightScale * night)}`;
   }
   if (reward.kind === "loot") {
+    if (typeof reward.uniqueId === "string" && reward.uniqueId.length > 0) {
+      return ` ${humanize(reward.uniqueId)}`;
+    }
     const rolls = typeof reward.rolls === "number" ? reward.rolls : 1;
     return ` ×${rolls}`;
   }
@@ -197,6 +204,8 @@ export type DayPlannerPlaces = {
   maps?: AdventureMapsConfig | undefined;
   routes?: AdventureRoutesConfig | undefined;
   profiles?: DayRewardProfilesConfig | undefined;
+  wave?: WaveDef | undefined;
+  enemies?: Record<string, Pick<EnemyDef, "displayName">> | undefined;
 };
 
 function locationLine(def: DayActivityDef, places: DayPlannerPlaces): string {
@@ -356,6 +365,7 @@ export function dayPlannerView(
     cards: [],
     quests: [],
     emptyText: "",
+    intelText: waveIntelLine(save, places.wave, places.enemies),
   };
   if (tab === "quests") {
     view.quests = questBoard(save, save.night, questsCfg).map((entry) =>

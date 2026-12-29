@@ -178,10 +178,14 @@ describe("shipped daytime stub files", () => {
     expect(permanents.permanents.map((p) => p.id)).toContain("relic_slot");
 
     const activities = normalizeDayActivities(shipped("day_activities.json"));
-    const granted = activities.activities.flatMap((a) =>
-      a.rewards.flatMap((r) =>
-        r.kind === "permanentUpgrade" && r.upgradeId ? [r.upgradeId] : [],
+    const questsForPermanents = normalizeQuests(shipped("quests.json"));
+    const granted = [
+      ...activities.activities.flatMap((a) => a.rewards),
+      ...questsForPermanents.quests.flatMap((quest) =>
+        quest.steps.flatMap((step) => step.rewards),
       ),
+    ].flatMap((r) =>
+      r.kind === "permanentUpgrade" && r.upgradeId ? [r.upgradeId] : [],
     );
     expect([...new Set(granted)].sort()).toEqual(
       permanents.permanents.map((p) => p.id).sort(),

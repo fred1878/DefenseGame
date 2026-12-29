@@ -3,6 +3,7 @@ import { gameplayRandom, type Rng } from "../core/rng";
 import type { SaveGame } from "../core/save/saveTypes";
 import { getGearCatalog } from "../gear/gearCatalog";
 import type { GearCatalog } from "../gear/gearTypes";
+import { createUniqueItem } from "../gear/itemGen";
 import {
   addLootToSave,
   getLootConfig,
@@ -189,8 +190,28 @@ const REWARD_HANDLERS: Record<string, RewardHandler> = {
   allySpawnLane: applyAllySpawnLane,
 };
 
+/** Grant one named unique; overflow sells like a night drop. */
+function resolveUniqueLine(ctx: RewardContext, reward: DayReward): boolean {
+  const uniqueId = nonEmpty(reward.uniqueId);
+  if (!uniqueId || !ctx.catalog.uniques[uniqueId]) return false;
+  const level = positiveFloor(reward.level) ?? ctx.level;
+  const draft = createUniqueItem(ctx.catalog, uniqueId, level);
+  const added = addLootToSave(
+    ctx.save,
+    [draft],
+    ctx.catalog,
+    ctx.loot,
+    ctx.save.night,
+  );
+  ctx.save = added.save;
+  ctx.soldGold += added.soldGold;
+  ctx.soldCount += added.soldCount;
+  return true;
+}
+
 /** Roll one `loot` line into the bag; overflow sells like a night drop. */
 function resolveLootLine(ctx: RewardContext, reward: DayReward): void {
+  if (resolveUniqueLine(ctx, reward)) return;
   const tableId = nonEmpty(reward.tableId);
   if (!tableId) return;
   const table = ctx.loot.tables[tableId];
