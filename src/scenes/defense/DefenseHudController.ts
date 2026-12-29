@@ -299,7 +299,7 @@ function buildAdventureHudController(
   );
   for (const child of flee.container.list) {
     if (child.type === "Text") {
-      (child as Phaser.GameObjects.Text).setX(metrics.fleeWidth * 0.19);
+      (child as Phaser.GameObjects.Text).setX(metrics.fleeWidth * 0.15);
     }
   }
   flee.container.setData("testid", "adventure-flee");
