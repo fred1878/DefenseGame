@@ -151,6 +151,22 @@ export async function tapAdventureIfPresent(
   return tapAdventureButton(page, testId);
 }
 
+/** Tap the attack button, returning "ended" if the run finished mid-tap. */
+async function tapAttackOrEnded(page: Page): Promise<"ended" | "ok"> {
+  try {
+    if ((await tapAdventureButton(page, "adventure-attack")) === "run-ended") {
+      return "ended";
+    }
+    return "ok";
+  } catch (err) {
+    const ended = await page.evaluate(
+      () => window.__DEFENSEGAME_E2E__?.api?.getSave()?.day?.activeRun == null,
+    );
+    if (ended) return "ended";
+    throw err;
+  }
+}
+
 /**
  * Fight, travel, and tap objectives until the committed day outing ends.
  * E2E may report `scene === "Town"` while Adventure is active (Town stays
@@ -202,20 +218,7 @@ export async function attackUntilTown(
     }
     if (state.attack) {
       // The fight can end on its own while the attack tap waits to settle.
-      try {
-        if (
-          (await tapAdventureButton(page, "adventure-attack")) === "run-ended"
-        ) {
-          return;
-        }
-      } catch (err) {
-        const ended = await page.evaluate(
-          () =>
-            window.__DEFENSEGAME_E2E__?.api?.getSave()?.day?.activeRun == null,
-        );
-        if (ended) continue;
-        throw err;
-      }
+      if ((await tapAttackOrEnded(page)) === "ended") return;
       await page.waitForTimeout(150);
       continue;
     }
