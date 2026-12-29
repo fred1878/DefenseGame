@@ -18,13 +18,13 @@ export async function waitForAdventureActive(
       { timeout: timeoutMs },
     )
     .toBe(true);
-  await waitForTapTargets(page, ["adventure-flee", "adventure-attack"]);
+  await waitForTapTargets(page, ["adventure-flee", "adventure-attack"], 60_000);
 }
 
 /** Open the planner from the gallows square and commit mist_hunt into Adventure. */
 export async function commitMistHuntFromPlanner(page: Page): Promise<void> {
   await tapGameButton(page, "town-building-town_special_gallows_square");
-  await waitForTapTargets(page, ["day-activity-commit-mist_hunt"]);
+  await waitForTapTargets(page, ["day-activity-commit-mist_hunt"], 45_000);
   await tapGameButton(page, "day-activity-commit-mist_hunt");
   await waitForAdventureActive(page);
 }

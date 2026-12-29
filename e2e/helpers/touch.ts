@@ -157,6 +157,7 @@ export async function getTapTarget(
 export async function waitForTapTargets(
   page: Page,
   ids: string[],
+  timeoutMs = 20_000,
 ): Promise<void> {
   await expect
     .poll(
@@ -166,7 +167,7 @@ export async function waitForTapTargets(
             window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {};
           return wanted.every((id) => targets[id] != null);
         }, ids),
-      { timeout: 20_000 },
+      { timeout: timeoutMs },
     )
     .toBe(true);
 }

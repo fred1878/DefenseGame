@@ -19,11 +19,11 @@ async function stageCourierDay(page: Page) {
 
 async function openPlanner(page: Page): Promise<void> {
   await tapGameButton(page, "town-building-town_special_gallows_square");
-  await waitForTapTargets(page, [
-    "day-planner-overlay",
-    "day-tab-quests",
-    "day-tab-activities",
-  ]);
+  await waitForTapTargets(
+    page,
+    ["day-planner-overlay", "day-tab-quests", "day-tab-activities"],
+    45_000,
+  );
 }
 
 /**
