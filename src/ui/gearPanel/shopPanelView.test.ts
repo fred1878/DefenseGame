@@ -424,6 +424,8 @@ describe("shopPanelView", () => {
     });
     const rushed = panelSave(1, 10);
     rushed.flags = ["blacksmith_masterwork_reroll"];
+    expect(shopHeader(smith, rushed, buy()).level.canReroll).toBe(false);
+    rushed.buildings.blacksmith = 1;
     expect(shopHeader(smith, rushed, buy()).level.canReroll).toBe(true);
     const t = panelSave(1, 10);
     t.buildings.trader = 1;

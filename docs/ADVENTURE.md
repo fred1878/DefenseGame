@@ -238,7 +238,7 @@ canStart(save) :=
   ∧ cooldown satisfied (if `cooldownNights` set — compare `save.night` to `save.day.activityCooldownAnchor[activityId]`)
 ```
 
-**UI:** the planner hides rows outside `nightMin` / `nightMax`, except a committed `activeRun` that can still be resumed. Cooldown rows stay listed with “Available in N nights”. `canStartActivity` still reports “Opens night N” / “Ended after night N” if a hidden row is committed. **Teaser:** rows whose `nightMin` is tomorrow stay listed with “Coming tomorrow.”
+**UI:** the planner hides rows outside `nightMin` / `nightMax`, except a committed `activeRun` that can still be resumed. Cooldown rows stay listed with “Available in N nights”. `canStartActivity` still reports “Opens night N” / “Ended after night N” if a hidden row is committed. **Teaser:** rows whose `nightMin` is tomorrow stay listed with “Coming tomorrow.” Exclusive teasers still follow the current segment, and teasers sort after today's playable rows.
 
 **Legacy:** the current field in `day_activities.json` is `nightMin`; single-threshold `unlockNight` appeared only in old drafts.
 

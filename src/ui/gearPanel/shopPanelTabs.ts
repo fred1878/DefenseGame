@@ -7,7 +7,12 @@ import {
 } from "../../core/save/dayTonightFlags";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { hasEnoughGold } from "../../core/economyPolicy";
-import { nextBlacksmithUnlock, shopLevel, shopTitle } from "../../gear/shops";
+import {
+  blacksmithStockCount,
+  nextBlacksmithUnlock,
+  shopLevel,
+  shopTitle,
+} from "../../gear/shops";
 import {
   entryMatches,
   GEAR_FILTERS,
@@ -101,7 +106,9 @@ export function shopHeader(
       reroll,
       canReroll:
         (reroll > 0 && hasEnoughGold(save, reroll, shopEconomyPolicy(ctx))) ||
-        (shop.id === "blacksmith" && saveHasFlag(save, BLACKSMITH_REROLL_FLAG)),
+        (shop.id === "blacksmith" &&
+          saveHasFlag(save, BLACKSMITH_REROLL_FLAG) &&
+          blacksmithStockCount(save, shop.ctx) > 0),
     },
     gold: `${save.gold}g`,
     buyCount: String(

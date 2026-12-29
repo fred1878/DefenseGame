@@ -66,7 +66,7 @@ const CFG = normalizeDayActivities({
       adventureMapId: "adv-gather",
       rewards: [
         { kind: "townMaterial", materialId: "heartwood", qty: 2 },
-        { kind: "loot", tableId: "hunt", level: 2, rolls: 1 },
+        { kind: "loot", tableId: "hunt", level: 2, rolls: 2 },
       ],
     },
   ],
@@ -211,7 +211,11 @@ describe("resolveAdventureEndSave", () => {
       segment: "afternoon",
       spent: ["morning"],
       beforeCommit: { segment: "morning", spent: [] },
-      activeRun: { activityId: "hunt", routeLeg: 1 },
+      activeRun: {
+        activityId: "hunt",
+        routeLeg: 1,
+        adventureState: { hp: 3 },
+      },
       lastMenuChoices: { well: "drink" },
       activityCooldownAnchor: { hunt: 5 },
     });
@@ -301,6 +305,20 @@ describe("resolveAdventureEndSave", () => {
     });
     expect(plain.save.gold).toBe(105);
     expect(plain.haulLine).toBe("Haul: +5g");
+    const kept = resolveAdventureEndSave({
+      save: withDay(),
+      result: { activityId: "hunt", won: true },
+      ...opts,
+    });
+    expect(kept.save.gear.items.length).toBeGreaterThan(0);
+    expect(kept.haulLine).toContain("item");
+    const pair = resolveAdventureEndSave({
+      save: withDay({ activeRun: { activityId: "gather" } }),
+      result: { activityId: "gather", won: true },
+      ...opts,
+      loot: { ...loot, inventoryCapacity: 4 },
+    });
+    expect(pair.haulLine).toContain("items");
     expect(plain.save.flags).toEqual([]);
     const unknown = resolveAdventureEndSave({
       save: withDay(),
@@ -353,7 +371,14 @@ describe("applyAdventureResultDetailed", () => {
   });
 
   it("advances a route leg even when the day has no abandon snapshot", () => {
-    const withSnapshot = withDay({ activeRun: { activityId: "hunt" } });
+    const withSnapshot = withDay({
+      activeRun: {
+        activityId: "hunt",
+        randomEventRolled: true,
+        randomEventId: "ambush",
+        randomEventLeg: 0,
+      },
+    });
     const { beforeCommit: _snapshot, ...day } = withSnapshot.day!;
     const save: SaveGame = { ...withSnapshot, day };
     const res = applyAdventureResultDetailed(save, {
@@ -364,7 +389,13 @@ describe("applyAdventureResultDetailed", () => {
     expect(res.save.day).toEqual({
       segment: "afternoon",
       spent: ["morning"],
-      activeRun: { activityId: "hunt", routeLeg: 2 },
+      activeRun: {
+        activityId: "hunt",
+        routeLeg: 2,
+        randomEventRolled: true,
+        randomEventId: "ambush",
+        randomEventLeg: 0,
+      },
       lastMenuChoices: { well: "drink" },
       activityCooldownAnchor: { hunt: 5 },
     });

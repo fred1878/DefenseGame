@@ -232,9 +232,10 @@ function activityListed(save: SaveGame, def: DayActivityDef): boolean {
     if (!shop || !isDayShopUnlocked(save, shop)) return false;
   }
   if (save.night < def.nightMin) {
-    return Boolean(day) && def.nightMin === save.night + 1;
+    if (!day || def.nightMin !== save.night + 1) return false;
+  } else if (def.nightMax !== undefined && save.night > def.nightMax) {
+    return false;
   }
-  if (def.nightMax !== undefined && save.night > def.nightMax) return false;
   if (!day || !def.exclusive) return true;
   return def.segments.includes(day.segment) && !day.spent.includes(day.segment);
 }
@@ -347,9 +348,13 @@ export function dayPlannerView(
     if (view.quests.length === 0) view.emptyText = "No quests yet.";
     return view;
   }
-  view.cards = cfg.activities
+  const cards = cfg.activities
     .filter((def) => activityListed(save, def))
     .map((def) => cardFor(save, def, cfg, places));
+  view.cards = [
+    ...cards.filter((card) => card.detail !== "Coming tomorrow."),
+    ...cards.filter((card) => card.detail === "Coming tomorrow."),
+  ];
   if (view.cards.length === 0) view.emptyText = "Nothing to do this segment.";
   return view;
 }

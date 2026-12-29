@@ -186,6 +186,11 @@ export function traderAt(ctx: ShopContext, level: number): TraderConfig {
   return t;
 }
 
+/** Masterwork stock the blacksmith offers at the save's current level. */
+export function blacksmithStockCount(save: SaveGame, ctx: ShopContext): number {
+  return blacksmithAt(ctx, shopLevel(save, ctx, "blacksmith")).stockCount;
+}
+
 /** Blacksmith settings at an upgrade level (level rows stack in order). */
 export function blacksmithAt(
   ctx: ShopContext,
@@ -635,6 +640,9 @@ export function rerollBlacksmith(
     return { save, ok: false, message: "No rush order to spend" };
   }
   const level = shopLevel(save, ctx, "blacksmith");
+  if (blacksmithAt(ctx, level).stockCount <= 0) {
+    return { save, ok: false, message: "Upgrade the blacksmith first" };
+  }
   const rerolled: SaveGame = {
     ...save,
     flags: save.flags.filter((flag) => flag !== BLACKSMITH_REROLL_FLAG),

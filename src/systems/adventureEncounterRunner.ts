@@ -28,6 +28,8 @@ export type EncounterGroupState = {
   spawned: boolean;
   remaining: number;
   cleared: boolean;
+  /** Ambush groups must be cleared before any objective can win. */
+  blocksWin?: boolean;
 };
 
 export type EncounterInteractableState = {
@@ -120,7 +122,9 @@ export function createEncounterRunner(
   };
 }
 
-function spawnEvent(group: EncounterGroupState): EncounterEvent {
+function spawnEvent(
+  group: EncounterGroupState,
+): Extract<EncounterEvent, { type: "spawn" }> {
   return {
     type: "spawn",
     groupIndex: group.index,
@@ -150,6 +154,9 @@ function spawnDueGroups(
 }
 
 function objectiveMet(state: EncounterRunnerState): boolean {
+  if (state.groups.some((group) => group.blocksWin && !group.cleared)) {
+    return false;
+  }
   const objective = state.objective;
   switch (objective.kind) {
     case "clearGroups":
@@ -198,7 +205,7 @@ export function appendEncounterGroup(
   enemyId: string,
   count: number,
   spawnZone: string | undefined,
-): EncounterEvent {
+): Extract<EncounterEvent, { type: "spawn" }> {
   const group: EncounterGroupState = {
     index: state.groups.length,
     enemyId,
@@ -210,6 +217,7 @@ export function appendEncounterGroup(
     spawned: true,
     remaining: count,
     cleared: count <= 0,
+    blocksWin: true,
   };
   state.groups.push(group);
   return spawnEvent(group);

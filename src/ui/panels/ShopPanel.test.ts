@@ -563,8 +563,15 @@ describe("ShopPanel", () => {
     );
     expect(h.ids()).not.toContain("shop-level-reroll");
 
+    const unstocked = panelSave(1, 5000);
+    unstocked.flags = ["blacksmith_masterwork_reroll"];
+    expect(open("blacksmith", unstocked).ids()).not.toContain(
+      "shop-level-reroll",
+    );
+
     const rushed = panelSave(1, 5000);
     rushed.flags = ["blacksmith_masterwork_reroll"];
+    rushed.buildings.blacksmith = 1;
     const rushPanel = open("blacksmith", rushed);
     expect(rushPanel.ids()).toContain("shop-level-reroll");
     expect(rushPanel.texts().join("\n")).toContain("REROLL · free");

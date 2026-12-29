@@ -97,6 +97,16 @@ const CFG = normalizeDayActivities({
       mapSize: "none",
     },
     {
+      id: "evening_teaser",
+      kind: "meta",
+      label: "Evening Teaser",
+      segments: ["evening"],
+      exclusive: true,
+      durationSegments: 1,
+      nightMin: 6,
+      mapSize: "none",
+    },
+    {
       id: "area_row",
       kind: "meta",
       label: "West Debt",
@@ -562,6 +572,18 @@ describe("dayPlannerView", () => {
       detail: "Coming tomorrow.",
       ready: false,
     });
+    expect(night5.cards.map((c) => c.id)).not.toContain("evening_teaser");
+    expect(night5.cards.at(-1)?.id).toBe("late_row");
+    const evening5 = dayPlannerView(
+      withDay({ segment: "evening" }, { night: 5 }),
+      CFG,
+      "activities",
+    );
+    expect(evening5.cards.find((c) => c.id === "evening_teaser")).toMatchObject(
+      {
+        detail: "Coming tomorrow.",
+      },
+    );
 
     const night6 = dayPlannerView(withDay({}, { night: 6 }), CFG, "activities");
     const byId6 = new Map(night6.cards.map((c) => [c.id, c]));

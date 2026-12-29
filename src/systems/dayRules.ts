@@ -11,6 +11,9 @@ import type {
 } from "../core/save/saveTypes";
 import { getDayActivitiesConfig } from "../content/dayActivitiesConfig";
 import { getDayShopsConfig } from "../content/dayShopsConfig";
+import { BLACKSMITH_REROLL_FLAG } from "../core/save/dayTonightFlags";
+import { getGearCatalog } from "../gear/gearCatalog";
+import { blacksmithStockCount, defaultShopContext } from "../gear/shops";
 import { applyDayRewards } from "./dayRewards";
 import { resolveActivityRewards } from "./dayRewardResolve";
 import { unlockedPermanentLine } from "./permanents";
@@ -127,6 +130,21 @@ export type DayStartOptions = {
   dayShops?: DayShopsConfig;
 };
 
+function blacksmithRushBlock(
+  save: SaveGame,
+  def: DayActivityDef,
+): DayStartCheck | null {
+  const grantsRush = def.rewards.some(
+    (reward) =>
+      reward.kind === "flag" && reward.flagId === BLACKSMITH_REROLL_FLAG,
+  );
+  if (!grantsRush) return null;
+  if (blacksmithStockCount(save, defaultShopContext(getGearCatalog())) > 0) {
+    return null;
+  }
+  return block("flags", def, "Upgrade the blacksmith first.");
+}
+
 function shopSessionBlock(
   save: SaveGame,
   def: DayActivityDef,
@@ -211,6 +229,8 @@ export function canStartActivity(
   if (!areaUnlocked(save, def)) {
     return block("area", def, "Explore this area first.");
   }
+  const rushBlock = blacksmithRushBlock(save, def);
+  if (rushBlock) return rushBlock;
   const shopBlock = shopSessionBlock(save, def, day, options);
   if (shopBlock) return shopBlock;
   const blockedTime = timeBlock(day, def);

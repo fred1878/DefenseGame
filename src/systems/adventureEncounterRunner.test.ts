@@ -510,6 +510,20 @@ describe("appendEncounterGroup", () => {
       enemyId: "skirmisher",
       spawned: true,
       remaining: 2,
+      blocksWin: true,
     });
+  });
+
+  it("blocks a win until the appended group is cleared", () => {
+    const state = createEncounterRunner(
+      makeEncounter({
+        groups: [{ atSec: 0, enemyId: "grunt" }],
+      }),
+    );
+    appendEncounterGroup(state, "skirmisher", 1, undefined);
+    tickEncounterRunner(state, 0);
+    expect(noteEncounterEnemyKilled(state, 0)).toEqual([]);
+    expect(state.status).toBe("running");
+    expect(noteEncounterEnemyKilled(state, 1)).toMatchObject([{ type: "won" }]);
   });
 });

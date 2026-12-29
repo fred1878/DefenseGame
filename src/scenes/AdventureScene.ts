@@ -37,6 +37,7 @@ import {
 import { DefenseConsumables } from "./defense/DefenseConsumables";
 import {
   AdventureEncounterController,
+  resolveOutingRandomEvent,
   type AdventureInteractionTarget,
 } from "./adventure/adventureEncounterController";
 import {
@@ -109,9 +110,21 @@ export class AdventureScene extends Phaser.Scene {
     this.routeRunner = this.boot.route
       ? createRouteRunner(this.boot.route.def, this.boot.route.legIndex)
       : null;
-    const save = getSave(this.registry);
+    let save = getSave(this.registry);
     ensureDefenseSaveSpellBar(save);
     applySaveLoadout(save);
+    const outing = resolveOutingRandomEvent(
+      save,
+      this.boot.activityId,
+      this.store.adventureRandomEvents,
+      gameplayRandom,
+      this.boot.route?.legIndex ?? 0,
+    );
+    if (outing.save !== save) {
+      saveProgress(outing.save);
+      setSave(this.registry, outing.save);
+      save = outing.save;
+    }
     this.encounter = new AdventureEncounterController({
       encounter: this.boot.encounter,
       activityId: this.boot.activityId,
@@ -121,15 +134,10 @@ export class AdventureScene extends Phaser.Scene {
       catalog: this.store.items,
       loot: this.store.loot,
       claimedUniques: foundUniqueIds(save),
+      level: save.night,
+      randomEvent: outing.event,
+      applyEventEffects: outing.applyEffects,
     });
-    const shrineBuff = this.encounter.randomEvent?.buffId;
-    if (this.encounter.randomEvent?.kind === "shrine" && shrineBuff) {
-      const blessed = applyDayRewards(save, [
-        { kind: "nightBuff", buffId: shrineBuff, durationNights: 1 },
-      ]);
-      saveProgress(blessed);
-      setSave(this.registry, blessed);
-    }
     const canAct = () => !this.paused && this.encounter.status === "running";
     this.stage = new AdventureCombatStage(
       this,
@@ -403,8 +411,19 @@ export class AdventureScene extends Phaser.Scene {
       won && this.routeRunner
         ? advanceRouteRunner(this.routeRunner)
         : undefined;
+    let endSave = getSave(this.registry);
+    const shrineBuff = this.encounter.randomEvent?.buffId;
+    if (
+      travel === undefined &&
+      this.encounter.randomEvent?.kind === "shrine" &&
+      shrineBuff
+    ) {
+      endSave = applyDayRewards(endSave, [
+        { kind: "nightBuff", buffId: shrineBuff, durationNights: 1 },
+      ]);
+    }
     const resolved = resolveAdventureEndSave({
-      save: getSave(this.registry),
+      save: endSave,
       quests: this.store.quests,
       result: {
         activityId: this.boot.activityId,

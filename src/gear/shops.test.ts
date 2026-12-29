@@ -16,6 +16,7 @@ import {
   getShopsConfig,
   nextBlacksmithUnlock,
   blacksmithAt,
+  blacksmithStockCount,
   normalizeSaveShops,
   offerPrice,
   rerollBlacksmith,
@@ -870,6 +871,16 @@ describe("shops", () => {
     expect(r.save.shops.blacksmith?.length).toBe(
       stocked.shops.blacksmith?.length,
     );
+  });
+
+  it("keeps a rush flag when the blacksmith has no stock", () => {
+    const save = richSave(8);
+    save.flags = ["blacksmith_masterwork_reroll"];
+    expect(blacksmithStockCount(save, ctx)).toBe(0);
+    const refused = rerollBlacksmith(save, ctx, createRng(4));
+    expect(refused.ok).toBe(false);
+    expect(refused.message).toMatch(/blacksmith/i);
+    expect(refused.save.flags).toContain("blacksmith_masterwork_reroll");
   });
 
   it("plans category subtype slots and guarantees jewellery at trader level 4", () => {

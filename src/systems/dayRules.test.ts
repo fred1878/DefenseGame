@@ -145,6 +145,17 @@ const CFG = normalizeDayActivities({
       requiresAreaId: "west_debt_road",
     },
     {
+      id: "blacksmith_rush_order",
+      kind: "menu",
+      label: "Rush Order",
+      segments: ["morning"],
+      exclusive: false,
+      durationSegments: 0,
+      nightMin: 1,
+      mapSize: "none",
+      rewards: [{ kind: "flag", flagId: "blacksmith_masterwork_reroll" }],
+    },
+    {
       id: "two",
       kind: "meta",
       label: "Two",
@@ -292,6 +303,23 @@ describe("canStartActivity", () => {
       canStartActivity(
         withDay({}, { allies: [{ allyId: "militia-captain", nightsLeft: 1 }] }),
         "briefing",
+        CFG,
+      ).ok,
+    ).toBe(true);
+  });
+
+  it("blocks a blacksmith rush order until the forge has stock", () => {
+    expect(
+      canStartActivity(withDay({}), "blacksmith_rush_order", CFG),
+    ).toMatchObject({
+      ok: false,
+      reason: "flags",
+      message: "Upgrade the blacksmith first.",
+    });
+    expect(
+      canStartActivity(
+        withDay({}, { buildings: { blacksmith: 1 } }),
+        "blacksmith_rush_order",
         CFG,
       ).ok,
     ).toBe(true);

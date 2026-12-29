@@ -170,7 +170,7 @@ describe("AdventureScene route handoff (real Phaser)", {
     });
     expect(findText(adv, "Culvert run")).not.toBeNull();
     expect(findText(adv, "Clear the west road")).not.toBeNull();
-    expect(peekSave(town.registry)?.day?.activeRun).toEqual({
+    expect(peekSave(town.registry)?.day?.activeRun).toMatchObject({
       activityId: ACTIVITY_ID,
     });
     await h().stepUntil(() => findText(adv, "Grunt") !== null, {
@@ -189,7 +189,7 @@ describe("AdventureScene route handoff (real Phaser)", {
     expect(h().game.scene.isActive("Adventure")).toBe(true);
 
     const mid = peekSave(town.registry)!;
-    expect(mid.day?.activeRun).toEqual({
+    expect(mid.day?.activeRun).toMatchObject({
       activityId: ACTIVITY_ID,
       routeLeg: 1,
     });
@@ -236,7 +236,13 @@ describe("AdventureScene route handoff (real Phaser)", {
         segment: "afternoon",
         spent: ["morning"],
         beforeCommit: { segment: "morning", spent: [] },
-        activeRun: { activityId: ACTIVITY_ID, routeLeg: 1 },
+        activeRun: {
+          activityId: ACTIVITY_ID,
+          routeLeg: 1,
+          randomEventRolled: true,
+          randomEventId: "",
+          randomEventLeg: 0,
+        },
       },
     });
 
@@ -251,7 +257,7 @@ describe("AdventureScene route handoff (real Phaser)", {
       { maxFrames: 600 },
     );
     expect(findText(adv, "West Debt Road")).toBeNull();
-    expect(peekSave(town.registry)?.day?.activeRun).toEqual({
+    expect(peekSave(town.registry)?.day?.activeRun).toMatchObject({
       activityId: ACTIVITY_ID,
       routeLeg: 1,
     });

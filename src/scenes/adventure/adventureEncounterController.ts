@@ -11,6 +11,7 @@ import type { Rng } from "../../core/rng";
 import type { GearCatalog } from "../../gear/gearTypes";
 import type { ItemDraft } from "../../gear/itemGen";
 import type { LootConfig } from "../../gear/loot";
+import type { SaveGame } from "../../core/save/saveTypes";
 import { rollEncounterLootLine } from "../../systems/adventureEncounterLoot";
 import { capitalisedIdLabel, spacedIdLabel } from "../../core/idLabel";
 import {
@@ -19,6 +20,7 @@ import {
   encounterObjectiveLabel,
   failEncounterRunner,
   fireEncounterTrigger,
+  appendEncounterGroup,
   noteEncounterEnemyKilled,
   reachEncounterExit,
   rollAdventureRandomEvent,
@@ -47,6 +49,58 @@ export type EncounterEnemySpawn = {
   defeated: boolean;
 };
 
+export type OutingRandomEvent = {
+  event: AdventureRandomEventDef | null;
+  applyEffects: boolean;
+  save: SaveGame;
+};
+
+/**
+ * One random-event roll per outing. Later route legs reuse the stored result
+ * and only reapply combat effects when the owning leg is resumed.
+ */
+export function resolveOutingRandomEvent(
+  save: SaveGame,
+  activityId: string,
+  events: AdventureRandomEventsConfig,
+  rng: Rng,
+  leg: number,
+): OutingRandomEvent {
+  const run = save.day?.activeRun;
+  if (run?.randomEventRolled) {
+    const id = run.randomEventId ?? "";
+    const event =
+      id.length > 0
+        ? (events.events.find((row) => row.id === id) ?? null)
+        : null;
+    return {
+      event,
+      applyEffects: (run.randomEventLeg ?? 0) === leg,
+      save,
+    };
+  }
+  const rolled = rollAdventureRandomEvent(activityId, events, rng) ?? null;
+  if (!run || !save.day) {
+    return { event: rolled, applyEffects: true, save };
+  }
+  return {
+    event: rolled,
+    applyEffects: true,
+    save: {
+      ...save,
+      day: {
+        ...save.day,
+        activeRun: {
+          ...run,
+          randomEventRolled: true,
+          randomEventId: rolled?.id ?? "",
+          randomEventLeg: leg,
+        },
+      },
+    },
+  };
+}
+
 export type AdventureEncounterOptions = {
   encounter: EncounterDef | undefined;
   activityId: string;
@@ -56,6 +110,14 @@ export type AdventureEncounterOptions = {
   catalog: GearCatalog;
   loot: LootConfig;
   claimedUniques?: ReadonlySet<string>;
+  /** Item level for cache loot; defaults to 1 when omitted. */
+  level?: number;
+  /**
+   * Outing event chosen by the scene. `undefined` rolls here; `null` is a miss.
+   */
+  randomEvent?: AdventureRandomEventDef | null;
+  /** When false, keep the event label but do not spawn, loot, or reapply it. */
+  applyEventEffects?: boolean;
 };
 
 function buildInteractionTargets(
@@ -111,6 +173,7 @@ export class AdventureEncounterController {
   private readonly pendingSpawns: EncounterEnemySpawn[] = [];
   private enemySerial = 0;
   private claimedUniques: Set<string>;
+  private readonly level: number;
   readonly eventLabel: string;
   readonly randomEvent: AdventureRandomEventDef | undefined;
   readonly spawnedEnemies: EncounterEnemySpawn[] = [];
@@ -124,15 +187,19 @@ export class AdventureEncounterController {
     this.catalog = opts.catalog;
     this.loot = opts.loot;
     this.claimedUniques = new Set(opts.claimedUniques ?? []);
-    const event = rollAdventureRandomEvent(
-      opts.activityId,
-      opts.randomEvents,
-      opts.rng,
-    );
+    this.level = opts.level ?? 1;
+    const event =
+      opts.randomEvent !== undefined
+        ? (opts.randomEvent ?? undefined)
+        : rollAdventureRandomEvent(
+            opts.activityId,
+            opts.randomEvents,
+            opts.rng,
+          );
     this.randomEvent = event;
     this.eventLabel = event ? `Event: ${spacedIdLabel(event.id)}` : "";
     this.targets = buildInteractionTargets(opts.encounter);
-    this.applyRandomEvent(event);
+    if (opts.applyEventEffects !== false) this.applyRandomEvent(event);
   }
 
   private applyRandomEvent(event: AdventureRandomEventDef | undefined): void {
@@ -145,21 +212,29 @@ export class AdventureEncounterController {
           ? "cache"
           : "ambush");
     if (kind === "ambush") {
-      this.spawnGroup({
-        type: "spawn",
-        groupIndex: -1,
-        enemyId: event.enemyId ?? "skirmisher",
-        count: event.count ?? 2,
-        spawnZone: undefined,
-        elite: undefined,
-      });
+      const enemyId = event.enemyId ?? "skirmisher";
+      const count = event.count ?? 2;
+      if (this.runner) {
+        this.spawnGroup(
+          appendEncounterGroup(this.runner, enemyId, count, undefined),
+        );
+      } else {
+        this.spawnGroup({
+          type: "spawn",
+          groupIndex: -1,
+          enemyId,
+          count,
+          spawnZone: undefined,
+          elite: undefined,
+        });
+      }
       return;
     }
     if (kind === "cache" && event.tableId) {
       this.applyLoot({
         tableId: event.tableId,
         rolls: event.rolls ?? 1,
-        level: 1,
+        level: this.level,
       });
     }
   }

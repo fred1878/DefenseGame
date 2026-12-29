@@ -6,9 +6,11 @@ import type {
 } from "../../core/data/normalizeAdventureEncounters";
 import type { AdventureRandomEventsConfig } from "../../core/data/normalizeAdventureRandomEvents";
 import type { LootConfig } from "../../gear/loot";
+import { createNewSave } from "../../core/save/GameState";
 import { gearFixture } from "../../test/gearFixture";
 import {
   AdventureEncounterController,
+  resolveOutingRandomEvent,
   type AdventureEncounterOptions,
   type AdventureInteractionTarget,
 } from "./adventureEncounterController";
@@ -90,7 +92,7 @@ function chestLoot(tableId = "hunt", rolls = 1): EncounterLoot {
 describe("AdventureEncounterController", () => {
   it("owns the runner, labels its objective and queues due spawns", () => {
     const controller = makeController({ rng: () => 0 });
-    expect(controller.objectiveLabel()).toBe("Defeat all groups (0/1)");
+    expect(controller.objectiveLabel()).toBe("Defeat all groups (0/2)");
     expect(controller.eventLabel).toBe("Event: ambush");
     expect(controller.lootLabel()).toBe("Loot: none");
     expect(controller.isEscortObjective()).toBe(false);
@@ -210,6 +212,7 @@ describe("AdventureEncounterController", () => {
   it("rolls cache loot into the run drops", () => {
     const controller = makeController({
       rng: () => 0,
+      level: 7,
       randomEvents: {
         events: [
           {
@@ -223,6 +226,37 @@ describe("AdventureEncounterController", () => {
     });
     expect(controller.eventLabel).toBe("Event: trap cache");
     expect(controller.drops.length).toBeGreaterThan(0);
+    expect(controller.drops[0]?.itemLevel).toBe(7);
+  });
+
+  it("keeps a clearGroups win open until the ambush group is dead", () => {
+    const controller = makeController({ rng: () => 0 });
+    controller.tick(0);
+    const spawns = controller.drainSpawns();
+    expect(spawns.map((spawn) => spawn.groupIndex)).toEqual([1, 1, 0]);
+    expect(controller.noteEnemyKilled(spawns[2]!.id)).toEqual([]);
+    expect(controller.status).toBe("running");
+    expect(controller.noteEnemyKilled(spawns[0]!.id)).toEqual([]);
+    expect(controller.noteEnemyKilled(spawns[1]!.id)).toEqual([
+      { type: "won" },
+    ]);
+  });
+
+  it("skips a stored miss and does not reapply a later-leg event", () => {
+    const missed = makeController({ randomEvent: null, rng: () => 0 });
+    expect(missed.eventLabel).toBe("");
+    expect(missed.drainSpawns()).toEqual([]);
+    const later = makeController({
+      rng: () => 0,
+      randomEvent: { id: "ambush", activityId: "mist_hunt" },
+      applyEventEffects: false,
+    });
+    expect(later.eventLabel).toBe("Event: ambush");
+    expect(later.drainSpawns()).toEqual([]);
+    later.tick(0);
+    expect(later.drainSpawns().map((spawn) => spawn.enemyId)).toEqual([
+      "grunt",
+    ]);
   });
 
   it("handles a missing encounter without crashing", () => {
@@ -471,5 +505,108 @@ describe("AdventureEncounterController", () => {
     expect(fled.useInteraction({ kind: "exit", id: "x", label: "x" })).toEqual(
       [],
     );
+  });
+
+  it("spawns an ambush without a runner when encounter data is missing", () => {
+    const controller = makeController({ encounter: undefined, rng: () => 0 });
+    const spawns = controller.drainSpawns();
+    expect(spawns).toMatchObject([
+      { enemyId: "skirmisher", groupIndex: -1 },
+      { enemyId: "skirmisher", groupIndex: -1 },
+    ]);
+    expect(controller.noteEnemyKilled(spawns[0]!.id)).toEqual([]);
+  });
+});
+
+describe("resolveOutingRandomEvent", () => {
+  const events: AdventureRandomEventsConfig = {
+    events: [{ id: "ambush", activityId: "mist_hunt", kind: "ambush" }],
+  };
+
+  it("rolls once, stores the result, and reuses it on later legs", () => {
+    const fresh = createNewSave();
+    const local = resolveOutingRandomEvent(
+      fresh,
+      "mist_hunt",
+      events,
+      () => 0,
+      0,
+    );
+    expect(local.event?.id).toBe("ambush");
+    expect(local.save).toBe(fresh);
+
+    const started = {
+      ...fresh,
+      day: {
+        segment: "morning" as const,
+        spent: ["morning" as const],
+        activeRun: { activityId: "mist_hunt" },
+      },
+    };
+    const rolled = resolveOutingRandomEvent(
+      started,
+      "mist_hunt",
+      events,
+      () => 0,
+      0,
+    );
+    expect(rolled.save.day?.activeRun).toMatchObject({
+      randomEventRolled: true,
+      randomEventId: "ambush",
+      randomEventLeg: 0,
+    });
+    const later = resolveOutingRandomEvent(
+      rolled.save,
+      "mist_hunt",
+      events,
+      () => 0,
+      1,
+    );
+    expect(later.event?.id).toBe("ambush");
+    expect(later.applyEffects).toBe(false);
+    const resume = resolveOutingRandomEvent(
+      rolled.save,
+      "mist_hunt",
+      events,
+      () => 0.9,
+      0,
+    );
+    expect(resume.applyEffects).toBe(true);
+
+    const missed = resolveOutingRandomEvent(
+      {
+        ...started,
+        day: {
+          ...started.day,
+          activeRun: {
+            activityId: "mist_hunt",
+            randomEventRolled: true,
+          },
+        },
+      },
+      "mist_hunt",
+      events,
+      () => 0,
+      0,
+    );
+    expect(missed.event).toBeNull();
+    const unknown = resolveOutingRandomEvent(
+      {
+        ...started,
+        day: {
+          ...started.day,
+          activeRun: {
+            activityId: "mist_hunt",
+            randomEventRolled: true,
+            randomEventId: "gone",
+          },
+        },
+      },
+      "mist_hunt",
+      events,
+      () => 0,
+      0,
+    );
+    expect(unknown.event).toBeNull();
   });
 });
