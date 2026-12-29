@@ -235,6 +235,7 @@ function prepareNight(scene: DefenseScene): NightPreparation {
   scene.run.wavePlannerMode = setup.wavePlanner;
   scene.run.reverseSiegeMode = setup.reverseSiege;
   scene.run.reverseSiegeActivityId = setup.reverseSiegeActivityId;
+  // Daytime outings start at full HP, matching adventure bootstrap.
   if (setup.reverseSiege) {
     scene.run.save.player.hp = scene.run.save.player.hpMax;
   }
@@ -444,6 +445,7 @@ function buildNightHud(
     player: scene.run.player,
     endless: setup.endless,
     wavePlanner: setup.wavePlanner,
+    reverseSiege: setup.reverseSiege,
     registerUiDraw: world.registerUiDraw,
     onManualAttack: () => {
       if (scene.run.playerCanAct) scene.combat.manualAttack();
@@ -793,6 +795,7 @@ function armSpawnPlan(
       wave,
       endless,
       wavePlanner,
+      reverseSiege: setup.reverseSiege,
       progress: scene.waveProgress,
       setSpawnPlanComplete: (done) => {
         scene.run.spawnPlanComplete = done;

@@ -3,9 +3,11 @@ import type { QuestsConfig } from "../core/data/normalizeQuests";
 import { gameplayRandom, type Rng } from "../core/rng";
 import type { SaveGame } from "../core/save/saveTypes";
 import { getDayActivitiesConfig } from "../content/dayActivitiesConfig";
+import { destroyFragileOnDeath } from "../gear/deathEffects";
 import { getGearCatalog } from "../gear/gearCatalog";
 import type { GearCatalog } from "../gear/gearTypes";
 import { getLootConfig, type LootConfig } from "../gear/loot";
+import type { CampaignNightLossReason } from "./nightEndMessaging";
 import { applyDayRewardsDetailed } from "./dayRewards";
 import { unlockedPermanentLine } from "./permanents";
 import { advanceActivityQuests, EMPTY_QUESTS } from "./questRules";
@@ -16,6 +18,8 @@ export type ResolveReverseSiegeEndInput = {
   activityId: string;
   won: boolean;
   playerHp: number;
+  quit?: boolean;
+  lossReason?: CampaignNightLossReason;
   cfg?: DayActivitiesConfig;
   quests?: QuestsConfig;
   catalog?: GearCatalog;
@@ -73,8 +77,15 @@ export function resolveReverseSiegeEndSave(
     soldGold = rewarded.soldGold;
     soldCount = rewarded.soldCount;
   }
-  const headline = input.won
-    ? "Raid repelled — the market street holds."
-    : "The raid broke through — you were driven back.";
+  if (!input.won && !input.quit && input.lossReason === "player") {
+    save = destroyFragileOnDeath(catalog, save).save;
+  }
+  const headline = input.quit
+    ? "Left the street."
+    : input.won
+      ? "Raid repelled — the market street holds."
+      : input.lossReason === "player"
+        ? "You fell on the market street."
+        : "The raid broke through — you were driven back.";
   return { save, soldGold, soldCount, unlockedLine, headline };
 }

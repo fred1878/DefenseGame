@@ -369,7 +369,7 @@ export class DataStore {
   campaignDefenseMapId = "";
 
   getDayDefenseEncounter(id: string) {
-    return this.dayDefenseEncounters.encounters.find((row) => row.id === id);
+    return this.dayDefenseEncounters?.encounters.find((row) => row.id === id);
   }
 
   getWaveForNight(night: number): WaveDef | undefined {

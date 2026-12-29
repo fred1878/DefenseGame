@@ -267,6 +267,14 @@ describe("normalizeDayActivities", () => {
       /two-segment activity cannot start in the evening/,
     );
     bad(
+      [row({ kind: "defense", mapSize: "none" })],
+      /Defense activities need a map size/,
+    );
+    bad(
+      [row({ kind: "defense", mapSize: "medium" })],
+      /Defense activities need defenseMapId and defenseEncounterId/,
+    );
+    bad(
       [row({ kind: "adventure", mapSize: "none", routeId: "r" })],
       /Adventure activities need a map size/,
     );

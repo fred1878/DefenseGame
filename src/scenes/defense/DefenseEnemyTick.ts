@@ -36,6 +36,7 @@ import {
   enemyPathClearancePx,
   enforceEnemyDefenseBounds,
 } from "../../entities/entityPhysics";
+import { defenseMapNoWall } from "../../config/defense";
 import {
   defenseGateSpan,
   defenseHalfHeight,
@@ -689,6 +690,7 @@ export function tickDefenseEnemies(
     for (const zombie of zombiePathPeers) {
       if (zombie.id !== aggro.id) peerAgents.push(zombie);
     }
+    const objective = defenseMapNoWall() ? "huntPlayer" : "defendWall";
     const brain = updateEnemyBrain(
       e,
       e.nav,
@@ -697,6 +699,7 @@ export function tickDefenseEnemies(
       aggro.y,
       delta,
       {
+        objective,
         peerAgents,
         peerAllies,
         wallCrowd,
@@ -724,7 +727,7 @@ export function tickDefenseEnemies(
       aggro.x,
       aggro.y,
       combatAggroPx,
-      "defendWall",
+      objective,
       playerAggroProbe,
       ignorePlayerAggro,
     );

@@ -100,6 +100,14 @@ const WAVE_PLANNER: DefenseRunModeStrategy = {
     runDefenseSimulatedNightEnd(ctx.nightEnd(), { won: false, quit: true }),
 };
 
+function reverseSiegeActivityId(ctx: DefenseRunModeContext): string {
+  const id = ctx.run.reverseSiegeActivityId;
+  if (!id) {
+    throw new Error("Reverse siege ended without an activity id");
+  }
+  return id;
+}
+
 const REVERSE_SIEGE: DefenseRunModeStrategy = {
   kind: "reverseSiege",
   hudSubtitle: "Town defense",
@@ -108,14 +116,14 @@ const REVERSE_SIEGE: DefenseRunModeStrategy = {
     runDefenseReverseSiegeEnd(ctx.nightEnd(), {
       won,
       ...(lossReason !== undefined ? { lossReason } : {}),
-      activityId: ctx.run.reverseSiegeActivityId ?? "reverse_siege",
+      activityId: reverseSiegeActivityId(ctx),
       progress: ctx.progress,
     }),
   leave: (ctx) =>
     runDefenseReverseSiegeEnd(ctx.nightEnd(), {
       won: false,
       quit: true,
-      activityId: ctx.run.reverseSiegeActivityId ?? "reverse_siege",
+      activityId: reverseSiegeActivityId(ctx),
       progress: ctx.progress,
     }),
 };

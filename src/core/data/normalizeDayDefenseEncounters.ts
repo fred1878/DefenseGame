@@ -10,10 +10,7 @@ import {
 import { normalizeRows } from "./normalizeDaytimeRows";
 
 export const DAY_DEFENSE_ENCOUNTERS_FILE_BOOT_KEYS = ["encounters"] as const;
-export const DAY_DEFENSE_ENCOUNTER_ROW_BOOT_KEYS = [
-  "id",
-  "wave",
-] as const;
+export const DAY_DEFENSE_ENCOUNTER_ROW_BOOT_KEYS = ["id", "wave"] as const;
 
 export type DayDefenseEncounterDef = {
   id: string;
@@ -55,7 +52,10 @@ function normalizeWave(raw: unknown, path: string): WaveDef {
     throw new ConfigLoadError(`Expected at least one group at ${path}.groups`);
   }
   const groups = groupsRaw.map((g, i) =>
-    normalizeGroup(requireRecord(g, `${path}.groups[${i}]`), `${path}.groups[${i}]`),
+    normalizeGroup(
+      requireRecord(g, `${path}.groups[${i}]`),
+      `${path}.groups[${i}]`,
+    ),
   );
   return { rewardGold, groups };
 }

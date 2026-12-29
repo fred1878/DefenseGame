@@ -187,32 +187,36 @@ export function runDefenseReverseSiegeEnd(
 ): void {
   ctx.markNightEnded();
   clearDefenseRunMode(ctx.registry);
+  const paidWin = input.won && input.quit !== true;
   const resolved = resolveReverseSiegeEndSave({
     save: ctx.save,
     activityId: input.activityId,
-    won: input.won && input.quit !== true,
+    won: paidWin,
     playerHp: ctx.player.damageable.hp,
+    ...(input.quit === true ? { quit: true } : {}),
+    ...(input.lossReason !== undefined ? { lossReason: input.lossReason } : {}),
     quests: peekDataStore(ctx.registry)?.quests ?? EMPTY_QUESTS,
   });
   const goldBefore = ctx.save.gold;
-  if (resolved.soldGold > 0) {
+  if (resolved.save.gold !== goldBefore || resolved.soldGold > 0) {
     playCoinDeltaSfx(ctx.scene, goldBefore, resolved.save.gold);
   }
   ctx.save = resolved.save;
   ctx.save.player.hp = survivedPlayerHp(ctx.player.damageable.hp);
   saveProgress(ctx.save);
   setSave(ctx.registry, ctx.save);
+  ctx.hideLeaveEndlessBtn();
   if (e2eAutoReturnToTown(ctx)) return;
   const scopeLine = `${input.progress.slain} raiders stopped`;
-  const economyLine = input.won
+  const economyLine = paidWin
     ? resolved.unlockedLine || "Activity rewards granted."
     : "No payout — try again another day.";
   showRunExitBanner(
     ctx,
     ctx.save,
-    input.quit ? "Left the street." : resolved.headline,
+    resolved.headline,
     [scopeLine, economyLine],
-    input.won && input.quit !== true ? PALETTE_CSS.zinc400 : PALETTE_CSS.red300,
+    paidWin ? PALETTE_CSS.zinc400 : PALETTE_CSS.red300,
   );
 }
 

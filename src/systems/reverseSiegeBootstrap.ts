@@ -27,7 +27,7 @@ export function resolveReverseSiegeBootstrap(
   const runId = activityId ?? save.day?.activeRun?.activityId;
   if (!runId) return { ok: false, reason: "No committed defense outing." };
   const activity = cfg.activities.find((row) => row.id === runId);
-  if (!activity || activity.kind !== "defense") {
+  if (activity?.kind !== "defense") {
     return { ok: false, reason: `Unknown defense outing: ${runId}` };
   }
   const defenseMapId = activity.defenseMapId;

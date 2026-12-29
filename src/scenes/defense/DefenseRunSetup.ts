@@ -41,9 +41,13 @@ export function resolveDefenseRunSetup(
 ): DefenseRunSetup {
   const runMode = readDefenseRunMode(registry);
   if (runMode.kind === "reverseSiege") {
-    const encounter = store.getDayDefenseEncounter(
-      resolveReverseSiegeEncounterId(runMode.activityId),
-    );
+    const encounterId = resolveReverseSiegeEncounterId(runMode.activityId);
+    const encounter = store.getDayDefenseEncounter(encounterId);
+    if (!encounter?.wave?.groups.length) {
+      throw new Error(
+        `Reverse siege has no wave for activity ${runMode.activityId}`,
+      );
+    }
     return {
       endless: false,
       wavePlanner: false,
@@ -51,7 +55,7 @@ export function resolveDefenseRunSetup(
       reverseSiegeActivityId: runMode.activityId,
       endlessSelections: null,
       endlessInfiniteHp: false,
-      wave: encounter?.wave,
+      wave: encounter.wave,
       rewardGold: 0,
       layout: { kind: "base" },
     };

@@ -42,4 +42,30 @@ describe("resolveReverseSiegeEndSave", () => {
     expect(resolved.save.day?.activeRun).toBeUndefined();
     expect(resolved.save.gold).toBe(0);
   });
+
+  it("uses the player-fall headline and keeps quit as a no-payout leave", () => {
+    const save = createNewSave();
+    save.day = {
+      segment: "evening",
+      spent: ["afternoon"],
+      activeRun: { activityId: "reverse_siege" },
+    };
+    const fallen = resolveReverseSiegeEndSave({
+      save,
+      activityId: "reverse_siege",
+      won: false,
+      playerHp: 0,
+      lossReason: "player",
+    });
+    expect(fallen.headline).toContain("fell");
+    const left = resolveReverseSiegeEndSave({
+      save,
+      activityId: "reverse_siege",
+      won: false,
+      playerHp: 20,
+      quit: true,
+    });
+    expect(left.headline).toBe("Left the street.");
+    expect(left.save.gold).toBe(0);
+  });
 });

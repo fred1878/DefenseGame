@@ -1,8 +1,7 @@
 import type Phaser from "phaser";
 import { applyDefenseMapById } from "../../core/data/applyDefenseMaps";
 import { setReverseSiegeDefenseRun } from "../../core/defenseRunMode";
-import { getDataStore, getSave, setSave } from "../../core/registryKeys";
-import { saveProgress } from "../../core/save/autoSave";
+import { getDataStore, getSave } from "../../core/registryKeys";
 import { resolveReverseSiegeBootstrap } from "../../systems/reverseSiegeBootstrap";
 import { reportFatal } from "../../ui/panels/FatalErrorPanel";
 import { dismissTownSetupScenes } from "./townSetupSceneLifecycle";
@@ -45,24 +44,27 @@ export function launchReverseSiegeDefense(
   void ensureDefenseDayAssets(scene).then(
     () => {
       if (!scene.sys.isActive()) return;
-      void store.ensureDefenseDataLoaded().then(() => {
-        if (!scene.sys.isActive()) return;
-        applyDefenseMapById(store.defenseMaps, boot.defenseMapId);
-        dismissTownSetupScenes(scene.game);
-        const save = getSave(scene.registry);
-        const next = {
-          ...save,
-          player: { ...save.player, hp: save.player.hpMax },
-        };
-        saveProgress(next);
-        setSave(scene.registry, next);
-        setReverseSiegeDefenseRun(
-          scene.registry,
-          boot.activityId,
-          boot.defenseMapId,
-        );
-        scene.scene.start("Defense");
-      });
+      void store
+        .ensureDefenseDataLoaded()
+        .then(() => {
+          if (!scene.sys.isActive()) return;
+          applyDefenseMapById(store.defenseMaps, boot.defenseMapId);
+          dismissTownSetupScenes(scene.game);
+          setReverseSiegeDefenseRun(
+            scene.registry,
+            boot.activityId,
+            boot.defenseMapId,
+          );
+          scene.scene.start("Defense");
+        })
+        .catch((err: unknown) => {
+          if (!scene.sys.isActive()) return;
+          fail(
+            "Could not start reverse siege",
+            "Check your connection and try again.",
+            err,
+          );
+        });
     },
     (err: unknown) => {
       fail(
