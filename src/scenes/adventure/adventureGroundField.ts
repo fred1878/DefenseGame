@@ -138,3 +138,24 @@ export function sampleScalarField(
     field.values[r1Off + c0]! * (1 - fx) + field.values[r1Off + c0 + 1]! * fx;
   return top * (1 - fy) + bot * fy;
 }
+
+/** Precompute a smooth 2D fBM noise field at `FIELD_STEP` resolution. */
+export function buildNoiseField(
+  width: number,
+  height: number,
+  scale: number,
+  seed: number,
+  step = FIELD_STEP,
+): ScalarField {
+  const cols = Math.ceil(width / step) + 1;
+  const rows = Math.ceil(height / step) + 1;
+  const values = new Float32Array(cols * rows);
+  for (let r = 0; r < rows; r++) {
+    const py = (r * step) / scale;
+    const rowOff = r * cols;
+    for (let c = 0; c < cols; c++) {
+      values[rowOff + c] = fbmFieldNoise((c * step) / scale, py, seed);
+    }
+  }
+  return { cols, rows, step, values };
+}

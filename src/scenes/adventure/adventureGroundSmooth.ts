@@ -12,11 +12,10 @@
 
 import {
   bayerThreshold,
+  buildNoiseField,
   buildTrailDistanceField,
-  fbmFieldNoise,
   hashGroundSeed,
   sampleScalarField,
-  smoothFieldNoise,
   type ScalarField,
 } from "./adventureGroundField";
 import type { TrailGeometry } from "./adventureWangGrid";
@@ -297,11 +296,12 @@ type FieldContext = {
   base: SheetPixels;
   patchSheet: SheetPixels | null;
   trailField: ScalarField;
-  seed: number;
+  patchField: ScalarField | null;
+  toneField: ScalarField;
+  wobbleField: ScalarField;
   wobbleAmp: number;
   edgeFeather: number;
   trailShade: number;
-  patchShade: number;
 };
 
 function pickOrganicGroundColour(
@@ -319,9 +319,9 @@ function pickOrganicGroundColour(
   // Base vs organic fBM patch selection
   const usePatch =
     ctx.patchSheet !== null &&
+    ctx.patchField !== null &&
     sd > 4 &&
-    fbmFieldNoise(x / 108, y / 108, ctx.seed + 7) >
-      0.55 + (dither - 0.5) * 0.05;
+    sampleScalarField(ctx.patchField, x, y) > 0.55 + (dither - 0.5) * 0.05;
 
   if (usePatch && ctx.patchSheet) {
     tilePixel(ctx.patchSheet, 15, lx, ly, out);
@@ -358,7 +358,7 @@ function pickOrganicGroundColour(
   }
 
   // Gentle low-frequency world-space tonal break-up to hide 32px tile seams
-  const tone = 0.95 + smoothFieldNoise(x / 88, y / 88, ctx.seed + 131) * 0.1;
+  const tone = 0.95 + sampleScalarField(ctx.toneField, x, y) * 0.1;
   return shade * tone;
 }
 
@@ -370,22 +370,26 @@ function composeOrganicGround(
   const out = new Uint8ClampedArray(width * height * 4);
   const seed = hashGroundSeed(input.mapId ?? "default");
   const trailField = buildTrailDistanceField(trailGeometry, width, height);
+  const patchSheet = input.patch?.sheet ?? null;
   const ctx: FieldContext = {
     base,
-    patchSheet: input.patch?.sheet ?? null,
+    patchSheet,
     trailField,
-    seed,
+    patchField: patchSheet
+      ? buildNoiseField(width, height, 108, seed + 7)
+      : null,
+    toneField: buildNoiseField(width, height, 88, seed + 131),
+    wobbleField: buildNoiseField(width, height, 34, seed + 31),
     wobbleAmp: input.architectural ? 3.5 : 10,
     edgeFeather: input.architectural ? 2.2 : 3.6,
     trailShade: rimShade(base),
-    patchShade: input.patch ? rimShade(input.patch.sheet) : 1,
   };
   const colour = new Float64Array(3);
   const scratch = new Float64Array(3);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const wobble =
-        (fbmFieldNoise(x / 34, y / 34, seed + 31) - 0.5) * ctx.wobbleAmp;
+        (sampleScalarField(ctx.wobbleField, x, y) - 0.5) * ctx.wobbleAmp;
       const sd = sampleScalarField(trailField, x, y) + wobble;
       const shade = pickOrganicGroundColour(ctx, x, y, sd, colour, scratch);
       const o = (y * width + x) * 4;

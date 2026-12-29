@@ -141,10 +141,10 @@ function normalizeSize(
     !Number.isInteger(rows) ||
     cols < 8 ||
     rows < 8 ||
-    cols > 64 ||
-    rows > 64
+    cols > 96 ||
+    rows > 96
   ) {
-    throw new ConfigLoadError(`Expected integer tile size 8..64 at ${path}`);
+    throw new ConfigLoadError(`Expected integer tile size 8..96 at ${path}`);
   }
   return { cols, rows };
 }

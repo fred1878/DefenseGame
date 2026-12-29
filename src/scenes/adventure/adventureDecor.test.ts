@@ -235,3 +235,49 @@ describe("stage 3 feature variety", () => {
     expect(layout.props[0]!.w).toBeCloseTo(492 * 0.1 * v0.scale, 5);
   });
 });
+
+describe("stage 4 extreme map shapes and camera follow", () => {
+  it("handles long narrow horizontal, long narrow vertical and 50x50+ multi-screen maps", () => {
+    const narrowWide = adventureWorldRect({
+      id: "narrow-wide",
+      locationLabel: "Narrow Wide",
+      spawnZones: [],
+      size: { cols: 74, rows: 12 },
+    });
+    expect(narrowWide.w).toBe(74 * 32);
+    expect(narrowWide.h).toBe(12 * 32);
+    // Vertically centred (scrollY = 0), horizontally scrollable
+    const sWide = adventureCameraScroll(narrowWide, {
+      x: narrowWide.x + narrowWide.w - 40,
+      y: narrowWide.y + narrowWide.h / 2,
+    });
+    expect(sWide.y).toBe(0);
+    expect(sWide.x).toBeGreaterThan(500);
+
+    const narrowTall = adventureWorldRect({
+      id: "narrow-tall",
+      locationLabel: "Narrow Tall",
+      spawnZones: [],
+      size: { cols: 12, rows: 62 },
+    });
+    const sTall = adventureCameraScroll(narrowTall, {
+      x: narrowTall.x + narrowTall.w / 2,
+      y: narrowTall.y + narrowTall.h - 40,
+    });
+    expect(sTall.x).toBe(0);
+    expect(sTall.y).toBeGreaterThan(500);
+
+    const huge = adventureWorldRect({
+      id: "huge-battle",
+      locationLabel: "Huge Battle",
+      spawnZones: [],
+      size: { cols: 52, rows: 50 },
+    });
+    const sHuge = adventureCameraScroll(huge, {
+      x: huge.x + huge.w - 40,
+      y: huge.y + huge.h - 40,
+    });
+    expect(sHuge.x).toBeGreaterThan(400);
+    expect(sHuge.y).toBeGreaterThan(400);
+  });
+});

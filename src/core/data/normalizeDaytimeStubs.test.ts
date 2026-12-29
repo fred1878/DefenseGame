@@ -813,7 +813,7 @@ describe("adventure map size and trails", () => {
     ).toThrow(/tile size/);
     expect(() =>
       normalizeAdventureMaps({
-        maps: [{ ...base, size: { cols: 80, rows: 20 } }],
+        maps: [{ ...base, size: { cols: 100, rows: 20 } }],
       }),
     ).toThrow(/tile size/);
     expect(() =>
@@ -823,7 +823,7 @@ describe("adventure map size and trails", () => {
     ).toThrow(/tile size/);
     expect(() =>
       normalizeAdventureMaps({
-        maps: [{ ...base, size: { cols: 20, rows: 80 } }],
+        maps: [{ ...base, size: { cols: 20, rows: 100 } }],
       }),
     ).toThrow(/tile size/);
     expect(() =>
