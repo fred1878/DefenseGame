@@ -560,7 +560,7 @@ export class FortifyScene extends Phaser.Scene {
     this.previewTile = null;
     this.ghostTile = null;
     this.hint = typeId
-      ? `${structureBuildCost(getStructuresConfig(), typeId)}g`
+      ? `${structureBuildCost(getStructuresConfig(), typeId, this.ctl.save)}g`
       : this.defaultHint();
     this.refresh();
   }

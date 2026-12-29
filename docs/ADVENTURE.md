@@ -2,7 +2,7 @@
 
 **Town by day, wall by night.** This document is the design and implementation plan for the **daytime gameplay loop**: optional, high-reward activities on a **segmented calendar day**, separate **adventure maps** (larger than defense fields), and routing **Gallows Square** through a **day / adventure menu** instead of instant night start.
 
-Status: **core loop and follow-ups FU1–FU8 implemented on this branch**; see [ADVENTURE_WORK_STATUS.md](./ADVENTURE_WORK_STATUS.md). Players open the Day Planner from Gallows Square and can run the shipped activity catalog, including 14 adventures across 23 maps and 7 routes, quest chains, town activities, and four companion contracts. See [ROADMAP.md](../ROADMAP.md) step **8**.
+Status: **core loop, follow-ups FU1–FU8, and the quest spines are implemented on this branch**; see [ADVENTURE_WORK_STATUS.md](./ADVENTURE_WORK_STATUS.md). Players open the Day Planner from Gallows Square and can run the shipped activity catalog, including 14 adventures across 23 maps and 7 routes, quest chains, town activities, and four companion contracts. See [ROADMAP.md](../ROADMAP.md) step **8**.
 
 Cross-links: [docs/AGENTS.md](./AGENTS.md) (scene invariants), [ITEMS.md](./ITEMS.md) / `rollLoot` (adventure loot tables), [DATA_FIELDS.md](./DATA_FIELDS.md) (new save + JSON fields), [STRUCTURES.md](./STRUCTURES.md) (Fortify as a day activity).
 
@@ -524,7 +524,7 @@ On success, grants the activity’s **reward bundle** (all archetypes in [Reward
 
 ## Quests
 
-Quests are **optional** story and economy threads that stitch together **day segments**, **adventures**, and existing town loops (trader Wants, Fortify, nights). They pay with the same [reward archetypes](#reward-archetypes) as activities, often mixing several in one chain. Implemented in **P5**. `public/data/quests.json` ships the courier, lecture, pilgrimage, memorial, kindling, caravan, churchyard, refugee, barrow, and well quests. Other mapping-table quests remain designs.
+Quests are **optional** story and economy threads that stitch together **day segments**, **adventures**, and existing town loops (trader Wants, Fortify, nights). They pay with the same [reward archetypes](#reward-archetypes) as activities, often mixing several in one chain. Implemented in **P5**. `public/data/quests.json` ships the mapping-table quests, including the trade, fortify, companion, and delve spines. Menu, town, and meta activities advance `completeActivity` steps when they commit. A filled trader request advances `traderWant`. Material and item deliveries turn in on the quest board.
 
 ### Principles
 
@@ -577,7 +577,7 @@ Quests are **optional** story and economy threads that stitch together **day seg
 
 | Field | Meaning |
 |-------|---------|
-| `nightMin` / `nightMax` | Quest appears on board / auto-offers only in this campaign night window (same semantics as activities). |
+| `nightMin` / `nightMax` | Quest appears on the board and auto-offers only in this campaign night window. An accepted quest stays listed until it completes or expires. |
 | `expiresAfterNights` | **Required.** From `startedNight` (or accept night), quest **expires** after this many **town calendar advances** (won nights that reset `day`), unless completed. Alternative: `expiresAtNight` (inclusive last night) — use one, not both. |
 | `expiresOnAbandon` | Optional: if player abandons a linked `activityId`, expire immediately. |
 | `prerequisiteQuestIds` | All must be `completed` before this quest is **available**. |
@@ -982,8 +982,8 @@ A shop opens when `save.shops.unlockedShopIds` contains its id, when the quest n
 | `shop-itinerant` | `quest_courier_lost` turn-in | Morning |
 | `shop-caravan` | `refugee_column` or `caravan_escort` (`quest_caravan_rights` is still a design) | Afternoon |
 | `shop-twilight` | `memorial_rite` (`unlock` field is `shop_twilight_unlock`) | Evening |
-| `shop-smuggler` | `smugglers_crawl` or `debt_road_patrol` (`quest_smuggler_debt` is still a design) | Afternoon + evening |
-| `shop-ruin-merchant` | `barrow_descent` or `lost_settlement` (`quest_lost_hamlet_deed` is still a design) | Any |
+| `shop-smuggler` | `smugglers_crawl`, `debt_road_patrol`, or `quest_smuggler_debt` | Afternoon + evening |
+| `shop-ruin-merchant` | `barrow_descent`, `lost_settlement`, or `quest_lost_hamlet_deed` | Any |
 
 `save.shops.unlockedShopIds` permanent; `segmentShops` holds **today’s** rolled sessions only. Stock tables keyed in `day_shops.json`.
 
@@ -1302,7 +1302,7 @@ Ship **all** of these in **WP8** before **G2** sign-off. `encounter.objective` (
 
 ### `loot.json` keys to add (campaign adventure tables)
 
-**Current data:** `loot.json` contains `adventure-hunt-t1`, `adventure-hunt-t2`, `adventure-escort-t2`, `adventure-weapons-bias`, `adventure-spell-risk` and `adventure-delve-t3`. The tables `adventure-materials-t1`, `adventure-materials-t2`, `adventure-oath` and `adventure-bandit` are not in the data; `heartwood_cutting`, `grave_plot_survey` and `quarry_run` pay `townMaterial` rewards instead.
+**Current data:** `loot.json` contains `adventure-hunt-t1`, `adventure-hunt-t2`, `adventure-escort-t2`, `adventure-weapons-bias`, `adventure-spell-risk`, `adventure-delve-t3` and `adventure-oath`. The tables `adventure-materials-t1`, `adventure-materials-t2` and `adventure-bandit` are not in the data; `heartwood_cutting`, `grave_plot_survey` and `quarry_run` pay `townMaterial` rewards instead. The duel quest grants the unique polearm `pit_laurel` instead of a table roll.
 
 | Table id | Used by | Rarity bias |
 |----------|---------|-------------|
@@ -1405,7 +1405,7 @@ Backlog for designers and implementers. Not a commitment to ship every row. Each
 | `id` | Nights | `kind` | Start | Dur | Excl | `mapSize` | `adventureMapId` | `rewards` (success) | Notes |
 |------|--------|--------|-------|-----|------|-----------|------------------|---------------------|-------|
 | `caravan_escort` | 6–16 | adventure | afternoon | 2 | yes | medium | `route_caravan_escort` (Salt Ell → Copper Ford) | `gold` (night×40); `unlockShop` `shop-caravan` | Shipped. Two maps + travel |
-| `quarry_run` | 5–14 | adventure | afternoon | 2 | yes | medium | `adv-quarry-pit` | `townMaterial` `stone`×5 | Shipped. Overlaps heartwood band |
+| `quarry_run` | 5–16 | adventure | afternoon | 2 | yes | medium | `adv-quarry-pit` | `townMaterial` `stone`×5 | Shipped. Window reaches the churchyard quest so the fortify spine can finish |
 | `bandit_toll` | 4–12 | menu | afternoon | 1 | yes | none | — | `loot`×1 `adventure-hunt-t1` | Shipped. Pay / fight / intimidate branches stay later |
 | `debt_road_patrol` | 5–15 | menu | afternoon | 1 | yes | none | — | `gold` (night×20); `unlockShop` `shop-smuggler`; `permanentUpgrade` `trader_request_slot` | Shipped. Requires `west_debt_road`; opens after `refugee_column` |
 | `plague_clinic_trial` | 7–20 | menu | afternoon | 1 | yes | none | — | `nightBuff` `well_ward` | Shipped. Buff pick stays later |
@@ -1528,7 +1528,7 @@ Shipped and closed:
 - Talent rewards: day rewards handle `talentPoint`; `talent_lecture`, `evening_vigil`, `pilgrimage_loop` and the lecture/waystone quests grant points.
 - Adventure combat also uses the shared sight grid, so targeting, shots, and blasts respect stage props.
 
-Follow-ups FU1–FU8 are implemented on this branch (see the work-status tracker). Remaining later work:
+Follow-ups FU1–FU8 and the quest spines are implemented on this branch (see the work-status tracker). Remaining later work:
 
 - Eventually: fail state beyond wasted time (durability, injury) — explicitly out of v1.
 - Remaining design catalog rows that need new systems (branching menus, unique quest items) stay optional after the MVP town rows.

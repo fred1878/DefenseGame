@@ -133,6 +133,17 @@ describe("shipped daytime stub files", () => {
       "quest_refugee_escort",
       "quest_barrow_witness",
       "quest_well_patron",
+      "quest_trader_intro_want",
+      "quest_smuggler_debt",
+      "quest_first_oath",
+      "quest_duel_champion",
+      "quest_quarry_charter",
+      "quest_clinic_sample",
+      "quest_hive_fumigation",
+      "quest_lost_hamlet_deed",
+      "quest_siege_drill",
+      "quest_elite_hunter",
+      "quest_scout_network",
     ]);
 
     const buffs = normalizeNightBuffs(shipped("night_buffs.json"));
@@ -167,10 +178,14 @@ describe("shipped daytime stub files", () => {
     expect(permanents.permanents.map((p) => p.id)).toContain("relic_slot");
 
     const activities = normalizeDayActivities(shipped("day_activities.json"));
-    const granted = activities.activities.flatMap((a) =>
-      a.rewards.flatMap((r) =>
-        r.kind === "permanentUpgrade" && r.upgradeId ? [r.upgradeId] : [],
+    const questsForPermanents = normalizeQuests(shipped("quests.json"));
+    const granted = [
+      ...activities.activities.flatMap((a) => a.rewards),
+      ...questsForPermanents.quests.flatMap((quest) =>
+        quest.steps.flatMap((step) => step.rewards),
       ),
+    ].flatMap((r) =>
+      r.kind === "permanentUpgrade" && r.upgradeId ? [r.upgradeId] : [],
     );
     expect([...new Set(granted)].sort()).toEqual(
       permanents.permanents.map((p) => p.id).sort(),
@@ -552,6 +567,22 @@ describe("normalizeQuests", () => {
         },
       ]),
     ).toThrow(/A deliverItem step needs itemId/);
+    expect(() =>
+      run([
+        {
+          ...base,
+          steps: [{ id: "s1", kind: "deliverMaterial", rewards: [] }],
+        },
+      ]),
+    ).toThrow(/A deliverMaterial step needs materialId and qty/);
+    expect(() =>
+      run([
+        {
+          ...base,
+          steps: [{ id: "s1", kind: "collectFlag", rewards: [] }],
+        },
+      ]),
+    ).toThrow(/A collectFlag step needs flagId/);
   });
 
   it("keeps itemId on deliverItem steps", () => {
@@ -710,7 +741,7 @@ describe("shipped single-map activities", () => {
     const expected = [
       ["heartwood_cutting", "adv-pine-edge", "morning", 1, "small", 3, 14],
       ["grave_plot_survey", "adv-churchyard", "morning", 1, "tiny", 8, 18],
-      ["quarry_run", "adv-quarry-pit", "afternoon", 2, "medium", 5, 14],
+      ["quarry_run", "adv-quarry-pit", "afternoon", 2, "medium", 5, 16],
       ["duelling_pit", "adv-pit-circle", "afternoon", 1, "tiny", 10, 22],
       [
         "witching_hour_delve",

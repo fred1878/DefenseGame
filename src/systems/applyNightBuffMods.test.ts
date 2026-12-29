@@ -153,6 +153,61 @@ describe("applyNightBuffMods", () => {
     expect(summed.structureRepairDiscountPct).toBe(50);
   });
 
+  it("applies comeback morale, swarm weaken, and oath keeper", () => {
+    const cfg = normalizeNightBuffs({
+      buffs: [
+        {
+          id: "comeback_morale",
+          label: "Comeback morale",
+          scope: "defense",
+          durationNights: 1,
+          stackRule: "max",
+          handler: "comebackMorale",
+        },
+        {
+          id: "swarm_weak",
+          label: "Weakened swarm",
+          scope: "defense",
+          durationNights: 2,
+          stackRule: "replace",
+          handler: "swarmWeak",
+        },
+        {
+          id: "wall_hp_cap_-5pct",
+          label: "Reckless oath",
+          scope: "defense",
+          durationNights: 1,
+          stackRule: "replace",
+          handler: "townWallHpMaxMul095",
+        },
+      ],
+    });
+    expect(
+      applyNightBuffMods(
+        withBuffs([{ buffId: "comeback_morale", nightsLeft: 1 }]),
+        cfg,
+      ).wallHpMaxMul,
+    ).toBeCloseTo(1.15);
+    expect(
+      applyNightBuffMods(
+        withBuffs([{ buffId: "swarm_weak", nightsLeft: 2 }]),
+        cfg,
+      ).swarmDamageMul,
+    ).toBeCloseTo(0.8);
+    const oath = withBuffs([{ buffId: "wall_hp_cap_-5pct", nightsLeft: 1 }]);
+    expect(applyNightBuffMods(oath, cfg).wallHpMaxMul).toBeCloseTo(0.95);
+    expect(
+      applyNightBuffMods({ ...oath, permanents: ["oath_keeper"] }, cfg)
+        .wallHpMaxMul,
+    ).toBeCloseTo(1);
+    expect(
+      applyNightBuffMods(
+        { ...createNewSave(), permanents: ["oath_keeper"] },
+        cfg,
+      ).wallHpMaxMul,
+    ).toBe(1);
+  });
+
   it("applies Well Ward's wall HP bonus", () => {
     const cfg = normalizeNightBuffs({
       buffs: [

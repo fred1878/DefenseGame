@@ -4,6 +4,7 @@ import {
   type DayActivitiesConfig,
 } from "../core/data/normalizeDayActivities";
 import { normalizeDayShops } from "../core/data/normalizeDayShops";
+import { normalizeQuests } from "../core/data/normalizeQuests";
 import { createNewSave } from "../core/save/GameState";
 import {
   panelCatalog,
@@ -805,5 +806,46 @@ describe("shopSession activities", () => {
     expect(fallback.save.shops.segmentShops?.[0]?.stock.length).toBeGreaterThan(
       0,
     );
+  });
+
+  it("advances a menu activity quest when the commit succeeds", () => {
+    const quests = normalizeQuests({
+      quests: [
+        {
+          id: "q_bless",
+          label: "Bless",
+          giver: "evening_board",
+          nightMin: 1,
+          expiresAtNight: 10,
+          prerequisiteQuestIds: [],
+          requiresFlags: [],
+          activate: "side",
+          steps: [
+            {
+              id: "bless",
+              kind: "completeActivity",
+              activityId: "blessing",
+              rewards: [],
+            },
+          ],
+        },
+      ],
+    });
+    const save = withDay(
+      {},
+      {
+        night: 2,
+        gold: 100,
+        quests: {
+          progress: {
+            q_bless: { status: "active", stepIndex: 0, startedNight: 2 },
+          },
+        },
+      },
+    );
+    const result = commitActivity(save, "blessing", CFG, { quests });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.save.quests?.progress.q_bless?.status).toBe("completed");
   });
 });

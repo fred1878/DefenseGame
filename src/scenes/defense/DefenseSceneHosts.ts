@@ -16,6 +16,7 @@ import { isDirectDamage } from "../../combat/fx/hitFeel";
 import type { DamageNumberSource } from "../../combat/fx/damageNumbers";
 import type { DefenseHitFeel } from "./DefenseHitFeel";
 import { eliteModifierDef } from "../../core/eliteModifiers";
+import { scaleNightEnemyDef } from "../../systems/nightEnemyScale";
 import { worldUnit } from "../../config/worldScale";
 import { playerBodyRadiusPx } from "../../entities/entityPhysics";
 
@@ -135,6 +136,8 @@ export function defenseEnemySpawnerHost(
         h.registerWorldDraw,
       );
     },
+    scaleSpawnDef: (def, defId) =>
+      scaleNightEnemyDef(def, defId, run.save, run.nightMods),
     notifyDamaged: (enemy, amount, hit, crit) => {
       run.telemetry.recordDealt(hit, amount, crit, enemy.displayName);
       // The E2E tally groups by the spell that dealt it, or by what kind of hit

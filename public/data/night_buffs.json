@@ -47,6 +47,22 @@
       "durationNights": 1,
       "stackRule": "replace",
       "handler": "structureRepairDiscount25"
+    },
+    {
+      "id": "comeback_morale",
+      "label": "Comeback morale",
+      "scope": "defense",
+      "durationNights": 1,
+      "stackRule": "max",
+      "handler": "comebackMorale"
+    },
+    {
+      "id": "swarm_weak",
+      "label": "Weakened swarm",
+      "scope": "defense",
+      "durationNights": 2,
+      "stackRule": "replace",
+      "handler": "swarmWeak"
     }
   ]
 }

@@ -73,3 +73,4 @@ These are the remaining daytime items after the core loop and WP22. They are not
 | FU6 | Planner reward detail | done | | 2026-12-29 | Cards show amounts and `locationLabel`; return shows a haul line; next-night rows tease as Coming tomorrow |
 | FU7 | Segment-exclusive E2E | done | | 2026-12-29 | `e2e/day-segment-exclusive.spec.ts` |
 | FU8 | Economy sim adventurer | done | | 2026-12-29 | `--strategy adventurer` spends calendar days on town activities. Sim was not run |
+| FU9 | Quest spines | in_progress | cursor/quest-spines | 2026-12-29 | Mapping-table quests and the trade, fortify, companion, and delve spines |

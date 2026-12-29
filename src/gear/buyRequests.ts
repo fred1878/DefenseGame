@@ -1,5 +1,6 @@
 import { buyRequestDeadlineBonusPct } from "../core/save/dayTonightFlags";
 import type { SaveGame } from "../core/save/saveTypes";
+import { hasPermanent } from "../systems/permanents";
 import { itemTypeLabel } from "./gearText";
 import {
   ITEM_TYPES,
@@ -173,9 +174,10 @@ export function requestPayout(
   save?: SaveGame,
 ): number {
   const bonus = save ? buyRequestDeadlineBonusPct(save) : 0;
+  const favour = save && hasPermanent(save, "trader_favour") ? 15 : 0;
   return Math.max(
     1,
-    Math.round((item.price * (config.payoutPct + bonus)) / 100),
+    Math.round((item.price * (config.payoutPct + bonus + favour)) / 100),
   );
 }
 
