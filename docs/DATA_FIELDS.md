@@ -795,7 +795,7 @@ Modifiers and procs:
 
 **TypeScript:** [LootConfig](../src/gear/loot.ts) — [normalizeLoot.ts](../src/core/data/normalizeLoot.ts), [loot.ts](../src/gear/loot.ts).
 
-Bag size, sell-back rate and gear drop tables. `nightWon` / `nightLost` roll at the end of a campaign night with the night number as the level; add more tables (e.g. per adventure area) and roll them with `rollLoot`.
+Bag size, sell-back rate and gear drop tables. `nightWon` / `nightLost` roll at the end of a campaign night with the night number as the level; the `adventure-*` tables roll through `rollLoot` for adventure encounters and day rewards.
 
 | Field | Meaning |
 |-------|---------|
