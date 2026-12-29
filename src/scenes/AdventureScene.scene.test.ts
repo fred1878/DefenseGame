@@ -572,23 +572,11 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
       isStunned(id: string): boolean;
       isSlowed(id: string): boolean;
       applyStun(id: string, ms: number): void;
-      applyDot(
+      applySlow(
         enemyId: string,
-        dotDps: number,
+        slowPct: number,
         durationMs: number,
-        damageType: string,
-        source?: string,
-        cause?: string,
-      ): void;
-      tick(
-        deltaMs: number,
-        applyDotDamage?: (
-          enemyId: string,
-          amount: number,
-          damageType: string,
-          source?: string,
-          cause?: string,
-        ) => void,
+        opts?: { raw?: boolean },
       ): void;
     };
     spellBar: unknown;
@@ -976,24 +964,12 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
         stage.stick.setE2eOverride(0, 0);
         expect(stage.spellCaster.isChanneling()).toBe(false);
 
-        const hpBeforeDot = enemy.damageable.hp;
-        stage.enemySpellStatus.applyDot(enemy.id, 40, 2000, "fire", "test-dot");
-        await h().stepUntil(() => enemy.damageable.hp < hpBeforeDot, {
-          maxFrames: 60,
-        });
-        expect(enemy.damageable.hp).toBeLessThan(hpBeforeDot);
-        const tickStatus = stage.enemySpellStatus.tick.bind(
-          stage.enemySpellStatus,
-        );
-        stage.enemySpellStatus.tick = (deltaMs, applyDotDamage) => {
-          applyDotDamage?.(enemy.id, 1, "fire");
-          tickStatus(deltaMs, applyDotDamage);
-        };
-        stage.updateEnemies(16);
-        stage.enemySpellStatus.tick = tickStatus;
-        stage.enemySpellStatus.applyDot("ghost", 40, 2000, "fire");
+        stage.enemySpellStatus.applySlow(enemy.id, 0.45, 800, { raw: true });
+        expect(stage.enemySpellStatus.isSlowed(enemy.id)).toBe(true);
+        h().step(30);
+        expect(stage.enemySpellStatus.isSlowed(enemy.id)).toBe(true);
+
         enemy.damageable.alive = false;
-        stage.updateEnemies(250);
         stage.updateEnemies(16);
         stage.requestAttack();
         enemy.damageable.alive = true;

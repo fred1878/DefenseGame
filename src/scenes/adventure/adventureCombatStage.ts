@@ -36,10 +36,7 @@ import {
 } from "../../combat/rules/enemyKnockback";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
 import { SpellInputQueue } from "../../combat/rules/spellInputQueue";
-import {
-  EnemySpellStatusMap,
-  dotDamageHit,
-} from "../../combat/rules/enemySpellStatus";
+import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import { PlayerStatusMap } from "../../combat/rules/playerDebuffs";
 import {
   playerStatusMoveSpeedMult,
@@ -730,17 +727,6 @@ export class AdventureCombatStage
     const playerRadius = worldUnit(playerBodyRadiusPx(), registry);
     this.refreshLivingFrame();
     this.refreshPeerRows();
-    this.enemySpellStatus.tick(
-      delta,
-      (enemyId, amount, damageType, source, cause) => {
-        const enemy = this.enemies.find((row) => row.id === enemyId);
-        if (!enemy?.damageable.alive) return;
-        applyDamage(
-          enemy.damageable,
-          dotDamageHit(amount, damageType, source, cause ?? "spell"),
-        );
-      },
-    );
     for (const enemy of this.livingEnemies) {
       enemy.statusSpeedMul = this.enemySpellStatus.moveSpeedMultiplier(
         enemy.id,
