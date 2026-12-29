@@ -1,3 +1,0 @@
-{"total": {"lines":{"total":58,"covered":58,"skipped":0,"pct":100},"statements":{"total":66,"covered":63,"skipped":0,"pct":95.45},"functions":{"total":18,"covered":18,"skipped":0,"pct":100},"branches":{"total":26,"covered":20,"skipped":0,"pct":76.92},"branchesTrue":{"total":0,"covered":0,"skipped":0,"pct":"Unknown"}}
-,"/agent/repos/tmp-eef331782c32791e/src/scenes/TownShopInteriorScene.ts": {"lines":{"total":58,"covered":58,"skipped":0,"pct":100},"functions":{"total":18,"covered":18,"skipped":0,"pct":100},"statements":{"total":66,"covered":63,"skipped":0,"pct":95.45},"branches":{"total":26,"covered":20,"skipped":0,"pct":76.92}}
-}
