@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { adventureActorScale } from "../../config/worldScale";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import type { Damageable } from "../../combat/rules/DamageSystem";
@@ -24,6 +25,11 @@ export type EnemyNameplate = {
   lastRatio: number;
   lastHpLabel: string;
 };
+
+/** Name and HP plates shrink with the actors, but never below 0.8 so labels stay readable. */
+export function nameplateScale(scene: Phaser.Scene): number {
+  return Math.max(adventureActorScale(scene.registry), 0.8);
+}
 
 function plateOffsetY(spriteDisplaySide: number): number {
   return -spriteDisplaySide * 0.55 - scaleUiY(10);
@@ -134,7 +140,8 @@ export function createEnemyNameplate(
   const oy = plateOffsetY(spriteDisplaySide);
   const container = scene.add
     .container(x, y + oy, [nameText, barGfx, hpText])
-    .setDepth(DEFENSE_RENDER_DEPTH.enemyNameplate);
+    .setDepth(DEFENSE_RENDER_DEPTH.enemyNameplate)
+    .setScale(nameplateScale(scene));
 
   return {
     container,

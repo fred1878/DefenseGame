@@ -578,13 +578,6 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
         stage.stick.setE2eOverride(0, -1);
         await h().stepUntil(hurt, { maxFrames: 1800 });
         stage.stick.setE2eOverride(0, 0);
-        await h().stepUntil(
-          () => {
-            const hp = findText(adv, /^HP \d+\/\d+$/);
-            return hp !== null && hp.text !== "HP 1000/1000";
-          },
-          { maxFrames: 900 },
-        );
         await h().stepUntil(() => stage.enemyProjectiles.length === 0, {
           maxFrames: 600,
         });

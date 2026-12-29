@@ -22,6 +22,14 @@ export const ADVENTURE_MAP_ROW_BOOT_KEYS = [
   "ground",
   "accent",
   "artImage",
+  "tileset",
+  "propSprites",
+  "size",
+  "trails",
+  "landmarks",
+  "entries",
+  "exits",
+  "actorScale",
 ] as const;
 
 export type AdventurePointDef = { x: number; y: number };
@@ -240,20 +248,6 @@ function normalizeExit(raw: unknown, path: string): AdventureExitDef {
   };
 }
 
-/** Smallest and largest accepted `actorScale`. */
-export const ADVENTURE_ACTOR_SCALE_MIN = 0.25;
-export const ADVENTURE_ACTOR_SCALE_MAX = 1;
-
-function normalizeActorScale(raw: unknown, path: string): number {
-  const n = requireFiniteNumber(raw, path);
-  if (n < ADVENTURE_ACTOR_SCALE_MIN || n > ADVENTURE_ACTOR_SCALE_MAX) {
-    throw new ConfigLoadError(
-      `Expected actorScale ${ADVENTURE_ACTOR_SCALE_MIN}..${ADVENTURE_ACTOR_SCALE_MAX} at ${path}`,
-    );
-  }
-  return n;
-}
-
 function normalizeMapVisuals(
   row: Record<string, unknown>,
   path: string,
@@ -295,7 +289,13 @@ function normalizeMapVisuals(
     );
   }
   if (row.actorScale !== undefined) {
-    out.actorScale = normalizeActorScale(row.actorScale, `${path}.actorScale`);
+    const scale = requireFiniteNumber(row.actorScale, `${path}.actorScale`);
+    if (scale < 0.25 || scale > 1) {
+      throw new ConfigLoadError(
+        `Expected actorScale 0.25..1 at ${path}.actorScale`,
+      );
+    }
+    out.actorScale = scale;
   }
   return out;
 }

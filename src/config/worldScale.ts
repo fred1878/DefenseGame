@@ -13,32 +13,21 @@ export const WORLD_PIXEL_SCALE_CHANGED = "world-pixel-scale-changed";
  * Set by the adventure combat stage while an adventure map is live and reset
  * to 1 on teardown, so night defense always runs at 1.
  */
-export const ADVENTURE_ACTOR_SCALE_REGISTRY_KEY = "adventureActorScale";
+const ADVENTURE_ACTOR_SCALE_REGISTRY_KEY = "adventureActorScale";
 
-/** Current adventure actor scale; 1 when unset or invalid. */
+/** Current adventure actor scale; the value is validated when the map loads. */
 export function adventureActorScale(registry: Phaser.Data.DataManager): number {
-  const stored = registry.get(ADVENTURE_ACTOR_SCALE_REGISTRY_KEY) as
-    | number
-    | undefined;
-  if (typeof stored === "number" && Number.isFinite(stored) && stored > 0) {
-    return stored;
-  }
-  return 1;
+  return (
+    (registry.get(ADVENTURE_ACTOR_SCALE_REGISTRY_KEY) as number | undefined) ??
+    1
+  );
 }
 
-/** Set the adventure actor scale for world lengths and sprite sizes. */
 export function setAdventureActorScale(
   registry: Phaser.Data.DataManager,
   scale: number,
 ): void {
   registry.set(ADVENTURE_ACTOR_SCALE_REGISTRY_KEY, scale);
-}
-
-/** Restore the default actor scale (night defense, town, adventure exit). */
-export function clearAdventureActorScale(
-  registry: Phaser.Data.DataManager,
-): void {
-  registry.set(ADVENTURE_ACTOR_SCALE_REGISTRY_KEY, 1);
 }
 
 /** On-screen world art at 2× source pixels (matches `SPRITE_DISPLAY` / `GROUND_TILE_SIZE` today). */

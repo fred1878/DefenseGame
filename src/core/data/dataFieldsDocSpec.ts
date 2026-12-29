@@ -304,7 +304,6 @@ export const BOOT_DOCUMENTED_KEYS_BY_FILE: Record<string, readonly string[]> = {
   "adventure-maps.json": uniqueSorted([
     ...ADVENTURE_MAPS_FILE_BOOT_KEYS,
     ...ADVENTURE_MAP_ROW_BOOT_KEYS,
-    "actorScale",
   ]),
   "adventure_routes.json": uniqueSorted([
     ...ADVENTURE_ROUTES_FILE_BOOT_KEYS,
