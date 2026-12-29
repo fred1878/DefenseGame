@@ -164,9 +164,9 @@ Leave town during the day, then bring the proceeds back for the night's defense.
 | Item | Effort | Baseline today | Remaining work |
 |------|--------|----------------|----------------|
 | Day planner + segments | L | **Done** | Gallows Square opens the Day Planner once the first town day exists; the planner tracks morning, afternoon and evening and has an explicit **Start night** action. Remaining: clearer reward details on activity cards |
-| Leave town and explore | XL | **Done** — core | 14 adventure activities costing 1–3 segments, 23 maps and 7 multi-map routes; adventure HUD has Pause, Flee and Resume. Remaining: more content and layout polish |
+| Leave town and explore | XL | **Done** — core | 14 adventure activities costing 1–3 segments, 23 maps and 7 multi-map routes; adventure HUD has Pause, Flee and Resume. Remaining: random-event gameplay, reward-profile resolution, and the other follow-ups in [ADVENTURE_WORK_STATUS.md](./docs/ADVENTURE_WORK_STATUS.md) |
 | Daytime quests | L | Partial | Three side quests in `quests.json`, with a Quests tab and free evening turn-ins. Remaining: the longer quest chains and story spines described in [docs/ADVENTURE.md](./docs/ADVENTURE.md#quests) |
-| Money and loot for the night | M | **Done** — core | Day and adventure rewards give loot, gold, night buffs, materials, shop access, an ally contract, talent points and permanent unlocks ([ADVENTURE.md](./docs/ADVENTURE.md#reward-archetypes)). Remaining: balance and more allies |
+| Money and loot for the night | M | **Done** — core | Day and adventure rewards give loot, gold, night buffs, materials, shop access, four companion contracts, talent points and permanent unlocks ([ADVENTURE.md](./docs/ADVENTURE.md#reward-archetypes)). Remaining: companion balance, quest chains, and the other follow-ups in [ADVENTURE_WORK_STATUS.md](./docs/ADVENTURE_WORK_STATUS.md) |
 
 ---
 
