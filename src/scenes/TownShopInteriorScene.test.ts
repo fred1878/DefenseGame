@@ -117,8 +117,10 @@ vi.mock("../ui/panels/ShopPanel", () => ({
 import { TownShopInteriorScene } from "./TownShopInteriorScene";
 import {
   closeTownSetupScene,
+  pumpPausedTownPrefetch,
   sleepTownSetupScene,
 } from "./town/townSetupSceneLifecycle";
+import { ShopPanel } from "../ui/panels/ShopPanel";
 
 function bareSave(): SaveGame {
   const save = createNewSave();
@@ -126,7 +128,10 @@ function bareSave(): SaveGame {
   return save;
 }
 
-function mountScene(opts?: { active?: boolean }) {
+function mountScene(opts?: {
+  active?: boolean;
+  isActive?: () => boolean;
+}) {
   const fake = fakeScene({
     textures: [TOWN_INTERIOR_TEXTURE.blacksmith, TOWN_INTERIOR_TEXTURE.trader],
   });
@@ -152,7 +157,7 @@ function mountScene(opts?: { active?: boolean }) {
     events,
     scene: {
       key: "TownShopInterior",
-      isActive: () => opts?.active ?? true,
+      isActive: opts?.isActive ?? (() => opts?.active ?? true),
       get: (key: string) =>
         key === "Town"
           ? ({
@@ -236,6 +241,47 @@ describe("TownShopInteriorScene", () => {
     await vi.waitFor(() => expect(hooks.panel).not.toBeNull());
     hooks.panel!.dismiss();
     expect(sleepTownSetupScene).toHaveBeenCalledWith(scene);
+  });
+
+  it("prefetches town assets while the interior scene is running", async () => {
+    hooks.artReady = true;
+    hooks.panel = null;
+    const { scene } = mountScene();
+    scene.create();
+    await vi.waitFor(() => expect(hooks.panel).not.toBeNull());
+    scene.update(0, 16);
+    expect(pumpPausedTownPrefetch).toHaveBeenCalled();
+  });
+
+  it("skips mounting when art arrives after the scene has already stopped", async () => {
+    hooks.artReady = false;
+    let active = true;
+    hooks.ensureArt.mockImplementation(async () => {
+      active = false;
+    });
+    hooks.panel = null;
+    const { scene } = mountScene({ isActive: () => active });
+    scene.create();
+    await vi.waitFor(() => active === false);
+    expect(vi.mocked(ShopPanel)).not.toHaveBeenCalled();
+  });
+
+  it("does not remount when Retry is pressed on an open shop sheet", async () => {
+    hooks.artReady = false;
+    hooks.ensureArt.mockRejectedValueOnce(new Error("offline"));
+    hooks.fatal.length = 0;
+    hooks.panel = null;
+    const { scene } = mountScene();
+    scene.create();
+    await vi.waitFor(() => expect(hooks.fatal).toHaveLength(1));
+    hooks.artReady = true;
+    hooks.ensureArt.mockResolvedValueOnce(undefined);
+    hooks.fatal[0]?.onRetry?.();
+    await vi.waitFor(() => expect(hooks.panel).not.toBeNull());
+    const builds = vi.mocked(ShopPanel).mock.calls.length;
+    hooks.fatal[0]?.onRetry?.();
+    await Promise.resolve();
+    expect(vi.mocked(ShopPanel).mock.calls.length).toBe(builds);
   });
 
   it("drops panel state on shutdown", async () => {

@@ -221,6 +221,25 @@ describe("DgKit controls", () => {
     expect(hit().width).toBe(96);
   });
 
+  it("does not double-apply the interior band when the hit rect is already screen-space", () => {
+    vi.spyOn(touchButton, "interactiveObjectScreenRect").mockReturnValue({
+      x: 10,
+      y: 450,
+      width: 20,
+      height: 20,
+    });
+    const { scene, root } = makeKit();
+    root.setY(400);
+    const kit = new DgKit(
+      asScene(scene),
+      root as unknown as Phaser.GameObjects.Container,
+      undefined,
+      { screenSpaceTapCenter: true },
+    );
+    const tap = kit.tap(0, 0, 12, 12, () => {});
+    expect(tap.center()).toEqual({ x: 20, y: 460 });
+  });
+
   it("uses screen-space tap centres when the shop interior band is offset", () => {
     vi.spyOn(touchButton, "interactiveObjectScreenRect").mockReturnValue({
       x: 10,
