@@ -102,7 +102,7 @@ export class TraitwrightPanel {
     this.lease = o.lease;
     const kit = this.kit;
 
-    const head = kit.header("Traitwright", () => this.destroy(), "sparkles");
+    const head = kit.header("Traitwright", () => this.destroy());
     this.subtitle = head.subtitle;
     this.goldText = head.gold;
     this.closeTap = head.close;

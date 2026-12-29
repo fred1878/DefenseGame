@@ -407,6 +407,10 @@ export const UI_ASSETS = [
     file: "buttons/action-attack-circle-v01-64x64.png",
   },
   {
+    key: "ui_flee_plaque",
+    file: "buttons/action-flee-plaque-v01-92x40.png",
+  },
+  {
     key: "ui_mode_rect_v01",
     file: "buttons/action-mode-rect-v01-64x64.png",
   },
@@ -442,6 +446,7 @@ export const UI_ASSETS = [
 
 export const UI_TEXTURE = {
   atkCircle: "ui_atk_circle",
+  fleePlaque: "ui_flee_plaque",
   /** Ashlar slab — no baked labels (v01 pill had sample text). */
   modeRect: "ui_mode_rect_v02",
   autoRect: "ui_mode_rect_v02",

@@ -174,7 +174,7 @@ export class FortifyUi {
       );
     }
 
-    this.head = kit.header("Fortify", () => handlers.onClose(), "hammer");
+    this.head = kit.header("Fortify", () => handlers.onClose());
     this.tabs = kit.tabs([
       { label: "Base", icon: "shield", onTap: () => this.pickMode(false) },
       { label: "Sandbox", icon: "sparkles", onTap: () => this.pickMode(true) },
