@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import type { DefenseHitFeel } from "./DefenseHitFeel";
 import { NightTelemetry } from "../../combat/nightTelemetry";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
 import { SpellInputQueue } from "../../combat/rules/spellInputQueue";
@@ -175,6 +176,9 @@ export class DefenseRunState
   leaveEndlessBtn: TouchButtonHandle | null = null;
   /** The campaign night-end card, while it is on screen (e2e panel taps). */
   nightSummary: NightLootSummaryPanel | null = null;
+
+  /** Render-only hit feedback, created on the night's first hit. */
+  hitFeel: DefenseHitFeel | null = null;
 
   // Spells.
   spellCaster = new SpellCastController();

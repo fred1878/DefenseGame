@@ -2,6 +2,8 @@ import type Phaser from "phaser";
 import {
   areDamageNumbersEnabled,
   createDamageNumberState,
+  WEAK_SPOT_STROKE,
+  damageNumberAppearance,
   damageNumberKindFromSource,
   damageNumberPose,
   damageNumberQueryFromLocation,
@@ -14,6 +16,7 @@ import {
   type DamageNumberState,
 } from "./damageNumbers";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
+import { prefersReducedMotion } from "../../core/render/hitFeelSettings";
 import {
   damageNumbersConfig,
   type DamageNumberKind,
@@ -134,6 +137,7 @@ export class DamageNumberFx {
       damageNumberKindFromSource(source),
       isCrit,
       source.incoming === true,
+      source.weak === true,
     );
   }
 
@@ -144,6 +148,7 @@ export class DamageNumberFx {
     kind: DamageNumberKind,
     isCrit?: boolean,
     incoming = false,
+    weak = false,
   ): void {
     if (!this.enabled || amount <= 0) return;
     const x = sprite.x;
@@ -155,7 +160,11 @@ export class DamageNumberFx {
       isCrit === true
         ? { targetId, x, y, amount, kind, isCrit: true as const, incoming }
         : { targetId, x, y, amount, kind, incoming };
-    const result = spawnOrAggregateDamageNumber(this.state, req, this.now());
+    const result = spawnOrAggregateDamageNumber(
+      this.state,
+      weak ? { ...req, weak: true } : req,
+      this.now(),
+    );
     this.state = result.state;
     for (const evicted of result.evictedIds) this.release(evicted);
     const entry = this.state.active.find((e) => e.id === result.id)!;
@@ -169,6 +178,7 @@ export class DamageNumberFx {
       entry.amount,
       entry.isCrit,
       entry.incoming === true,
+      entry.weak === true,
     );
     this.applyPose(entry);
   }
@@ -250,15 +260,13 @@ export class DamageNumberFx {
     amount: number,
     isCrit: boolean,
     incoming: boolean,
+    weak: boolean,
   ): void {
     const cfg = damageNumbersConfig();
     const style = styleForKind(kind);
-    const size = isCrit ? style.critFontSize : style.fontSize;
-    const fill = incoming
-      ? cfg.incomingFill
-      : isCrit
-        ? cfg.critFill
-        : style.fill;
+    const look = damageNumberAppearance(kind, isCrit, incoming, weak, cfg);
+    const size = look.fontSize;
+    const fill = look.fill;
     const styleKey = `${kind}|${isCrit ? "crit" : "hit"}|${incoming ? "in" : "out"}|${scaleUiX(size)}px|${fill}|${uiTextResolution(this.scene)}`;
     const label = formatDamageNumberText(amount, kind, undefined, incoming);
     const last = this.labelState.get(text);
@@ -268,7 +276,7 @@ export class DamageNumberFx {
     if (last?.label !== label) text.setText(label);
     if (!restyle) return;
     if (this.bitmap) {
-      const font = damageNumberFont(this.scene, kind, isCrit, incoming);
+      const font = damageNumberFont(this.scene, kind, isCrit, incoming, weak);
       (text as BitmapObj).setFont(font.key, font.size);
       return;
     }
@@ -276,7 +284,7 @@ export class DamageNumberFx {
       fontFamily: cfg.fontFamily,
       fontSize: `${scaleUiX(size)}px`,
       color: fill,
-      stroke: style.stroke,
+      stroke: look.variant === "weak" ? WEAK_SPOT_STROKE : style.stroke,
       strokeThickness: Math.max(2, scaleUiX(style.strokeThickness)),
       resolution: uiTextResolution(this.scene),
       align: "center",
@@ -286,7 +294,9 @@ export class DamageNumberFx {
 
   private applyPose(entry: ActiveDamageNumber): void {
     const text = this.texts.get(entry.id)!;
-    const pose = damageNumberPose(entry, this.now());
+    const reduced =
+      (entry.isCrit || entry.weak === true) && prefersReducedMotion();
+    const pose = damageNumberPose(entry, this.now(), undefined, reduced);
     text.setPosition(pose.x, pose.y);
     text.setAlpha(pose.alpha);
     text.setScale(pose.scale);
