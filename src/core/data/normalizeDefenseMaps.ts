@@ -38,6 +38,7 @@ export const DEFENSE_MAP_GAMEPLAY_BOOT_KEYS = [
   "wallTarget",
   "gateOnlyWallDamage",
   "wallSide",
+  "noWall",
 ] as const;
 export const DEFENSE_MAP_FIELD_BOOT_KEYS = ["cols", "rows"] as const;
 export const DEFENSE_MAP_OBSTACLE_BOOT_KEYS = [
@@ -180,6 +181,7 @@ export type DefenseMapGameplayInput = {
   wallTarget?: string;
   gateOnlyWallDamage?: boolean;
   wallSide?: string;
+  noWall?: boolean;
 };
 
 export type DefenseMapInput = {
@@ -521,6 +523,9 @@ function normalizeGameplay(
       ["north", "south"] as const,
       `${path}.wallSide`,
     );
+  }
+  if (block.noWall !== undefined) {
+    gameplay.noWall = requireBoolean(block.noWall, `${path}.noWall`);
   }
   return gameplay;
 }

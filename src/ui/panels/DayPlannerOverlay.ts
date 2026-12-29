@@ -487,7 +487,7 @@ export class DayPlannerOverlay {
     }
     playPanelSfx(this.kit.scene, "equip");
     this.onSaveChange(result.save);
-    if (result.def.kind === "adventure") {
+    if (result.def.kind === "adventure" || result.def.kind === "defense") {
       this.destroy();
       this.onStartAdventure?.(id);
       return;

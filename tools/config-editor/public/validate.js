@@ -1354,6 +1354,8 @@ window.CONFIG_VALIDATE = (() => {
     const dayActivityIds = new Set(dayActivities.map((a) => a?.id).filter(Boolean));
     const adventureMaps = listOf("adventure-maps.json", "maps");
     const adventureMapIds = new Set(adventureMaps.map((m) => m?.id).filter(Boolean));
+    const defenseMapIds = new Set(listOf("defense-maps.json", "maps").map((m) => m?.id).filter(Boolean));
+    const dayDefenseEncounterIds = new Set(listOf("day_defense_encounters.json", "encounters").map((e) => e?.id).filter(Boolean));
     const zonesByMap = new Map(adventureMaps.map((m) => [m?.id, new Set(Array.isArray(m?.spawnZones) ? m.spawnZones : [])]));
     adventureMaps.forEach((map, mi) => {
       const at = `maps.${mi}.zonePositions`;
@@ -1423,6 +1425,8 @@ window.CONFIG_VALIDATE = (() => {
     dayActivities.forEach((activity, i) => {
       const at = `activities.${i}`;
       if (activity?.adventureMapId) requireRef("day_activities.json", `${at}.adventureMapId`, activity.adventureMapId, adventureMapIds, "adventure map");
+      if (activity?.defenseMapId) requireRef("day_activities.json", `${at}.defenseMapId`, activity.defenseMapId, defenseMapIds, "defense map");
+      if (activity?.defenseEncounterId) requireRef("day_activities.json", `${at}.defenseEncounterId`, activity.defenseEncounterId, dayDefenseEncounterIds, "day defense encounter");
       if (activity?.routeId) requireRef("day_activities.json", `${at}.routeId`, activity.routeId, routeIds, "adventure route");
       if (activity?.rewardsProfile) requireRef("day_activities.json", `${at}.rewardsProfile`, activity.rewardsProfile, profileIds, "reward profile");
       if (activity?.setsFlagOnComplete && !hasDayFlagPrefix(activity.setsFlagOnComplete)) {

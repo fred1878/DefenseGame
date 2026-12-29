@@ -380,6 +380,25 @@
       ]
     },
     {
+      "id": "reverse_siege",
+      "kind": "defense",
+      "label": "Reverse siege (L)",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 2,
+      "nightMin": 5,
+      "nightMax": 22,
+      "cooldownNights": 2,
+      "mapSize": "medium",
+      "defenseMapId": "town-market-street",
+      "defenseEncounterId": "reverse_siege_raid",
+      "rewards": [
+        { "kind": "gold", "amountNightScale": 35 },
+        { "kind": "townMaterial", "materialId": "stone", "qty": 3 },
+        { "kind": "nightBuff", "buffId": "wall_repair_boost", "durationNights": 1 }
+      ]
+    },
+    {
       "id": "siege_rehearsal",
       "kind": "adventure",
       "label": "Siege rehearsal",

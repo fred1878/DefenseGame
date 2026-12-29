@@ -50,6 +50,7 @@ function host(): TownOverlaysHost {
     onDayChanged: vi.fn(),
     onStartNight: vi.fn(),
     onStartAdventure: vi.fn(),
+    onStartDefense: vi.fn(),
   };
 }
 

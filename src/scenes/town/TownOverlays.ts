@@ -12,6 +12,7 @@ import {
 import { launchDebugMenuFromHost } from "../../debug/debugMenuLifecycle";
 import { SpellBarSortPanel } from "../../ui/panels/SpellBarSortPanel";
 import { TownDefenseLoadingOverlay } from "../../ui/panels/TownDefenseLoadingOverlay";
+import { getDayActivitiesConfig } from "../../content/dayActivitiesConfig";
 import { getGearCatalog } from "../../gear/gearCatalog";
 import { getLootConfig } from "../../gear/loot";
 import { createRng, randomSeed } from "../../core/rng";
@@ -75,6 +76,8 @@ export type TownOverlaysHost = {
   onStartNight(): void;
   /** Commit or resume an outing: load and start AdventureScene. */
   onStartAdventure(): void;
+  /** Commit or resume a defense day activity. */
+  onStartDefense(): void;
 };
 
 /**
@@ -295,7 +298,12 @@ export class TownOverlays {
   /** Day planner, opened from Gallows Square on a calendar day. */
   openDayPlannerPanel(): void {
     if (this.dayPlanner) return;
-    const startAdventure = (): void => this.host.onStartAdventure();
+    const startActivity = (id: string): void => {
+      const cfg = getDayActivitiesConfig();
+      const def = cfg.activities.find((row) => row.id === id);
+      if (def?.kind === "defense") this.host.onStartDefense();
+      else this.host.onStartAdventure();
+    };
     const store = getDataStore(this.scene.registry);
     this.dayPlanner = new DayPlannerOverlay(
       this.scene,
@@ -305,8 +313,8 @@ export class TownOverlays {
         this.dayPlanner = null;
       },
       () => this.host.onStartNight(),
-      startAdventure,
-      startAdventure,
+      startActivity,
+      startActivity,
       {
         quests: store.quests,
         onTalentLecture: () => this.openTalentPanel(),

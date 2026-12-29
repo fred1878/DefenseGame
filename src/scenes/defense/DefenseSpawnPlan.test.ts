@@ -24,6 +24,12 @@ describe("startDefenseSpawnPlan", () => {
     expect(input.setSpawnPlanComplete).toHaveBeenCalledWith(true);
   });
 
+  it("does not complete a reverse siege that has no wave", () => {
+    const input = { ...baseInput(), reverseSiege: true };
+    startDefenseSpawnPlan(input);
+    expect(input.setSpawnPlanComplete).toHaveBeenCalledWith(false);
+  });
+
   it("tops up an endless run and marks the plan complete", () => {
     const input = { ...baseInput(), endless: true };
     startDefenseSpawnPlan(input);
