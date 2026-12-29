@@ -31,6 +31,8 @@ describe("TownShopInteriorScene mount failures (real Phaser)", () => {
   let boot: TownBoot;
   let town: TownScene;
   const h = () => boot.h;
+  const interior = () =>
+    h().game.scene.getScene("TownShopInterior") as TownShopInteriorScene | null;
 
   beforeAll(async () => {
     seedMathRandom(23);
@@ -46,15 +48,31 @@ describe("TownShopInteriorScene mount failures (real Phaser)", () => {
     await boot?.teardown();
   });
 
-  it("shows fatal UI when interior art cannot load", async () => {
+  const openBrazier = () => {
     tapTown(h(), town, "town-building-town_special_moon_brazier");
-    const interior = () =>
-      h().game.scene.getScene(
-        "TownShopInterior",
-      ) as TownShopInteriorScene | null;
+    h().step(5);
+  };
+
+  it("shows fatal UI and can dismiss the interior", async () => {
+    artLoad.reject = true;
+    openBrazier();
     await h().stepUntil(() => interior()?.scene.isActive() === true, {
       maxFrames: 600,
     });
+    await h().stepUntil(
+      () =>
+        interior() !== null &&
+        findText(interior()!, "Could not load shop interior") !== null,
+      { maxFrames: 3000 },
+    );
+    tapText(h(), interior()!, "Close");
+    h().step(5);
+    expect(h().game.scene.isActive("TownShopInterior")).toBe(false);
+  });
+
+  it("retries after a load failure and runs the shop sheet", async () => {
+    artLoad.reject = true;
+    openBrazier();
     await h().stepUntil(
       () =>
         interior() !== null &&

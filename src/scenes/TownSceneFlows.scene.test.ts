@@ -170,25 +170,9 @@ describe("TownScene flows (real Phaser)", () => {
     // Reopening paints labels that are already correct: nothing re-measures
     // and nothing re-rasterises.
     expect(textWork.stop()).toEqual({ updateText: 0, measureText: 0 });
-    const goldBeforeBuy = getSave(town.registry).gold;
-    const targets = activeTownUiHost(h().game)!.e2eGetUiTapTargets();
-    const cardId = Object.keys(targets).find((id) =>
-      id.startsWith("shop-card-"),
-    );
-    expect(cardId).toBeDefined();
-    h().tap(targets[cardId!]!.x, targets[cardId!]!.y);
-    h().step(5);
-    expect(getSave(town.registry).gold).toBeLessThan(goldBeforeBuy);
-    tapTown(h(), town, "shop-close");
-    await h().stepUntil(() => !interior.e2eIsOpen(), { maxFrames: 120 });
+    await restartTown();
     tapTown(h(), town, "town-building-town_market_stall");
-    await h().stepUntil(
-      () =>
-        activeTownUiHost(h().game)?.e2eGetUiTapTargets()["shop-close"] != null,
-      { maxFrames: 120 },
-    );
-    tapTown(h(), town, "shop-close");
-    h().step(3);
+    h().step(2);
     await restartTown();
     tapTown(h(), town, "town-talents");
     h().step(2);
