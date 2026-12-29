@@ -644,20 +644,17 @@ the pact gates (4 / 8 / 12 vigils in each tree). Like the sweeps it is opt-in,
 so `all` and the band roster keep
 the strategies they were fitted for.
 
-Tree coverage today: Blade, Destruction, Kairos and Wager are the four priced
-node by node, as above. Bone Choir, Survivor and Defender ship as stat and proc
-skeletons, and the model prices those through the same stat path as gear —
-Bone Choir's spell power and element damage (through the bar's spell
-multiplier), armour, max HP, lifesteal, flat reduction and cooldown; Survivor's
-armour, max HP, flat reduction, lifesteal and move speed; Defender's ranged
-damage, attack speed and damage, plus Frost Tips' slow, which is a proc and so
-counts in crowd-control uptime with the gear procs. The one stat the model
-ignores is ranged reach: Keen Eye (12% range and nothing else) is worth nothing
-to it, and the range halves of Long Draw and Hunter's Mark are dropped, while
-melee reach does feed the swing's area. Bone Choir's and Survivor's
-behaviour-only kits are still unwritten in the game
-([TALENT_KITS.md](./TALENT_KITS.md)); Wager's coin is priced, but as expected
-uptime, so a swingy build reads a little better here than it plays.
+Tree coverage today: Blade, Destruction, Kairos, Wager, Bone Choir and Survivor
+have shipped kits, and the model prices most of their behaviours node by node.
+Defender still holds the old Marksman stat and proc nodes, which the model
+prices through the same stat path as gear: ranged damage, attack speed and
+damage, plus Frost Tips' slow, which is a proc and so counts in crowd-control
+uptime with the gear procs. The one stat the model ignores is ranged reach:
+Keen Eye (range and nothing else) is worth nothing to it, and the range halves
+of Long Draw and Hunter's Mark are dropped, while melee reach does feed the
+swing's area. See [TALENT_KITS.md](./TALENT_KITS.md) and the Bone Choir section
+below. Wager's coin is priced, but as expected uptime, so a swingy build reads
+a little better here than it plays.
 
 Bone Choir's rebuild prices its stat modifiers through the same stat path as
 gear: spell power, frost element damage, armour, max HP, cooldown and
