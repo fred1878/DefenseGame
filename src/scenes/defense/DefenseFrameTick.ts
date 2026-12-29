@@ -36,6 +36,7 @@ import { syncShadowformRuntime } from "./DefenseSceneLifecycle";
 import { syncFrostArmorDefenseClock } from "./frostArmorDefense";
 import { tickDefenseProjectiles } from "./DefenseProjectileTick";
 import { tickDefenseEnemies } from "./DefenseEnemyTick";
+import { playerHasSight } from "./DefenseEnemyTargets";
 import { defenseHalfHeight } from "../../config/defense";
 import { syncFootDepth } from "../../world/worldDepth";
 import { ALLY_BODY_RADIUS_WU } from "../../entities/Ally";
@@ -321,6 +322,14 @@ export function tickDefensePlayer(
     },
     () => meleeHitMultiplier(h.scene.time.now),
     () => crushingBlowKnockbackMul(),
+    (enemy) =>
+      !playerHasSight(
+        h.navGrid(),
+        run.player.sprite.x,
+        run.player.sprite.y,
+        enemy.sprite.x,
+        enemy.sprite.y,
+      ),
   );
   // Second Cut refunds once per landing swing, not once per body it caught.
   if (meleeHits > 0) h.onMeleeSwingLanded();
@@ -382,6 +391,7 @@ export function tickDefenseWorld(
       projectiles: run.projectiles,
       enemyProjectiles: run.enemyProjectiles,
       enemyTargets: () => h.enemyTargets(),
+      sightGrid: h.navGrid,
       spellDamageMult: (def) => h.spellDirector.spellDamageMult(def),
       onWeaponHit: (enemyId, damage) =>
         h.onWeaponHit(enemyId, damage, "ranged"),
@@ -398,6 +408,16 @@ export function tickDefenseWorld(
       registerWorldDraw: (go) => h.registerWorldDraw(go),
       allyBodies: () => allyBodies,
       onPlayerProjectileDebuffs: applyDebuffs,
+      onEnemyShotStructureHit: (hit, shot) => {
+        run.structures?.damageSolidInCell(
+          h.navGrid(),
+          hit.col,
+          hit.row,
+          hit.x,
+          hit.y,
+          shot.damage,
+        );
+      },
     },
     delta,
   );

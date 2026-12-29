@@ -27,6 +27,7 @@ import {
   adventureMapArtKey,
   drawAdventureMap,
 } from "./adventure/adventureMapView";
+import { playerHasSight } from "./defense/DefenseEnemyTargets";
 
 describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
   let boot: TownBoot;
@@ -572,6 +573,8 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
       isStunned(id: string): boolean;
       applyStun(id: string, ms: number): void;
     };
+    navGrid: Parameters<typeof playerHasSight>[0];
+    targeting: { canSeeEnemy(enemy: unknown): boolean };
     spellBar: unknown;
     pendingGroundCast: string | null;
     spellCaster: { isChanneling(): boolean };
@@ -585,6 +588,7 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     player: StagePriv["player"] & {
       setAttackMode(mode: "melee" | "ranged" | "auto"): void;
       canAttack(): boolean;
+      faceToward(x: number, y: number): void;
     };
     stick: { setE2eOverride(x: number, y: number): void };
     enemies: Array<
@@ -716,6 +720,79 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
         await h().stepUntil(() => h().game.scene.isActive("Town"), {
           maxFrames: 600,
         });
+      },
+    );
+  });
+
+  it("hides an enemy behind a neutral map rock from targeting and spells", async () => {
+    await withMistEncounter(
+      {
+        id: "enc_mist_grove",
+        adventureMapId: "adv-mist-grove",
+        objective: { kind: "clearGroups" },
+        groups: [{ atSec: 0, enemyId: "skirmisher" }],
+      },
+      async () => {
+        stageCommittedMistHunt(1000);
+        const before = peekSave(town.registry)!;
+        setSave(town.registry, {
+          ...before,
+          spellBar: {
+            slots: ["fire_bolt", "", "", "", "", "", "", ""],
+            autoCastSpellIds: [],
+          },
+        });
+        try {
+          const adv = await enterMistHunt();
+          await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
+            maxFrames: 600,
+          });
+          const stage = (adv as unknown as { stage: StageDebug }).stage;
+          const enemy = stage.enemies[0]!;
+          const grid = stage.navGrid;
+          const pin = (x: number, y: number) => {
+            enemy.sprite.setPosition(x, y);
+            enemy.sprite.body?.reset(x, y);
+          };
+          // Map rock on Morrow Copse: centre (171.6, 553.76), 49.2 x 47.04.
+          // Hero left of it, enemy right of it: the rock hides the enemy.
+          stage.player.sprite.setPosition(100, 554);
+          pin(250, 554);
+          h().step(1);
+          stage.player.sprite.setPosition(100, 554);
+          stage.player.faceToward(250, 554);
+          expect(playerHasSight(grid, 100, 554, 250, 554)).toBe(false);
+          expect(stage.targeting.canSeeEnemy(enemy)).toBe(false);
+          const hp0 = enemy.damageable.hp;
+          stage.spellDirector.onSpellCastRequest("fire_bolt", 0, 0);
+          for (let i = 0; i < 120; i++) {
+            pin(250, 554);
+            stage.player.sprite.setPosition(100, 554);
+            h().step(1);
+          }
+          expect(enemy.damageable.hp).toBe(hp0);
+          // Enemy in the open above the rock: visible and hit by the bolt.
+          pin(250, 380);
+          stage.player.sprite.setPosition(100, 554);
+          h().step(1);
+          stage.player.sprite.setPosition(100, 554);
+          stage.player.faceToward(250, 380);
+          expect(playerHasSight(grid, 100, 554, 250, 380)).toBe(true);
+          expect(stage.targeting.canSeeEnemy(enemy)).toBe(true);
+          stage.spellDirector.onSpellCastRequest("fire_bolt", 0, 0);
+          for (let i = 0; i < 150 && enemy.damageable.hp === hp0; i++) {
+            pin(250, 380);
+            stage.player.sprite.setPosition(100, 554);
+            h().step(1);
+          }
+          expect(enemy.damageable.hp).toBeLessThan(hp0);
+          tapText(h(), adv, "Flee");
+          await h().stepUntil(() => h().game.scene.isActive("Town"), {
+            maxFrames: 600,
+          });
+        } finally {
+          setSave(town.registry, before);
+        }
       },
     );
   });
