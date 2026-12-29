@@ -31,11 +31,19 @@ import type { StructureTypeId } from "../structures/structureTypes";
 import { upgradeYard } from "../systems/townBuildingMenu";
 import type { StructureArt } from "../world/structureArt";
 import { reportFatal } from "../ui/panels/FatalErrorPanel";
+import { chokeSpikeUids } from "../structures/chokePoint";
 import {
   paintFieldOverlay,
   paintGhost,
   paintRangePreview,
 } from "./fortify/fortifyFieldPaint";
+import { paintRoutePreview } from "./fortify/fortifyRoutePaint";
+import {
+  computeFortifyRoutePreview,
+  formatRoutePreviewSummary,
+  type FortifyRoutePreview,
+  type RoutePreviewGhost,
+} from "./fortify/fortifyRoutePreview";
 import {
   clampFortifyCenterY,
   worldToFieldTile,
@@ -110,6 +118,8 @@ export class FortifyScene extends Phaser.Scene {
   private ghostLabel: Phaser.GameObjects.Text | null = null;
   /** Overlay kinds from the last draw (e2e). */
   private lastOverlay: OverlayTile[] = [];
+  private lastRoute: FortifyRoutePreview | null = null;
+  private lastChokeSpikes = new Set<string>();
   private dragFrom: { x: number; y: number; scrollY: number } | null = null;
   private structureDrag: StructureGrab | null = null;
   private dragging = false;
@@ -553,6 +563,7 @@ export class FortifyScene extends Phaser.Scene {
     this.previewTile = t;
     this.ghostTile = t;
     this.drawOverlay();
+    this.ui?.update(this.view());
   }
 
   private arm(typeId: StructureTypeId | null): void {
@@ -644,11 +655,17 @@ export class FortifyScene extends Phaser.Scene {
   }
 
   private view(): FortifyUiView {
+    const routeHint = this.lastRoute
+      ? formatRoutePreviewSummary(this.lastRoute, this.lastChokeSpikes.size)
+      : "";
+    const showPreviewHint =
+      this.lastRoute?.isGhostPreview === true && this.ghostVerdict() === null;
     return fortifyUiView({
       ctl: this.ctl,
       registry: this.registry,
       sandbox: this.sandboxName(),
-      hint: this.hint,
+      hint: showPreviewHint ? "" : this.hint,
+      routeHint,
     });
   }
 
@@ -682,8 +699,80 @@ export class FortifyScene extends Phaser.Scene {
         this.ctl.structureAt(tileX, tileY) !== undefined,
       selected: this.ctl.selected() ?? null,
     });
+    this.drawRoutePreview(this.overlay);
     this.drawRangePreview(this.overlay);
     this.drawGhost(this.overlay);
+  }
+
+  /** Hypothetical solid structure at the valid ghost tile, or null. */
+  private previewGhost(): RoutePreviewGhost | null {
+    const t = this.ghostTile;
+    if (!t || this.ghostVerdict() !== null) return null;
+    if (this.ctl.movingUid !== null) {
+      const moved = this.ctl.save.defense.structures.find(
+        (s) => s.uid === this.ctl.movingUid,
+      );
+      if (!moved) return null;
+      return {
+        typeId: moved.typeId,
+        level: moved.level,
+        tileX: t.tileX,
+        tileY: t.tileY,
+      };
+    }
+    if (this.ctl.armedType) {
+      return {
+        typeId: this.ctl.armedType,
+        level: 1,
+        tileX: t.tileX,
+        tileY: t.tileY,
+      };
+    }
+    return null;
+  }
+
+  /** Predicted enemy routes + choke-point spike highlights on the world layer. */
+  private drawRoutePreview(g: Phaser.GameObjects.Graphics): void {
+    const cfg = getStructuresConfig();
+    const structures = this.ctl.save.defense.structures;
+    const ghost = this.previewGhost();
+    const store = getDataStore(this.registry);
+    const gruntDetour = store.enemies.grunt?.breachDetourCells;
+    const routeInput = {
+      cfg,
+      registry: this.registry,
+      structures,
+      movingUid: this.ctl.movingUid,
+      ghost,
+      ...(gruntDetour !== undefined ? { detourCells: gruntDetour } : {}),
+    };
+    this.lastRoute = computeFortifyRoutePreview(routeInput);
+    const chokeInputs = structures.map((s) => ({
+      uid: s.uid,
+      typeId: s.typeId,
+      tileX: s.tileX,
+      tileY: s.tileY,
+      alive:
+        s.uid !== this.ctl.movingUid &&
+        s.ruined !== true &&
+        (!cfg.types[s.typeId].solid || s.hp > 0),
+    }));
+    if (ghost && cfg.types[ghost.typeId].solid) {
+      chokeInputs.push({
+        uid: "__ghost__",
+        typeId: ghost.typeId,
+        tileX: ghost.tileX,
+        tileY: ghost.tileY,
+        alive: true,
+      });
+    }
+    this.lastChokeSpikes = chokeSpikeUids(cfg, chokeInputs);
+    paintRoutePreview(g, {
+      registry: this.registry,
+      preview: this.lastRoute,
+      structures,
+      chokeSpikes: this.lastChokeSpikes,
+    });
   }
 
   /** What a tap on the ghost tile would do: null when it would build there. */
@@ -762,6 +851,14 @@ export class FortifyScene extends Phaser.Scene {
       problem: PlacementError | null;
       label: string | null;
     } | null;
+    /** Predicted enemy route summary for tests and screenshots. */
+    route: {
+      detourPct: number;
+      breachCount: number;
+      isGhostPreview: boolean;
+      trapsOnRoute: string[];
+      chokeSpikes: string[];
+    } | null;
   } {
     return {
       gold: this.ctl.save.gold,
@@ -779,6 +876,15 @@ export class FortifyScene extends Phaser.Scene {
               label: this.ghostLabel?.visible ? this.ghostLabel.text : null,
             }
           : null,
+      route: this.lastRoute
+        ? {
+            detourPct: this.lastRoute.detourPct,
+            breachCount: this.lastRoute.breachCount,
+            isGhostPreview: this.lastRoute.isGhostPreview,
+            trapsOnRoute: [...this.lastRoute.trapsOnRoute],
+            chokeSpikes: [...this.lastChokeSpikes],
+          }
+        : null,
     };
   }
 
