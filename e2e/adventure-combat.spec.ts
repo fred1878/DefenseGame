@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   commitMistHuntFromPlanner,
+  fleeAdventure,
   waitForActiveRunCleared,
 } from "./helpers/adventure";
 import { gotoE2E } from "./helpers/game";
@@ -164,7 +165,7 @@ test("adventure combat taps cast a spell, use potion, bomb and active ability", 
     )
     .toBeLessThan(enemiesBefore.reduce((sum, hp) => sum + hp, 0));
 
-  await tapGameButton(page, "adventure-flee");
+  await fleeAdventure(page);
   await waitForActiveRunCleared(page);
   const save = await page.evaluate(() =>
     window.__DEFENSEGAME_E2E__?.api?.getSave(),
@@ -217,7 +218,7 @@ test("adventure contract allies spawn, fight, and keep the contract after Flee",
     )
     .toBeLessThan(enemyHpBefore);
 
-  await tapGameButton(page, "adventure-flee");
+  await fleeAdventure(page);
   await waitForActiveRunCleared(page);
   const save = await page.evaluate(() =>
     window.__DEFENSEGAME_E2E__?.api?.getSave(),
