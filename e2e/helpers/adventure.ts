@@ -24,8 +24,32 @@ export async function waitForAdventureActive(
   await waitForTapTargets(page, ["adventure-flee", "adventure-attack"], 60_000);
 }
 
+async function waitForTownReady(page: Page, timeoutMs = 60_000): Promise<void> {
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => {
+          const s = window.__DEFENSEGAME_E2E__;
+          return s?.scene === "Town" && s.ready === true;
+        }),
+      { timeout: timeoutMs },
+    )
+    .toBe(true);
+}
+
+/** A late Adventure Attack tap can land on Town Gear; close that panel if it opened. */
+export async function closeGearIfOpen(page: Page): Promise<void> {
+  const open = await page.evaluate(() => {
+    const targets = window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {};
+    return targets["inv-close"] != null;
+  });
+  if (open) await tapGameButton(page, "inv-close");
+}
+
 /** Open the planner from the gallows square and commit mist_hunt into Adventure. */
 export async function commitMistHuntFromPlanner(page: Page): Promise<void> {
+  await waitForTownReady(page);
+  await closeGearIfOpen(page);
   await tapGameButton(
     page,
     "town-building-town_special_gallows_square",
@@ -68,27 +92,46 @@ export async function attackUntilTown(
     const activeRun = await page.evaluate(
       () => window.__DEFENSEGAME_E2E__?.api?.getSave()?.day?.activeRun,
     );
-    if (activeRun == null) return;
+    if (activeRun == null) {
+      await waitForTownReady(page);
+      await closeGearIfOpen(page);
+      return;
+    }
 
     for (const id of objectiveTapIds) {
       await tapAdventureIfPresent(page, id);
     }
 
     const state = await page.evaluate(() => {
-      const targets = window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {};
+      const s = window.__DEFENSEGAME_E2E__;
+      const targets = s?.api?.getUiTapTargets() ?? {};
       return {
+        adventure: s?.scene === "Adventure",
         continue: targets["adventure-travel-continue"] != null,
         attack: targets["adventure-attack"] != null,
       };
     });
 
+    if (!state.adventure) {
+      await page.waitForTimeout(100);
+      continue;
+    }
     if (state.continue) {
       await tapGameButton(page, "adventure-travel-continue", adventureTap);
       await waitForAdventureActive(page);
       continue;
     }
     if (state.attack) {
-      await tapGameButton(page, "adventure-attack", adventureTap);
+      try {
+        await tapGameButton(page, "adventure-attack", adventureTap);
+      } catch (err) {
+        const ended = await page.evaluate(
+          () =>
+            window.__DEFENSEGAME_E2E__?.api?.getSave()?.day?.activeRun == null,
+        );
+        if (ended) continue;
+        throw err;
+      }
       await page.waitForTimeout(150);
       continue;
     }
