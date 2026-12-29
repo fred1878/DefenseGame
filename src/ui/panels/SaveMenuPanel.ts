@@ -111,7 +111,7 @@ export class SaveMenuPanel {
     this.modal = o.modal;
     const kit = this.kit;
 
-    const head = kit.header("Saves", () => this.close(), "gem", {
+    const head = kit.header("Saves", () => this.close(), {
       pill: false,
     });
     this.subtitle = head.subtitle;

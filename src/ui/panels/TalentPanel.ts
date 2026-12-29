@@ -232,9 +232,9 @@ export class TalentPanel {
     ).boardBottom;
 
     const midY = L.headerY + L.headerH / 2;
-    // Same header card as the gear panels: emblem, Pixelify title, vigil pill,
-    // red enamel close.
-    this.text(L.pad + 56, midY, "Talents", 24, DG.text, true, {
+    // Same header card as the gear panels: Pixelify title, vigil pill, red
+    // enamel close.
+    this.text(L.pad + 16, midY, "Talents", 24, DG.text, true, {
       fontStyle: "bold",
     }).setOrigin(0, 0.5);
     const stripMid = L.stripY + L.stripH / 2;

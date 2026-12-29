@@ -183,7 +183,7 @@ export class DayPlannerOverlay {
     this.lease = o.lease;
     const kit = this.kit;
 
-    const head = kit.header("Day Planner", () => this.destroy(), "sparkles");
+    const head = kit.header("Day Planner", () => this.destroy());
     this.subtitle = head.subtitle;
     this.gold = head.gold;
     this.closeTap = head.close;
