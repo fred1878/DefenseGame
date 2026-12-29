@@ -421,14 +421,10 @@ export class AdventureScene extends Phaser.Scene {
       },
     };
     const cam = this.cameras.main;
-    if (typeof cam.fadeOut === "function" && typeof cam.once === "function") {
-      cam.once("camerafadeoutcomplete", () => {
-        this.scene.restart(nextData);
-      });
-      cam.fadeOut(220, 10, 16, 14);
-    } else {
+    cam.once("camerafadeoutcomplete", () => {
       this.scene.restart(nextData);
-    }
+    });
+    cam.fadeOut(220, 10, 16, 14);
   }
 
   private syncSpawns(): void {

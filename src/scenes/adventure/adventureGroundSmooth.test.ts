@@ -462,4 +462,26 @@ describe("organic continuous SDF ground composition", () => {
     expect(red(out, width, midX, midY)).toBeGreaterThan(150);
     expect(red(out, width, 4, midY)).toBeLessThan(100);
   });
+
+  it("handles coincident trail segment points and omitted mapId", () => {
+    const out = composeSmoothGround({
+      width: 64,
+      height: 64,
+      base: sheet(),
+      trailVerts: [],
+      trailGeometry: {
+        segments: [
+          [
+            { x: 32, y: 32 },
+            { x: 32, y: 32 },
+          ],
+        ],
+        nodes: [{ x: 32, y: 32 }],
+        trailRadiusPx: 16,
+        nodeRadiusPx: 18,
+      },
+    });
+    expect(out.length).toBe(64 * 64 * 4);
+    expect(red(out, 64, 32, 32)).toBeGreaterThan(150);
+  });
 });

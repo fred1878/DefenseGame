@@ -1379,4 +1379,92 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
       vi.unstubAllEnvs();
     }
   });
+
+  it("transitions across linked maps when stepping into an exit and preserves player HP", async () => {
+    const store = getDataStore(town.registry);
+    const gate = store.adventureMaps.maps.find(
+      (m) => m.id === "adv-hamlet-gate",
+    )!;
+    const forum = store.adventureMaps.maps.find(
+      (m) => m.id === "adv-lost-hamlet",
+    )!;
+    const enc = store.adventureEncounters.encounters[0]!;
+    const act = {
+      id: "mist_hunt",
+      label: "Mist hunt",
+      kind: "adventure" as const,
+      durationSegments: 1,
+      adventureMapId: gate.id,
+      encounterId: enc.id,
+    };
+
+    // Start on Cinderford Gate with an extra bogus exit to cover missing-target branch
+    const gateWithMissing = {
+      ...gate,
+      exits: [
+        ...(gate.exits ?? []),
+        { x: 0.1, y: 0.1, w: 0.1, h: 0.1, toMap: "nonexistent-map" },
+      ],
+    };
+    town.scene.start("Adventure", {
+      ok: true,
+      activityId: act.id,
+      activity: act,
+      map: gateWithMissing,
+      encounter: enc,
+      playerHp: 654,
+      route: null,
+    });
+    const adv = await waitForScene<AdventureScene>(h(), "Adventure");
+    await h().stepUntil(() => findText(adv, "Cinderford Gate") !== null, {
+      maxFrames: 400,
+    });
+
+    // Step onto nonexistent exit first (should stay on adv-hamlet-gate)
+    const stageAny = adv as unknown as {
+      stage: {
+        player: { sprite: { setPosition: (x: number, y: number) => void } };
+        playerHp: number;
+      };
+      boot: {
+        map: {
+          id: string;
+          size: { cols: number; rows: number };
+          exits: Array<{ x: number; y: number }>;
+        };
+      };
+    };
+    const w = gate.size!.cols * 32;
+    const hPx = gate.size!.rows * 32;
+    const wx = 24 + (492 - w) / 2;
+    const wy = 164 + (672 - hPx) / 2;
+    stageAny.stage.player.sprite.setPosition(wx + 0.1 * w, wy + 0.1 * hPx);
+    h().step(5);
+    expect(stageAny.boot.map.id).toBe("adv-hamlet-gate");
+
+    // Now step onto real exit to Cinderford Forum
+    const realExit = gate.exits![0]!;
+    stageAny.stage.player.sprite.setPosition(
+      wx + realExit.x * w,
+      wy + realExit.y * hPx,
+    );
+    await h().stepUntil(
+      () => {
+        const cur = h().game.scene.getScene("Adventure") as unknown as {
+          sys?: { isActive: () => boolean };
+          boot?: { map?: { id: string } };
+        };
+        return Boolean(cur?.sys?.isActive() && cur?.boot?.map?.id === forum.id);
+      },
+      { maxFrames: 400 },
+    );
+    // Step through transition grace period (>900ms)
+    h().step(70);
+    const afterAdv = h().game.scene.getScene("Adventure") as unknown as {
+      boot: { map: { id: string } };
+      stage: { playerHp: number };
+    };
+    expect(afterAdv.boot.map.id).toBe(forum.id);
+    expect(afterAdv.stage.playerHp).toBe(654);
+  });
 });

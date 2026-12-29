@@ -410,3 +410,122 @@ describe("adventure landmarks", () => {
     expect(layout.props[1]!.h).toBeCloseTo(144 * 0.55, 5);
   });
 });
+
+describe("drawAdventureMap landmarks", () => {
+  it("renders both solid and walkable landmarks and skips missing textures", () => {
+    const added: Array<{ depth: number }> = [];
+    const graphicsObj = {
+      setDepth: () => graphicsObj,
+      setScrollFactor: () => graphicsObj,
+      fillStyle: () => graphicsObj,
+      fillRect: () => graphicsObj,
+      fillRoundedRect: () => graphicsObj,
+      fillEllipse: () => graphicsObj,
+      fillCircle: () => graphicsObj,
+      lineStyle: () => graphicsObj,
+      strokeRoundedRect: () => graphicsObj,
+      strokeEllipse: () => graphicsObj,
+      strokeCircle: () => graphicsObj,
+      beginPath: () => graphicsObj,
+      moveTo: () => graphicsObj,
+      lineTo: () => graphicsObj,
+      strokePath: () => graphicsObj,
+    };
+    const fakeScene = {
+      cameras: { main: { setBackgroundColor: () => undefined } },
+      textures: {
+        exists: (k: string) =>
+          k.includes("ancient_oak_tree") || k.includes("river_stepping_stones"),
+      },
+      add: {
+        graphics: () => graphicsObj,
+        image: () => {
+          const item = {
+            depth: 0,
+            setDisplaySize: () => item,
+            setFlipX: () => item,
+            setTint: () => item,
+            setDepth: (d: number) => {
+              item.depth = d;
+              return item;
+            },
+          };
+          added.push(item);
+          return item;
+        },
+        text: () => ({
+          width: 40,
+          height: 14,
+          setOrigin: function () {
+            return this;
+          },
+          setDepth: function () {
+            return this;
+          },
+          setScrollFactor: function () {
+            return this;
+          },
+          setPosition: function () {
+            return this;
+          },
+        }),
+      },
+      scale: { width: 540, height: 1200 },
+      game: { renderer: { type: 0 } },
+      registry: { get: () => undefined },
+    } as never;
+
+    const fixtureMap: AdventureMapDef = {
+      id: "fixture-draw-lm",
+      locationLabel: "Fixture Draw LM",
+      spawnZones: [],
+      landmarks: [
+        {
+          sprite: "assets/adventure/landmarks/ancient_oak_tree.webp",
+          x: 0.3,
+          y: 0.4,
+          w: 120,
+          h: 120,
+          solid: true,
+        },
+        {
+          sprite: "assets/adventure/landmarks/river_stepping_stones.webp",
+          x: 0.6,
+          y: 0.5,
+          w: 140,
+          h: 90,
+          solid: false,
+        },
+        {
+          sprite: "assets/adventure/landmarks/missing_tex.webp",
+          x: 0.5,
+          y: 0.5,
+          w: 80,
+          h: 80,
+          solid: true,
+        },
+      ],
+    };
+    drawAdventureMap(fakeScene, {
+      ok: true,
+      activityId: "fixture",
+      activity: {
+        id: "fixture",
+        label: "Fixture",
+        kind: "adventure",
+        durationSegments: 1,
+      },
+      map: fixtureMap,
+      encounter: {
+        id: "enc",
+        adventureMapId: fixtureMap.id,
+        enemyGroups: [],
+        objective: { kind: "clearGroups" },
+      },
+      playerHp: 100,
+      route: null,
+    } as never);
+    expect(added.map((a) => a.depth)).toContain(2.3);
+    expect(added.map((a) => a.depth)).toContain(1.3);
+  });
+});
