@@ -271,7 +271,9 @@ function nextDayAfterCommit(
   night: number,
 ): SaveDay {
   const snapshot =
-    def.durationSegments > 0 || def.kind === "adventure"
+    def.durationSegments > 0 ||
+    def.kind === "adventure" ||
+    def.kind === "defense"
       ? { segment: day.segment, spent: [...day.spent] }
       : undefined;
   const anchors =
@@ -279,7 +281,9 @@ function nextDayAfterCommit(
       ? { ...day.activityCooldownAnchor, [def.id]: night }
       : day.activityCooldownAnchor;
   const activeRun =
-    def.kind === "adventure" ? { activityId: def.id } : day.activeRun;
+    def.kind === "adventure" || def.kind === "defense"
+      ? { activityId: def.id }
+      : day.activeRun;
   return {
     segment: charged.segment,
     spent: charged.spent,
@@ -291,7 +295,7 @@ function nextDayAfterCommit(
 }
 
 function completeNonAdventure(next: SaveGame, def: DayActivityDef): SaveGame {
-  if (def.kind === "adventure") return next;
+  if (def.kind === "adventure" || def.kind === "defense") return next;
   const flag = def.setsFlagOnComplete;
   const withFlag =
     flag && !next.flags.includes(flag)

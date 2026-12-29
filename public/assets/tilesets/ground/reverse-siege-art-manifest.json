@@ -1,0 +1,18 @@
+{
+  "generatedBy": "ArtGenerationPipeline CLI (create-image-pixen) with tools/reverse-siege-art/build.mjs fallback",
+  "tiles": [
+    "town_street_64.png",
+    "town_street_b_64.png",
+    "town_street_c_64.png",
+    "town_street_d_64.png",
+    "town_plaza_64.png",
+    "town_plaza_b_64.png",
+    "town_plaza_c_64.png",
+    "town_plaza_d_64.png",
+    "town_street_edge_64.png",
+    "town_street_edge_b_64.png",
+    "town_street_edge_c_64.png",
+    "town_street_edge_d_64.png",
+    "town_street_awning_128.png"
+  ]
+}

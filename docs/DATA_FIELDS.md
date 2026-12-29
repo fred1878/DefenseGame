@@ -27,6 +27,7 @@ Each boot-required field must appear in that file's `## *.json` section as eithe
 |------|----------------|
 | `buildings.json` | yes |
 | `day_activities.json` | yes (`normalizeDayActivities`) |
+| `day_defense_encounters.json` | yes (`normalizeDayDefenseEncounters`) |
 | `adventure-maps.json` | yes (`normalizeAdventureMaps`) |
 | `adventure_routes.json` | yes (`normalizeAdventureRoutes`) |
 | `adventure_encounters.json` | yes (`normalizeAdventureEncounters`) |
@@ -72,6 +73,7 @@ Each boot-required field must appear in that file's `## *.json` section as eithe
 | `items.json` | — | [GearCatalog](../src/gear/gearTypes.ts) | [normalizeItems.ts](../src/core/data/normalizeItems.ts), [itemGen.ts](../src/gear/itemGen.ts), [itemStats.ts](../src/gear/itemStats.ts) |
 | `consumables.json` | — | [ConsumablesConfig](../src/gear/consumables.ts) | [normalizeConsumables.ts](../src/core/data/normalizeConsumables.ts), [consumables.ts](../src/gear/consumables.ts) |
 | `day_activities.json` | — | [DayActivitiesConfig](../src/core/data/normalizeDayActivities.ts), [DayActivityDef](../src/core/data/normalizeDayActivities.ts) | [normalizeDayActivities.ts](../src/core/data/normalizeDayActivities.ts), [dayActivitiesConfig.ts](../src/content/dayActivitiesConfig.ts) |
+| `day_defense_encounters.json` | — | [DayDefenseEncountersConfig](../src/core/data/normalizeDayDefenseEncounters.ts), [DayDefenseEncounterDef](../src/core/data/normalizeDayDefenseEncounters.ts) | [normalizeDayDefenseEncounters.ts](../src/core/data/normalizeDayDefenseEncounters.ts) |
 | `adventure-maps.json` | — | [AdventureMapsConfig](../src/core/data/normalizeAdventureMaps.ts), [AdventureMapDef](../src/core/data/normalizeAdventureMaps.ts) | [normalizeAdventureMaps.ts](../src/core/data/normalizeAdventureMaps.ts) |
 | `adventure_routes.json` | — | [AdventureRoutesConfig](../src/core/data/normalizeAdventureRoutes.ts), [AdventureRouteDef](../src/core/data/normalizeAdventureRoutes.ts) | [normalizeAdventureRoutes.ts](../src/core/data/normalizeAdventureRoutes.ts) |
 | `adventure_encounters.json` | — | [AdventureEncountersConfig](../src/core/data/normalizeAdventureEncounters.ts), [EncounterDef](../src/core/data/normalizeAdventureEncounters.ts) | [normalizeAdventureEncounters.ts](../src/core/data/normalizeAdventureEncounters.ts) |
@@ -1334,6 +1336,7 @@ Each map:
 | `wallTarget` | Inside `gameplay`: where an enemy walks when it is not chasing the hero or a risen zombie. `"own-column"` heads for the wall above the enemy, `"gate"` heads for the nearest point of the gate span, so the crowd spreads across the gate. Target priority is unchanged. |
 | `gateOnlyWallDamage` | Inside `gameplay`: when true, only hits that land inside the gate span take wall HP. An enemy beside the gate aims at the nearest point of the gate, so it keeps walking instead of swinging at stone. |
 | `wallSide` | Inside `gameplay`: the field edge the wall band stands on. `"north"` (the shared edge) or `"south"`, which puts the band on the bottom edge, so the crowd walks down the field to reach it and the hero starts just north of the gate. |
+| `noWall` | Inside `gameplay`: when true, the map draws no wall band, wall HP cannot end the run, and raiders hunt the hero instead of sieging a wall. |
 
 Each obstacle:
 
@@ -1647,7 +1650,7 @@ Each activity row:
 | Field | Meaning |
 |-------|---------|
 | `id` | Stable activity id; the planner card and commit button use it in their test ids. |
-| `kind` | One of `adventure`, `menu`, `town`, `shopSession`, `meta`; adventures enter an `activeRun` on commit. |
+| `kind` | One of `adventure`, `defense`, `menu`, `town`, `shopSession`, `meta`; adventures and defense outings enter an `activeRun` on commit. |
 | `label` | Card title shown on the day planner. |
 | `segments` | Start segments allowed: subset of `morning`, `afternoon`, `evening`. |
 | `exclusive` | When true, the row is hidden outside its listed segments and once the segment is spent. |
@@ -1656,16 +1659,38 @@ Each activity row:
 | `nightMax` | Optional last campaign night the row is listed (inclusive); omitted means no cap. |
 | `mapSize` | Map size: `none` (town/menu) or `tiny` through `xlarge` (adventure maps). |
 | `adventureMapId` | Optional adventure map id for adventure rows. |
+| `defenseMapId` | Defense map id from `defense-maps.json` for a `defense` row. |
+| `defenseEncounterId` | Encounter id from `day_defense_encounters.json` that supplies the raid wave. |
 | `routeId` | Optional route id from the route catalog. |
 | `shopId` | Optional `day_shops.json` vendor id for a `shopSession` row; the row needs the shop unlocked and open in the current segment. |
 | `requiresAreaId` | Optional area id from `save.adventure.unlockedAreaIds`; the planner hides the row until that area is unlocked. |
 | `rewardsProfile` | Optional named reward profile reference for designers. |
 | `rewards` | Array of reward lines resolved on completion; each line has a `kind` (`gold`, `loot`, `nightBuff`, `townMaterial`, `unlockShop`, `allyContract`, `permanentUpgrade`, `talentPoint`, `flag`, `unlockArea`) plus kind-specific keys. A line may carry `requiresPermanent` (a `permanents.json` id); the line is skipped when the save does not own it. |
 | `cooldownNights` | Optional cooldown in nights after a commit; the anchor night is stored on the save day. |
-| `setsFlagOnComplete` | Optional save flag id set when a non-adventure activity completes. |
+| `setsFlagOnComplete` | Optional save flag id set when a non-adventure, non-defense activity completes. |
 | `flags` | Optional object of flag gates for the row. |
 | `requiresAll` | Inside `flags`: every listed save flag must be set. |
 | `requiresAny` | Inside `flags`: at least one listed save flag must be set. |
+
+---
+
+## day_defense_encounters.json
+
+**TypeScript:** [DayDefenseEncountersConfig](../src/core/data/normalizeDayDefenseEncounters.ts), [DayDefenseEncounterDef](../src/core/data/normalizeDayDefenseEncounters.ts) — [normalizeDayDefenseEncounters.ts](../src/core/data/normalizeDayDefenseEncounters.ts).
+
+Daytime defense waves (`reverse_siege` and later defense rows). Each encounter is a campaign-style wave plan.
+
+| Field | Meaning |
+|-------|---------|
+| `encounters` | Array of daytime defense encounter rows. |
+| `id` | Stable encounter id referenced by `day_activities.json` `defenseEncounterId`. |
+| `wave` | Nested wave plan scheduled by DefenseScene. |
+| `rewardGold` | Gold on the nested wave; daytime defense pays activity rewards instead, so this is typically 0. |
+| `groups` | Array of spawn groups on the nested wave. |
+| `atMs` | Group start delay in milliseconds from raid start. |
+| `enemyId` | Enemy id from `enemies.json`. |
+| `count` | Bodies spawned in the group. |
+| `intervalMs` | Delay between bodies in the group, in milliseconds. |
 
 ---
 

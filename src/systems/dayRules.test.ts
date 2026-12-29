@@ -171,6 +171,20 @@ const CFG = normalizeDayActivities({
       rewards: [{ kind: "gold", amount: 99 }],
     },
     {
+      id: "raid",
+      kind: "defense",
+      label: "Raid",
+      segments: ["afternoon"],
+      exclusive: true,
+      durationSegments: 2,
+      nightMin: 1,
+      mapSize: "medium",
+      defenseMapId: "town-market-street",
+      defenseEncounterId: "reverse_siege_raid",
+      cooldownNights: 2,
+      rewards: [{ kind: "gold", amount: 40 }],
+    },
+    {
       id: "late",
       kind: "menu",
       label: "Late",
@@ -555,6 +569,24 @@ describe("commitActivity", () => {
       CFG,
     );
     expect(again.ok && again.message).toBe("Permanent — Time spent.");
+  });
+
+  it("commits a defense outing as activeRun with no immediate payout", () => {
+    const save = withDay(
+      { segment: "afternoon", spent: ["morning"] },
+      { night: 6, gold: 50 },
+    );
+    const r = commitActivity(save, "raid", CFG);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.save.gold).toBe(50);
+    expect(r.save.day).toEqual({
+      segment: "evening",
+      spent: ["morning", "afternoon", "evening"],
+      beforeCommit: { segment: "afternoon", spent: ["morning"] },
+      activeRun: { activityId: "raid" },
+      activityCooldownAnchor: { raid: 6 },
+    });
   });
 
   it("commits an adventure as activeRun with cooldown and no immediate payout", () => {

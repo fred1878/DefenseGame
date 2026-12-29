@@ -7,6 +7,11 @@ import { normalizeAdventureRandomEvents } from "./normalizeAdventureRandomEvents
 import { normalizeAdventureRoutes } from "./normalizeAdventureRoutes";
 import { normalizeAllies } from "./normalizeAllies";
 import { normalizeDayActivities } from "./normalizeDayActivities";
+import { normalizeDayDefenseEncounters } from "./normalizeDayDefenseEncounters";
+import {
+  normalizeDefenseMaps,
+  type DefenseMapsFileInput,
+} from "./normalizeDefenseMaps";
 import { normalizeDayRewardProfiles } from "./normalizeDayRewardProfiles";
 import { normalizeDayShops } from "./normalizeDayShops";
 import { normalizeNightBuffs } from "./normalizeNightBuffs";
@@ -577,6 +582,51 @@ describe("shipped adventure route activities", () => {
       });
       expect(byId.get(id)?.rewards.length, id).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("shipped defense day activities", () => {
+  it("points every defense row at a shipped map and encounter", () => {
+    const activities = normalizeDayActivities(shipped("day_activities.json"));
+    const maps = normalizeDefenseMaps(
+      shipped("defense-maps.json") as DefenseMapsFileInput,
+    );
+    const encounters = normalizeDayDefenseEncounters(
+      shipped("day_defense_encounters.json"),
+    );
+    const mapIds = new Set(maps.maps.map((map) => map.id));
+    const encounterIds = new Set(encounters.encounters.map((row) => row.id));
+    const defense = activities.activities.filter(
+      (row) => row.kind === "defense",
+    );
+    expect(defense.map((row) => row.id)).toContain("reverse_siege");
+    for (const activity of defense) {
+      expect(activity.defenseMapId, activity.id).toBeDefined();
+      expect(activity.defenseEncounterId, activity.id).toBeDefined();
+      expect(
+        mapIds.has(activity.defenseMapId!),
+        `${activity.id} uses unknown map ${activity.defenseMapId}`,
+      ).toBe(true);
+      expect(
+        encounterIds.has(activity.defenseEncounterId!),
+        `${activity.id} uses unknown encounter ${activity.defenseEncounterId}`,
+      ).toBe(true);
+      const map = maps.maps.find((row) => row.id === activity.defenseMapId);
+      expect(map?.gameplay?.noWall, activity.id).toBe(true);
+    }
+    const raid = activities.activities.find(
+      (row) => row.id === "reverse_siege",
+    );
+    expect(raid).toMatchObject({
+      kind: "defense",
+      label: "Reverse siege (L)",
+      segments: ["afternoon"],
+      durationSegments: 2,
+      mapSize: "medium",
+      defenseMapId: "town-market-street",
+      defenseEncounterId: "reverse_siege_raid",
+    });
+    expect(raid?.rewards.length).toBeGreaterThan(0);
   });
 });
 

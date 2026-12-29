@@ -233,12 +233,20 @@ function prepareNight(scene: DefenseScene): NightPreparation {
   scene.run.endlessSelections = setup.endlessSelections;
   scene.run.endlessInfiniteHp = setup.endlessInfiniteHp;
   scene.run.wavePlannerMode = setup.wavePlanner;
+  scene.run.reverseSiegeMode = setup.reverseSiege;
+  scene.run.reverseSiegeActivityId = setup.reverseSiegeActivityId;
+  // Daytime outings start at full HP, matching adventure bootstrap.
+  if (setup.reverseSiege) {
+    scene.run.save.player.hp = scene.run.save.player.hpMax;
+  }
   const runMode = defenseRunModeStrategy(
-    setup.wavePlanner
-      ? "wavePlanner"
-      : (setup.endlessSelections?.length ?? 0) > 0
-        ? "endless"
-        : "campaign",
+    setup.reverseSiege
+      ? "reverseSiege"
+      : setup.wavePlanner
+        ? "wavePlanner"
+        : (setup.endlessSelections?.length ?? 0) > 0
+          ? "endless"
+          : "campaign",
   );
   scene.run.rewardGold = setup.rewardGold;
   scene.run.jackpotGold = 0;
@@ -255,6 +263,7 @@ function buildNightWorld(
     night: scene.run.save.night,
     playerHpMax: scene.run.save.player.hpMax,
     endless: setup.endless,
+    noWall: setup.reverseSiege,
     onPlayerHit: (amount, hit) => scene.run.telemetry.recordTaken(hit, amount),
     onPlayerHealed: (amount) => scene.run.telemetry.recordHealed(amount),
   });
@@ -391,20 +400,21 @@ function placeNightStructures(
     },
   });
   scene.run.structures = runStructures;
-  scene.run.wallDefenses = setup.endless
-    ? null
-    : new DefenseWallDefenses({
-        scene,
-        registry: scene.registry,
-        enemies: () => scene.run.enemies,
-        enemySpellStatus: scene.run.enemySpellStatus,
-        wallLevel: scene.run.save.buildings.wall,
-        wallDefenseChoices: scene.run.save.wallDefenseChoices,
-        wallHp: () => scene.run.wallHp,
-        wallHpStart: scene.run.wallHpStart,
-        wu: (n) => scene.wu(n),
-        registerWorldDraw: world.registerWorldDraw,
-      });
+  scene.run.wallDefenses =
+    setup.endless || setup.reverseSiege
+      ? null
+      : new DefenseWallDefenses({
+          scene,
+          registry: scene.registry,
+          enemies: () => scene.run.enemies,
+          enemySpellStatus: scene.run.enemySpellStatus,
+          wallLevel: scene.run.save.buildings.wall,
+          wallDefenseChoices: scene.run.save.wallDefenseChoices,
+          wallHp: () => scene.run.wallHp,
+          wallHpStart: scene.run.wallHpStart,
+          wu: (n) => scene.wu(n),
+          registerWorldDraw: world.registerWorldDraw,
+        });
   if (runStructures) {
     // The report names a structure's kind from the uid its hits carry.
     const structureCfg = getStructuresConfig();
@@ -436,6 +446,7 @@ function buildNightHud(
     player: scene.run.player,
     endless: setup.endless,
     wavePlanner: setup.wavePlanner,
+    reverseSiege: setup.reverseSiege,
     registerUiDraw: world.registerUiDraw,
     onManualAttack: () => {
       if (scene.run.playerCanAct) scene.combat.manualAttack();
@@ -785,6 +796,7 @@ function armSpawnPlan(
       wave,
       endless,
       wavePlanner,
+      reverseSiege: setup.reverseSiege,
       progress: scene.waveProgress,
       setSpawnPlanComplete: (done) => {
         scene.run.spawnPlanComplete = done;

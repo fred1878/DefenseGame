@@ -87,6 +87,8 @@ export type DefenseHudControllerDeps = {
   endless: boolean;
   /** Custom wave planner — same leave-to-town affordance as endless. */
   wavePlanner: boolean;
+  /** Daytime town raid: leave-to-town like the debug modes. */
+  reverseSiege?: boolean;
   registerUiDraw: (go: Phaser.GameObjects.GameObject) => void;
   onManualAttack: () => void;
   onSpellCastRequest: (spellId: string) => void;
@@ -655,7 +657,7 @@ function buildDefenseHudController(
         playArea.height -
         scaleUiY(8) -
         DEFENSE_CONSUMABLE_BUTTON.height / 2,
-      showLeave: deps.endless || deps.wavePlanner,
+      showLeave: deps.endless || deps.wavePlanner || deps.reverseSiege === true,
       onUsePotion: deps.onUsePotion,
       onUseBomb: deps.onUseBomb,
       onLeave: deps.onLeaveEndless,

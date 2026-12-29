@@ -19,6 +19,7 @@ export type DefenseSpawnPlanInput = {
   wave: WaveDef | undefined;
   endless: boolean;
   wavePlanner: boolean;
+  reverseSiege?: boolean;
   progress: DefenseWaveProgress;
   setSpawnPlanComplete: (done: boolean) => void;
   spawnEnemyAt: (
@@ -64,6 +65,7 @@ export function startDefenseSpawnPlanWhenReady(
 /** Start the night's spawning: endless top-up, a scheduled wave, or none. */
 export function startDefenseSpawnPlan(input: DefenseSpawnPlanInput): void {
   const { wave, wavePlanner, progress } = input;
+  const reverseSiege = input.reverseSiege === true;
   // The scene instance is reused across nights, so every run starts from zero.
   progress.spawned = 0;
   progress.slain = 0;
@@ -73,7 +75,10 @@ export function startDefenseSpawnPlan(input: DefenseSpawnPlanInput): void {
     input.ensureEndlessSpawnCap();
   } else if (
     wave &&
-    (!isE2EEnabled() || wavePlanner || e2eCampaignWavesFromQuery())
+    (!isE2EEnabled() ||
+      wavePlanner ||
+      reverseSiege ||
+      e2eCampaignWavesFromQuery())
   ) {
     // E2E skips campaign waves (tests spawn their own enemies), but a wave
     // planner run is an explicit player-built plan, so it always runs, and
@@ -90,6 +95,9 @@ export function startDefenseSpawnPlan(input: DefenseSpawnPlanInput): void {
       },
       isE2EEnabled() && !e2eCampaignWavesFromQuery(),
     );
+  } else if (reverseSiege) {
+    // A reverse siege with no wave must not settle as an instant win.
+    input.setSpawnPlanComplete(false);
   } else if (isE2EEnabled()) {
     input.setSpawnPlanComplete(false);
   } else {

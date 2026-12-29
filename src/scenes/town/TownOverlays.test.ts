@@ -211,6 +211,7 @@ function makeHost(save: SaveGame) {
     onDayChanged: vi.fn(),
     onStartNight: vi.fn(),
     onStartAdventure: vi.fn(),
+    onStartDefense: vi.fn(),
   };
   return { host: host as unknown as TownOverlaysHost, spies: host };
 }
@@ -480,6 +481,8 @@ describe("TownOverlays panels", () => {
     onResume("hunt");
     onStartAdventure("hunt");
     expect(spies.onStartAdventure).toHaveBeenCalledTimes(2);
+    onResume("reverse_siege");
+    expect(spies.onStartDefense).toHaveBeenCalledTimes(1);
     expect(plannerOpts.quests).toEqual({ quests: [] });
     plannerOpts.onTalentLecture?.();
     expect(state.created.map((c) => c.kind)).toContain("talent");

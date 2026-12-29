@@ -143,6 +143,8 @@ export type DefenseMapGameplay = {
    * south edge, so the crowd walks down the field to reach it (`"south"`).
    */
   wallSide?: "north" | "south";
+  /** Open town defense: no masonry band and wall HP cannot end the run. */
+  noWall?: boolean;
 };
 
 /**
@@ -161,6 +163,11 @@ export function defenseMapGameplay(): Readonly<DefenseMapGameplay> {
 /** Whether the map's enemies walk to the gate when they go for the wall. */
 export function defenseWallTargetsGate(): boolean {
   return activeMapGameplay.wallTarget === "gate";
+}
+
+/** Whether the active map omits the wall band and wall-loss objective. */
+export function defenseMapNoWall(): boolean {
+  return activeMapGameplay.noWall === true;
 }
 
 /** Playable defense footprint in 64px ground tiles (set from `defense-maps.json` at Boot). */

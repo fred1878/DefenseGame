@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import Phaser from "phaser";
 import type { TownScene } from "./TownScene";
 import { getDataStore, getSave, setSave } from "../core/registryKeys";
+import type { DaySegment } from "../core/save/saveTypes";
 import { normalizeQuests } from "../core/data/normalizeQuests";
 import { TOWN_ISO_ATLAS } from "../content/townIsoAssets";
 import { uiPartKey } from "../content/uiParts";
@@ -217,5 +218,44 @@ describe("TownScene (real Phaser, jsdom + canvas)", () => {
     } finally {
       store.quests = originalQuests;
     }
+  });
+
+  it("starts a committed reverse siege from the planner callback", () => {
+    const overlays = town as unknown as {
+      overlays: {
+        host: { onStartAdventure: () => void; onStartDefense: () => void };
+      };
+      save: ReturnType<typeof getSave>;
+    };
+    const current = getSave(town.registry);
+    const committed = {
+      ...current,
+      night: 6,
+      day: {
+        segment: "afternoon" as const,
+        spent: ["morning"] as DaySegment[],
+        activeRun: { activityId: "reverse_siege" },
+      },
+    };
+    setSave(town.registry, committed);
+    overlays.save = committed;
+    overlays.overlays.host.onStartDefense();
+    expect(town.scene.isActive()).toBe(true);
+
+    const noRun = {
+      ...committed,
+      day: {
+        segment: "afternoon" as const,
+        spent: ["morning"] as DaySegment[],
+      },
+    };
+    setSave(town.registry, noRun);
+    overlays.save = noRun;
+    overlays.overlays.host.onStartAdventure();
+    overlays.overlays.host.onStartDefense();
+    setSave(town.registry, committed);
+    overlays.save = committed;
+    overlays.overlays.host.onStartAdventure();
+    expect(town.scene.isActive()).toBe(true);
   });
 });
