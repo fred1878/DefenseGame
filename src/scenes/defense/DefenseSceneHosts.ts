@@ -27,6 +27,7 @@ export type DefenseNightEndHost = {
   run: DefenseRunState;
   hudText: Phaser.GameObjects.Text;
   topHud: DefenseTopHud;
+  debugBtn?: { container: { setVisible: (visible: boolean) => void } };
   registerUiDraw: (go: Phaser.GameObjects.GameObject) => void;
   onReturnToTown: () => void;
 };
@@ -49,6 +50,8 @@ export function defenseNightEndContext(
       run.allies?.killAll();
       run.contractAllies?.clear();
       h.topHud.setVisible(false);
+      h.debugBtn?.container.setVisible(false);
+      h.scene.physics?.pause();
     },
     setEndlessSelectionsNull: () => {
       run.endlessSelections = null;

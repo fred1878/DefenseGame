@@ -449,6 +449,7 @@ export class DefenseScene extends Phaser.Scene {
 
   /** The night's startup: the ordered steps live in `DefenseSceneSetup`. */
   create(): void {
+    this.physics.resume();
     runNightSetup(
       this,
       {
@@ -1279,6 +1280,7 @@ export class DefenseScene extends Phaser.Scene {
       run: this.run,
       hudText: this.hudText,
       topHud: this.topHud,
+      debugBtn: this.debugBtn,
       registerUiDraw: (go) => this.registerUiDraw(go),
       onReturnToTown: () => this.transitionToTown(),
     });
@@ -1331,6 +1333,7 @@ export class DefenseScene extends Phaser.Scene {
     hpOverride?: number,
     wave: number | null = null,
   ): void {
+    if (this.run.nightEnded) return;
     this.waveProgress.spawned += 1;
     // Dust where the enemy steps on, so a spawn is visible before the sprite is.
     spawnEnemySpawnFx(this, x, y, (go) => this.registerWorldDraw(go));
