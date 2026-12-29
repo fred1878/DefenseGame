@@ -211,5 +211,16 @@ describe("applyNightBuffMods", () => {
     expect(nightRepairDiscountPct(buffed, CFG)).toBe(25);
     // Default config path uses the Boot-installed night buffs config.
     expect(nightRepairDiscountPct(buffed)).toBe(25);
+    const rushed = {
+      ...createNewSave(),
+      flags: ["fortify_repair_discount_50"],
+    };
+    expect(nightRepairDiscountPct(rushed, CFG)).toBe(50);
+    expect(
+      nightRepairDiscountPct(
+        { ...buffed, flags: ["fortify_repair_discount_50"] },
+        CFG,
+      ),
+    ).toBe(50);
   });
 });

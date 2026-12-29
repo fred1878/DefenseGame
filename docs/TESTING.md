@@ -200,8 +200,8 @@ When adding new module-level UI or tuning memory, either reset it in `bootPublic
 <!-- coverage-ignores:start -->
 | Location | Reason |
 |:--|:--|
-| `src/sim/economy/simulate.ts:1498` | buyWall already returned false when upgradeWall cannot upgrade: wallCost checked max level, cost and gold |
-| `src/sim/economy/simulate.ts:1513` | wallOption already returned null when upgradeWall cannot upgrade: wallCost checked max level and cost |
+| `src/sim/economy/simulate.ts:1502` | buyWall already returned false when upgradeWall cannot upgrade: wallCost checked max level, cost and gold |
+| `src/sim/economy/simulate.ts:1517` | wallOption already returned null when upgradeWall cannot upgrade: wallCost checked max level and cost |
 | `src/ui/gearPanel/dgKit/tile.ts:220` | lock icon kit.icon can be null until the icon atlas loads; paintLock no-ops until the strip exists |
 <!-- coverage-ignores:end -->
 

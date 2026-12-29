@@ -4,6 +4,9 @@ import type {
   DayReward,
 } from "../../core/data/normalizeDayActivities";
 import type { AlliesConfig } from "../../core/data/normalizeAllies";
+import type { AdventureMapsConfig } from "../../core/data/normalizeAdventureMaps";
+import type { AdventureRoutesConfig } from "../../core/data/normalizeAdventureRoutes";
+import type { DayRewardProfilesConfig } from "../../core/data/normalizeDayRewardProfiles";
 import type { QuestsConfig } from "../../core/data/normalizeQuests";
 import type { DaySegment, SaveGame } from "../../core/save/saveTypes";
 import { getDayShopsConfig } from "../../content/dayShopsConfig";
@@ -20,6 +23,8 @@ import {
   type QuestBoardEntry,
 } from "../../systems/questRules";
 import { contractRoster, type ContractRoster } from "./contractRoster";
+import { resolveActivityRewards } from "../../systems/dayRewardResolve";
+import { dayRewardProfilesOrEmpty } from "../../content/dayRewardProfilesConfig";
 
 /** Tabs of the day planner (`docs/ADVENTURE.md`). */
 export type DayPlannerTab = "activities" | "quests";
@@ -118,8 +123,54 @@ function stepKindLabel(kind: string): string {
   return STEP_KIND_LABEL[kind] ?? humanize(kind);
 }
 
-function rewardChip(reward: DayReward): string {
-  return REWARD_LABEL[reward.kind] ?? humanize(reward.kind);
+function rewardChanceSuffix(reward: DayReward): string {
+  if (
+    typeof reward.chance !== "number" ||
+    reward.chance <= 0 ||
+    reward.chance >= 1
+  ) {
+    return "";
+  }
+  return ` ${Math.round(reward.chance * 100)}%`;
+}
+
+function rewardAmountText(reward: DayReward, night: number): string {
+  if (reward.kind === "gold" && typeof reward.amount === "number") {
+    return ` ${reward.amount}`;
+  }
+  if (reward.kind === "gold" && typeof reward.amountNightScale === "number") {
+    return ` ${Math.round(reward.amountNightScale * night)}`;
+  }
+  if (reward.kind === "loot") {
+    const rolls = typeof reward.rolls === "number" ? reward.rolls : 1;
+    return ` ×${rolls}`;
+  }
+  if (reward.kind === "townMaterial" && typeof reward.materialId === "string") {
+    const qty = typeof reward.qty === "number" ? reward.qty : 1;
+    return ` ${reward.materialId} ×${qty}`;
+  }
+  if (reward.kind === "talentPoint" && typeof reward.amount === "number") {
+    return ` ${reward.amount}`;
+  }
+  return rewardNameSuffix(reward);
+}
+
+function rewardNameSuffix(reward: DayReward): string {
+  if (reward.kind === "unlockShop" && typeof reward.shopId === "string") {
+    return ` ${humanize(reward.shopId)}`;
+  }
+  if (reward.kind === "allyContract" && typeof reward.allyId === "string") {
+    return ` ${humanize(reward.allyId)}`;
+  }
+  if (reward.kind === "nightBuff" && typeof reward.buffId === "string") {
+    return ` ${humanize(reward.buffId)}`;
+  }
+  return "";
+}
+
+function rewardChip(reward: DayReward, night: number): string {
+  const label = REWARD_LABEL[reward.kind] ?? humanize(reward.kind);
+  return `${label}${rewardAmountText(reward, night)}${rewardChanceSuffix(reward)}`;
 }
 
 function permanentPreview(
@@ -137,9 +188,32 @@ function permanentPreview(
   return `Permanent: ${ids.map((id) => permanentUnlockLabel(id)).join(" · ")}`;
 }
 
-function locationLine(def: DayActivityDef): string {
-  if (def.routeId) return humanize(def.routeId);
-  if (def.adventureMapId) return humanize(def.adventureMapId);
+export type DayPlannerPlaces = {
+  maps?: AdventureMapsConfig | undefined;
+  routes?: AdventureRoutesConfig | undefined;
+  profiles?: DayRewardProfilesConfig | undefined;
+};
+
+function locationLine(def: DayActivityDef, places: DayPlannerPlaces): string {
+  if (def.routeId) {
+    const route = places.routes?.routes.find((row) => row.id === def.routeId);
+    const first = route?.legs.find(
+      (leg): leg is { adventureMapId: string; locationLabel?: string } =>
+        "adventureMapId" in leg,
+    );
+    if (first?.locationLabel) return first.locationLabel;
+    if (first?.adventureMapId) {
+      const map = places.maps?.maps.find(
+        (row) => row.id === first.adventureMapId,
+      );
+      if (map) return map.locationLabel;
+    }
+    return humanize(def.routeId);
+  }
+  if (def.adventureMapId) {
+    const map = places.maps?.maps.find((row) => row.id === def.adventureMapId);
+    return map?.locationLabel ?? humanize(def.adventureMapId);
+  }
   return "Town";
 }
 
@@ -157,7 +231,9 @@ function activityListed(save: SaveGame, def: DayActivityDef): boolean {
     const shop = getDayShopsConfig().shops.find((row) => row.id === def.shopId);
     if (!shop || !isDayShopUnlocked(save, shop)) return false;
   }
-  if (save.night < def.nightMin) return false;
+  if (save.night < def.nightMin) {
+    return Boolean(day) && def.nightMin === save.night + 1;
+  }
   if (def.nightMax !== undefined && save.night > def.nightMax) return false;
   if (!day || !def.exclusive) return true;
   return def.segments.includes(day.segment) && !day.spent.includes(day.segment);
@@ -167,24 +243,33 @@ function cardFor(
   save: SaveGame,
   def: DayActivityDef,
   cfg: DayActivitiesConfig,
+  places: DayPlannerPlaces,
 ): DayPlannerCard {
-  const check = canStartActivity(save, def.id, cfg);
+  const rewards = resolveActivityRewards(
+    def,
+    save.night,
+    places.profiles ?? dayRewardProfilesOrEmpty(),
+  );
+  const teaser = save.night < def.nightMin;
+  const check = teaser
+    ? { ok: false as const, message: "Coming tomorrow." }
+    : canStartActivity(save, def.id, cfg);
   return {
     id: def.id,
     label: def.label,
     meta: [
-      locationLine(def),
+      locationLine(def, places),
       def.segments.map(segmentLabel).join(" / "),
       durationLabel(def.durationSegments),
     ].join(" · "),
     chips:
-      def.rewards.length > 0
-        ? def.rewards.map(rewardChip).join(" · ")
+      rewards.length > 0
+        ? rewards.map((reward) => rewardChip(reward, save.night)).join(" · ")
         : def.kind === "shopSession"
           ? "Shop"
           : "",
     detail: check.ok ? "" : check.message,
-    preview: permanentPreview(save, def.rewards),
+    preview: permanentPreview(save, rewards),
     ready: check.ok,
   };
 }
@@ -237,6 +322,7 @@ export function dayPlannerView(
   tab: DayPlannerTab,
   questsCfg: QuestsConfig = { quests: [] },
   alliesCfg: AlliesConfig = { allies: [] },
+  places: DayPlannerPlaces = {},
 ): DayPlannerView {
   const day = save.day;
   const view: DayPlannerView = {
@@ -263,7 +349,7 @@ export function dayPlannerView(
   }
   view.cards = cfg.activities
     .filter((def) => activityListed(save, def))
-    .map((def) => cardFor(save, def, cfg));
+    .map((def) => cardFor(save, def, cfg, places));
   if (view.cards.length === 0) view.emptyText = "Nothing to do this segment.";
   return view;
 }

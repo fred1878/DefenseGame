@@ -647,6 +647,37 @@ describe("GameState daytime calendar", () => {
       night: 2,
     });
     expect(lost.day).toBe(save.day);
+    expect(lost.flags).toContain("night_lost");
+    const lostAgain = applyNightResult(lost, {
+      won: false,
+      goldEarned: 0,
+      wallDamage: 0,
+      night: 2,
+    });
+    expect(
+      lostAgain.flags.filter((flag) => flag === "night_lost"),
+    ).toHaveLength(1);
+    const recovered = applyNightResult(lostAgain, {
+      won: true,
+      goldEarned: 10,
+      wallDamage: 0,
+      night: 2,
+    });
+    expect(recovered.flags).not.toContain("night_lost");
+  });
+
+  it("clears tonight activity flags when the night resolves", () => {
+    const save = {
+      ...createNewSave(),
+      flags: ["fortify_repair_discount_50", "scout_intel"],
+    };
+    const won = applyNightResult(save, {
+      won: true,
+      goldEarned: 0,
+      wallDamage: 0,
+      night: 1,
+    });
+    expect(won.flags).toEqual(["scout_intel"]);
   });
 });
 

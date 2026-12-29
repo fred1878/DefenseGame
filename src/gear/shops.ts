@@ -5,6 +5,10 @@ import {
 } from "../core/economyPolicy";
 import bundledShops from "../../public/data/shops.json";
 import { normalizeShops } from "../core/data/normalizeShops";
+import {
+  BLACKSMITH_REROLL_FLAG,
+  saveHasFlag,
+} from "../core/save/dayTonightFlags";
 import type { DaySegment, SaveGame } from "../core/save/saveTypes";
 import { addConsumable, getConsumablesConfig } from "./consumables";
 import type { ConsumablesConfig } from "./consumableTypes";
@@ -618,6 +622,31 @@ export function rerollTrader(
     save: refillHiddenStock(rerolled, ctx, rng, "trader"),
     ok: true,
     message: `New stock for ${cost}g`,
+  };
+}
+
+/** Spend the blacksmith rush flag on one free masterwork restock. */
+export function rerollBlacksmith(
+  save: SaveGame,
+  ctx: ShopContext,
+  rng: Rng,
+): BuyResult {
+  if (!saveHasFlag(save, BLACKSMITH_REROLL_FLAG)) {
+    return { save, ok: false, message: "No rush order to spend" };
+  }
+  const level = shopLevel(save, ctx, "blacksmith");
+  const rerolled: SaveGame = {
+    ...save,
+    flags: save.flags.filter((flag) => flag !== BLACKSMITH_REROLL_FLAG),
+    shops: {
+      ...save.shops,
+      blacksmith: rollBlacksmithStock(ctx, save.night, rng, level),
+    },
+  };
+  return {
+    save: refillHiddenStock(rerolled, ctx, rng, "blacksmith"),
+    ok: true,
+    message: "Rush order: new masterworks",
   };
 }
 

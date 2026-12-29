@@ -54,6 +54,21 @@ const CFG = normalizeDayActivities({
       adventureMapId: "adv-relic",
       rewards: [{ kind: "permanentUpgrade", upgradeId: "bag_row_5" }],
     },
+    {
+      id: "gather",
+      kind: "adventure",
+      label: "Gather",
+      segments: ["morning"],
+      exclusive: true,
+      durationSegments: 1,
+      nightMin: 1,
+      mapSize: "small",
+      adventureMapId: "adv-gather",
+      rewards: [
+        { kind: "townMaterial", materialId: "heartwood", qty: 2 },
+        { kind: "loot", tableId: "hunt", level: 2, rolls: 1 },
+      ],
+    },
   ],
 });
 
@@ -148,6 +163,7 @@ describe("resolveAdventureEndSave", () => {
     expect(res.soldCount).toBe(1);
     expect(res.soldGold).toBeGreaterThan(0);
     expect(res.save.gold).toBe(100 + 30 + res.soldGold);
+    expect(res.haulLine).toContain("+");
     expect(res.save.gear.items).toHaveLength(1);
     expect(res.save.flags).toContain("activity_hunt_done");
     expect(res.save.day).toEqual({
@@ -268,6 +284,7 @@ describe("resolveAdventureEndSave", () => {
     });
     expect(fresh.save.permanents).toEqual(["bag_row_5"]);
     expect(fresh.unlockedLine).toBe("Permanent unlocked: +5 bag slots");
+    expect(fresh.haulLine).toBe("");
     const owned = resolveAdventureEndSave({
       save: withDay({}, { permanents: ["bag_row_5"] }),
       result: { activityId: "relic_run", won: true },
@@ -283,6 +300,7 @@ describe("resolveAdventureEndSave", () => {
       ...opts,
     });
     expect(plain.save.gold).toBe(105);
+    expect(plain.haulLine).toBe("Haul: +5g");
     expect(plain.save.flags).toEqual([]);
     const unknown = resolveAdventureEndSave({
       save: withDay(),
@@ -290,6 +308,35 @@ describe("resolveAdventureEndSave", () => {
     });
     expect(unknown.save.gold).toBe(100);
     expect(unknown.save.day?.activeRun).toBeUndefined();
+  });
+
+  it("summarises materials, bag items and overflow sales in the haul line", () => {
+    const packed = packedGear(
+      withDay(
+        { activeRun: { activityId: "gather" } },
+        { materials: { scrap: 1 } },
+      ),
+    );
+    const res = resolveAdventureEndSave({
+      save: packed,
+      result: { activityId: "gather", won: true },
+      ...opts,
+    });
+    expect(res.haulLine).toContain("heartwood ×2");
+    expect(res.haulLine).toMatch(/sold|item/);
+    const again = resolveAdventureEndSave({
+      save: {
+        ...res.save,
+        day: {
+          segment: "morning",
+          spent: ["morning"],
+          activeRun: { activityId: "gather" },
+        },
+      },
+      result: { activityId: "gather", won: true },
+      ...opts,
+    });
+    expect(again.haulLine).toMatch(/Haul:/);
   });
 });
 

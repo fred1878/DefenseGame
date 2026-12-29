@@ -13,6 +13,7 @@ import { playMusic, stopMusic } from "../audio/music";
 import { configureSceneInput } from "../input/inputTuning";
 import { applySaveLoadout } from "../talents/talentRuntime";
 import { resolveAdventureEndSave } from "../systems/adventureEndRules";
+import { applyDayRewards } from "../systems/dayRewards";
 import { abandonRun } from "../systems/dayRules";
 import { clearInputModalities } from "../input/inputModality";
 import { AdventurePauseOverlay } from "../ui/panels/AdventurePauseOverlay";
@@ -121,6 +122,14 @@ export class AdventureScene extends Phaser.Scene {
       loot: this.store.loot,
       claimedUniques: foundUniqueIds(save),
     });
+    const shrineBuff = this.encounter.randomEvent?.buffId;
+    if (this.encounter.randomEvent?.kind === "shrine" && shrineBuff) {
+      const blessed = applyDayRewards(save, [
+        { kind: "nightBuff", buffId: shrineBuff, durationNights: 1 },
+      ]);
+      saveProgress(blessed);
+      setSave(this.registry, blessed);
+    }
     const canAct = () => !this.paused && this.encounter.status === "running";
     this.stage = new AdventureCombatStage(
       this,
@@ -410,7 +419,10 @@ export class AdventureScene extends Phaser.Scene {
       this.showTravelBeat(travel);
       return;
     }
-    this.scene.start("Town", { statusMessage: resolved.unlockedLine });
+    const statusMessage = [resolved.haulLine, resolved.unlockedLine]
+      .filter((line) => line.length > 0)
+      .join("\n");
+    this.scene.start("Town", { statusMessage });
   }
 
   private showTravelBeat(

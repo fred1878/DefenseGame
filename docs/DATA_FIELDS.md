@@ -1664,8 +1664,8 @@ Each activity row:
 | `routeId` | Optional route id from the route catalog. |
 | `shopId` | Optional `day_shops.json` vendor id for a `shopSession` row; the row needs the shop unlocked and open in the current segment. |
 | `requiresAreaId` | Optional area id from `save.adventure.unlockedAreaIds`; the planner hides the row until that area is unlocked. |
-| `rewardsProfile` | Optional named reward profile reference for designers. |
-| `rewards` | Array of reward lines resolved on completion; each line has a `kind` (`gold`, `loot`, `nightBuff`, `townMaterial`, `unlockShop`, `allyContract`, `permanentUpgrade`, `talentPoint`, `flag`, `unlockArea`) plus kind-specific keys. A line may carry `requiresPermanent` (a `permanents.json` id); the line is skipped when the save does not own it. |
+| `rewardsProfile` | Optional `day_reward_profiles.json` id. On success, the matching night band replaces reward kinds the band authors. |
+| `rewards` | Array of reward lines resolved on completion; each line has a `kind` (`gold`, `loot`, `nightBuff`, `townMaterial`, `unlockShop`, `allyContract`, `permanentUpgrade`, `talentPoint`, `flag`, `unlockArea`, `allySpawnLane`) plus kind-specific keys. A line may carry `requiresPermanent` (a `permanents.json` id) or `chance` (0 to 1). The line is skipped when the save does not own the permanent or the chance roll misses. |
 | `cooldownNights` | Optional cooldown in nights after a commit; the anchor night is stored on the save day. |
 | `setsFlagOnComplete` | Optional save flag id set when a non-adventure, non-defense activity completes. |
 | `flags` | Optional object of flag gates for the row. |
@@ -1819,13 +1819,19 @@ Per-map encounter rows (`docs/ADVENTURE.md`). Enemy ids are authored keys from `
 
 **TypeScript:** [AdventureRandomEventsConfig](../src/core/data/normalizeAdventureRandomEvents.ts), [AdventureRandomEventDef](../src/core/data/normalizeAdventureRandomEvents.ts) — [normalizeAdventureRandomEvents.ts](../src/core/data/normalizeAdventureRandomEvents.ts).
 
-Optional random event pool for adventures (`docs/ADVENTURE.md`). Each adventure run rolls once at about 25%; a hit currently labels the Adventure HUD.
+Optional random event pool for adventures (`docs/ADVENTURE.md`). Each adventure run rolls once at about 25%; a hit labels the Adventure HUD and applies the row's gameplay effect.
 
 | Field | Meaning |
 |-------|---------|
 | `events` | Array of random event rows; each row is one possible event. |
 | `id` | Stable event id such as `ambush` or `shrine_choice`. |
 | `activityId` | Day activity id that gates the event pool. All 14 shipped adventures have at least one row. |
+| `kind` | Effect kind: `ambush` (extra spawn), `shrine` (night buff), or `cache` (loot roll). Omitted kinds are inferred from the id. |
+| `enemyId` | Enemy id spawned by an `ambush` row. |
+| `count` | Number of ambush enemies to spawn. |
+| `buffId` | Night buff id granted by a `shrine` row. |
+| `tableId` | Loot table rolled by a `cache` row. |
+| `rolls` | Number of cache loot rolls. |
 
 ---
 
@@ -1833,7 +1839,7 @@ Optional random event pool for adventures (`docs/ADVENTURE.md`). Each adventure 
 
 **TypeScript:** [DayRewardProfilesConfig](../src/core/data/normalizeDayRewardProfiles.ts), [DayRewardProfileDef](../src/core/data/normalizeDayRewardProfiles.ts) — [normalizeDayRewardProfiles.ts](../src/core/data/normalizeDayRewardProfiles.ts).
 
-Night-band reward bundles (`docs/ADVENTURE.md`) referenced by activity `rewardsProfile`. Runtime success currently grants the activity `rewards` array; these bands are a designer reference until profile resolution ships.
+Night-band reward bundles (`docs/ADVENTURE.md`) referenced by activity `rewardsProfile`. On success, a matching band replaces reward kinds the band authors; other activity reward kinds still apply.
 
 | Field | Meaning |
 |-------|---------|

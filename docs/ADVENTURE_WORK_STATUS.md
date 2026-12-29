@@ -65,11 +65,11 @@ These are the remaining daytime items after the core loop and WP22. They are not
 
 | ID | Name | Status | Owner | Updated | Notes |
 |----|------|--------|-------|---------|-------|
-| FU1 | Quest chains and story spines | not_started | | 2026-12-29 | `quests.json` ships three side quests. The short/long chains and meta-spines in ADVENTURE.md are still designs |
-| FU2 | Unshipped town and menu activities | not_started | | 2026-12-29 | Design-only rows include `dawn_auction`, `bandit_toll`, `plague_clinic_trial`, `yard_rush`, `town_council`, `buy_request_deadline`, `night_watch_briefing`, `gallows_oath`, `fortify_inspector`, `blacksmith_rush_order`, `wall_mourning` |
-| FU3 | Random-event gameplay | not_started | | 2026-12-29 | All 14 adventures have a 25% pool, but a hit currently only sets the HUD `Event:` label. Documented spawn, loot, and reward effects are not applied |
-| FU4 | Reward-profile resolution | not_started | | 2026-12-29 | `day_reward_profiles.json` loads and validates. Success still grants the activity `rewards` array; night-band profile rows are unused at runtime |
-| FU5 | Companion balance | not_started | | 2026-12-29 | Four contracts ship and join later adventures plus campaign nights. Remaining: role balance and any extra ally kits |
-| FU6 | Planner reward detail | not_started | | 2026-12-29 | Cards show archetype chips and humanized map/route ids. Remaining: reward amounts, `locationLabel`, a haul summary on return, and the unused “Coming tomorrow” teaser |
-| FU7 | Segment-exclusive E2E | not_started | | 2026-12-29 | `e2e/day-segment-exclusive.spec.ts` is still planned and not in the repo |
-| FU8 | Economy sim adventurer | not_started | | 2026-12-29 | Day rewards, shops, materials, and companions are not yet a `sim:economy` strategy. Do not run the sim unless asked |
+| FU1 | Quest chains and story spines | done | | 2026-12-29 | Shipped memorial, kindling, caravan, churchyard, refugee, barrow, and well quests on existing activities |
+| FU2 | Unshipped town and menu activities | done | | 2026-12-29 | Shipped the previously design-only town/menu rows, including `night_watch_briefing` lane override and `wall_mourning` after a lost night |
+| FU3 | Random-event gameplay | done | | 2026-12-29 | Ambush spawns, shrine buffs, and cache loot apply on a hit |
+| FU4 | Reward-profile resolution | done | | 2026-12-29 | Success resolves the matching night band, then keeps activity reward kinds the band does not author |
+| FU5 | Companion balance | done | | 2026-12-29 | Tank / healer / trapper kits retuned so roles separate more clearly |
+| FU6 | Planner reward detail | done | | 2026-12-29 | Cards show amounts and `locationLabel`; return shows a haul line; next-night rows tease as Coming tomorrow |
+| FU7 | Segment-exclusive E2E | done | | 2026-12-29 | `e2e/day-segment-exclusive.spec.ts` |
+| FU8 | Economy sim adventurer | done | | 2026-12-29 | `--strategy adventurer` spends calendar days on town activities. Sim was not run |

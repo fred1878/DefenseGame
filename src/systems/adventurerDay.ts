@@ -1,0 +1,47 @@
+import dayActivitiesJson from "../../public/data/day_activities.json";
+import dayRewardProfilesJson from "../../public/data/day_reward_profiles.json";
+import dayShopsJson from "../../public/data/day_shops.json";
+import { setDayActivitiesConfig } from "../content/dayActivitiesConfig";
+import { setDayRewardProfilesConfig } from "../content/dayRewardProfilesConfig";
+import { setDayShopsConfig } from "../content/dayShopsConfig";
+import { normalizeDayActivities } from "../core/data/normalizeDayActivities";
+import { normalizeDayRewardProfiles } from "../core/data/normalizeDayRewardProfiles";
+import { normalizeDayShops } from "../core/data/normalizeDayShops";
+import type { SaveGame } from "../core/save/saveTypes";
+import * as dayRules from "./dayRules";
+
+const TOWN_PICKS = [
+  "scout_report",
+  "fortify_inspector",
+  "well_blessing",
+  "yard_rush",
+  "debt_road_patrol",
+  "town_council",
+  "memorial_rite",
+  "gallows_oath",
+  "wall_mourning",
+  "night_watch_briefing",
+] as const;
+
+function ensureDayCatalogs(): void {
+  setDayActivitiesConfig(normalizeDayActivities(dayActivitiesJson));
+  setDayRewardProfilesConfig(normalizeDayRewardProfiles(dayRewardProfilesJson));
+  setDayShopsConfig(normalizeDayShops(dayShopsJson));
+}
+
+/**
+ * Spend the current calendar day on cheap town activities. Adventures stay
+ * out of this helper: the economy sim does not play encounter maps.
+ */
+export function playAdventurerDay(save: SaveGame): SaveGame {
+  if (!save.day) return save;
+  ensureDayCatalogs();
+  let next = save;
+  for (const id of TOWN_PICKS) {
+    const check = dayRules.canStartActivity(next, id);
+    if (!check.ok) continue;
+    const committed = dayRules.commitActivity(next, id);
+    next = committed.ok ? committed.save : next;
+  }
+  return next;
+}

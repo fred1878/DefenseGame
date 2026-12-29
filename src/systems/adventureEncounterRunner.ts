@@ -192,6 +192,29 @@ function completeIfMet(
   events.push({ type: "won" });
 }
 
+/** Add a spawned extra group (random-event ambush) and return its spawn event. */
+export function appendEncounterGroup(
+  state: EncounterRunnerState,
+  enemyId: string,
+  count: number,
+  spawnZone: string | undefined,
+): EncounterEvent {
+  const group: EncounterGroupState = {
+    index: state.groups.length,
+    enemyId,
+    count,
+    atMs: 0,
+    spawnZone,
+    trigger: undefined,
+    elite: undefined,
+    spawned: true,
+    remaining: count,
+    cleared: count <= 0,
+  };
+  state.groups.push(group);
+  return spawnEvent(group);
+}
+
 /** Advance the encounter clock and spawn due groups. */
 export function tickEncounterRunner(
   state: EncounterRunnerState,

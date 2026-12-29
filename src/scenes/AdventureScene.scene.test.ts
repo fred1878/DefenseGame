@@ -138,6 +138,13 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
   }
 
   async function enterMistHunt(): Promise<AdventureScene> {
+    if (town.e2eGetUiTapTargets()["inv-close"] !== undefined) {
+      tapTown(h(), town, "inv-close");
+      await h().stepUntil(
+        () => town.e2eGetUiTapTargets()["inv-close"] === undefined,
+        { maxFrames: 120 },
+      );
+    }
     tapTown(h(), town, "town-building-town_special_gallows_square");
     await h().stepUntil(
       () =>

@@ -217,6 +217,43 @@ describe("applyDayRewards", () => {
     expect(next.nightBuffs).toBeUndefined();
   });
 
+  it("honours chance and sets ally spawn lanes", () => {
+    const save = {
+      ...base(),
+      allies: [{ allyId: "militia-captain", nightsLeft: 2 }],
+    };
+    expect(
+      applyDayRewards(
+        save,
+        [{ kind: "gold", amount: 10, chance: 0.5 }],
+        () => 0.9,
+      ).gold,
+    ).toBe(100);
+    expect(
+      applyDayRewards(
+        save,
+        [{ kind: "gold", amount: 10, chance: 0.5 }],
+        () => 0.1,
+      ).gold,
+    ).toBe(110);
+    expect(
+      applyDayRewards(save, [{ kind: "allySpawnLane", lane: "south" }]).allies,
+    ).toEqual([
+      { allyId: "militia-captain", nightsLeft: 2, spawnLane: "south" },
+    ]);
+    expect(applyDayRewards(base(), [{ kind: "allySpawnLane" }]).allies).toBe(
+      undefined,
+    );
+    expect(
+      applyDayRewards(save, [{ kind: "allySpawnLane", lane: "north" }]).allies,
+    ).toEqual([
+      { allyId: "militia-captain", nightsLeft: 2, spawnLane: "north" },
+    ]);
+    expect(
+      applyDayRewards(base(), [{ kind: "allySpawnLane", lane: "south" }]),
+    ).toEqual(base());
+  });
+
   it("skips rewards whose required permanent is not owned", () => {
     const locked = base();
     expect(

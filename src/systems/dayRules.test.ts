@@ -112,6 +112,17 @@ const CFG = normalizeDayActivities({
       flags: { requiresAny: ["missing"] },
     },
     {
+      id: "briefing",
+      kind: "menu",
+      label: "Briefing",
+      segments: ["morning"],
+      exclusive: false,
+      durationSegments: 0,
+      nightMin: 1,
+      mapSize: "none",
+      rewards: [{ kind: "allySpawnLane", lane: "north" }],
+    },
+    {
       id: "empty_any",
       kind: "meta",
       label: "Empty Any",
@@ -269,6 +280,21 @@ describe("canStartActivity", () => {
       reason: "ended-night",
       message: "Ended after night 4.",
     });
+  });
+
+  it("blocks a spawn-lane briefing until a companion is active", () => {
+    expect(canStartActivity(withDay({}), "briefing", CFG)).toMatchObject({
+      ok: false,
+      reason: "flags",
+      message: "Needs an active companion.",
+    });
+    expect(
+      canStartActivity(
+        withDay({}, { allies: [{ allyId: "militia-captain", nightsLeft: 1 }] }),
+        "briefing",
+        CFG,
+      ).ok,
+    ).toBe(true);
   });
 
   it("checks flag gates", () => {

@@ -4,6 +4,7 @@ import type {
   NightBuffStackRule,
   NightBuffsConfig,
 } from "../core/data/normalizeNightBuffs";
+import { yardRushRepairDiscountPct } from "../core/save/dayTonightFlags";
 import type { SaveGame } from "../core/save/saveTypes";
 
 /**
@@ -103,7 +104,9 @@ export function nightRepairDiscountPct(
   save: SaveGame,
   cfg?: NightBuffsConfig,
 ): number {
-  if (!save.nightBuffs?.length) return 0;
-  return applyNightBuffMods(save, cfg ?? getNightBuffsConfig())
-    .structureRepairDiscountPct;
+  const buffPct = save.nightBuffs?.length
+    ? applyNightBuffMods(save, cfg ?? getNightBuffsConfig())
+        .structureRepairDiscountPct
+    : 0;
+  return Math.max(buffPct, yardRushRepairDiscountPct(save));
 }

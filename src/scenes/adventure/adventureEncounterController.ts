@@ -3,7 +3,10 @@ import type {
   EncounterDef,
   EncounterLoot,
 } from "../../core/data/normalizeAdventureEncounters";
-import type { AdventureRandomEventsConfig } from "../../core/data/normalizeAdventureRandomEvents";
+import type {
+  AdventureRandomEventDef,
+  AdventureRandomEventsConfig,
+} from "../../core/data/normalizeAdventureRandomEvents";
 import type { Rng } from "../../core/rng";
 import type { GearCatalog } from "../../gear/gearTypes";
 import type { ItemDraft } from "../../gear/itemGen";
@@ -109,6 +112,7 @@ export class AdventureEncounterController {
   private enemySerial = 0;
   private claimedUniques: Set<string>;
   readonly eventLabel: string;
+  readonly randomEvent: AdventureRandomEventDef | undefined;
   readonly spawnedEnemies: EncounterEnemySpawn[] = [];
   readonly drops: ItemDraft[] = [];
   status: AdventureEncounterStatus = "running";
@@ -125,8 +129,39 @@ export class AdventureEncounterController {
       opts.randomEvents,
       opts.rng,
     );
+    this.randomEvent = event;
     this.eventLabel = event ? `Event: ${spacedIdLabel(event.id)}` : "";
     this.targets = buildInteractionTargets(opts.encounter);
+    this.applyRandomEvent(event);
+  }
+
+  private applyRandomEvent(event: AdventureRandomEventDef | undefined): void {
+    if (!event) return;
+    const kind =
+      event.kind ??
+      (event.id.includes("shrine")
+        ? "shrine"
+        : event.id.includes("cache")
+          ? "cache"
+          : "ambush");
+    if (kind === "ambush") {
+      this.spawnGroup({
+        type: "spawn",
+        groupIndex: -1,
+        enemyId: event.enemyId ?? "skirmisher",
+        count: event.count ?? 2,
+        spawnZone: undefined,
+        elite: undefined,
+      });
+      return;
+    }
+    if (kind === "cache" && event.tableId) {
+      this.applyLoot({
+        tableId: event.tableId,
+        rolls: event.rolls ?? 1,
+        level: 1,
+      });
+    }
   }
 
   objectiveLabel(): string {
@@ -175,7 +210,8 @@ export class AdventureEncounterController {
     );
     if (!spawn) return [];
     spawn.defeated = true;
-    const events = noteEncounterEnemyKilled(this.runner!, spawn.groupIndex);
+    if (!this.runner || spawn.groupIndex < 0) return [];
+    const events = noteEncounterEnemyKilled(this.runner, spawn.groupIndex);
     this.applyEvents(events);
     return events;
   }

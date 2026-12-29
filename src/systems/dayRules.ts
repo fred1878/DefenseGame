@@ -12,6 +12,7 @@ import type {
 import { getDayActivitiesConfig } from "../content/dayActivitiesConfig";
 import { getDayShopsConfig } from "../content/dayShopsConfig";
 import { applyDayRewards } from "./dayRewards";
+import { resolveActivityRewards } from "./dayRewardResolve";
 import { unlockedPermanentLine } from "./permanents";
 import {
   type DayShopContext,
@@ -201,6 +202,12 @@ export function canStartActivity(
   if (!flagsSatisfied(save, def)) {
     return block("flags", def, "Locked for now.");
   }
+  if (
+    def.rewards.some((reward) => reward.kind === "allySpawnLane") &&
+    !save.allies?.length
+  ) {
+    return block("flags", def, "Needs an active companion.");
+  }
   if (!areaUnlocked(save, def)) {
     return block("area", def, "Explore this area first.");
   }
@@ -301,7 +308,7 @@ function completeNonAdventure(next: SaveGame, def: DayActivityDef): SaveGame {
     flag && !next.flags.includes(flag)
       ? { ...next, flags: [...next.flags, flag] }
       : next;
-  return applyDayRewards(withFlag, def.rewards);
+  return applyDayRewards(withFlag, resolveActivityRewards(def, withFlag.night));
 }
 
 function openShopSession(

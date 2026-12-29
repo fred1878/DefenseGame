@@ -98,17 +98,10 @@ describe("AdventureEncounterController", () => {
       { type: "spawn", enemyId: "grunt" },
     ]);
     expect(controller.tick(0)).toEqual([]);
-    expect(controller.drainSpawns()).toEqual([
-      {
-        id: "e1",
-        slot: 0,
-        groupIndex: 0,
-        enemyId: "grunt",
-        displayName: "Grunt",
-        maxHp: 30,
-        spawnZone: undefined,
-        defeated: false,
-      },
+    expect(controller.drainSpawns().map((spawn) => spawn.enemyId)).toEqual([
+      "skirmisher",
+      "skirmisher",
+      "grunt",
     ]);
     expect(controller.drainSpawns()).toEqual([]);
   });
@@ -187,6 +180,49 @@ describe("AdventureEncounterController", () => {
       "Use crypt ward",
       "Reach blackwater jetty",
     ]);
+  });
+
+  it("ignores a shrine hit and a cache row with no table", () => {
+    const shrine = makeController({
+      rng: () => 0,
+      randomEvents: {
+        events: [
+          {
+            id: "shrine_choice",
+            activityId: "mist_hunt",
+            kind: "shrine",
+            buffId: "wall_repair_boost",
+          },
+        ],
+      },
+    });
+    expect(shrine.eventLabel).toBe("Event: shrine choice");
+    expect(shrine.drainSpawns()).toEqual([]);
+    const cache = makeController({
+      rng: () => 0,
+      randomEvents: {
+        events: [{ id: "trap_cache", activityId: "mist_hunt" }],
+      },
+    });
+    expect(cache.drops).toEqual([]);
+  });
+
+  it("rolls cache loot into the run drops", () => {
+    const controller = makeController({
+      rng: () => 0,
+      randomEvents: {
+        events: [
+          {
+            id: "trap_cache",
+            activityId: "mist_hunt",
+            kind: "cache",
+            tableId: "hunt",
+          },
+        ],
+      },
+    });
+    expect(controller.eventLabel).toBe("Event: trap cache");
+    expect(controller.drops.length).toBeGreaterThan(0);
   });
 
   it("handles a missing encounter without crashing", () => {

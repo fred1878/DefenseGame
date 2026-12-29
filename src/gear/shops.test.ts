@@ -18,6 +18,7 @@ import {
   blacksmithAt,
   normalizeSaveShops,
   offerPrice,
+  rerollBlacksmith,
   rerollTrader,
   rollBlacksmithStock,
   planTraderGearSlotTypes,
@@ -852,6 +853,22 @@ describe("shops", () => {
     save.gold = cost - 1;
     expect(rerollTrader(save, ctx, createRng(1)).message).toBe(
       `Need ${cost}g (have ${cost - 1}g)`,
+    );
+  });
+
+  it("spends a blacksmith rush flag on one free masterwork reroll", () => {
+    const save = richSave(8);
+    expect(rerollBlacksmith(save, ctx, createRng(2)).message).toMatch(
+      /rush order/i,
+    );
+    save.flags = ["blacksmith_masterwork_reroll"];
+    save.buildings.blacksmith = 1;
+    const stocked = ensureShopStock(save, ctx, createRng(3));
+    const r = rerollBlacksmith(stocked, ctx, createRng(4));
+    expect(r.ok).toBe(true);
+    expect(r.save.flags).not.toContain("blacksmith_masterwork_reroll");
+    expect(r.save.shops.blacksmith?.length).toBe(
+      stocked.shops.blacksmith?.length,
     );
   });
 

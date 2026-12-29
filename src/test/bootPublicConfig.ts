@@ -15,6 +15,8 @@ import { setShopsConfig } from "../gear/shops";
 import { setStructuresConfig } from "../structures/structuresConfig";
 import { normalizeStructures } from "../core/data/normalizeStructures";
 import { setDayActivitiesConfig } from "../content/dayActivitiesConfig";
+import { setDayRewardProfilesConfig } from "../content/dayRewardProfilesConfig";
+import { normalizeDayRewardProfiles } from "../core/data/normalizeDayRewardProfiles";
 import { setNightBuffsConfig } from "../content/nightBuffsConfig";
 import { setPermanentsConfig } from "../content/permanentsConfig";
 import { setDayShopsConfig } from "../content/dayShopsConfig";
@@ -147,6 +149,9 @@ function resetSharedModuleState(): void {
   setStructuresConfig(normalizeStructures(readPublicJson("structures.json")));
   setDayActivitiesConfig(
     normalizeDayActivities(readPublicJson("day_activities.json")),
+  );
+  setDayRewardProfilesConfig(
+    normalizeDayRewardProfiles(readPublicJson("day_reward_profiles.json")),
   );
   setNightBuffsConfig(normalizeNightBuffs(readPublicJson("night_buffs.json")));
   setPermanentsConfig(normalizePermanents(readPublicJson("permanents.json")));

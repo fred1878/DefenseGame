@@ -593,6 +593,14 @@ describe("gearPanelLogic reducer", () => {
       reduceGearPanel(trader, s, state, { type: "upgradeShop" }).save,
     ).toBe(s);
     expect(reduceGearPanel(smith, s, state, { type: "reroll" }).save).toBe(s);
+    expect(
+      reduceGearPanel(inventoryPanelCtx, s, state, { type: "reroll" }).state
+        .status,
+    ).toBe("Only the trader rerolls");
+    const rushSave = { ...s, flags: ["blacksmith_masterwork_reroll"] };
+    const rushed = reduceGearPanel(smith, rushSave, state, { type: "reroll" });
+    expect(rushed.save.flags).not.toContain("blacksmith_masterwork_reroll");
+    expect(rushed.state.status).toMatch(/Rush order/);
     const up = shopPanelCtx("trader", true);
     const r = reduceGearPanel(up, s, state, { type: "upgradeShop" });
     expect(r.save.buildings.trader).toBe(1);

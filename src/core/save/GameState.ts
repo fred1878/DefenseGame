@@ -17,6 +17,7 @@ import {
   createEmptySaveDefense,
   normalizeSaveDefense,
 } from "../../structures/saveDefense";
+import { clearTonightFlags } from "./dayTonightFlags";
 import { createDefaultSaveDebug, normalizeSaveDebug } from "./saveDebug";
 import type {
   AdventureResult,
@@ -540,6 +541,13 @@ export function applyNightResultDetailed(
     ),
     ...(result.won ? { day: dayAfterWonNight(save.day) } : {}),
   };
+  const lostFlag = "night_lost";
+  if (result.won) {
+    next.flags = next.flags.filter((flag) => flag !== lostFlag);
+  } else if (!next.flags.includes(lostFlag)) {
+    next.flags = [...next.flags, lostFlag];
+  }
+  next.flags = clearTonightFlags(next).flags;
   if (result.won && save.nightBuffs?.length) {
     const nightBuffs = tickNightBuffDurations(save.nightBuffs);
     if (nightBuffs.length > 0) next.nightBuffs = nightBuffs;
