@@ -34,6 +34,7 @@ function harness(): {
     y: 20,
     body,
     anims: { timeScale: 1 },
+    on: vi.fn(),
     play: vi.fn(),
     setVelocity: vi.fn(),
     setDisplaySize: vi.fn(),

@@ -54,6 +54,7 @@ import {
 import {
   ALLIES_FILE_BOOT_KEYS,
   ALLY_DEFENSE_SPAWN_BOOT_KEYS,
+  ALLY_KIT_BOOT_KEYS,
   ALLY_ROW_BOOT_KEYS,
 } from "./normalizeAllies";
 import {
@@ -333,6 +334,7 @@ export const BOOT_DOCUMENTED_KEYS_BY_FILE: Record<string, readonly string[]> = {
     ...ALLIES_FILE_BOOT_KEYS,
     ...ALLY_ROW_BOOT_KEYS,
     ...ALLY_DEFENSE_SPAWN_BOOT_KEYS,
+    ...ALLY_KIT_BOOT_KEYS,
   ]),
   "day_shops.json": uniqueSorted([
     ...DAY_SHOPS_FILE_BOOT_KEYS,

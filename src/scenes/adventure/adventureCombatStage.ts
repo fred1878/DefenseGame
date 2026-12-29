@@ -345,6 +345,7 @@ export class AdventureCombatStage
       player: () => ({
         x: this.player.sprite.x,
         y: this.player.sprite.y,
+        damageable: this.player.damageable,
       }),
       enemies: () => this.enemies,
       navGrid: () => this.navGrid,
@@ -355,6 +356,8 @@ export class AdventureCombatStage
         width: ADVENTURE_MAP_RECT.w,
         height: ADVENTURE_MAP_RECT.h,
       }),
+      applySlow: (id, pct, ms) =>
+        this.enemySpellStatus.applySlow(id, pct, ms, { raw: true }),
     });
     this.obstacleGroup = scene.physics.add.staticGroup();
     for (const prop of this.obstacleBlockers) {
@@ -732,6 +735,11 @@ export class AdventureCombatStage
     const playerRadius = worldUnit(playerBodyRadiusPx(), registry);
     this.refreshLivingFrame();
     this.refreshPeerRows();
+    for (const enemy of this.livingEnemies) {
+      enemy.statusSpeedMul = this.enemySpellStatus.moveSpeedMultiplier(
+        enemy.id,
+      );
+    }
     const pathing = tuning("enemyAi").pathing;
     const waypointRadius = worldUnit(pathing.waypointRadiusWu, registry);
     const stallProgressPx = worldUnit(pathing.stallProgressWu, registry);

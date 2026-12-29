@@ -218,16 +218,26 @@ export async function tapGameButton(
         last = pt;
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
-      if (tapLast && last) {
-        return { pt: last, seen: true, last };
+      // Only reuse the last point while the button is still on screen. A
+      // vanished target means the scene changed; tapping those coords would
+      // hit whatever Town control now sits there (Adventure Attack overlaps Gear).
+      const live = read();
+      if (tapLast && live) {
+        return { pt: live, seen: true, last: live };
       }
       return { pt: null, seen, last };
     },
     { id: testId, timeoutMs: timeout, tapLast: tapLastIfUnsettled },
   );
   if (res.pt) {
-    await tapCanvas(page, res.pt.x, res.pt.y);
-    return res.pt;
+    const live = await page.evaluate((id) => {
+      return window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets()?.[id] ?? null;
+    }, testId);
+    if (!live) {
+      throw new Error(`tap target "${testId}" vanished before the canvas tap`);
+    }
+    await tapCanvas(page, live.x, live.y);
+    return live;
   }
   if (!res.seen) {
     throw new Error(

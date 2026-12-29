@@ -739,12 +739,12 @@ All activities in this table ship in `day_activities.json`; some of the quest an
 | `caravan_escort` | caravan | A | 2 | Salt Ell Road → Copper Ford | `route_caravan_escort` | `gold`, caravan shop | charter `gold` |
 | `quarry_run` | quarry | A | 2 | Broken Tooth Quarry | `adv-quarry-pit` | `stone` | Yard flag |
 | `duelling_pit` | duel | A | 1 | Back Pit | `adv-pit-circle` | weapon `loot` | unique polearm |
-| `smugglers_crawl` | smuggler | A | 2 | Undercellars → Undercroft → Jetty | `route_smuggler_crawl` | shop, `loot` | — |
+| `smugglers_crawl` | smuggler | A | 2 | Undercellars → Undercroft → Jetty | `route_smuggler_crawl` | shop, `loot`, trapper 2n | — |
 | `barrow_descent` | barrow | M | 3 | Kings’ Sleeve → Barrow Deep | `route_barrow_descent` | `loot`×2, permanent pool | relic `gold` |
 | `burn_the_hive` | hive | M | 3 | Hive Rim → Brood Hollow | `route_hive_burn` | `resin`, `flag` | `swarm_weak` |
 | `lost_settlement` | hamlet | M | 3 | Cinderford Gate → Forum → Reliquary | `route_cinderford` | ruin shop, request slot | deed gate |
-| `siege_rehearsal` | siege | M | 3 | Mustermead | `adv-rehearsal-field` | materials by score | `squire` |
-| `pilgrimage_loop` | pilgrim | M | 3 | Waystone Heath → Sunken Chapel | `route_pilgrimage` | camp bundles | `talentPoint` |
+| `siege_rehearsal` | siege | M | 3 | Mustermead | `adv-rehearsal-field` | materials, `squire` 2n | `squire` |
+| `pilgrimage_loop` | pilgrim | M | 3 | Waystone Heath → Sunken Chapel | `route_pilgrimage` | camp bundles, healer 2n | `talentPoint` |
 | `witching_hour_delve` | (future) | E | 1 | Widow’s Walk Crypt | `adv-witching-crypt` | spell `loot` | — |
 | `memorial_rite` | memorial | E | 1 | Saint Vey’s (rite) | — | `nightBuff` | — |
 | `well_blessing` | well patron | M | 1 | Haunted Well | — | `nightBuff` pick | permanent both |
@@ -936,20 +936,33 @@ Grant once via `applyDayRewards`; duplicates no-op. Checked in shop/talent/gear 
       "id": "militia-captain",
       "displayName": "Captain Thess",
       "defenseSpawn": { "lane": "north", "offsetWu": 120 },
-      "enemyTemplateId": "grunt_t3",
-      "hpMul": 2.5,
-      "damageMul": 0.8,
-      "ai": "escortHold",
+      "enemyTemplateId": "bruiser",
+      "hpMul": 2.2,
+      "damageMul": 1.1,
+      "role": "tank",
+      "ai": "tankHold",
+      "kit": { "interceptRangeWu": 280 },
       "contractNightsDefault": 3
     }
   ]
 }
 ```
 
-| Rule | MVP behaviour |
-|------|----------------|
+Companions are the daytime loop's biggest power fantasy: finish an adventure, and a tank, healer, or trapper fights beside the hero on later adventures and on the next campaign night.
+
+| Role | Ally | Adventure source | Night join |
+|------|------|------------------|------------|
+| Tank | Captain Thess (`militia-captain`) | `refugee_column` | Next campaign night while the contract lasts |
+| Healer | Sister Hale (`chapel-medic`) | `pilgrimage_loop` | Next campaign night while the contract lasts |
+| Trapper | Nell Wire (`snare-setter`) | `smugglers_crawl` | Next campaign night while the contract lasts |
+| Tank | Squire Bram (`squire`) | `siege_rehearsal` | Next campaign night while the contract lasts |
+
+| Rule | Behaviour |
+|------|-----------|
 | Contract | `save.allies[]`: `{ allyId, nightsLeft }`; decrement on a **won** night only and drop at zero |
-| Adventure | Allies **optional P5+** on adventure routes; MVP defense-only |
+| Adventure | Active contracts spawn beside the hero on later adventure encounters |
+| Night defense | Companions join a **campaign** night when at least one contract still has nights left. Endless and wave-planner runs do not spawn them |
+| Roles | Tank intercepts the enemy closest to the hero. Healer pulses heals on wounded hero and allies in range. Trapper drops slowing snares on nearby enemies |
 | Death | Ally despawn; contract unchanged (not killed permanently) |
 | Briefing step | `night_watch_briefing` sets `save.allies[].spawnLane` override |
 
