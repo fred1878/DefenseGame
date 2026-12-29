@@ -110,7 +110,7 @@ function reverseSiegeActivityId(ctx: DefenseRunModeContext): string {
 
 const REVERSE_SIEGE: DefenseRunModeStrategy = {
   kind: "reverseSiege",
-  hudSubtitle: "Town defense",
+  hudSubtitle: "Market street",
   hudHeader: () => "Reverse siege",
   endNight: (ctx, won, lossReason) =>
     runDefenseReverseSiegeEnd(ctx.nightEnd(), {

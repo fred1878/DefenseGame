@@ -63,6 +63,9 @@ describe("defenseRunModeStrategy", () => {
     expect(defenseRunModeStrategy("reverseSiege").hudHeader(c)).toBe(
       "Reverse siege",
     );
+    expect(defenseRunModeStrategy("reverseSiege").hudSubtitle).toBe(
+      "Market street",
+    );
   });
 
   it("campaign night end passes run totals and loss reason only on a loss", () => {

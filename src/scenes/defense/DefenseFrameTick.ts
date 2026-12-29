@@ -340,6 +340,12 @@ export function tickDefensePlayer(
   return { px, py };
 }
 
+/** Stop leftover physics motion so a settled street stays still under the banner. */
+export function freezeSettledDefenseStreet(run: DefenseRunState): void {
+  run.player.sprite.setVelocity(0, 0);
+  for (const enemy of run.enemies) enemy.sprite.setVelocity(0, 0);
+}
+
 /**
  * World step of `DefenseScene.update`: projectiles, invulnerability, focus
  * lock, spell zones and enemies (AI, melee / ranged attacks on wall and player).
@@ -351,6 +357,11 @@ export function tickDefenseWorld(
   py: number,
 ): void {
   const { run } = h;
+  // A settled raid or night freezes the street so the end banner stays readable.
+  if (run.nightEnded) {
+    freezeSettledDefenseStreet(run);
+    return;
+  }
   run.structures?.tickEffects(delta);
   run.wallDefenses?.tick(delta);
   // Risen allies swing before the enemies do, so a killing blow this frame is
