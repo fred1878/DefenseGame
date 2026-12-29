@@ -888,6 +888,106 @@ describe("dayPlannerView", () => {
       detail: "Free. No time spent.",
       canTurnIn: true,
     });
+    const gated = dayPlannerView(
+      withDay({}, { night: 3, materials: { stone: 2 }, quests: { progress } }),
+      CFG,
+      "quests",
+      normalizeQuests({
+        quests: [
+          {
+            id: "quest_stone",
+            label: "Stone",
+            giver: "evening_board",
+            nightMin: 1,
+            expiresAtNight: 10,
+            prerequisiteQuestIds: [],
+            requiresFlags: [],
+            activate: "side",
+            steps: [
+              {
+                id: "hand",
+                kind: "deliverMaterial",
+                materialId: "stone",
+                qty: 2,
+                segments: ["afternoon", "evening"],
+                objective: "Deliver stone",
+                rewards: [],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(gated.quests[0]).toMatchObject({
+      detail: "Only in the afternoon or evening.",
+      canTurnIn: false,
+    });
+    const oneWindow = dayPlannerView(
+      withDay({}, { night: 3, quests: { progress } }),
+      CFG,
+      "quests",
+      normalizeQuests({
+        quests: [
+          {
+            id: "quest_item",
+            label: "Item",
+            giver: "evening_board",
+            nightMin: 1,
+            expiresAtNight: 10,
+            prerequisiteQuestIds: [],
+            requiresFlags: [],
+            activate: "side",
+            steps: [
+              {
+                id: "hand",
+                kind: "deliverItem",
+                itemId: "rusty_sword",
+                segments: ["evening"],
+                objective: "Deliver the sword",
+                rewards: [],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(oneWindow.quests[0]?.detail).toBe("Only in the evening.");
+    const noDay = withDay(
+      {},
+      { night: 3, materials: { stone: 2 }, quests: { progress } },
+    );
+    const { day: _day, ...dayless } = noDay;
+    expect(
+      dayPlannerView(
+        dayless,
+        CFG,
+        "quests",
+        normalizeQuests({
+          quests: [
+            {
+              id: "quest_stone",
+              label: "Stone",
+              giver: "evening_board",
+              nightMin: 1,
+              expiresAtNight: 10,
+              prerequisiteQuestIds: [],
+              requiresFlags: [],
+              activate: "side",
+              steps: [
+                {
+                  id: "hand",
+                  kind: "deliverMaterial",
+                  materialId: "stone",
+                  qty: 2,
+                  segments: ["evening"],
+                  rewards: [],
+                },
+              ],
+            },
+          ],
+        }),
+      ).quests[0]?.detail,
+    ).toBe("Only in the evening.");
     const choice = dayPlannerView(
       withDay(
         {},

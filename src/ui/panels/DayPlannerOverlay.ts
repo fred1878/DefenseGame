@@ -9,6 +9,7 @@ import { getDayActivitiesConfig } from "../../content/dayActivitiesConfig";
 import { INPUT_MODALITY } from "../../input/inputModality";
 import { commitActivity } from "../../systems/dayRules";
 import { acceptQuest } from "../../systems/questRules";
+import { hasPermanent } from "../../systems/permanents";
 import { DG_THEME } from "../theme/dgTheme";
 import type { Box, Button, DgKit, Tap } from "../gearPanel/dgPanelKit";
 import type { CardLabel } from "../gearPanel/cardLabelAtlas";
@@ -159,6 +160,7 @@ export class DayPlannerOverlay {
   private confirming = false;
   private noteText: string | null = null;
   private intelText = "";
+  private intelPending = false;
   private tornDown = false;
 
   constructor(
@@ -544,6 +546,27 @@ export class DayPlannerOverlay {
     this.paintCards(v);
     this.paintContracts(v);
     this.paintFooter();
+    this.ensureWaveIntel();
+  }
+
+  /** Wave rows load with defense data, which Town may still be fetching. */
+  private ensureWaveIntel(): void {
+    if (this.intelPending) return;
+    if (!hasPermanent(this.getSave(), "wave_intel")) return;
+    const store = peekDataStore(this.scene.registry);
+    if (!store || store.defenseDataReady) return;
+    const load = store.ensureDefenseDataLoaded?.(import.meta.env.BASE_URL);
+    if (!load) return;
+    this.intelPending = true;
+    void load.then(
+      () => {
+        this.intelPending = false;
+        if (!this.tornDown) this.refresh();
+      },
+      () => {
+        this.intelPending = false;
+      },
+    );
   }
 
   private paintChrome(v: DayPlannerView): void {

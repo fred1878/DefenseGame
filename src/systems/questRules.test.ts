@@ -415,6 +415,16 @@ describe("questRules availability and board", () => {
     expect(
       questBoard(saveWith({}, { night: 5 }), 5, CFG).map((e) => e.quest.id),
     ).not.toContain("q_side");
+    expect(
+      questBoard(
+        saveWith(
+          { q_side: { status: "active", stepIndex: 1, startedNight: 4 } },
+          { night: 5 },
+        ),
+        5,
+        CFG,
+      ).map((e) => e.quest.id),
+    ).toContain("q_side");
   });
 });
 
@@ -909,6 +919,39 @@ describe("questRules deliveries and hooks", () => {
     expect(done.materials?.stone).toBe(1);
     expect(done.gold).toBe(105);
     expect(done.quests?.progress.q_stone?.status).toBe("completed");
+  });
+
+  it("holds a delivery until its authored segment", () => {
+    const gated = normalizeQuests({
+      quests: [
+        {
+          ...DELIVER.quests.find((quest) => quest.id === "q_stone")!,
+          steps: [
+            {
+              id: "hand",
+              kind: "deliverMaterial",
+              materialId: "stone",
+              qty: 3,
+              segments: ["afternoon", "evening"],
+              rewards: [],
+            },
+          ],
+        },
+      ],
+    });
+    const morning = saveWith(
+      { q_stone: { status: "active", stepIndex: 0, startedNight: 2 } },
+      { materials: { stone: 4 } },
+    );
+    expect(canTurnInQuestStep(morning, "q_stone", gated)).toBe(false);
+    expect(turnInQuestStep(morning, "q_stone", gated)).toBe(morning);
+    const evening = {
+      ...morning,
+      day: { segment: "evening" as DaySegment, spent: [] },
+    };
+    expect(canTurnInQuestStep(evening, "q_stone", gated)).toBe(true);
+    const noDay = withoutDay(evening);
+    expect(canTurnInQuestStep(noDay, "q_stone", gated)).toBe(false);
   });
 
   it("advances a trader want only after a request is recorded", () => {

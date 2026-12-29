@@ -8,7 +8,7 @@ import type { AdventureMapsConfig } from "../../core/data/normalizeAdventureMaps
 import type { AdventureRoutesConfig } from "../../core/data/normalizeAdventureRoutes";
 import type { EnemyDef, WaveDef } from "../../core/data/DataStore";
 import type { DayRewardProfilesConfig } from "../../core/data/normalizeDayRewardProfiles";
-import type { QuestsConfig } from "../../core/data/normalizeQuests";
+import type { QuestStep, QuestsConfig } from "../../core/data/normalizeQuests";
 import type { DaySegment, SaveGame } from "../../core/save/saveTypes";
 import { getDayShopsConfig } from "../../content/dayShopsConfig";
 import {
@@ -130,6 +130,31 @@ const STEP_KIND_LABEL: Record<string, string> = {
 
 function stepKindLabel(kind: string): string {
   return STEP_KIND_LABEL[kind] ?? humanize(kind);
+}
+
+function deliverWindowText(segments: DaySegment[]): string {
+  const labels = segments.map((segment) => segmentLabel(segment).toLowerCase());
+  if (labels.length === 1) return `Only in the ${labels[0]}.`;
+  return `Only in the ${labels.slice(0, -1).join(", ")} or ${labels[labels.length - 1]}.`;
+}
+
+function deliverDetail(
+  save: SaveGame,
+  step: QuestStep,
+  canTurnIn: boolean,
+): string {
+  if (canTurnIn) return "Free. No time spent.";
+  const segment = save.day?.segment;
+  if (
+    step.segments &&
+    step.segments.length > 0 &&
+    (segment === undefined || !step.segments.includes(segment))
+  ) {
+    return deliverWindowText(step.segments);
+  }
+  return step.kind === "deliverItem"
+    ? "Bring the required item."
+    : "Bring the required materials.";
 }
 
 function rewardChanceSuffix(reward: DayReward): string {
@@ -316,11 +341,7 @@ function questCardFor(
     detail = canTurnIn ? "Free. No time spent." : "Only in the evening.";
   } else if (step.kind === "deliverItem" || step.kind === "deliverMaterial") {
     canTurnIn = canTurnInQuestStep(save, quest.id, questsCfg);
-    detail = canTurnIn
-      ? "Free. No time spent."
-      : step.kind === "deliverItem"
-        ? "Bring the required item."
-        : "Bring the required materials.";
+    detail = deliverDetail(save, step, canTurnIn);
   } else if (step.kind === "completeActivity") {
     const id = step.activityId!;
     const check = canStartActivity(save, id, cfg);

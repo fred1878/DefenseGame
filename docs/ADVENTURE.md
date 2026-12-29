@@ -577,7 +577,7 @@ Quests are **optional** story and economy threads that stitch together **day seg
 
 | Field | Meaning |
 |-------|---------|
-| `nightMin` / `nightMax` | Quest appears on board / auto-offers only in this campaign night window (same semantics as activities). |
+| `nightMin` / `nightMax` | Quest appears on the board and auto-offers only in this campaign night window. An accepted quest stays listed until it completes or expires. |
 | `expiresAfterNights` | **Required.** From `startedNight` (or accept night), quest **expires** after this many **town calendar advances** (won nights that reset `day`), unless completed. Alternative: `expiresAtNight` (inclusive last night) — use one, not both. |
 | `expiresOnAbandon` | Optional: if player abandons a linked `activityId`, expire immediately. |
 | `prerequisiteQuestIds` | All must be `completed` before this quest is **available**. |

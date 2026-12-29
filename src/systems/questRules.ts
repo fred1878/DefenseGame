@@ -98,8 +98,10 @@ export function questBoard(
     if (entry && entry.status !== "active" && entry.status !== "available") {
       continue;
     }
-    if (!questWindowOpen(save, quest, night)) continue;
     const active = entry?.status === "active";
+    // nightMax closes new offers. An accepted quest stays on the board until
+    // it completes or expires, including the morning after a won night.
+    if (!active && !questWindowOpen(save, quest, night)) continue;
     const current = currentStep(quest, entry);
     out.push({
       quest,
@@ -143,6 +145,13 @@ function materialCount(save: SaveGame, materialId: string): number {
   return save.materials?.[materialId] ?? 0;
 }
 
+/** Authored step segments gate a delivery. No list means any segment. */
+function stepSegmentOpen(save: SaveGame, step: QuestStep): boolean {
+  if (!step.segments || step.segments.length === 0) return true;
+  const segment = save.day?.segment;
+  return segment !== undefined && step.segments.includes(segment);
+}
+
 /** True when the current step's own requirement is already satisfied. */
 function stepRequirementMet(
   save: SaveGame,
@@ -152,11 +161,15 @@ function stepRequirementMet(
   if (step.kind === "eveningTurnIn") return save.day?.segment === "evening";
   if (step.kind === "chooseMenu") return Boolean(progress.choices?.[step.id]);
   if (step.kind === "deliverItem") {
-    return matchingBagItem(save, step.itemId) !== undefined;
+    return (
+      stepSegmentOpen(save, step) &&
+      matchingBagItem(save, step.itemId) !== undefined
+    );
   }
   if (step.kind === "deliverMaterial") {
     const qty = step.qty ?? 0;
     return (
+      stepSegmentOpen(save, step) &&
       step.materialId !== undefined &&
       qty > 0 &&
       materialCount(save, step.materialId) >= qty
