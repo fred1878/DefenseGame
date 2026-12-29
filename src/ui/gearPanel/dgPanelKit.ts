@@ -334,16 +334,21 @@ export class DgKit {
       center: () => {
         if (!this.screenSpaceTapCenter) return { x: zone.x, y: zone.y };
         const band = this.panelStackOffsetY();
+        const anchorY = zone.y + band;
         const r = interactiveObjectScreenRect(zone);
         if (r) {
-          const cy = r.y + r.height / 2;
-          // Headless fakes omit parent transforms in hit rects; Phaser may not.
-          return {
-            x: r.x + r.width / 2,
-            y: band > 0 && cy < band ? cy + band : cy,
-          };
+          const cx = r.x + r.width / 2;
+          let cy = r.y + r.height / 2;
+          if (band > 0) {
+            const shifted = cy + band;
+            cy =
+              Math.abs(shifted - anchorY) < Math.abs(cy - anchorY)
+                ? shifted
+                : cy;
+          }
+          return { x: cx, y: cy };
         }
-        return { x: zone.x, y: zone.y + band };
+        return { x: zone.x, y: anchorY };
       },
       setEnabled: (on) => {
         if (on) zone.setInteractive();

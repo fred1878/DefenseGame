@@ -254,6 +254,29 @@ describe("ensureTownShopInteriorScene", () => {
       false,
     );
   });
+
+  it("retries the shop-interior chunk after a failure", async () => {
+    let attempts = 0;
+    const add = vi.fn(() => {
+      attempts++;
+      if (attempts === 1) throw new Error("chunk failed");
+    });
+    const game = {
+      scene: { getScene: vi.fn(() => null), add },
+    } as unknown as Phaser.Game;
+
+    await expect(ensureTownShopInteriorScene(game)).rejects.toThrow(
+      "chunk failed",
+    );
+    await ensureTownShopInteriorScene(game);
+
+    expect(add).toHaveBeenCalledTimes(2);
+    expect(add).toHaveBeenLastCalledWith(
+      "TownShopInterior",
+      expect.any(Function),
+      false,
+    );
+  });
 });
 
 describe("ensureFortifyScene", () => {
