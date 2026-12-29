@@ -90,9 +90,10 @@ export class DgKit {
   }
 
   /** Screen-space centre for interior taps (nested containers + band). */
-  private tapZoneScreenCenter(
-    zone: Phaser.GameObjects.Rectangle,
-  ): { x: number; y: number } {
+  private tapZoneScreenCenter(zone: Phaser.GameObjects.Rectangle): {
+    x: number;
+    y: number;
+  } {
     const go = zone as Phaser.GameObjects.GameObject & {
       x: number;
       y: number;
