@@ -231,7 +231,7 @@ describe("DgKit controls", () => {
         }
       ).container(0, 120),
     );
-    root.add(inner);
+    (root as unknown as { add: (child: unknown) => void }).add(inner);
     const kit = new DgKit(
       asScene(scene),
       inner as unknown as Phaser.GameObjects.Container,
