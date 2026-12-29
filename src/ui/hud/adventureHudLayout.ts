@@ -7,11 +7,16 @@ import {
   defenseTopChromeHeight,
 } from "./defenseHudLayout";
 import type { SafeInsets } from "../layout/screenLayoutCore";
+import { UI_FRAMES } from "../../content/uiParts";
 
 /** Visual sizes at the 540×1200 design canvas; scaled by the layout factor. */
 export const ADVENTURE_HUD_METRICS = {
   attackRadius: scaleUiX(36),
   toggleWidth: scaleUiX(42),
+  autoWidth: scaleUiX(36) * 2,
+  autoHeight: scaleUiX(33),
+  fleeWidth: scaleUiX(36) * 2,
+  fleeHeight: scaleUiX(33),
   toggleHeight: scaleUiY(30),
   consumableWidth: scaleUiX(34),
   consumableHeight: scaleUiY(43),
@@ -23,6 +28,8 @@ export const ADVENTURE_HUD_METRICS = {
 
 const EDGE_X = scaleUiX(6);
 const EDGE_Y = scaleUiY(6);
+const CLUSTER_INSET = 11;
+const CLUSTER_GAP = 6;
 const ITEM_GAP = scaleUiX(4);
 const ROW_GAP = scaleUiY(6);
 const ACTION_GAP = scaleUiY(8);
@@ -39,6 +46,8 @@ export type AdventureHudBox = {
 export type AdventureHudLayout = {
   /** Uniform visual scale applied to every Adventure combat control. */
   scale: number;
+  /** Bottom HUD panel, including its border; the center and outer size. */
+  panel: AdventureHudBox;
   attack: { x: number; y: number; radius: number };
   auto: AdventureHudBox;
   flee: AdventureHudBox;
@@ -97,26 +106,42 @@ export function adventureHudLayout(
   const rowGap = ROW_GAP * scale;
 
   const attackRadius = ADVENTURE_HUD_METRICS.attackRadius * scale;
+  const clusterInset = CLUSTER_INSET * scale;
+  const clusterGap = CLUSTER_GAP * scale;
   const attack = {
-    x: right - edgeX - attackRadius,
-    y: bottom - edgeY - attackRadius,
+    x: right - clusterInset - attackRadius,
+    y: bottom - clusterInset - attackRadius,
     radius: attackRadius,
   };
 
-  const toggleWidth = ADVENTURE_HUD_METRICS.toggleWidth * scale;
   const toggleHeight = ADVENTURE_HUD_METRICS.toggleHeight * scale;
-  const toggleY = attack.y - attackRadius - gapX - toggleHeight / 2;
-  const flee = rectAt(
-    right - edgeX - toggleWidth / 2,
-    toggleY,
-    toggleWidth,
-    toggleHeight,
-  );
+  const autoHeight = ADVENTURE_HUD_METRICS.autoHeight * scale;
+  const toggleY = attack.y - attackRadius - clusterGap - autoHeight / 2;
+  // Stack away from Attack: Auto directly above it, Flee furthest away.
   const auto = rectAt(
-    flee.x - toggleWidth - gapX,
+    attack.x,
     toggleY,
-    toggleWidth,
-    toggleHeight,
+    ADVENTURE_HUD_METRICS.autoWidth * scale,
+    autoHeight,
+  );
+  const fleeWidth = ADVENTURE_HUD_METRICS.fleeWidth * scale;
+  const fleeHeight = ADVENTURE_HUD_METRICS.fleeHeight * scale;
+  const autoCrest = UI_FRAMES.btnGreen.extendTop * scale;
+  const flee = rectAt(
+    attack.x,
+    auto.y - autoHeight / 2 - autoCrest - clusterGap - fleeHeight / 2,
+    fleeWidth,
+    fleeHeight,
+  );
+  // Extend only the Adventure panel so the whole combat column is inside it.
+  const panelTop = Math.floor(
+    Math.min(strip.stripTop, flee.y - flee.height / 2 - clusterInset),
+  );
+  const panel = rectAt(
+    width / 2,
+    (panelTop + height) / 2,
+    width,
+    height - panelTop,
   );
   const pauseWidth = ADVENTURE_HUD_METRICS.pauseWidth * scale;
   const pause = rectAt(
@@ -149,7 +174,8 @@ export function adventureHudLayout(
   const activeWidth = ADVENTURE_HUD_METRICS.activeWidth * scale;
   const activeHeight = ADVENTURE_HUD_METRICS.activeHeight * scale;
   const actionHeight = Math.max(potionHeight, activeHeight);
-  const actionY = strip.stripTop - ACTION_GAP * scale - actionHeight / 2;
+  // Keep the consumable and active-ability row above the bordered HUD panel.
+  const actionY = panelTop - CLUSTER_GAP * scale - actionHeight / 2;
   const potion = rectAt(
     left + edgeX + potionWidth / 2,
     actionY,
@@ -189,6 +215,7 @@ export function adventureHudLayout(
 
   return {
     scale,
+    panel,
     attack,
     auto,
     flee,
