@@ -4,11 +4,60 @@
       "id": "militia-captain",
       "displayName": "Captain Thess",
       "defenseSpawn": { "lane": "north", "offsetWu": 120 },
-      "enemyTemplateId": "grunt_t3",
-      "hpMul": 2.5,
-      "damageMul": 0.8,
-      "ai": "escortHold",
+      "enemyTemplateId": "bruiser",
+      "hpMul": 2.2,
+      "damageMul": 1.1,
+      "role": "tank",
+      "ai": "tankHold",
+      "kit": { "interceptRangeWu": 280 },
       "contractNightsDefault": 3
+    },
+    {
+      "id": "chapel-medic",
+      "displayName": "Sister Hale",
+      "defenseSpawn": { "lane": "south", "offsetWu": 70 },
+      "enemyTemplateId": "skirmisher",
+      "hpMul": 2.4,
+      "damageMul": 0.45,
+      "role": "healer",
+      "ai": "fieldHeal",
+      "kit": {
+        "healAmount": 22,
+        "healIntervalMs": 2000,
+        "healRangeWu": 150
+      },
+      "contractNightsDefault": 2
+    },
+    {
+      "id": "snare-setter",
+      "displayName": "Nell Wire",
+      "defenseSpawn": { "lane": "north", "offsetWu": 80 },
+      "enemyTemplateId": "skirmisher",
+      "hpMul": 1.8,
+      "damageMul": 0.75,
+      "role": "trapper",
+      "ai": "snareLine",
+      "kit": {
+        "snareRadiusWu": 48,
+        "snareSlowPct": 0.45,
+        "snareSlowMs": 1800,
+        "snareCooldownMs": 2600,
+        "snareLifeMs": 8000,
+        "maxSnares": 3
+      },
+      "contractNightsDefault": 2
+    },
+    {
+      "id": "squire",
+      "displayName": "Squire Bram",
+      "defenseSpawn": { "lane": "south", "offsetWu": 110 },
+      "enemyTemplateId": "bruiser",
+      "hpMul": 2.6,
+      "damageMul": 1.2,
+      "role": "tank",
+      "ai": "tankHold",
+      "kit": { "interceptRangeWu": 320 },
+      "contractNightsDefault": 2
     }
   ]
 }

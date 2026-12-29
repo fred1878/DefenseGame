@@ -613,7 +613,7 @@ function isSceneStoppedError(err: unknown): boolean {
  * pauses the scene.
  */
 const SCENE_STATUS_CREATING = 4;
-const SCENE_STATUS_RUNNING = 5;
+export const SCENE_STATUS_RUNNING = 5;
 export const SCENE_STATUS_SHUTDOWN = 8;
 export const SCENE_STATUS_DESTROYED = 9;
 

@@ -2,7 +2,7 @@
 
 **Town by day, wall by night.** This document is the design and implementation plan for the **daytime gameplay loop**: optional, high-reward activities on a **segmented calendar day**, separate **adventure maps** (larger than defense fields), and routing **Gallows Square** through a **day / adventure menu** instead of instant night start.
 
-Status: **in progress** — WP0–WP11 are implemented on feature branches; see [ADVENTURE_WORK_STATUS.md](./ADVENTURE_WORK_STATUS.md). Execution order: [ROADMAP.md](../ROADMAP.md) step **8** (after remaining campaign polish and other milestones as listed there).
+Status: **core loop implemented on `main`** — all work packages WP0–WP21 and integration gates G0–G4 are done; see [ADVENTURE_WORK_STATUS.md](./ADVENTURE_WORK_STATUS.md). Players open the Day Planner from Gallows Square and can run 14 adventures across 23 maps and 7 routes, complete quests and receive varied rewards. Remaining work includes more content (most of the quest chains below are still only designs) and UI polish; see [ROADMAP.md](../ROADMAP.md) step **8**.
 
 Cross-links: [docs/AGENTS.md](./AGENTS.md) (scene invariants), [ITEMS.md](./ITEMS.md) / `rollLoot` (adventure loot tables), [DATA_FIELDS.md](./DATA_FIELDS.md) (new save + JSON fields), [STRUCTURES.md](./STRUCTURES.md) (Fortify as a day activity).
 
@@ -183,9 +183,9 @@ stateDiagram-v2
 
 ### Building behaviour change
 
-Replace direct `startsNight` on `town_special_gallows_square` with a flag such as `opensDayPlanner: true` (exact key documented in `DATA_FIELDS.md` when implemented).
+Implemented: `town_special_gallows_square` sets `opensDayPlanner: true` (documented in `DATA_FIELDS.md`).
 
-`townBuildingMenu.ts` routes to **open day planner** instead of `result.kind === "startNight"`.
+`townBuildingMenu.ts` routes to **open day planner** once a calendar day exists. Before that (night 1, when the save has no `day`), the same tap starts the night.
 
 ### Menu responsibilities
 
@@ -240,7 +240,7 @@ canStart(save) :=
 
 **UI:** grey out with “Opens night N” or “Ended after night N”. **Teaser:** show “Coming tomorrow” only when the activity or quest sets a `rumour_*` / `activity_*` teaser flag (not for every row at `nightMin - 1`).
 
-**Legacy:** single-threshold `unlockNight` in old drafts = `nightMin`; migrate rows when `day_activities.json` lands.
+**Legacy:** the current field in `day_activities.json` is `nightMin`; single-threshold `unlockNight` appeared only in old drafts.
 
 ### Map size classes
 
@@ -524,7 +524,7 @@ On success, grants the activity’s **reward bundle** (all archetypes in [Reward
 
 ## Quests
 
-Quests are **optional** story and economy threads that stitch together **day segments**, **adventures**, and existing town loops (trader Wants, Fortify, nights). They pay with the same [reward archetypes](#reward-archetypes) as activities, often mixing several in one chain. Target implementation: **P5** after planner + adventures exist; data can land earlier as stubs.
+Quests are **optional** story and economy threads that stitch together **day segments**, **adventures**, and existing town loops (trader Wants, Fortify, nights). They pay with the same [reward archetypes](#reward-archetypes) as activities, often mixing several in one chain. Implemented in **P5**. `public/data/quests.json` currently ships three side quests: `quest_courier_lost`, `quest_talent_lecture` and `quest_pilgrimage_relic`. The other quests in the mapping tables below are designs and are not in the game data yet.
 
 ### Principles
 
@@ -728,6 +728,8 @@ Players may enter a spine mid-way if `nightMin` allows and prerequisites are wai
 
 ### Master map: idea → segment → location(s) → map → reward
 
+All activities in this table ship in `day_activities.json`; some of the quest and reward entries are still designs. See that file and `quests.json` for the rewards and quests currently shipped.
+
 | Activity `id` | Quests | Start | Dur | Where | `mapId` / `routeId` | Rewards (activity) | Quest capstone extra |
 |---------------|--------|-------|-----|-------|---------------------|--------------------|-------------------------|
 | `mist_hunt` | courier | M | 1 | Morrow Copse | `adv-mist-grove` | `gold`, `loot` | `shop-itinerant` |
@@ -737,12 +739,12 @@ Players may enter a spine mid-way if `nightMin` allows and prerequisites are wai
 | `caravan_escort` | caravan | A | 2 | Salt Ell Road → Copper Ford | `route_caravan_escort` | `gold`, caravan shop | charter `gold` |
 | `quarry_run` | quarry | A | 2 | Broken Tooth Quarry | `adv-quarry-pit` | `stone` | Yard flag |
 | `duelling_pit` | duel | A | 1 | Back Pit | `adv-pit-circle` | weapon `loot` | unique polearm |
-| `smugglers_crawl` | smuggler | A | 2 | Undercellars → Undercroft → Jetty | `route_smuggler_crawl` | shop, `loot` | — |
+| `smugglers_crawl` | smuggler | A | 2 | Undercellars → Undercroft → Jetty | `route_smuggler_crawl` | shop, `loot`, trapper 2n | — |
 | `barrow_descent` | barrow | M | 3 | Kings’ Sleeve → Barrow Deep | `route_barrow_descent` | `loot`×2, permanent pool | relic `gold` |
 | `burn_the_hive` | hive | M | 3 | Hive Rim → Brood Hollow | `route_hive_burn` | `resin`, `flag` | `swarm_weak` |
 | `lost_settlement` | hamlet | M | 3 | Cinderford Gate → Forum → Reliquary | `route_cinderford` | ruin shop, request slot | deed gate |
-| `siege_rehearsal` | siege | M | 3 | Mustermead | `adv-rehearsal-field` | materials by score | `squire` |
-| `pilgrimage_loop` | pilgrim | M | 3 | Waystone Heath → Sunken Chapel | `route_pilgrimage` | camp bundles | `talentPoint` |
+| `siege_rehearsal` | siege | M | 3 | Mustermead | `adv-rehearsal-field` | materials, `squire` 2n | `squire` |
+| `pilgrimage_loop` | pilgrim | M | 3 | Waystone Heath → Sunken Chapel | `route_pilgrimage` | camp bundles, healer 2n | `talentPoint` |
 | `witching_hour_delve` | (future) | E | 1 | Widow’s Walk Crypt | `adv-witching-crypt` | spell `loot` | — |
 | `memorial_rite` | memorial | E | 1 | Saint Vey’s (rite) | — | `nightBuff` | — |
 | `well_blessing` | well patron | M | 1 | Haunted Well | — | `nightBuff` pick | permanent both |
@@ -934,20 +936,33 @@ Grant once via `applyDayRewards`; duplicates no-op. Checked in shop/talent/gear 
       "id": "militia-captain",
       "displayName": "Captain Thess",
       "defenseSpawn": { "lane": "north", "offsetWu": 120 },
-      "enemyTemplateId": "grunt_t3",
-      "hpMul": 2.5,
-      "damageMul": 0.8,
-      "ai": "escortHold",
+      "enemyTemplateId": "bruiser",
+      "hpMul": 2.2,
+      "damageMul": 1.1,
+      "role": "tank",
+      "ai": "tankHold",
+      "kit": { "interceptRangeWu": 280 },
       "contractNightsDefault": 3
     }
   ]
 }
 ```
 
-| Rule | MVP behaviour |
-|------|----------------|
+Companions are the daytime loop's biggest power fantasy: finish an adventure, and a tank, healer, or trapper fights beside the hero on later adventures and on the next campaign night.
+
+| Role | Ally | Adventure source | Night join |
+|------|------|------------------|------------|
+| Tank | Captain Thess (`militia-captain`) | `refugee_column` | Next campaign night while the contract lasts |
+| Healer | Sister Hale (`chapel-medic`) | `pilgrimage_loop` | Next campaign night while the contract lasts |
+| Trapper | Nell Wire (`snare-setter`) | `smugglers_crawl` | Next campaign night while the contract lasts |
+| Tank | Squire Bram (`squire`) | `siege_rehearsal` | Next campaign night while the contract lasts |
+
+| Rule | Behaviour |
+|------|-----------|
 | Contract | `save.allies[]`: `{ allyId, nightsLeft }`; decrement on a **won** night only and drop at zero |
-| Adventure | Allies **optional P5+** on adventure routes; MVP defense-only |
+| Adventure | Active contracts spawn beside the hero on later adventure encounters |
+| Night defense | Companions join a **campaign** night when at least one contract still has nights left. Endless and wave-planner runs do not spawn them |
+| Roles | Tank intercepts the enemy closest to the hero. Healer pulses heals on wounded hero and allies in range. Trapper drops slowing snares on nearby enemies |
 | Death | Ally despawn; contract unchanged (not killed permanently) |
 | Briefing step | `night_watch_briefing` sets `save.allies[].spawnLane` override |
 
@@ -1008,6 +1023,8 @@ Endless / wave planner: **skip** day model entirely (no `day` on those runs; Gal
 ---
 
 ## Work breakdown, dependencies, and parallel tracks
+
+**Historical plan:** every work package and gate below is done and merged on `main`. See [ADVENTURE_WORK_STATUS.md](./ADVENTURE_WORK_STATUS.md).
 
 Work is split into **work packages (WP)**. Each WP lists **depends on** (must merge first), **unblocks**, and **parallel OK** (safe to run in another branch/PR at the same time once dependencies are met).
 
@@ -1195,7 +1212,7 @@ After **G3**, **WP13** and **WP15** serial (rules before quest content); **WP14*
 | `quest_courier_lost` | Full meta spines |
 | 2–3 night buffs (WP14) | Allies (WP16), `sim:economy` adventurer |
 
-**P1 building note:** `town_special_gallows_square` loses `startsNight`, gains `opensDayPlanner`; night start only via menu (after first town day exists).
+**Done in P1:** `town_special_gallows_square` has `opensDayPlanner`; after the first town day exists, the night starts only via the menu.
 
 ---
 
@@ -1205,7 +1222,7 @@ After **G3**, **WP13** and **WP15** serial (rules before quest content); **WP14*
 |-------|-------------|
 | Pure rules | Commit charges segment; abandon rollback; fail keeps spend; loss leaves `day` unchanged; `activeRun` survives won night; quest expiration tick; `applyDayRewards` + auto-sell |
 | Scene | `DayPlanner` / `AdventureScene` `*.scene.test.ts`; route leg handoff |
-| E2E | `day-planner-start-night`, `adventure-mist-hunt`, `quest-courier` (P5) — [E2E](#day-planner-ux-and-e2e) |
+| E2E | `day-planner-start-night`, `adventure-mist-hunt`, `quest-courier-lost` — [E2E](#day-planner-ux-and-e2e) |
 | Data | `check:data`, `docParity`, encounter ↔ enemy ids |
 
 ---
@@ -1281,6 +1298,8 @@ Ship **all** of these in **WP8** before **G2** sign-off. `encounter.objective` (
 
 ### `loot.json` keys to add (campaign adventure tables)
 
+**Current data:** `loot.json` contains `adventure-hunt-t1`, `adventure-hunt-t2`, `adventure-escort-t2`, `adventure-weapons-bias`, `adventure-spell-risk` and `adventure-delve-t3`. The tables `adventure-materials-t1`, `adventure-materials-t2`, `adventure-oath` and `adventure-bandit` are not in the data; `heartwood_cutting`, `grave_plot_survey` and `quarry_run` pay `townMaterial` rewards instead.
+
 | Table id | Used by | Rarity bias |
 |----------|---------|-------------|
 | `adventure-hunt-t1` | mist, churchyard | magic-heavy |
@@ -1352,7 +1371,7 @@ Optional dev helpers (local debugging only, not used in CI night specs):
 | `e2e/adventure-mist-hunt.spec.ts` | Commit `mist_hunt` → **win** (loot) → planner → night; second flow or same spec: **Flee** → segments spent, no activity bundle, return planner |
 | `e2e/quest-courier-lost.spec.ts` | **Accept** side quest → hunt → evening turn-in → `quest_*` flag / shop |
 | `e2e/refugee-column.spec.ts` | Commit `refugee_column` → two-leg route → `unlockArea` + ally; `debt_road_patrol` visible after |
-| `e2e/day-segment-exclusive.spec.ts` | Morning activity greys evening-only row |
+| `e2e/day-segment-exclusive.spec.ts` (planned; not in the repo) | Morning activity greys evening-only row |
 
 ### Menu perf
 
@@ -1496,9 +1515,9 @@ Additional content knobs (post-v1): rumour flags rotating evening vendors; seaso
 - **Evening after whole-day:** confirmed and tested (`dayRules.test.ts`): a whole-day activity consumes morning+afternoon, so an evening activity still fits.
 - Map layouts: all 23 `adventure-maps.json` rows define `spawnZones`, `zonePositions`, `playerStart`, `props`, `ground`/`accent` colors, and a distinct `artImage` backdrop under `public/assets/adventure/`; each map has its own stage geometry.
 - Encounters: all six objective kinds are used; `enc_mustermead`, `enc_witching_crypt`, `enc_smuggler_jetty`, `enc_copper_ford` and `enc_barrow_deep` have non-empty groups and carried objectives.
-- Random events: `adventure_random_events.json` covers 15 activities; any activity with pool entries gets the 25% roll.
+- Random events: `adventure_random_events.json` has 15 events covering all 14 adventure activities; any activity with pool entries gets the 25% roll.
 - Pause menu: Adventure HUD **Pause** opens Resume, Settings and **Abandon outing** (two-step confirm, rollback via `abandonRun`).
-- Music: Town, the day planner, Adventure and Defense each loop their own track through `src/audio/music.ts`. The player Settings panel in Town (and the debug menu) sets separate SFX and music volumes; the music level persists on the device.
+- Music: Town, the day planner, Adventure and Defense each loop their own track through `src/audio/music.ts`. The player Settings panel, opened from Town or the adventure Pause menu, sets separate SFX and music volumes; the music level persists on the device.
 - Contracts: the Day Planner shows active support contracts and nights left. In Adventure, contract allies and enemies follow the shared A* nav grid around stage props, peers and each other, and contract allies show nameplates with HP.
 - Talent rewards: day rewards handle `talentPoint`; `talent_lecture`, `evening_vigil`, `pilgrimage_loop` and the lecture/waystone quests grant points.
 - Eventually: fail state beyond wasted time (durability, injury) — explicitly out of v1.

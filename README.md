@@ -17,9 +17,10 @@ After merging to `main`, Pages updates automatically (see [docs/CI_RELEASES.md](
 
 ## What you do in the game
 
-1. **Town (day)** — Spend gold on wall upgrades; shop at the **Moon Brazier** (blacksmith gear) and **Market Stall** (trader, night); arrange spells on the 8-slot bar; manage gear in the bag; then start the night from **Gallows Square**.
-2. **Defense (night)** — Move with the virtual stick, melee/ranged/auto combat, cast spells, use potions/bombs, keep wall HP above zero, clear waves.
-3. **Results** — Win or lose returns a `NightResult`; gold, loot, and wall damage apply in town (campaign shows a loot summary). Progress saves to **`localStorage`**.
+1. **Town (day)** — Spend gold on wall upgrades; shop at the **Moon Brazier** (blacksmith gear) and **Market Stall** (trader, night); arrange spells on the 8-slot bar; manage gear in the bag; then open the Day Planner from **Gallows Square** to do optional daytime activities, quests and adventures, or start the night.
+2. **Adventures (day)** — Optionally leave town for real-time adventures across single maps or multi-map routes, completing objectives and quests and bringing back rewards.
+3. **Defense (night)** — Move with the virtual stick, melee/ranged/auto combat, cast spells, use potions/bombs, keep wall HP above zero, clear waves.
+4. **Results** — Win or lose returns a `NightResult`; gold, loot, and wall damage apply in town (campaign shows a loot summary). Progress saves to **`localStorage`**.
 
 **Campaign content today:** nights **1–25** in `public/data/waves.json` (6–20 step up in bodies and add the herald, splitter and shaman; 17–20 add tier-4 bodies; 21–25 are a tier-4 core with a tier-5 spearhead). The campaign has no set end — **25 is just the current content limit**. Until nights 26+ are authored, `DataStore.getWaveForNight` **reuses the night-25 wave** for them.
 
@@ -36,12 +37,15 @@ Verified against the current codebase (not a wish list):
 | **Enemies** | **18 enemy families** (90 tiered rows), JSON-driven stats/behaviors (`public/data/enemies.json`) |
 | **Waves** | **25 authored nights** of scheduled groups + gold rewards; per-group `hpMul` / `damageMul`, elites |
 | **Town** | Layout from `town_layout.json`; wall upgrades via Witchlight Beacon; **Moon Brazier** opens blacksmith + gear; **night Market Stall** opens trader + gear; daylit beacon opens spell sort panel |
-| **Gear & inventory** | 11 equipment slots, 40-slot bag, compare/sell/equip; night drops from `loot.json`; stats and procs from `items.json` ([#362](https://github.com/fred1878/DefenseGame/pull/362)–[#363](https://github.com/fred1878/DefenseGame/pull/363)) |
+| **Gear & inventory** | 11 equipment slots plus an unlockable Relic slot, 40-slot bag (45 with the `bag_row_5` permanent), compare/sell/equip; night and adventure drops from `loot.json`; stats and procs from `items.json` ([#362](https://github.com/fred1878/DefenseGame/pull/362)–[#363](https://github.com/fred1878/DefenseGame/pull/363)) |
 | **Shops & consumables** | Trader (random stock, rerolls each night) and blacksmith catalogue (unlock by night); potions/bombs in combat ([#364](https://github.com/fred1878/DefenseGame/pull/364)) |
-| **Talents** | Seven trees (Blade, Destruction, Bone Choir, Kairos, Wager, Survivor, Defender) from the town Talents screen; 1 vigil per night won; data in `talents.json` ([#374](https://github.com/fred1878/DefenseGame/pull/374), [docs/TALENTS.md](./docs/TALENTS.md)) |
+| **Daytime adventures** | Day Planner (morning, afternoon, evening); 26 activities, including 14 adventures across 23 maps and 7 multi-map routes; three side quests; rewards include gold, loot, night buffs, materials, special shops, an ally contract and permanent unlocks ([docs/ADVENTURE.md](./docs/ADVENTURE.md)) |
+| **Talents** | Seven trees (Blade, Destruction, Bone Choir, Kairos, Wager, Survivor, Defender) from the town Talents screen; 2 starting vigils and 2 more per night won, plus `talentPoint` rewards from daytime activities and quests; data in `talents.json` ([#374](https://github.com/fred1878/DefenseGame/pull/374), [docs/TALENTS.md](./docs/TALENTS.md)) |
 | **Endless / wave planner** | Haunted Well opens endless training (pick enemies + caps); Plague Clinic opens the wave planner (build a custom night) |
 | **Save menu** | Daylit Market Stall opens five slots. The run autosaves into the slot it was started or loaded from (a fresh install claims Slot 1), which is marked **LIVE · AUTOSAVE** in the menu; an empty slot offers **Start New Save**, which begins a Night 1 run there, Save copies the current run into another slot, and deleting the slot you are playing restarts it from the beginning. Older slots (and the autosave) are migrated to the current `SAVE_VERSION` through `src/core/save/migrations.ts`; a slot written by a newer build is labelled "Saved by a newer version" and asks for confirmation before overwrite. |
 | **Night loot summary** | Campaign end-of-night overlay: result, gold, rarity-coloured drops, wall HP ([#366](https://github.com/fred1878/DefenseGame/pull/366)) |
+| **Menus** | Settings in Town for separate sound-effect and music volume; adventure Pause menu (Resume, Settings, Abandon outing) |
+| **Enemy animation** | Idle, walk and attack clips for all 18 enemy families; most are still flagged as placeholder art |
 | **Audio** | SFX for melee slashes, fire whoosh and coin gain/spend (`src/audio/`, `public/assets/audio/sfx/`), looping music for Town, Defense and daytime screens, and a Settings panel for separate SFX and music volume |
 | **Performance** | Enemy and projectile pooling in Defense |
 | **Combat** | Melee arcs, ranged shots, enemy melee/ranged/lob/arrow-rain behaviors, A* pathing, knockback, focus target |
@@ -50,7 +54,7 @@ Verified against the current codebase (not a wish list):
 | **Debug** | Hitboxes, touch overlay, enemy paths, minimap toggle (session-only); world pixel scale and cheats (stored in the save) |
 | **Deploy** | Versioned bundles + `version.json` cache bust on Pages |
 
-**Not implemented yet:** title/pause menus, tutorial, walk-cycle animation, **campaign nights past 25** (25 is the content limit, not the end; the night-25 wave repeats until 26+ are authored), spell combos, full upgradeable-town economy, daytime adventuring. Equipment and talent cores **are** in — see [roadmap](./ROADMAP.md) for follow-ups (stash, buy-back, gear visuals, crafting, talent sign-off).
+**Not implemented yet:** title screen, player-facing pause menu for night defense, tutorial, **campaign nights past 25** (25 is the content limit, not the end; the night-25 wave repeats until 26+ are authored), spell combos, full upgradeable-town economy. Equipment, talent and daytime adventure cores **are** in — see [roadmap](./ROADMAP.md) for follow-ups (stash, gear visuals, crafting, talent sign-off).
 
 See [ROADMAP.md](./ROADMAP.md) for checklist milestones.
 
@@ -64,7 +68,8 @@ See [ROADMAP.md](./ROADMAP.md) for checklist milestones.
 |-------|--------|
 | Building buttons | Upgrade (where wired), open spell bar, or status text |
 | **Market Stall (Daylit)** | Open the save menu (multiple slots) |
-| **Gallows Square** | Start night |
+| **Gallows Square** | Open the Day Planner to commit to activities and adventures or start the night (starts the night directly before the first town day exists) |
+| **Settings** | Town header: sound-effect and music volume |
 | **Fullscreen** | Icon left of the gold purse; toggles when supported (dimmed on iOS) |
 | **Debug** | Cog icon, bottom-left: debug menu overlay |
 
@@ -80,6 +85,10 @@ See [ROADMAP.md](./ROADMAP.md) for checklist milestones.
 | **Tap enemy** | Focus target (for facing and some spells) |
 | **Ground spells** | Tap/drag aim when casting ground-target spells |
 | **Debug** | Debug menu (pauses combat scene) |
+
+### Adventures
+
+Adventures use the same spell bar and loadout as Defense. **Flee** ends the run as a failure and keeps the time spent. **Pause** opens Resume, Settings and **Abandon outing**; abandoning restores the day to before the commitment.
 
 Keyboard is not a first-class control path; the game targets touch.
 
@@ -103,7 +112,7 @@ Full toolchain (Playwright, knip, coverage, `build:phaser`; ~700 MB, big machine
 npm run dev          # Vite dev server
 npm run build        # tsc + production bundle → dist/ (full install; lean: npm run build:app)
 npm run preview      # serve dist locally
-npm run verify       # typecheck + Biome lint + check:arch + check:complexity + check:data + check:artifacts + Vitest (default check)
+npm run verify       # typecheck + Biome lint + check:arch + check:complexity + check:data + check:assets + check:artifacts + check:shared-state + check:coverage-ignores + Vitest (default check)
 npm run sim:economy  # headless balance sim → sim-output/ (see docs/ECONOMY_SIM.md)
 npm run typecheck    # src + configs here; adds e2e on a full install (what CI runs)
 npm run lint         # Biome lint + format check; any warning fails
@@ -142,7 +151,7 @@ src/
   pathfinding/         # Nav grid, A*
   scenes/              # Boot, Town, Defense, Fortify, setup screens, DebugMenu (+ scenes/defense/*, scenes/fortify/*, scenes/loading/*, scenes/town/*)
   systems/             # Wave spawner, night-end rules, endless roster/scheduler
-  audio/               # SFX helpers
+  audio/               # SFX and music
   ui/                  # HUD, panels, touch controls, theme, layout helpers
   world/               # Ground layers, camera, spawn points
   test/                # Vitest stub, fakes, and real-Phaser scene harness
@@ -150,7 +159,7 @@ src/
 public/data/           # Runtime JSON (see below)
 scripts/               # build/, assets/, capture/, plus check-architecture, econ-sim, sim-fights
 e2e/                   # Playwright specs
-docs/                  # AGENTS, DATA_FIELDS, ITEMS, TALENTS, STRUCTURES, ECONOMY_SIM, TESTING, CI, WAVES
+docs/                  # AGENTS, ADVENTURE, DATA_FIELDS, ITEMS, TALENTS, STRUCTURES, ECONOMY_SIM, TESTING, CI, WAVES
 ```
 
 ---
@@ -215,7 +224,8 @@ Details: [docs/TESTING.md](./docs/TESTING.md), [docs/CI_RELEASES.md](./docs/CI_R
 | Doc | Description |
 |-----|-------------|
 | [docs/AGENTS.md](./docs/AGENTS.md) | Architecture, data formats, commands, agent workflow |
-| [docs/ITEMS.md](./docs/ITEMS.md) | Rarity, item level, affix rules (gear) |
+| [docs/ADVENTURE.md](./docs/ADVENTURE.md) | Day planner, daytime adventures and quests |
+| [docs/ITEMS.md](./docs/ITEMS.md) | Rarity, item level, affixes, sets and the Traitwright (gear) |
 | [docs/TALENTS.md](./docs/TALENTS.md) | Talent tree rules, current talents, placeholder values |
 | [docs/TALENT_FLAVOUR.md](./docs/TALENT_FLAVOUR.md) | Which tree owns which idea, and what each tree carries as secondary |
 | [docs/ECONOMY_SIM.md](./docs/ECONOMY_SIM.md) | Headless progression / balance simulator |

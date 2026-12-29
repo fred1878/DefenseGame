@@ -107,9 +107,13 @@ vi.mock("../../combat/rules/shadowformRuntime", () => ({
 vi.mock("./frostArmorDefense", () => ({
   syncFrostArmorDefenseClock: mocks.syncFrostArmorDefenseClock,
 }));
-vi.mock("./DefenseEnemyTargets", () => ({
-  refreshDefenseEnemyTargets: mocks.refreshDefenseEnemyTargets,
-}));
+vi.mock("./DefenseEnemyTargets", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./DefenseEnemyTargets")>();
+  return {
+    ...actual,
+    refreshDefenseEnemyTargets: mocks.refreshDefenseEnemyTargets,
+  };
+});
 vi.mock("../../e2e/fixedStep", () => ({
   fixedStepActive: mocks.fixedStepActive,
 }));
@@ -402,7 +406,7 @@ describe("brittle affliction probes", () => {
 });
 
 describe("enemy helpers", () => {
-  it("refreshes the enemy target cache when both caches exist", () => {
+  it("refreshes the enemy target cache when the cache and pool exist", () => {
     const scene = makeScene();
     const enemy = makeEnemy("e1", "grunt");
     setEnemies(scene, [enemy]);

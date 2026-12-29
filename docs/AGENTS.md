@@ -6,7 +6,7 @@ Code-only top-down real-time action RPG: **town by day**, **defend the settlemen
 
 ## Product loop
 
-BootScene (load `public/data/*.json` + assets, restore save) → TownScene (upgrades, start night) → DefenseScene (real-time waves, wall HP) → TownScene.
+BootScene (load `public/data/*.json` + assets, restore save) → TownScene (upgrades, Day Planner) → optional AdventureScene and back to TownScene → DefenseScene (real-time waves, wall HP) → TownScene. A new game starts with the first night in Defense.
 
 **Invariant:** defense code never edits town state (gold, buildings, gear) field by field. At night end, `scenes/defense/DefenseNightEnd.ts` calls the pure rules in `systems/nightEndRules.ts` once (`resolveCampaignNightEndSave` → `resolveCampaignNightEnd` → `applyNightResultDetailed` in `core/save/GameState.ts`, or `resolveRunExitSave` → `applyEndlessRunExit` for endless and wave-planner runs), then persists the returned `SaveGame`. `DefenseNightEnd` itself only does presentation (HUD, loot panel, return button, SFX).
 
@@ -137,4 +137,4 @@ The band of stone is drawn inside the field (`defenseWallBandLayout`), on the ed
 
 ## Related docs
 
-[PERF_AUDIT.md](./PERF_AUDIT.md) · [PERF_LOAD_AUDIT.md](./PERF_LOAD_AUDIT.md) · [DATA_FIELDS.md](./DATA_FIELDS.md) · [ADVENTURE.md](./ADVENTURE.md) (daytime loop plan; parallel work: claim WPs in [ADVENTURE_WORK_STATUS.md](./ADVENTURE_WORK_STATUS.md)) · [STRUCTURES.md](./STRUCTURES.md) · [WALL_DEFENSES.md](./WALL_DEFENSES.md) · [ENEMY_AI_PATH_DISTANCE.md](./ENEMY_AI_PATH_DISTANCE.md) · [ITEMS.md](./ITEMS.md) · [TALENTS.md](./TALENTS.md) · [TALENT_KITS.md](./TALENT_KITS.md) · [TALENT_FLAVOUR.md](./TALENT_FLAVOUR.md) (which tree owns which idea) · [ECONOMY_SIM.md](./ECONOMY_SIM.md) · [ENEMY_CHALLENGE.md](./ENEMY_CHALLENGE.md) · [TESTING.md](./TESTING.md) · [CI_RELEASES.md](./CI_RELEASES.md) · [WAVES.md](./WAVES.md) · [TOWN_ART.md](./TOWN_ART.md) (isometric town atlases) · [MANUAL_UI_CAPTURE.md](./MANUAL_UI_CAPTURE.md) · [ROADMAP.md](../ROADMAP.md)
+[PERF_AUDIT.md](./PERF_AUDIT.md) · [PERF_LOAD_AUDIT.md](./PERF_LOAD_AUDIT.md) · [DATA_FIELDS.md](./DATA_FIELDS.md) · [ADVENTURE.md](./ADVENTURE.md) (daytime loop design and implementation; parallel work: claim WPs in [ADVENTURE_WORK_STATUS.md](./ADVENTURE_WORK_STATUS.md)) · [STRUCTURES.md](./STRUCTURES.md) · [WALL_DEFENSES.md](./WALL_DEFENSES.md) · [ENEMY_AI_PATH_DISTANCE.md](./ENEMY_AI_PATH_DISTANCE.md) · [ITEMS.md](./ITEMS.md) · [TALENTS.md](./TALENTS.md) · [TALENT_KITS.md](./TALENT_KITS.md) · [TALENT_FLAVOUR.md](./TALENT_FLAVOUR.md) (which tree owns which idea) · [ECONOMY_SIM.md](./ECONOMY_SIM.md) · [ENEMY_CHALLENGE.md](./ENEMY_CHALLENGE.md) · [TESTING.md](./TESTING.md) · [CI_RELEASES.md](./CI_RELEASES.md) · [WAVES.md](./WAVES.md) · [TOWN_ART.md](./TOWN_ART.md) (isometric town atlases) · [MANUAL_UI_CAPTURE.md](./MANUAL_UI_CAPTURE.md) · [ROADMAP.md](../ROADMAP.md)

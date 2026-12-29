@@ -9,7 +9,9 @@ const CAPTAIN = {
   enemyTemplateId: "grunt_t3",
   hpMul: 2.5,
   damageMul: 0.8,
-  ai: "escortHold",
+  role: "tank" as const,
+  ai: "tankHold" as const,
+  kit: { interceptRangeWu: 280 },
   contractNightsDefault: 3,
 };
 

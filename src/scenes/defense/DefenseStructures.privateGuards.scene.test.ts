@@ -14,6 +14,7 @@ import {
 } from "../../structures/structureRuntime";
 import { getStructuresConfig } from "../../structures/structuresConfig";
 import type { DefenseObstacleRect } from "../../config";
+import { buildNavGrid } from "../../pathfinding/grid";
 import {
   bootToTown,
   seedMathRandom,
@@ -274,5 +275,36 @@ describe("DefenseStructures private guards (real Phaser)", {
     const trap = entry("trap");
     internals.destroyEntry(trap);
     expect(trap.runtime.alive).toBe(false);
+  });
+
+  it("returns false for a shot stopped on a rock or empty cell", () => {
+    build();
+    const grid = buildNavGrid(
+      [{ x: 1024, y: 1024, w: 16, h: 16 }],
+      16,
+      0,
+      undefined,
+      undefined,
+      { minX: 1000, minY: 1000, maxX: 1200, maxY: 1200 },
+    );
+    expect(structures.damageSolidInCell(grid, 1, 1, 1024, 1024, 5)).toBe(false);
+  });
+
+  it("hurts only the nearest overlapping structure for a shot hit", () => {
+    build();
+    const wall = entry("wall").runtime;
+    const keg = entry("keg").runtime;
+    keg.rect.x = wall.rect.x;
+    keg.rect.y = wall.rect.y;
+    const grid = defense.getNavGrid();
+    const col = Math.floor((wall.rect.x - grid.minX) / grid.cellSize);
+    const row = Math.floor((wall.rect.y - grid.minY) / grid.cellSize);
+    const wallHp = wall.hp;
+    const kegHp = keg.hp;
+    expect(
+      structures.damageSolidInCell(grid, col, row, wall.rect.x, wall.rect.y, 5),
+    ).toBe(true);
+    expect(wall.hp).toBe(wallHp - 5);
+    expect(keg.hp).toBe(kegHp);
   });
 });

@@ -50,6 +50,7 @@ Status values: `not_started` | `in_progress` | `done`
 | WP14 | Night buffs in Defense | done | | 2026-12-22 | `applyNightBuffMods` handlers honor `stackRule` for repair discount, wall cap, spell power; Defense wiring, night start wall HP uses buffed cap, won-night duration tick |
 | WP15 | Quest courier content | done | | 2026-12-22 | `quest_courier_lost` evening turn-in; `unlockShop` → persistent `shop-itinerant`; `dayShopRules` + quest flow tests |
 | WP16 | Allies in Defense | done | | 2026-12-23 | `ContractAlly` + `DefenseContractAllies`, contract night tick; merged in PR #1005 |
+| WP22 | Companions from adventures | in_progress | cursor/adventure-companions-allies | 2026-12-28 | Tank / healer / trapper contracts from adventures; campaign night join when a contract is active |
 | WP17 | Whole-day barrow | done | | 2026-12-23 | `barrow_descent` activity + route reward; merged in PR #1005 |
 | WP18 | E2E day-planner-start-night | done | | 2026-12-22 | `e2e/day-planner-start-night.spec.ts` |
 | WP19 | E2E adventure-mist-hunt | done | | 2026-12-22 | `e2e/adventure-mist-hunt.spec.ts` + shared adventure E2E helpers |

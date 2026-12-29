@@ -582,11 +582,14 @@ export class Player {
     damageMul?: () => number,
     /** Per-hit knockback multiplier (Crushing Blow); 1 when omitted. */
     knockbackMul?: () => number,
+    /** Per-enemy gate: true when a solid structure blocks the hero from it. */
+    sightBlocked?: (enemy: EnemyInstance) => boolean,
   ): void {
     if (this.strikeMode() !== "melee" || this.attackPhase !== "active") return;
     const arcHalf = Phaser.Math.DegToRad(playerTuning().meleeArcDeg / 2);
     for (const e of enemies) {
       if (!e.damageable.alive || this.hitEnemyIds.has(e.id)) continue;
+      if (sightBlocked?.(e)) continue;
       const hit = arcHitboxHitsTarget(
         this.sprite.x,
         this.sprite.y,

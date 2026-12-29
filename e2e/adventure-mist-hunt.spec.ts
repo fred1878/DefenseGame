@@ -56,7 +56,10 @@ test("mist_hunt win grants activity rewards; Flee spends the segment only", asyn
   });
 
   await commitMistHuntFromPlanner(page);
-  await tapGameButton(page, "adventure-flee");
+  await tapGameButton(page, "adventure-flee", {
+    timeout: 60_000,
+    tapLastIfUnsettled: true,
+  });
   await waitForActiveRunCleared(page);
 
   save = await page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.getSave());

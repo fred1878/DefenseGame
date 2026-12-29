@@ -1,6 +1,9 @@
 import { expect, type Page } from "@playwright/test";
 import { tapGameButton, waitForTapTargets } from "./touch";
 
+/** Adventure HUD targets can jitter sub-pixel on CI WebGL; allow longer settle. */
+const adventureTap = { timeout: 60_000, tapLastIfUnsettled: true } as const;
+
 /** Adventure lazy-load can exceed 20s on CI; wait for scene or attack targets. */
 export async function waitForAdventureActive(
   page: Page,
@@ -18,14 +21,48 @@ export async function waitForAdventureActive(
       { timeout: timeoutMs },
     )
     .toBe(true);
-  await waitForTapTargets(page, ["adventure-flee", "adventure-attack"]);
+  await waitForTapTargets(page, ["adventure-flee", "adventure-attack"], 60_000);
+}
+
+async function waitForTownReady(page: Page, timeoutMs = 60_000): Promise<void> {
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => {
+          const s = window.__DEFENSEGAME_E2E__;
+          return s?.scene === "Town" && s.ready === true;
+        }),
+      { timeout: timeoutMs },
+    )
+    .toBe(true);
+}
+
+/** A late Adventure Attack tap can land on Town Gear; close that panel if it opened. */
+export async function closeGearIfOpen(page: Page): Promise<void> {
+  const open = await page.evaluate(() => {
+    const targets = window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {};
+    return targets["inv-close"] != null;
+  });
+  if (open) await tapGameButton(page, "inv-close");
 }
 
 /** Open the planner from the gallows square and commit mist_hunt into Adventure. */
 export async function commitMistHuntFromPlanner(page: Page): Promise<void> {
-  await tapGameButton(page, "town-building-town_special_gallows_square");
-  await waitForTapTargets(page, ["day-activity-commit-mist_hunt"]);
-  await tapGameButton(page, "day-activity-commit-mist_hunt");
+  await waitForTownReady(page);
+  await closeGearIfOpen(page);
+  await tapGameButton(
+    page,
+    "town-building-town_special_gallows_square",
+    adventureTap,
+  );
+  await waitForTapTargets(
+    page,
+    ["day-planner-overlay", "day-tab-activities"],
+    90_000,
+  );
+  await tapGameButton(page, "day-tab-activities", adventureTap);
+  await waitForTapTargets(page, ["day-activity-commit-mist_hunt"], 90_000);
+  await tapGameButton(page, "day-activity-commit-mist_hunt", adventureTap);
   await waitForAdventureActive(page);
 }
 
@@ -37,7 +74,7 @@ export async function tapAdventureIfPresent(
     const targets = window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {};
     return targets[id] !== undefined;
   }, testId);
-  if (has) await tapGameButton(page, testId);
+  if (has) await tapGameButton(page, testId, adventureTap);
 }
 
 /**
@@ -55,27 +92,46 @@ export async function attackUntilTown(
     const activeRun = await page.evaluate(
       () => window.__DEFENSEGAME_E2E__?.api?.getSave()?.day?.activeRun,
     );
-    if (activeRun == null) return;
+    if (activeRun == null) {
+      await waitForTownReady(page);
+      await closeGearIfOpen(page);
+      return;
+    }
 
     for (const id of objectiveTapIds) {
       await tapAdventureIfPresent(page, id);
     }
 
     const state = await page.evaluate(() => {
-      const targets = window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {};
+      const s = window.__DEFENSEGAME_E2E__;
+      const targets = s?.api?.getUiTapTargets() ?? {};
       return {
+        adventure: s?.scene === "Adventure",
         continue: targets["adventure-travel-continue"] != null,
         attack: targets["adventure-attack"] != null,
       };
     });
 
+    if (!state.adventure) {
+      await page.waitForTimeout(100);
+      continue;
+    }
     if (state.continue) {
-      await tapGameButton(page, "adventure-travel-continue");
+      await tapGameButton(page, "adventure-travel-continue", adventureTap);
       await waitForAdventureActive(page);
       continue;
     }
     if (state.attack) {
-      await tapGameButton(page, "adventure-attack");
+      try {
+        await tapGameButton(page, "adventure-attack", adventureTap);
+      } catch (err) {
+        const ended = await page.evaluate(
+          () =>
+            window.__DEFENSEGAME_E2E__?.api?.getSave()?.day?.activeRun == null,
+        );
+        if (ended) continue;
+        throw err;
+      }
       await page.waitForTimeout(150);
       continue;
     }

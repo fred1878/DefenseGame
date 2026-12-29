@@ -26,6 +26,7 @@ import {
 import { startNightFromTown } from "../test/scene/sceneFlow";
 import * as SpellEffects from "../combat/rules/SpellEffects";
 import type { DefenseConsumables } from "./defense/DefenseConsumables";
+import { buildNavGrid } from "../pathfinding/grid";
 
 /**
  * The talent cue surfaces and their guards: the coin label, the powder keg,
@@ -240,6 +241,34 @@ describe("DefenseScene talent cues and guards (real Phaser)", () => {
     defense.detonateBurn(enemy.id, 40, 40);
     expect(circle).toHaveBeenCalledTimes(2);
     expect(enemy.damageable.hp).toBeLessThan(100_000);
+  });
+
+  it("a burn blast behind a wall spares the enemy on the far side", () => {
+    quietField();
+    const victim = spawnTank(60, 0);
+    const blocked = spawnTank(60, 80);
+    h().step(1);
+    const px = defense.run.player.sprite.x;
+    const py = defense.run.player.sprite.y;
+    const grid = buildNavGrid(
+      [
+        {
+          x: victim.sprite.x,
+          y: (victim.sprite.y + blocked.sprite.y) / 2,
+          w: 60,
+          h: 20,
+        },
+      ],
+      16,
+      0,
+      undefined,
+      undefined,
+      { minX: px - 200, minY: py - 200, maxX: px + 300, maxY: py + 300 },
+    );
+    vi.spyOn(defense, "getNavGrid").mockReturnValue(grid);
+    const hp = blocked.damageable.hp;
+    defense.detonateBurn(victim.id, 40, 200);
+    expect(blocked.damageable.hp).toBe(hp);
   });
 
   it("an active ability and a spell request need a player who can act", () => {
