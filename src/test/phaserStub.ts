@@ -83,7 +83,14 @@ const Phaser = {
   },
   Types: { Input: { EventData: class {} } },
   BlendModes: { NORMAL: 0, ADD: 1, MULTIPLY: 2, SCREEN: 3 },
-  Animations: { Events: { ANIMATION_COMPLETE: "animationcomplete" } },
+  Animations: {
+    Events: {
+      ANIMATION_COMPLETE: "animationcomplete",
+      ANIMATION_REPEAT: "animationrepeat",
+      ANIMATION_START: "animationstart",
+      ANIMATION_UPDATE: "animationupdate",
+    },
+  },
   Textures: { FilterMode: { LINEAR: 0, NEAREST: 1 } },
   TintModes: {
     MULTIPLY: 0,

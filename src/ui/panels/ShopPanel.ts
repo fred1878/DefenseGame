@@ -131,7 +131,6 @@ export class ShopPanel {
     const head = kit.header(
       shopHeader(ctx, getSave(), this.state).title,
       () => this.close(),
-      ctx.shop.id === "blacksmith" ? "hammer" : "coins",
       { belt: true },
     );
     this.goldText = head.gold;

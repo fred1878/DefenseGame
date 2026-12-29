@@ -184,6 +184,23 @@ describe("box paint", () => {
     const alphas = g.callsTo("fillStyle").map((args) => args[1]);
     expect(alphas).toEqual([1, 1, 1]);
   });
+
+  it("paints box bands with no corner studs", () => {
+    const g = fakeGameObject("graphics");
+    paintBoxFace(
+      g as unknown as Phaser.GameObjects.Graphics,
+      { x: 0, y: 0, w: 20, h: 10 },
+      {
+        fill: "#101010",
+        bands: [
+          ["#a8863f", 2],
+          ["#1a120b", 2],
+        ],
+      },
+    );
+    // Four band edges per band, and no stud squares after them.
+    expect(g.callsTo("fillRect")).toHaveLength(8);
+  });
 });
 
 describe("stat line", () => {
@@ -298,7 +315,7 @@ describe("kit parts a scene cannot draw", () => {
 
   it("builds a header without a material", () => {
     const { kit } = makeKit();
-    const header = createHeader(kit, "Shop", () => undefined, "coins", {
+    const header = createHeader(kit, "Shop", () => undefined, {
       belt: true,
     });
     expect((header.title.obj as unknown as { args: unknown[] }).args[2]).toBe(

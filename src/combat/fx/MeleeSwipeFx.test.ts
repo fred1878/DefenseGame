@@ -1,12 +1,7 @@
 import type Phaser from "phaser";
-import PhaserNs from "phaser";
 import { describe, expect, it, vi } from "vitest";
 import { MELEE_FX_ASSETS, MELEE_FX_ANIM } from "../../content/meleeFxAssets";
 import { meleeSwipeRotation, showEnemyMeleeSwipe } from "./MeleeSwipeFx";
-
-(
-  PhaserNs as { Animations?: { Events: { ANIMATION_COMPLETE: string } } }
-).Animations = { Events: { ANIMATION_COMPLETE: "animationcomplete" } };
 
 /** `slash-arc-v2` bisector is west when sprite rotation is 0. */
 function slashAimDirection(spriteRotation: number): number {

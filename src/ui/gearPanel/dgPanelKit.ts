@@ -409,11 +409,10 @@ export class DgKit {
     return createTile(this, x0, y0, size, onTap, opts);
   }
 
-  /** Header card: crimson emblem, Pixelify title, subtitle, gold pill, red enamel close (×). */
+  /** Header card: Pixelify title, subtitle, gold pill, red enamel close (×). */
   header(
     title: string,
     onClose: () => void,
-    emblem: UiIconName,
     opts: { pill?: boolean; belt?: boolean } = {},
   ): {
     title: CardLabel;
@@ -423,7 +422,7 @@ export class DgKit {
     /** The plate's foot: where a level belt's row goes (drawn with `belt`). */
     belt: { x: number; y: number; w: number; h: number };
   } {
-    return createHeader(this, title, onClose, emblem, opts);
+    return createHeader(this, title, onClose, opts);
   }
 
   /**

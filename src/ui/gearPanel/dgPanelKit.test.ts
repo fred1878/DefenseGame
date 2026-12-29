@@ -170,7 +170,7 @@ describe("DgKit controls", () => {
   it("builds a skinned header, tabs and pager", () => {
     const { kit } = makeKit();
     const onClose = vi.fn();
-    const header = kit.header("Trader", onClose, "coins");
+    const header = kit.header("Trader", onClose);
     header.title.setText("Trader");
     fake(header.close.zone).emit("pointerup");
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -375,7 +375,7 @@ describe("DgKit controls", () => {
   it("falls back to vector art when the panel textures are missing", () => {
     const onClose = vi.fn();
     const { kit } = makeKit(false);
-    const header = kit.header("Trader", onClose, "coins");
+    const header = kit.header("Trader", onClose);
     fake(header.close.zone).emit("pointerup");
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(kit.icon(0, 0, "coins", 20)).toBeNull();

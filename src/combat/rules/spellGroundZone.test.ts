@@ -276,6 +276,43 @@ describe("spellGroundZone channeled damage", () => {
     expect(zones).toEqual([]);
   });
 
+  it("skips a body a solid structure covers from the zone center", () => {
+    const def = channeledGroundDef(8);
+    const open: Damageable = {
+      id: "open",
+      hp: 40,
+      maxHp: 40,
+      alive: true,
+      team: "enemy",
+    };
+    const covered: Damageable = {
+      id: "covered",
+      hp: 40,
+      maxHp: 40,
+      alive: true,
+      team: "enemy",
+    };
+    tickSpellGroundZones(
+      mockScene(),
+      [
+        spawnGroundZone(mockScene(), def, 0, 0, 1, 0, {
+          durationMs: 200,
+          includeBurst: true,
+        }),
+      ],
+      500,
+      250,
+      [
+        { id: "open", x: 0, y: 0, radius: 16, damageable: open },
+        { id: "covered", x: 10, y: 0, radius: 16, damageable: covered },
+      ],
+      new EnemySpellStatusMap(),
+      (_x0, _y0, x1) => x1 === 10,
+    );
+    expect(open.hp).toBeLessThan(40);
+    expect(covered.hp).toBe(40);
+  });
+
   it("skips dealing damage when a linger tick would be zero", () => {
     const def: SpellDefinition = {
       ...channeledGroundDef(0),

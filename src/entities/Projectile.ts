@@ -518,13 +518,15 @@ function enemyProjectilePlayerHitSlackPx(): number {
 }
 
 /** The blast an enemy shot leaves where it lands; its kit's crit rides along. */
-function enemyBlastDetonation(
+export function enemyBlastDetonation(
   projectile: EnemyProjectile,
   radiusWu: number,
+  x = projectile.sprite.x,
+  y = projectile.sprite.y,
 ): ProjectileDetonation {
   return {
-    x: projectile.sprite.x,
-    y: projectile.sprite.y,
+    x,
+    y,
     radiusWu,
     damage: projectile.damage,
     damageType: projectile.damageType,
@@ -575,6 +577,8 @@ export type EnemyProjectilePlayerHitHooks = {
   onPlayerDirectHit?: (
     debuffs: readonly EnemyOnHitPlayerDebuff[] | undefined,
   ) => void;
+  /** The shot struck a body (the player or a risen ally). */
+  onBodyHit?: () => void;
 };
 
 export function updateEnemyProjectile(
@@ -600,6 +604,7 @@ export function updateEnemyProjectile(
 
   const hitBody = firstBodyHit(bodies, x0, y0, x1, y1, invulnerable);
   if (hitBody) {
+    hooks?.onBodyHit?.();
     const isPlayer = hitBody.damageable.team === "player";
     if (projectile.spellBehavior === "aoe_on_hit" && projectile.blastRadiusWu) {
       projectile.pendingDetonation = enemyBlastDetonation(

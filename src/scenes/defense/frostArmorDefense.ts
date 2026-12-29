@@ -13,6 +13,7 @@ import {
 } from "../../combat/rules/frostArmorRuntime";
 import type { DefenseRunState } from "./DefenseRunState";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
+import { solidBlocks } from "./DefenseEnemyTargets";
 
 const FROST_ARMOR_SPELL_ID = "frost_armor";
 
@@ -40,6 +41,10 @@ export function wireFrostArmorDefense(
       shatterHost.enemyTargets(),
       1,
       shatterHost.enemySpellStatus,
+      undefined,
+      // The shatter is centred on the player: a wall blocks it.
+      (x0, y0, x1, y1) =>
+        solidBlocks(shatterHost.sightGrid?.(), x0, y0, x1, y1),
     );
     const blastRadiusPx = shatterHost.wu(spellBlastRadiusWu(def));
     playFrostNovaBurstFx(
