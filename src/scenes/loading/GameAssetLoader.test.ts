@@ -18,9 +18,11 @@ import {
   ensureNightLaunchReady,
   ensureRosterDataReady,
   ensureTownFluffLoaded,
+  ensureTownInteriorArt,
   ensureTownReachableReady,
   ensureNightReady,
   ensureTownSfxLoaded,
+  isTownInteriorArtReady,
   isRosterDataReady,
   queueDefenseBootAssets,
   queueDefenseFxAssets,
@@ -46,6 +48,7 @@ import { WARD_STONES_SHEET_ASSETS } from "../../content/wardStonesAssets";
 import { WITCHFIRE_BRAZIERS_SHEET_ASSETS } from "../../content/witchfireBraziersAssets";
 import { HOLY_FX_ASSETS } from "../../content/holyFxAssets";
 import { SFX_ASSETS } from "../../content/audioAssets";
+import { TOWN_INTERIOR_TEXTURE } from "../../content/townInteriorAssets";
 
 // The loader memos (in-flight promises) outlive a test, so a case that leaves
 // one set would hand its load to the next case in this file.
@@ -1446,5 +1449,68 @@ describe("optional asset automatic retries", () => {
     } finally {
       warn.mockRestore();
     }
+  });
+});
+
+describe("town interior art", () => {
+  it("is ready when the texture is already registered", () => {
+    const loader = fakeLoader();
+    const scene = fakeScene(loader);
+    scene.texturesMap.set(TOWN_INTERIOR_TEXTURE.blacksmith, {
+      setFilter: vi.fn(),
+    });
+    expect(isTownInteriorArtReady(scene, "blacksmith")).toBe(true);
+    expect(isTownInteriorArtReady(scene, "trader")).toBe(false);
+  });
+
+  it("resolves immediately when the texture is already present", async () => {
+    const loader = fakeLoader();
+    const scene = fakeScene(loader);
+    scene.texturesMap.set(TOWN_INTERIOR_TEXTURE.trader, {
+      setFilter: vi.fn(),
+    });
+    await expect(
+      ensureTownInteriorArt(scene, "trader"),
+    ).resolves.toBeUndefined();
+    expect(loader.image).not.toHaveBeenCalled();
+  });
+
+  it("queues a load and dedupes concurrent requests", async () => {
+    const loader = fakeLoader(1, { iterable: true });
+    const scene = fakeScene(loader);
+    const first = ensureTownInteriorArt(scene, "trader");
+    const second = ensureTownInteriorArt(scene, "trader");
+    loader.emit(Phaser.Loader.Events.COMPLETE);
+    await Promise.all([first, second]);
+    expect(
+      loader.image.mock.calls.some(
+        (c) => c[0] === TOWN_INTERIOR_TEXTURE.trader,
+      ),
+    ).toBe(true);
+  });
+
+  it("skips loader.image when the texture appears while the batch is queued", async () => {
+    const loader = fakeLoader(0, { iterable: true });
+    const scene = fakeScene(loader);
+    const key = TOWN_INTERIOR_TEXTURE.trader;
+    let existsChecks = 0;
+    vi.spyOn(scene.textures, "exists").mockImplementation((k: string) => {
+      if (k === key) {
+        existsChecks += 1;
+        return existsChecks >= 2;
+      }
+      return scene.texturesMap.has(k);
+    });
+    const pending = ensureTownInteriorArt(scene, "trader");
+    loader.emit(Phaser.Loader.Events.COMPLETE);
+    await pending;
+    expect(loader.image).not.toHaveBeenCalled();
+  });
+
+  it("rejects an unknown shop id", async () => {
+    const scene = fakeScene(fakeLoader());
+    await expect(
+      ensureTownInteriorArt(scene, "missing" as "blacksmith"),
+    ).rejects.toThrow("no interior art");
   });
 });

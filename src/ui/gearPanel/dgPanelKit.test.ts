@@ -17,6 +17,7 @@ import {
   setTextGlow,
   statLine,
 } from "./dgPanelKit";
+import * as touchButton from "../touch/touchButton";
 import type { TileView } from "./gearPanelView";
 
 /** Scene whose UI part / icon-strip textures are all loaded. */
@@ -218,6 +219,118 @@ describe("DgKit controls", () => {
     // A chip that grows a character keeps taking taps on its new width.
     tap.move(16, 186, 96, 30);
     expect(hit().width).toBe(96);
+  });
+
+  it("uses the zone position when it has no parent container", () => {
+    vi.spyOn(touchButton, "interactiveObjectScreenRect").mockReturnValue(null);
+    const { scene, root } = makeKit();
+    const kit = new DgKit(
+      asScene(scene),
+      root as unknown as Phaser.GameObjects.Container,
+      undefined,
+      { screenSpaceTapCenter: true },
+    );
+    const tap = kit.tap(12, 34, 8, 8, () => {});
+    (tap.zone as unknown as { parentContainer: null }).parentContainer = null;
+    expect(tap.center()).toEqual({ x: tap.zone.x, y: tap.zone.y });
+  });
+
+  it("sums nested container offsets when the world matrix is unavailable", () => {
+    vi.spyOn(touchButton, "interactiveObjectScreenRect").mockReturnValue(null);
+    const { scene, root } = makeKit();
+    root.y = 400;
+    const inner = fake(
+      (
+        scene.add as unknown as {
+          container: (...args: unknown[]) => unknown;
+        }
+      ).container(0, 120),
+    );
+    (root as unknown as { add: (child: unknown) => void }).add(inner);
+    (inner as unknown as { parentContainer: unknown }).parentContainer = root;
+    const kit = new DgKit(
+      asScene(scene),
+      inner as unknown as Phaser.GameObjects.Container,
+      undefined,
+      { screenSpaceTapCenter: true },
+    );
+    const tap = kit.tap(0, 0, 12, 12, () => {});
+    expect(tap.center()).toEqual({ x: tap.zone.x, y: tap.zone.y + 120 + 400 });
+  });
+
+  it("walks every parent container when the screen rect is missing", () => {
+    vi.spyOn(touchButton, "interactiveObjectScreenRect").mockReturnValue(null);
+    const { scene, root } = makeKit();
+    root.y = 100;
+    const mid = fake(
+      (
+        scene.add as unknown as {
+          container: (...args: unknown[]) => unknown;
+        }
+      ).container(0, 200),
+    );
+    const inner = fake(
+      (
+        scene.add as unknown as {
+          container: (...args: unknown[]) => unknown;
+        }
+      ).container(0, 50),
+    );
+    (root as unknown as { add: (child: unknown) => void }).add(mid);
+    (mid as unknown as { add: (child: unknown) => void }).add(inner);
+    (mid as unknown as { parentContainer: unknown }).parentContainer = root;
+    (inner as unknown as { parentContainer: unknown }).parentContainer = mid;
+    const kit = new DgKit(
+      asScene(scene),
+      inner as unknown as Phaser.GameObjects.Container,
+      undefined,
+      { screenSpaceTapCenter: true },
+    );
+    const tap = kit.tap(0, 0, 12, 12, () => {});
+    expect(tap.center()).toEqual({
+      x: tap.zone.x,
+      y: tap.zone.y + 50 + 200 + 100,
+    });
+  });
+
+  it("uses stacked zone Y for interior shop taps", () => {
+    vi.spyOn(touchButton, "interactiveObjectScreenRect").mockReturnValue({
+      x: 10,
+      y: 450,
+      width: 20,
+      height: 20,
+    });
+    const { scene, root } = makeKit();
+    root.y = 400;
+    const kit = new DgKit(
+      asScene(scene),
+      root as unknown as Phaser.GameObjects.Container,
+      undefined,
+      { screenSpaceTapCenter: true },
+    );
+    const tap = kit.tap(0, 0, 12, 12, () => {});
+    expect(tap.center()).toEqual({ x: 20, y: 460 });
+  });
+
+  it("uses screen-space tap centres when the shop interior band is offset", () => {
+    vi.spyOn(touchButton, "interactiveObjectScreenRect").mockReturnValue({
+      x: 10,
+      y: 20,
+      width: 30,
+      height: 40,
+    });
+    const { scene, root } = makeKit();
+    root.y = 400;
+    const kit = new DgKit(
+      asScene(scene),
+      root as unknown as Phaser.GameObjects.Container,
+      undefined,
+      { screenSpaceTapCenter: true },
+    );
+    const tap = kit.tap(0, 0, 12, 12, () => {});
+    expect(tap.center()).toEqual({ x: 25, y: 40 });
+    vi.mocked(touchButton.interactiveObjectScreenRect).mockReturnValue(null);
+    expect(tap.center()).toEqual({ x: tap.zone.x, y: tap.zone.y + 400 });
   });
 
   it("ignores button taps while disabled or hidden", () => {

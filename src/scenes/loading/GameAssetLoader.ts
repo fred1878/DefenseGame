@@ -41,6 +41,11 @@ import {
   TOWN_ISO_ROOT,
 } from "../../content/townIsoAssets";
 import {
+  TOWN_INTERIOR_IMAGE_ASSETS,
+  TOWN_INTERIOR_TEXTURE,
+} from "../../content/townInteriorAssets";
+import type { ShopId } from "../../gear/shops";
+import {
   HOLY_FX_ASSETS,
   HOLY_FX_ROOT,
   registerHolyFxAnimations,
@@ -143,6 +148,7 @@ let defenseFxLoad: { scene: Phaser.Scene; promise: Promise<void> } | null =
   null;
 let townSfxLoad: { scene: Phaser.Scene; promise: Promise<void> } | null = null;
 let townPanelArtPromise: Promise<void> | null = null;
+const townInteriorArtPromises = new Map<ShopId, Promise<void>>();
 /**
  * Deferred files that failed in this session. The prefetch, the night gate and
  * Defense all queue the same optional tail; remembering a 404 stops them from
@@ -968,6 +974,41 @@ export function ensureTownPanelArt(scene: Phaser.Scene): Promise<void> {
   return townPanelArtPromise;
 }
 
+export function isTownInteriorArtReady(
+  scene: Phaser.Scene,
+  shop: ShopId,
+): boolean {
+  return scene.textures.exists(TOWN_INTERIOR_TEXTURE[shop]);
+}
+
+/** One interior still per shop; loaded when the player enters the building. */
+export function ensureTownInteriorArt(
+  scene: Phaser.Scene,
+  shop: ShopId,
+): Promise<void> {
+  if (isTownInteriorArtReady(scene, shop)) return Promise.resolve();
+  const existing = townInteriorArtPromises.get(shop);
+  if (existing) return existing;
+  const base = import.meta.env.BASE_URL;
+  const asset = TOWN_INTERIOR_IMAGE_ASSETS.find(
+    (a) => a.key === TOWN_INTERIOR_TEXTURE[shop],
+  );
+  if (!asset) return Promise.reject(new Error(`no interior art for ${shop}`));
+  const p = runQueuedLoader(scene, (loader) => {
+    loader.setBaseURL(base);
+    if (!scene.textures.exists(asset.key)) {
+      loader.image(asset.key, bustAssetUrl(asset.path));
+    }
+  })
+    .then(() => undefined)
+    .catch((err) => {
+      townInteriorArtPromises.delete(shop);
+      throw err;
+    });
+  townInteriorArtPromises.set(shop, p);
+  return p;
+}
+
 /** Town HUD icons — the night gate waits for these, not for the SFX decode. */
 export function ensureTownFluffLoaded(scene: Phaser.Scene): Promise<void> {
   if (scene.game.registry.get(TOWN_FLUFF_READY_KEY)) {
@@ -1320,6 +1361,7 @@ export function resetGameAssetLoaderForTests(): void {
   defenseFxLoad = null;
   townSfxLoad = null;
   townPanelArtPromise = null;
+  townInteriorArtPromises.clear();
   clearDeferredAssetFailures();
 }
 

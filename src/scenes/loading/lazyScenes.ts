@@ -6,6 +6,7 @@ let debugMenuScenePromise: Promise<void> | null = null;
 let endlessSetupScenePromise: Promise<void> | null = null;
 let wavePlannerSetupScenePromise: Promise<void> | null = null;
 let fortifyScenePromise: Promise<void> | null = null;
+let townShopInteriorScenePromise: Promise<void> | null = null;
 
 /**
  * How long a scene chunk may stay unsettled before the attempt is abandoned.
@@ -148,6 +149,25 @@ export async function ensureWavePlannerSetupScene(
   await wavePlannerSetupScenePromise;
 }
 
+export async function ensureTownShopInteriorScene(
+  game: Phaser.Game,
+): Promise<void> {
+  const key = "TownShopInterior";
+  if (game.scene.getScene(key)) return;
+  if (!townShopInteriorScenePromise) {
+    townShopInteriorScenePromise = settleOrForget(
+      import("../TownShopInteriorScene").then(({ TownShopInteriorScene }) => {
+        if (game.scene.getScene(key)) return;
+        game.scene.add(key, TownShopInteriorScene, false);
+      }),
+      () => {
+        townShopInteriorScenePromise = null;
+      },
+    );
+  }
+  await townShopInteriorScenePromise;
+}
+
 export async function ensureFortifyScene(game: Phaser.Game): Promise<void> {
   const key = "TownFortify";
   if (game.scene.getScene(key)) return;
@@ -172,4 +192,5 @@ export function resetLazyScenesForTests(): void {
   endlessSetupScenePromise = null;
   wavePlannerSetupScenePromise = null;
   fortifyScenePromise = null;
+  townShopInteriorScenePromise = null;
 }

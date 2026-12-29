@@ -88,6 +88,10 @@ vi.mock("./townSetupSceneLifecycle", () => ({
     state.open.endless = true;
     (state as unknown as Record<string, unknown>).endlessOpts = opts;
   },
+  openTownShopInteriorScene: (_scene: unknown, opts: unknown) => {
+    state.lifecycle.push("shopInterior");
+    (state as unknown as Record<string, unknown>).shopInteriorOpts = opts;
+  },
 }));
 
 vi.mock("../loading/GameAssetLoader", () => ({
@@ -365,6 +369,32 @@ describe("TownOverlays panels", () => {
     expect(state.destroyed.filter((k) => k === "saveMenu")).toHaveLength(2);
     expect(overlays.saveMenuPanel).toBeNull();
     expect(again).not.toBe(panel);
+  });
+
+  it("skips shop interior when the gear panel is already open", () => {
+    const { overlays } = setUp();
+    overlays.openGearPanel();
+    state.lifecycle.length = 0;
+    overlays.openShopInterior("trader");
+    expect(state.lifecycle).not.toContain("shopInterior");
+  });
+
+  it("opens the shop interior scene with stock and gear callbacks", () => {
+    const { overlays, spies } = setUp();
+    overlays.openShopInterior("blacksmith");
+    const opts = (
+      state as unknown as {
+        shopInteriorOpts: {
+          onGearChanged: (save: SaveGame) => void;
+          onShopStockChanged: (save: SaveGame) => void;
+        };
+      }
+    ).shopInteriorOpts;
+    opts.onGearChanged(SAVE);
+    opts.onShopStockChanged(SAVE);
+    expect(spies.onGearChanged).toHaveBeenCalledWith(SAVE);
+    expect(spies.onShopStockChanged).toHaveBeenCalledWith(SAVE);
+    expect(state.lifecycle).toContain("shopInterior");
   });
 
   it("builds the inventory, and closing it clears the reference", () => {

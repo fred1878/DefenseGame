@@ -37,6 +37,7 @@ import {
   isWavePlannerSetupActive,
   openEndlessModeSetupScene,
   openFortifyScene,
+  openTownShopInteriorScene,
   openWavePlannerSetupScene,
 } from "./townSetupSceneLifecycle";
 import { getDataStore } from "../../core/registryKeys";
@@ -185,6 +186,17 @@ export class TownOverlays {
     this.keptSaveMenu?.destroy();
     this.keptSaveMenu = null;
     this.saveMenuPanel = null;
+  }
+
+  /** Blacksmith or night market: enter the interior scene (art + shop sheet). */
+  openShopInterior(shop: ShopId): void {
+    if (this.gearPanel?.isOpen) return;
+    openTownShopInteriorScene(this.scene, {
+      shop,
+      getSave: () => this.host.getSave(),
+      onGearChanged: (save) => this.host.onGearChanged(save),
+      onShopStockChanged: (save) => this.host.onShopStockChanged(save),
+    });
   }
 
   /** Inventory (town Gear button), or a shop (trader / blacksmith) with Buy + Sell tabs. */

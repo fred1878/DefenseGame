@@ -23,6 +23,7 @@ import {
   pageSize,
   visibleRows,
 } from "../gearPanel/gearPanelLogic";
+import { shopPanelLayoutY } from "../gearPanel/gearPanelState";
 import { dispatchGearPanelCommand } from "../gearPanel/panelDispatch";
 import {
   createItemInfoOverlay,
@@ -118,11 +119,17 @@ export class ShopPanel {
     this.state = createGearPanelState("shop");
     this.skin = shopSkin(ctx.shop.id);
     const skin = this.skin;
-    const o = createOverlayRoot(scene, undefined, skin);
+    const overlayOpts =
+      ctx.shopBandTop === undefined
+        ? undefined
+        : { shopBandTop: ctx.shopBandTop };
+    const o = createOverlayRoot(scene, undefined, skin, overlayOpts);
     playUiSfx(scene, "panelOpen");
     this.kit = o.kit;
     this.modal = o.modal;
     const kit = this.kit;
+    const bandTop = ctx.shopBandTop ?? 0;
+    const ly = (y: number) => shopPanelLayoutY(y, bandTop);
 
     const head = kit.header(
       shopHeader(ctx, getSave(), this.state).title,
@@ -167,8 +174,8 @@ export class ShopPanel {
       sort: () => this.dispatch({ type: "sort" }),
     });
 
-    this.stockLabel = kit.section(198, HEAD_FACE);
-    this.pager = kit.pager(442, 506, 198, (delta) =>
+    this.stockLabel = kit.section(ly(198), HEAD_FACE);
+    this.pager = kit.pager(442, ly(506), ly(198), (delta) =>
       this.dispatch({ type: "page", delta }),
     );
 
@@ -176,22 +183,22 @@ export class ShopPanel {
     // rows; its minimise button gives the grid back.
     this.detail = createDetailBox(
       kit,
-      DETAIL_TOP,
-      ACTION_BAND.detailBottom,
+      ly(DETAIL_TOP),
+      ly(ACTION_BAND.detailBottom),
       (view) => this.itemInfo.open(view),
       skin,
       (slot) => this.dispatch({ type: "compareSlot", slot }),
     );
     this.actionBar = createActionBar(
       kit,
-      ACTION_BAND.actionY,
+      ly(ACTION_BAND.actionY),
       ACTION_BAND.actionH,
       (id) => this.onAction(id),
       3,
     );
     this.codexToast = createCodexToast(kit, {
       x: 70,
-      y: 1076,
+      y: ly(1076),
       w: 400,
       h: 40,
     });
@@ -411,7 +418,10 @@ export class ShopPanel {
           ? `${stock.right}${sortNote} · ${page + 1}/${pages}`
           : `${stock.right}${sortNote}`,
       )
-      .setPosition(paged ? 408 : 524, 198);
+      .setPosition(
+        paged ? 408 : 524,
+        shopPanelLayoutY(198, this.ctx.shopBandTop ?? 0),
+      );
     this.pager.set(page, pages);
   }
 
