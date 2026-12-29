@@ -11,11 +11,21 @@ import {
   adventureMapLayout,
 } from "./adventureLayout";
 import {
-  ADVENTURE_GRID_COLS,
-  ADVENTURE_GRID_ROWS,
   ADVENTURE_TILE_SIZE,
   buildAdventureWangGrid,
+  buildAdventureWangVertices,
 } from "./adventureWangGrid";
+import { paintSmoothGround } from "./adventureGroundSmooth";
+import { adventureGroundOrigin } from "./adventureWorld";
+import {
+  adventureDecorNames,
+  adventureDecorPath,
+  adventurePatchTilesetPath,
+  buildPatchVertices,
+  edgeFrameDecor,
+  scatterAdventureDecor,
+  wangIndexFromVertices,
+} from "./adventureDecor";
 
 export type AdventureMapViewHandle = {
   playerHpText: Phaser.GameObjects.Text;
@@ -54,6 +64,14 @@ export function adventurePreloadEntries(
   const out: Array<[string, string]> = [];
   if (map.artImage) out.push([adventureMapArtKey(map.id), map.artImage]);
   if (map.tileset) out.push([adventureTilesetKey(map.tileset), map.tileset]);
+  const patch = adventurePatchTilesetPath(map.tileset);
+  if (patch) out.push([adventureTilesetKey(patch), patch]);
+  for (const name of adventureDecorNames(map.tileset)) {
+    out.push([
+      adventurePropKey(adventureDecorPath(name)),
+      adventureDecorPath(name),
+    ]);
+  }
   for (const prop of map.propSprites ?? []) {
     out.push([adventurePropKey(prop), prop]);
   }
@@ -70,10 +88,11 @@ export function zoneLabelPlacement(
   point: { x: number; y: number },
   heroX: number,
   labelWidth: number,
+  bounds: { x: number; w: number } = MAP,
 ): { x: number; y: number; originX: number } {
   const gap = 72;
-  const minX = MAP.x + 8;
-  const maxX = MAP.x + MAP.w - 8;
+  const minX = bounds.x + 8;
+  const maxX = bounds.x + bounds.w - 8;
   const preferRight = point.x >= heroX;
   if (preferRight && point.x + gap + labelWidth <= maxX) {
     return { x: point.x + gap, y: point.y, originX: 0 };
@@ -106,6 +125,22 @@ export function maskAdventureMapArt(
   else img.setMask(maskG.createGeometryMask());
 }
 
+function chooseGroundFrame(
+  trailFrame: number,
+  src: CanvasImageSource,
+  patchSrc: CanvasImageSource | null,
+  patchVerts: number[][] | null,
+  col: number,
+  row: number,
+): { frame: number; sheet: CanvasImageSource } {
+  if (trailFrame !== 0 || !patchSrc || !patchVerts) {
+    return { frame: trailFrame, sheet: src };
+  }
+  const patchFrame = wangIndexFromVertices(patchVerts, col, row);
+  if (patchFrame === 0) return { frame: trailFrame, sheet: src };
+  return { frame: patchFrame, sheet: patchSrc };
+}
+
 function bakeWangGroundTexture(
   scene: Phaser.Scene,
   boot: AdventureBootstrapOk,
@@ -119,8 +154,8 @@ function bakeWangGroundTexture(
   const bakedKey = adventureBakedGroundKey(boot.map.id);
   if (scene.textures.exists(bakedKey)) return bakedKey;
 
-  const width = ADVENTURE_GRID_COLS * ADVENTURE_TILE_SIZE;
-  const height = ADVENTURE_GRID_ROWS * ADVENTURE_TILE_SIZE;
+  const width = layout.world.cols * ADVENTURE_TILE_SIZE;
+  const height = layout.world.rows * ADVENTURE_TILE_SIZE;
   const canvasTex = scene.textures.createCanvas?.(bakedKey, width, height);
   if (!canvasTex) return null;
 
@@ -129,15 +164,51 @@ function bakeWangGroundTexture(
   if (!ctx || !src) return null;
 
   const grid = buildAdventureWangGrid(boot.map, layout);
+  const patchPath = adventurePatchTilesetPath(tilesetPath);
+  const patchKey = patchPath ? adventureTilesetKey(patchPath) : null;
+  const patchSrc =
+    patchKey && scene.textures.exists(patchKey)
+      ? (scene.textures.get(patchKey).getSourceImage() as CanvasImageSource)
+      : null;
+  const patchVerts = patchSrc
+    ? buildPatchVertices(
+        boot.map.id,
+        layout.world.cols,
+        layout.world.rows,
+        grid,
+      )
+    : null;
+  const smooth = paintSmoothGround(ctx, {
+    width,
+    height,
+    baseSrc: src,
+    trailVerts: buildAdventureWangVertices(boot.map, layout),
+    patchSrc,
+    patchVerts,
+  });
+  if (smooth) {
+    canvasTex.refresh();
+    return bakedKey;
+  }
+
   ctx.imageSmoothingEnabled = false;
   for (let r = 0; r < grid.length; r++) {
     const row = grid[r]!;
     for (let c = 0; c < row.length; c++) {
-      const frame = row[c]!;
+      const chosen = chooseGroundFrame(
+        row[c]!,
+        src,
+        patchSrc,
+        patchVerts,
+        c,
+        r,
+      );
+      const frame = chosen.frame;
+      const sheet = chosen.sheet;
       const sx = (frame % 4) * ADVENTURE_TILE_SIZE;
       const sy = Math.floor(frame / 4) * ADVENTURE_TILE_SIZE;
       ctx.drawImage(
-        src,
+        sheet,
         sx,
         sy,
         ADVENTURE_TILE_SIZE,
@@ -214,7 +285,12 @@ function drawSpawnZones(
         }),
       )
       .setDepth(3);
-    const place = zoneLabelPlacement(point, layout.playerStart.x, label.width);
+    const place = zoneLabelPlacement(
+      point,
+      layout.playerStart.x,
+      label.width,
+      layout.world,
+    );
     label.setPosition(place.x, place.y).setOrigin(place.originX, 0.5);
     const padX = 6;
     scene.add
@@ -244,33 +320,32 @@ export function drawAdventureMap(
 ): AdventureMapViewHandle {
   const layout = adventureMapLayout(boot.map);
   scene.cameras.main.setBackgroundColor("#0d1612");
-  const bg = scene.add.graphics().setDepth(0);
+  const bg = scene.add.graphics().setDepth(0).setScrollFactor(0);
   bg.fillStyle(0x14231b, 1).fillRect(0, 0, GAME.width, GAME.height);
 
   const bakedKey = bakeWangGroundTexture(scene, boot, layout);
   if (bakedKey) {
-    const img = scene.add
-      .image(MAP.x + MAP.w / 2, MAP.y + MAP.h / 2, bakedKey)
+    const origin = adventureGroundOrigin(boot.map, layout.world);
+    const groundW = layout.world.cols * ADVENTURE_TILE_SIZE;
+    const groundH = layout.world.rows * ADVENTURE_TILE_SIZE;
+    scene.add
+      .image(origin.x + groundW / 2, origin.y + groundH / 2, bakedKey)
       .setDepth(1);
-    maskAdventureMapArt(scene, img);
+    // Viewport clipping is handled by screen-space cover bands, so the ground
+    // can scroll with the follow camera instead of staying clipped to its spawn rect.
   } else {
     bg.fillStyle(layout.ground, 1).fillRoundedRect(
-      MAP.x,
-      MAP.y,
-      MAP.w,
-      MAP.h,
+      layout.world.x,
+      layout.world.y,
+      layout.world.w,
+      layout.world.h,
       28,
     );
   }
 
   const g = scene.add.graphics().setDepth(2);
-  g.lineStyle(3, layout.accent, 1).strokeRoundedRect(
-    MAP.x,
-    MAP.y,
-    MAP.w,
-    MAP.h,
-    28,
-  );
+  // Border is drawn in screen space by the camera frame so it stays around the
+  // viewport while a larger map scrolls underneath.
 
   const start = layout.playerStart;
   if (!bakedKey) {
@@ -289,6 +364,7 @@ export function drawAdventureMap(
   g.fillStyle(0xcaa76a, 0.78);
   g.fillCircle(start.x, start.y, 7);
 
+  drawAdventureDecor(scene, boot.map, layout);
   drawStageProps(scene, g, boot.map.propSprites, layout.accent, layout.props);
   drawSpawnZones(scene, g, boot, layout);
 
@@ -306,6 +382,7 @@ export function drawAdventureMap(
       }),
     )
     .setOrigin(0.5)
+    .setScrollFactor(0)
     .setDepth(200);
   scene.add
     .text(
@@ -319,6 +396,7 @@ export function drawAdventureMap(
       }),
     )
     .setOrigin(0.5)
+    .setScrollFactor(0)
     .setDepth(200);
   if (routeObjective) {
     scene.add
@@ -333,6 +411,7 @@ export function drawAdventureMap(
         }),
       )
       .setOrigin(0.5)
+      .setScrollFactor(0)
       .setDepth(200);
   }
   const playerHpText = scene.add
@@ -347,6 +426,70 @@ export function drawAdventureMap(
       }),
     )
     .setOrigin(0.5)
+    .setScrollFactor(0)
     .setDepth(200);
   return { playerHpText };
+}
+
+/** Screen-space frame and cover bands that hide world art outside the map viewport. */
+export function drawAdventureViewportFrame(
+  scene: Phaser.Scene,
+  accent: number,
+): void {
+  const cover = scene.add.graphics().setDepth(40).setScrollFactor(0);
+  cover.fillStyle(0x0d1612, 1);
+  cover.fillRect(0, 0, GAME.width, MAP.y);
+  cover.fillRect(0, MAP.y + MAP.h, GAME.width, GAME.height - (MAP.y + MAP.h));
+  cover.fillRect(0, MAP.y, MAP.x, MAP.h);
+  cover.fillRect(MAP.x + MAP.w, MAP.y, GAME.width - (MAP.x + MAP.w), MAP.h);
+  const frame = scene.add.graphics().setDepth(41).setScrollFactor(0);
+  frame
+    .lineStyle(3, accent, 1)
+    .strokeRoundedRect(MAP.x, MAP.y, MAP.w, MAP.h, 28);
+}
+
+function drawAdventureDecor(
+  scene: Phaser.Scene,
+  map: AdventureMapDef,
+  layout: AdventureMapLayout,
+): void {
+  if (!map.tileset) return;
+  const origin = adventureGroundOrigin(map, layout.world);
+  const grid = buildAdventureWangGrid(map, layout);
+  const anchors = [
+    layout.playerStart,
+    ...map.spawnZones.map((zone) => layout.zonePosition(zone)),
+  ];
+  const scatter = scatterAdventureDecor({
+    map,
+    origin,
+    cols: layout.world.cols,
+    rows: layout.world.rows,
+    tile: ADVENTURE_TILE_SIZE,
+    trail: grid,
+    props: layout.props,
+    anchors,
+  });
+  for (const item of scatter) {
+    const key = adventurePropKey(adventureDecorPath(item.key));
+    if (!scene.textures.exists(key)) continue;
+    scene.add.image(item.x, item.y, key).setScale(item.scale).setDepth(1.4);
+  }
+  const edges = edgeFrameDecor({
+    map,
+    origin,
+    cols: layout.world.cols,
+    rows: layout.world.rows,
+    tile: ADVENTURE_TILE_SIZE,
+    trail: grid,
+  });
+  for (const item of edges) {
+    const key = adventurePropKey(item.key);
+    if (!scene.textures.exists(key)) continue;
+    scene.add
+      .image(item.x, item.y, key)
+      .setDisplaySize(36 * item.scale, 36 * item.scale)
+      .setDepth(1.5)
+      .setAlpha(0.92);
+  }
 }

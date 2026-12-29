@@ -1,0 +1,191 @@
+import { describe, expect, it } from "vitest";
+import type { AdventureMapDef } from "../../core/data/normalizeAdventureMaps";
+import {
+  adventureDecorNames,
+  adventurePatchTilesetPath,
+  adventureThemeName,
+  buildPatchVertices,
+  edgeFrameDecor,
+  scatterAdventureDecor,
+  wangIndexFromVertices,
+} from "./adventureDecor";
+import { adventureCameraScroll, adventureWorldRect } from "./adventureWorld";
+import { buildAdventureWangGrid, smoothPolyline } from "./adventureWangGrid";
+import { adventureMapLayout } from "./adventureLayout";
+
+const forest: AdventureMapDef = {
+  id: "fixture-forest",
+  locationLabel: "Fixture",
+  spawnZones: ["north"],
+  tileset: "assets/adventure/tilesets/forest.webp",
+  propSprites: ["assets/adventure/props/mossy_boulder.webp"],
+};
+
+describe("adventure decor helpers", () => {
+  it("maps theme paths and ignores unknown tilesets", () => {
+    expect(adventureThemeName(undefined)).toBeNull();
+    expect(adventureThemeName("assets/other.webp")).toBeNull();
+    expect(adventurePatchTilesetPath(undefined)).toBeNull();
+    expect(
+      adventurePatchTilesetPath("assets/adventure/tilesets/forest.webp"),
+    ).toBe("assets/adventure/tilesets/forest_patch.webp");
+    expect(adventureDecorNames(undefined)).toEqual([]);
+    expect(
+      adventureDecorNames("assets/adventure/tilesets/unknown.webp"),
+    ).toEqual([]);
+    expect(adventureDecorNames(forest.tileset).length).toBeGreaterThan(3);
+  });
+
+  it("builds patch vertices and clears trail corners", () => {
+    const trail = [
+      [0, 15],
+      [0, 0],
+    ];
+    const verts = buildPatchVertices("seed-a", 2, 2, trail);
+    expect(verts).toHaveLength(3);
+    expect(wangIndexFromVertices(verts, 0, 0)).toBeGreaterThanOrEqual(0);
+    const cleared = buildPatchVertices("seed-a", 2, 2, [
+      [15, 15],
+      [15, 15],
+    ]);
+    expect(cleared.flat().every((v) => v === 0)).toBe(true);
+  });
+
+  it("scatters decor off trails, props and anchors, and skips maps without a theme", () => {
+    const trail = Array.from({ length: 8 }, () => Array<number>(8).fill(0));
+    trail[0]![0] = 15;
+    const none = scatterAdventureDecor({
+      map: { id: "plain", locationLabel: "Plain", spawnZones: [] },
+      origin: { x: 0, y: 0 },
+      cols: 8,
+      rows: 8,
+      tile: 32,
+      trail,
+      props: [],
+      anchors: [],
+    });
+    expect(none).toEqual([]);
+    const placed = scatterAdventureDecor({
+      map: forest,
+      origin: { x: 0, y: 0 },
+      cols: 8,
+      rows: 8,
+      tile: 32,
+      trail,
+      props: [{ x: 80, y: 80, w: 40, h: 40 }],
+      anchors: [{ x: 200, y: 200 }],
+    });
+    expect(placed.length).toBeGreaterThan(0);
+    expect(placed.every((item) => item.key.length > 0)).toBe(true);
+
+    const blocked = scatterAdventureDecor({
+      map: forest,
+      origin: { x: 0, y: 0 },
+      cols: 4,
+      rows: 4,
+      tile: 32,
+      trail: Array.from({ length: 4 }, () => Array<number>(4).fill(15)),
+      props: [],
+      anchors: [],
+    });
+    expect(blocked).toEqual([]);
+  });
+
+  it("frames edges and skips trail tiles and maps without prop sprites", () => {
+    const trail = Array.from({ length: 6 }, () => Array<number>(6).fill(0));
+    trail[0]![0] = 4;
+    const edges = edgeFrameDecor({
+      map: forest,
+      origin: { x: 0, y: 0 },
+      cols: 6,
+      rows: 6,
+      tile: 32,
+      trail,
+    });
+    expect(edges.length).toBeGreaterThan(0);
+    expect(
+      edgeFrameDecor({
+        map: { id: "bare", locationLabel: "Bare", spawnZones: [] },
+        origin: { x: 0, y: 0 },
+        cols: 6,
+        rows: 6,
+        tile: 32,
+        trail,
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("adventure world camera", () => {
+  it("keeps unsized maps on the stage and centres sized maps", () => {
+    const plain = adventureWorldRect();
+    expect(plain.w).toBeGreaterThan(400);
+    const small = adventureWorldRect({
+      id: "small",
+      locationLabel: "Small",
+      spawnZones: [],
+      size: { cols: 12, rows: 12 },
+    });
+    expect(small.w).toBe(384);
+    const scroll = adventureCameraScroll(small, {
+      x: small.x + 10,
+      y: small.y + 10,
+    });
+    expect(scroll).toEqual({ x: 0, y: 0 });
+    const big = adventureWorldRect({
+      id: "big",
+      locationLabel: "Big",
+      spawnZones: [],
+      size: { cols: 40, rows: 36 },
+    });
+    const followed = adventureCameraScroll(big, {
+      x: big.x + 20,
+      y: big.y + big.h - 20,
+    });
+    expect(followed.x).toBeLessThan(0);
+    expect(followed.y).toBeGreaterThan(0);
+  });
+
+  it("smooths short and long polylines", () => {
+    expect(smoothPolyline([{ x: 0, y: 0 }])).toHaveLength(1);
+    expect(
+      smoothPolyline([
+        { x: 0, y: 0 },
+        { x: 1, y: 1 },
+      ]),
+    ).toHaveLength(2);
+    expect(
+      smoothPolyline([
+        { x: 0, y: 0 },
+        { x: 2, y: 1 },
+        { x: 4, y: 0 },
+      ]).length,
+    ).toBeGreaterThan(3);
+  });
+});
+
+describe("wang default trails", () => {
+  it("handles empty zones, coincident points and a start on the right", () => {
+    const empty = {
+      id: "empty",
+      locationLabel: "Empty",
+      spawnZones: [],
+      playerStart: { x: 0.5, y: 0.5 },
+    };
+    expect(
+      buildAdventureWangGrid(empty, adventureMapLayout(empty)).length,
+    ).toBeGreaterThan(0);
+    const right = {
+      id: "right",
+      locationLabel: "Right",
+      spawnZones: ["north"],
+      playerStart: { x: 0.9, y: 0.8 },
+      zonePositions: { north: { x: 0.9, y: 0.8 } },
+    };
+    expect(
+      buildAdventureWangGrid(right, adventureMapLayout(right))
+        .flat()
+        .some((n) => n > 0),
+    ).toBe(true);
+  });
+});

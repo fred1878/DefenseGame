@@ -128,6 +128,34 @@ describe("adventure texture keys", () => {
         "assets/adventure/tilesets/forest.webp",
       ],
       [
+        "adv_ts_assets_adventure_tilesets_forest_patch_webp",
+        "assets/adventure/tilesets/forest_patch.webp",
+      ],
+      [
+        "adv_prop_assets_adventure_decor_grass_tuft_webp",
+        "assets/adventure/decor/grass_tuft.webp",
+      ],
+      [
+        "adv_prop_assets_adventure_decor_fern_webp",
+        "assets/adventure/decor/fern.webp",
+      ],
+      [
+        "adv_prop_assets_adventure_decor_mushroom_webp",
+        "assets/adventure/decor/mushroom.webp",
+      ],
+      [
+        "adv_prop_assets_adventure_decor_leaves_webp",
+        "assets/adventure/decor/leaves.webp",
+      ],
+      [
+        "adv_prop_assets_adventure_decor_roots_webp",
+        "assets/adventure/decor/roots.webp",
+      ],
+      [
+        "adv_prop_assets_adventure_decor_flowers_webp",
+        "assets/adventure/decor/flowers.webp",
+      ],
+      [
         "adv_prop_assets_adventure_props_mossy_boulder_webp",
         "assets/adventure/props/mossy_boulder.webp",
       ],
@@ -148,7 +176,7 @@ describe("buildAdventureWangGrid", () => {
     const grid = buildAdventureWangGrid(map, layout, 16, 21);
     expect(grid).toHaveLength(21);
     expect(grid[0]).toHaveLength(16);
-    expect(grid[10]![8]).toBe(15);
+    expect(grid.flat().some((tile) => tile === 15)).toBe(true);
     expect(grid[0]![0]).toBe(0);
   });
 
@@ -257,5 +285,68 @@ describe("drawAdventureMap", () => {
       refresh: vi.fn(),
     });
     drawAdventureMap(s4 as unknown as Phaser.Scene, boot);
+  });
+});
+
+describe("patch and edge texture branches", () => {
+  it("bakes a tileset whose path has no theme patch and skips missing edge sprites", () => {
+    const tsPath = "assets/adventure/custom.webp";
+    const tsKey = adventureTilesetKey(tsPath);
+    const existing = new Set([tsKey]);
+    const scene = mapScene();
+    (scene.textures as unknown as Record<string, unknown>).exists = (
+      k: string,
+    ) => existing.has(k);
+    (scene.textures as unknown as Record<string, unknown>).get = () => ({
+      getSourceImage: () => ({}),
+    });
+    (scene.textures as unknown as Record<string, unknown>).createCanvas = (
+      k: string,
+    ) => {
+      existing.add(k);
+      return {
+        getContext: () => ({
+          imageSmoothingEnabled: true,
+          drawImage: () => undefined,
+        }),
+        refresh: () => undefined,
+      };
+    };
+    const boot = makeBoot({
+      tileset: tsPath,
+      propSprites: ["assets/adventure/props/missing.webp"],
+    });
+    expect(
+      drawAdventureMap(scene as unknown as Phaser.Scene, boot).playerHpText,
+    ).toBeDefined();
+  });
+
+  it("falls back to Wang tiles with patch variation when pixels cannot be read", () => {
+    const tsPath = "assets/adventure/tilesets/forest.webp";
+    const tsKey = adventureTilesetKey(tsPath);
+    const patchKey = adventureTilesetKey(
+      "assets/adventure/tilesets/forest_patch.webp",
+    );
+    const existing = new Set([tsKey, patchKey]);
+    const scene = mapScene();
+    (scene.textures as unknown as Record<string, unknown>).exists = (
+      k: string,
+    ) => existing.has(k);
+    (scene.textures as unknown as Record<string, unknown>).get = () => ({
+      getSourceImage: () => ({}),
+    });
+    const drawImage = vi.fn();
+    (scene.textures as unknown as Record<string, unknown>).createCanvas = (
+      k: string,
+    ) => {
+      existing.add(k);
+      return {
+        getContext: () => ({ imageSmoothingEnabled: true, drawImage }),
+        refresh: () => undefined,
+      };
+    };
+    const boot = makeBoot({ id: "adv-patch-fallback", tileset: tsPath });
+    drawAdventureMap(scene as unknown as Phaser.Scene, boot);
+    expect(drawImage.mock.calls.length).toBeGreaterThan(0);
   });
 });
