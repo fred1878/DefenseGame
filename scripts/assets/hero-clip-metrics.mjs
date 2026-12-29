@@ -185,7 +185,7 @@ function morph(mask, width, height, radius, grow) {
  * Foot line, body height and solid-body box (cell px) of one frame's core.
  * `foot` is the row below the bottom core pixel; `box` is left/top/width/height.
  */
-export function measureFrame(alpha, sheetColumns, cell, row, column) {
+function buildMask(alpha, sheetColumns, cell, row, column) {
   const mask = new Uint8Array(cell * cell);
   for (let y = 0; y < cell; y += 1) {
     for (let x = 0; x < cell; x += 1) {
@@ -194,9 +194,10 @@ export function measureFrame(alpha, sheetColumns, cell, row, column) {
       mask[y * cell + x] = alpha[sy * sheetColumns * cell + sx] > 0 ? 1 : 0;
     }
   }
-  let core = morph(mask, cell, cell, ERODE_RADIUS, false);
-  core = morph(core, cell, cell, DILATE_RADIUS, true);
-  for (let i = 0; i < core.length; i += 1) core[i] &= mask[i];
+  return mask;
+}
+
+function coreBounds(core, cell) {
   let top = -1;
   let bottom = -1;
   let left = cell;
@@ -210,6 +211,15 @@ export function measureFrame(alpha, sheetColumns, cell, row, column) {
       if (x > right) right = x;
     }
   }
+  return { top, bottom, left, right };
+}
+
+export function measureFrame(alpha, sheetColumns, cell, row, column) {
+  const mask = buildMask(alpha, sheetColumns, cell, row, column);
+  let core = morph(mask, cell, cell, ERODE_RADIUS, false);
+  core = morph(core, cell, cell, DILATE_RADIUS, true);
+  for (let i = 0; i < core.length; i += 1) core[i] &= mask[i];
+  const { top, bottom, left, right } = coreBounds(core, cell);
   if (top < 0) throw new Error(`empty frame at row ${row} column ${column}`);
   return {
     foot: bottom + 1,

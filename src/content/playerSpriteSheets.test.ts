@@ -16,6 +16,7 @@ import {
   playerClipFootFractionAtFrame,
   playerClipPlacement,
   playerClipPlacementAtFrame,
+  type PlayerAnimClip,
   playerClipTexture,
   playerMeleeContactFrame,
   registerPlayerSpriteSheetAnimations,
@@ -32,6 +33,33 @@ const ALL_DIRECTIONS: PlayerDirection[] = [
   "w",
   "sw",
 ];
+
+const MOVING_CLIPS = ["walk", "run", "runAttack", "dash", "castInstant"];
+
+function assertClipFootLock(
+  clip: PlayerAnimClip,
+  dir: PlayerDirection,
+): boolean {
+  const base = playerClipPlacement(clip, dir);
+  const count = playerAnimFrameCount(clip, dir);
+  let movesFeet = false;
+  for (let frame = 0; frame < count; frame += 1) {
+    const placement = playerClipPlacementAtFrame(clip, dir, frame);
+    expect(placement.displayPx).toBeCloseTo(base.displayPx, 10);
+    expect(
+      (placement.footFraction - placement.originY) * placement.displayPx,
+    ).toBeCloseTo(PLAYER_FEET_BELOW_CENTER_WU, 10);
+    if (placement.footFraction !== base.footFraction) movesFeet = true;
+  }
+  if (!MOVING_CLIPS.includes(clip)) {
+    expect(playerClipFootFractionAtFrame(clip, dir, 0)).toBeCloseTo(
+      base.footFraction,
+      12,
+    );
+    expect(playerClipPlacementAtFrame(clip, dir, 0)).toEqual(base);
+  }
+  return movesFeet;
+}
 
 function sceneWith(widths: Record<string, number>) {
   const created: {
@@ -140,32 +168,12 @@ describe("player sprite sheet catalog", () => {
   });
 
   it("locks each moving frame's foot on the same line", () => {
-    const moving = ["walk", "run", "runAttack", "dash", "castInstant"];
     for (const clip of PLAYER_ANIM_CLIPS) {
       let clipMovesFeet = false;
       for (const dir of ALL_DIRECTIONS) {
-        const base = playerClipPlacement(clip, dir);
-        const count = playerAnimFrameCount(clip, dir);
-        for (let frame = 0; frame < count; frame += 1) {
-          const placement = playerClipPlacementAtFrame(clip, dir, frame);
-          expect(placement.displayPx).toBeCloseTo(base.displayPx, 10);
-          expect(
-            (placement.footFraction - placement.originY) * placement.displayPx,
-          ).toBeCloseTo(PLAYER_FEET_BELOW_CENTER_WU, 10);
-          if (placement.footFraction !== base.footFraction) {
-            clipMovesFeet = true;
-          }
-        }
-        if (!moving.includes(clip)) {
-          expect(playerClipFootFractionAtFrame(clip, dir, 0)).toBeCloseTo(
-            base.footFraction,
-            12,
-          );
-          expect(playerClipPlacementAtFrame(clip, dir, 0)).toEqual(base);
-        }
+        if (assertClipFootLock(clip, dir)) clipMovesFeet = true;
       }
-      // Every moving clip has at least one row whose feet change across frames.
-      if (moving.includes(clip)) expect(clipMovesFeet).toBe(true);
+      if (MOVING_CLIPS.includes(clip)) expect(clipMovesFeet).toBe(true);
     }
     // Past the table, and for clips with no table, use the row median.
     const baseRun = playerClipPlacement("run", "s");

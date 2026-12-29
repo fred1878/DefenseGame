@@ -350,6 +350,10 @@ export class Player {
     this.applyFrameFootOrigin(
       Math.max(0, (this.sprite.anims?.currentFrame?.index ?? 1) - 1),
     );
+    this.applyAnimTimeScale(clip, looping);
+  }
+
+  private applyAnimTimeScale(clip: PlayerAnimClip, looping: boolean): void {
     const anims = this.sprite.anims;
     if (!anims) return;
     anims.timeScale = 1;
