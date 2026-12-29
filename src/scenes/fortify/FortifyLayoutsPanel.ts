@@ -76,7 +76,7 @@ export class FortifyLayoutsPanel {
     this.root.add(block);
     this.kit = new DgKit(scene, this.root);
     const kit = this.kit;
-    this.head = kit.header("Layouts", () => handlers.onClose(), "sort", {
+    this.head = kit.header("Layouts", () => handlers.onClose(), {
       pill: false,
     });
     // Canvas: a wrapped, centre-aligned message line.

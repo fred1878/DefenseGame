@@ -148,7 +148,7 @@ export class InventoryPanel {
     this.modal = o.modal;
     const kit = this.kit;
 
-    const head = kit.header("Inventory", () => this.close(), "user");
+    const head = kit.header("Inventory", () => this.close());
     this.subtitle = head.subtitle;
     this.goldText = head.gold;
     this.closeTap = head.close;
