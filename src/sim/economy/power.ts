@@ -266,14 +266,17 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   // Night and strategy offsets: refitted together on the same all-strategy
   // corpus (51476234240 + 51941053650, 1,496 valid fights) after the gate was
   // removed and the weights above were applied, with ridge 1 for nights and
-  // for strategies; all 12 strategies carry an offset. The element-caster
-  // offsets were then refitted at their 1.35 steepness below on the caster fit
-  // sweep (51941053650): caster fit log loss 0.4384 -> 0.4212, caster holdout
+  // for strategies; all 12 strategies carry an offset. The frost-caster offset
+  // was then refitted at its 1.35 steepness below on the caster fit sweep
+  // (51941053650): caster fit log loss 0.4384 -> 0.4212, caster holdout
   // 0.4413 -> 0.4337, while spell-caster and the 8-build corpora are
-  // unchanged. Earlier night offsets came from sweep 51476234240 alone;
-  // earlier strategy offsets came from sweep 51352990644 and the caster fits.
-  // See docs/ECONOMY_SIM.md, "Global survival-weight fit and holdout" and
-  // "Night offsets refit (December 2026, nights 1–25)".
+  // unchanged. Fire-caster and lightning-caster keep the all-strategy offset:
+  // the seed-2 caster sweep made both worse (paired log loss +0.0191 and
+  // +0.0184) and neither holds out of sample. Earlier night offsets came from
+  // sweep 51476234240 alone; earlier strategy offsets came from sweep
+  // 51352990644 and the caster fits. See docs/ECONOMY_SIM.md, "Global
+  // survival-weight fit and holdout" and "Night offsets refit (December 2026,
+  // nights 1–25)".
   // Other strategies use 0.
   nightOffsets: {
     "1": 1.081,
@@ -304,11 +307,11 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   },
   strategyOffsets: {
     destruction: 0.5,
-    "fire-caster": -1.851,
+    "fire-caster": -1.707,
     "frost-caster": -2.622,
     "gear-first": -0.149,
     kairos: 2.606,
-    "lightning-caster": -2.226,
+    "lightning-caster": -2.102,
     "no-spend": 0.2,
     ranged: -1.172,
     "spell-caster": -1.003,
@@ -316,15 +319,13 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
     tank: 0.862,
     "walls-first": -0.196,
   },
-  // The three element casters' log-odds were too shallow: their fit and
+  // The element casters' log-odds read too shallow as a group: their fit and
   // holdout calibration slopes were 1.37 and 1.32, while spell-caster and the
-  // 8-build corpora were near 1. Fitting one shared steepness for them (and
-  // refitting their offsets above at that slope) lowers caster fit and holdout
-  // log loss without changing spell-caster or any non-caster prediction.
+  // 8-build corpora were near 1. Only frost-caster holds up at 1.35 out of
+  // sample (seed-2 and pooled caster holdout), so it is the only strategy with
+  // a steepness; fire-caster, lightning-caster and the rest use 1.
   strategySteepness: {
-    "fire-caster": 1.35,
     "frost-caster": 1.35,
-    "lightning-caster": 1.35,
   },
   crowdAreaWu2: 640000,
   meleePackAreaWu2: 80000,

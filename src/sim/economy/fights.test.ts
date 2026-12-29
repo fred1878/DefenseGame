@@ -838,12 +838,12 @@ describe("fights", () => {
       ...DEFAULT_POWER_MODEL,
       nightOffsets: {},
       strategyOffsets: {},
-      strategySteepness: { "fire-caster": 1.35 },
+      strategySteepness: { "frost-caster": 1.35 },
     };
     const samples: FitSample[] = [1, 3].flatMap((night) => {
       const def = { ...base.night, night };
       return [0, 1, 2].flatMap((reps) => [
-        { ...base, night: def, strategy: "fire-caster", won: reps < 1 },
+        { ...base, night: def, strategy: "frost-caster", won: reps < 1 },
         { ...base, night: def, strategy: "spell-caster", won: reps >= 1 },
       ]);
     });
