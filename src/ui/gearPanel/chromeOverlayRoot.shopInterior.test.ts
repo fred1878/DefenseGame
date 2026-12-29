@@ -7,10 +7,10 @@ import { createOverlayRoot } from "./chromeOverlayRoot";
 describe("createOverlayRoot shop interior band", () => {
   it("reports tap centres below the interior art band", () => {
     vi.spyOn(touchButton, "interactiveObjectScreenRect").mockReturnValue({
-      x: 0,
-      y: 0,
-      width: 8,
-      height: 8,
+      x: 120,
+      y: TOWN_INTERIOR_SHOP_BAND_TOP + 80,
+      width: 64,
+      height: 40,
     });
     const scene = fakeScene();
     const { kit, root } = createOverlayRoot(

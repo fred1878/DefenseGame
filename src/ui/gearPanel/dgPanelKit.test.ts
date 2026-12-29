@@ -221,6 +221,20 @@ describe("DgKit controls", () => {
     expect(hit().width).toBe(96);
   });
 
+  it("uses the zone position when it has no parent container", () => {
+    vi.spyOn(touchButton, "interactiveObjectScreenRect").mockReturnValue(null);
+    const { scene, root } = makeKit();
+    const kit = new DgKit(
+      asScene(scene),
+      root as unknown as Phaser.GameObjects.Container,
+      undefined,
+      { screenSpaceTapCenter: true },
+    );
+    const tap = kit.tap(12, 34, 8, 8, () => {});
+    (tap.zone as unknown as { parentContainer: null }).parentContainer = null;
+    expect(tap.center()).toEqual({ x: tap.zone.x, y: tap.zone.y });
+  });
+
   it("sums nested container offsets when the world matrix is unavailable", () => {
     vi.spyOn(touchButton, "interactiveObjectScreenRect").mockReturnValue(null);
     const { scene, root } = makeKit();
