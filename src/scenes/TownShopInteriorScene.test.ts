@@ -121,7 +121,9 @@ import {
 } from "./town/townSetupSceneLifecycle";
 
 function bareSave(): SaveGame {
-  return { ...createNewSave(), gold: 5000, shops: {} };
+  const save = createNewSave();
+  save.gold = 5000;
+  return save;
 }
 
 function mountScene(opts?: { active?: boolean }) {
