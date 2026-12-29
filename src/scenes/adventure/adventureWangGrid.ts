@@ -1,18 +1,14 @@
 import type { AdventureMapDef } from "../../core/data/normalizeAdventureMaps";
-import {
-  ADVENTURE_MAP_RECT as MAP,
-  type AdventureMapLayout,
-} from "./adventureLayout";
+import type { AdventureMapLayout } from "./adventureLayout";
+import { ADVENTURE_TILE_SIZE, adventureGroundOrigin } from "./adventureWorld";
 
-export const ADVENTURE_TILE_SIZE = 32;
-export const ADVENTURE_GRID_COLS = Math.ceil(MAP.w / ADVENTURE_TILE_SIZE); // 16 (512 px)
-export const ADVENTURE_GRID_ROWS = Math.ceil(MAP.h / ADVENTURE_TILE_SIZE); // 21 (672 px)
+export { ADVENTURE_TILE_SIZE };
 
 type Pt = { x: number; y: number };
 type Seg = [Pt, Pt];
 
-const TRAIL_RADIUS = 1.25;
-const NODE_RADIUS = 1.45;
+const TRAIL_RADIUS = 1.15;
+const NODE_RADIUS = 1.35;
 
 function distToSegment(px: number, py: number, a: Pt, b: Pt): number {
   const vx = b.x - a.x;
@@ -47,6 +43,128 @@ function isUpperVertex(
   return 0;
 }
 
+function catmullRom(p0: Pt, p1: Pt, p2: Pt, p3: Pt, t: number): Pt {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return {
+    x:
+      0.5 *
+      (2 * p1.x +
+        (-p0.x + p2.x) * t +
+        (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 +
+        (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+    y:
+      0.5 *
+      (2 * p1.y +
+        (-p0.y + p2.y) * t +
+        (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 +
+        (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3),
+  };
+}
+
+/** Smooth a polyline with a Catmull-Rom spline sampled into short segments. */
+export function smoothPolyline(points: readonly Pt[], samples = 8): Pt[] {
+  if (points.length < 2) return [...points];
+  if (points.length === 2) return [points[0]!, points[1]!];
+  const out: Pt[] = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[Math.max(0, i - 1)]!;
+    const p1 = points[i]!;
+    const p2 = points[i + 1]!;
+    const p3 = points[Math.min(points.length - 1, i + 2)]!;
+    const steps = i === points.length - 2 ? samples : samples;
+    for (let s = 0; s < steps; s++) {
+      out.push(catmullRom(p0, p1, p2, p3, s / samples));
+    }
+  }
+  out.push(points[points.length - 1]!);
+  return out;
+}
+
+function segmentsOf(points: readonly Pt[]): Seg[] {
+  const segs: Seg[] = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    segs.push([points[i]!, points[i + 1]!]);
+  }
+  return segs;
+}
+
+function worldPoint(
+  layout: AdventureMapLayout,
+  p: { x: number; y: number },
+): Pt {
+  return {
+    x: layout.world.x + p.x * layout.world.w,
+    y: layout.world.y + p.y * layout.world.h,
+  };
+}
+
+function defaultTrail(
+  map: AdventureMapDef,
+  layout: AdventureMapLayout,
+): Pt[][] {
+  const start = layout.playerStart;
+  const zones =
+    map.spawnZones.length > 0
+      ? map.spawnZones.map((z) => layout.zonePosition(z))
+      : [{ x: layout.world.x + layout.world.w - 80, y: layout.world.y + 110 }];
+  const lines: Pt[][] = [];
+  for (const zone of zones) {
+    const mx = (start.x + zone.x) / 2;
+    const my = (start.y + zone.y) / 2;
+    const dx = zone.x - start.x;
+    const dy = zone.y - start.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const bend = Math.min(70, len * 0.16);
+    const side = start.x < layout.world.x + layout.world.w / 2 ? 1 : -1;
+    lines.push([
+      start,
+      { x: mx + (-dy / len) * bend * side, y: my + (dx / len) * bend * side },
+      zone,
+    ]);
+  }
+  return lines;
+}
+
+/**
+ * `(rows + 1) × (cols + 1)` grid of Wang corner values (`0` base ground, `1`
+ * trail) for one adventure map. Tiles take their index from the four corners
+ * around them; the smooth ground bake interpolates between corners instead.
+ */
+export function buildAdventureWangVertices(
+  map: AdventureMapDef,
+  layout: AdventureMapLayout,
+  cols = layout.world.cols,
+  rows = layout.world.rows,
+): number[][] {
+  const origin = adventureGroundOrigin(map, layout.world);
+  const rawLines =
+    map.trails && map.trails.length > 0
+      ? map.trails.map((line) => line.map((p) => worldPoint(layout, p)))
+      : defaultTrail(map, layout);
+  const segments: Seg[] = [];
+  const nodes: Pt[] = [toTilePoint(layout.playerStart, origin.x, origin.y)];
+  for (const line of rawLines) {
+    const smooth = smoothPolyline(line).map((p) =>
+      toTilePoint(p, origin.x, origin.y),
+    );
+    segments.push(...segmentsOf(smooth));
+    nodes.push(smooth[0]!);
+    nodes.push(smooth[smooth.length - 1]!);
+  }
+  for (const zone of map.spawnZones) {
+    nodes.push(toTilePoint(layout.zonePosition(zone), origin.x, origin.y));
+  }
+
+  const verts = Array.from({ length: rows + 1 }, (_, r) =>
+    Array.from({ length: cols + 1 }, (_, c) =>
+      isUpperVertex(c, r, segments, nodes),
+    ),
+  );
+
+  return verts;
+}
+
 /**
  * Compute a `rows × cols` matrix of 4-bit Wang tile indices (`0..15`) for one
  * adventure map. Corner bits are `(NW<<3) | (NE<<2) | (SW<<1) | SE`, where `0`
@@ -55,41 +173,10 @@ function isUpperVertex(
 export function buildAdventureWangGrid(
   map: AdventureMapDef,
   layout: AdventureMapLayout,
-  cols = ADVENTURE_GRID_COLS,
-  rows = ADVENTURE_GRID_ROWS,
+  cols = layout.world.cols,
+  rows = layout.world.rows,
 ): number[][] {
-  const originX = MAP.x + (MAP.w - cols * ADVENTURE_TILE_SIZE) / 2;
-  const originY = MAP.y + (MAP.h - rows * ADVENTURE_TILE_SIZE) / 2;
-  const start = toTilePoint(layout.playerStart, originX, originY);
-  const center = toTilePoint(
-    { x: MAP.x + MAP.w / 2, y: MAP.y + MAP.h / 2 },
-    originX,
-    originY,
-  );
-  const zonePts =
-    map.spawnZones.length > 0
-      ? map.spawnZones.map((z) =>
-          toTilePoint(layout.zonePosition(z), originX, originY),
-        )
-      : [
-          toTilePoint(
-            { x: MAP.x + MAP.w - 80, y: MAP.y + 110 },
-            originX,
-            originY,
-          ),
-        ];
-  const segments: Seg[] = [
-    [start, center],
-    ...zonePts.map((zp): Seg => [center, zp]),
-  ];
-  const nodes: Pt[] = [start, ...zonePts];
-
-  const verts = Array.from({ length: rows + 1 }, (_, r) =>
-    Array.from({ length: cols + 1 }, (_, c) =>
-      isUpperVertex(c, r, segments, nodes),
-    ),
-  );
-
+  const verts = buildAdventureWangVertices(map, layout, cols, rows);
   return Array.from({ length: rows }, (_, r) =>
     Array.from({ length: cols }, (_, c) => {
       const top = verts[r]!;

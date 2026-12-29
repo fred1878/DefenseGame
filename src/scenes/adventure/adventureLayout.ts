@@ -1,6 +1,7 @@
 import { GAME } from "../../config";
 import type { DefenseObstacleRect } from "../../config/defense";
 import type { AdventureMapDef } from "../../core/data/normalizeAdventureMaps";
+import { type AdventureWorldRect, adventureWorldRect } from "./adventureWorld";
 
 /** Stage rectangle inside the 540×1200 UI canvas. */
 export const ADVENTURE_MAP_RECT = {
@@ -51,6 +52,8 @@ export const ADVENTURE_PROPS: readonly DefenseObstacleRect[] = [
 ];
 
 export type AdventureMapLayout = {
+  /** World rectangle this layout's normalised points are fractions of. */
+  world: AdventureWorldRect;
   props: DefenseObstacleRect[];
   playerStart: { x: number; y: number };
   ground: number;
@@ -59,10 +62,14 @@ export type AdventureMapLayout = {
   enemySpawn: (slot: number, zone?: string) => { x: number; y: number };
 };
 
-function stagePoint(x: number, y: number): { x: number; y: number } {
+function stagePoint(
+  world: AdventureWorldRect,
+  x: number,
+  y: number,
+): { x: number; y: number } {
   return {
-    x: ADVENTURE_MAP_RECT.x + x * ADVENTURE_MAP_RECT.w,
-    y: ADVENTURE_MAP_RECT.y + y * ADVENTURE_MAP_RECT.h,
+    x: world.x + x * world.w,
+    y: world.y + y * world.h,
   };
 }
 
@@ -94,17 +101,15 @@ function legacyEnemySpawn(slot: number): { x: number; y: number } {
   };
 }
 
-function clampSpawn(x: number, y: number): { x: number; y: number } {
+function clampSpawn(
+  world: AdventureWorldRect,
+  x: number,
+  y: number,
+): { x: number; y: number } {
   const inset = 28;
   return {
-    x: Math.min(
-      ADVENTURE_MAP_RECT.x + ADVENTURE_MAP_RECT.w - inset,
-      Math.max(ADVENTURE_MAP_RECT.x + inset, x),
-    ),
-    y: Math.min(
-      ADVENTURE_MAP_RECT.y + ADVENTURE_MAP_RECT.h - inset,
-      Math.max(ADVENTURE_MAP_RECT.y + inset, y),
-    ),
+    x: Math.min(world.x + world.w - inset, Math.max(world.x + inset, x)),
+    y: Math.min(world.y + world.h - inset, Math.max(world.y + inset, y)),
   };
 }
 
@@ -113,11 +118,16 @@ function hexToColor(value: string | undefined, fallback: number): number {
   return Number.parseInt(value.slice(1), 16);
 }
 
-function stageProps(map: AdventureMapDef | undefined): DefenseObstacleRect[] {
+function stageProps(
+  map: AdventureMapDef | undefined,
+  world: AdventureWorldRect,
+): DefenseObstacleRect[] {
   if (!map?.props) return [...ADVENTURE_PROPS];
   return map.props.map((prop) => ({
-    x: ADVENTURE_MAP_RECT.x + prop.x * ADVENTURE_MAP_RECT.w,
-    y: ADVENTURE_MAP_RECT.y + prop.y * ADVENTURE_MAP_RECT.h,
+    x: world.x + prop.x * world.w,
+    y: world.y + prop.y * world.h,
+    // Prop sizes stay relative to the on-screen stage so hit areas keep a
+    // similar pixel size on maps that are smaller or larger than the viewport.
     w: prop.w * ADVENTURE_MAP_RECT.w,
     h: prop.h * ADVENTURE_MAP_RECT.h,
   }));
@@ -125,13 +135,14 @@ function stageProps(map: AdventureMapDef | undefined): DefenseObstacleRect[] {
 
 /** Resolve a map row into stage geometry, colours and spawn helpers. */
 export function adventureMapLayout(map?: AdventureMapDef): AdventureMapLayout {
+  const world = adventureWorldRect(map);
   const zonePosition = (zone: string): { x: number; y: number } => {
     const point = map?.zonePositions?.[zone];
-    if (point) return stagePoint(point.x, point.y);
+    if (point) return stagePoint(world, point.x, point.y);
     return legacyZonePosition(zone, map);
   };
   const playerStart = map?.playerStart
-    ? stagePoint(map.playerStart.x, map.playerStart.y)
+    ? stagePoint(world, map.playerStart.x, map.playerStart.y)
     : legacyPlayerStart();
   const enemySpawn = (
     slot: number,
@@ -142,6 +153,7 @@ export function adventureMapLayout(map?: AdventureMapDef): AdventureMapLayout {
       const angle = (slot % 8) * (Math.PI / 4);
       const radius = 22 + Math.floor(slot / 8) * 16;
       return clampSpawn(
+        world,
         center.x + Math.cos(angle) * radius,
         center.y + Math.sin(angle) * radius,
       );
@@ -149,7 +161,8 @@ export function adventureMapLayout(map?: AdventureMapDef): AdventureMapLayout {
     return legacyEnemySpawn(slot);
   };
   return {
-    props: stageProps(map),
+    world,
+    props: stageProps(map, world),
     playerStart,
     ground: hexToColor(map?.ground, ADVENTURE_DEFAULT_GROUND),
     accent: hexToColor(map?.accent, ADVENTURE_DEFAULT_ACCENT),

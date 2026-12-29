@@ -47,6 +47,13 @@ export type AdventureMapDef = {
   tileset?: string;
   /** Optional list of map-object prop WebP paths under `public/assets/adventure/props/`. */
   propSprites?: string[];
+  /** Optional world size in 32px tiles. Omitted maps use the on-screen stage. */
+  size?: { cols: number; rows: number };
+  /**
+   * Optional trail polylines in normalised map coordinates. Each polyline is a
+   * route the ground trail follows (branches and loops are extra polylines).
+   */
+  trails?: AdventurePointDef[][];
 };
 
 export type AdventureMapsConfig = {
@@ -112,6 +119,40 @@ function normalizeZonePositions(
   return out;
 }
 
+function normalizeSize(
+  raw: unknown,
+  path: string,
+): { cols: number; rows: number } {
+  const row = requireRecord(raw, path);
+  const cols = requireFiniteNumber(row.cols, `${path}.cols`);
+  const rows = requireFiniteNumber(row.rows, `${path}.rows`);
+  if (
+    !Number.isInteger(cols) ||
+    !Number.isInteger(rows) ||
+    cols < 8 ||
+    rows < 8 ||
+    cols > 64 ||
+    rows > 64
+  ) {
+    throw new ConfigLoadError(`Expected integer tile size 8..64 at ${path}`);
+  }
+  return { cols, rows };
+}
+
+function normalizeTrails(raw: unknown, path: string): AdventurePointDef[][] {
+  return requireArray(raw, path).map((line, index) => {
+    const points = requireArray(line, `${path}[${index}]`).map((pt, j) =>
+      normalizePoint(pt, `${path}[${index}][${j}]`),
+    );
+    if (points.length < 2) {
+      throw new ConfigLoadError(
+        `Trail needs at least two points at ${path}[${index}]`,
+      );
+    }
+    return points;
+  });
+}
+
 function normalizeMap(
   row: Record<string, unknown>,
   path: string,
@@ -149,6 +190,14 @@ function normalizeMap(
     row.propSprites === undefined
       ? undefined
       : normalizeStringList(row.propSprites, `${path}.propSprites`);
+  const size =
+    row.size === undefined
+      ? undefined
+      : normalizeSize(row.size, `${path}.size`);
+  const trails =
+    row.trails === undefined
+      ? undefined
+      : normalizeTrails(row.trails, `${path}.trails`);
   return {
     id: requireString(row.id, `${path}.id`),
     locationLabel: requireString(row.locationLabel, `${path}.locationLabel`),
@@ -161,6 +210,8 @@ function normalizeMap(
     ...(artImage !== undefined ? { artImage } : {}),
     ...(tileset !== undefined ? { tileset } : {}),
     ...(propSprites !== undefined ? { propSprites } : {}),
+    ...(size !== undefined ? { size } : {}),
+    ...(trails !== undefined ? { trails } : {}),
   };
 }
 

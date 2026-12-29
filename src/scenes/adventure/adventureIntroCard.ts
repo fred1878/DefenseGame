@@ -39,7 +39,11 @@ export function showAdventureIntroCard(
   const cardX = 12;
   const cardY = Math.round(MAP.y + (MAP.h - cardH) / 2);
 
-  const container = scene.add.container(0, 0).setDepth(INTRO_DEPTH).setAlpha(0);
+  const container = scene.add
+    .container(0, 0)
+    .setDepth(INTRO_DEPTH)
+    .setAlpha(0)
+    .setScrollFactor(0);
 
   // Dim scrim over the map stage only (leaves bottom combat HUD unobstructed).
   const scrim = scene.add

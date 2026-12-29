@@ -27,8 +27,8 @@ describe("shipped daytime stub files", () => {
       id: "adv-mist-grove",
       locationLabel: "Morrow Copse",
       spawnZones: ["north_thicket"],
-      zonePositions: { north_thicket: { x: 0.5, y: 0.12 } },
-      playerStart: { x: 0.16, y: 0.86 },
+      zonePositions: { north_thicket: { x: 0.78, y: 0.14 } },
+      playerStart: { x: 0.18, y: 0.88 },
       ground: "#14231b",
       accent: "#3f6b52",
       artImage: "assets/adventure/mist_hunt_map.webp",
@@ -748,5 +748,63 @@ describe("normalizeDayShops", () => {
         { kind: "consumable", id: "healing_potion", qty: 2 },
       ],
     });
+  });
+});
+
+describe("adventure map size and trails", () => {
+  const base = {
+    id: "adv-fixture",
+    locationLabel: "Fixture",
+    spawnZones: ["north"],
+  };
+  it("accepts tile size and trail polylines", () => {
+    const maps = normalizeAdventureMaps({
+      maps: [
+        {
+          ...base,
+          size: { cols: 20, rows: 24 },
+          trails: [
+            [
+              { x: 0.1, y: 0.8 },
+              { x: 0.5, y: 0.2 },
+            ],
+          ],
+        },
+      ],
+    });
+    expect(maps.maps[0]?.size).toEqual({ cols: 20, rows: 24 });
+    expect(maps.maps[0]?.trails?.[0]).toHaveLength(2);
+  });
+  it("rejects invalid sizes and short trails", () => {
+    expect(() =>
+      normalizeAdventureMaps({
+        maps: [{ ...base, size: { cols: 4, rows: 20 } }],
+      }),
+    ).toThrow(/tile size/);
+    expect(() =>
+      normalizeAdventureMaps({
+        maps: [{ ...base, size: { cols: 20.5, rows: 20 } }],
+      }),
+    ).toThrow(/tile size/);
+    expect(() =>
+      normalizeAdventureMaps({
+        maps: [{ ...base, size: { cols: 80, rows: 20 } }],
+      }),
+    ).toThrow(/tile size/);
+    expect(() =>
+      normalizeAdventureMaps({
+        maps: [{ ...base, size: { cols: 20, rows: 4 } }],
+      }),
+    ).toThrow(/tile size/);
+    expect(() =>
+      normalizeAdventureMaps({
+        maps: [{ ...base, size: { cols: 20, rows: 80 } }],
+      }),
+    ).toThrow(/tile size/);
+    expect(() =>
+      normalizeAdventureMaps({
+        maps: [{ ...base, trails: [[{ x: 0.2, y: 0.2 }]] }],
+      }),
+    ).toThrow(/at least two/);
   });
 });

@@ -52,7 +52,9 @@ import {
   adventureMapArtKey,
   adventurePreloadEntries,
   drawAdventureMap,
+  drawAdventureViewportFrame,
 } from "./adventure/adventureMapView";
+import { adventureCameraScroll } from "./adventure/adventureWorld";
 import { continueAdventureRoute } from "./adventure/adventureRouteContinuation";
 import { showAdventureTravelCard } from "./adventure/adventureTravelCard";
 import { adventureSceneE2eTapTargets } from "./adventure/adventureSceneE2E";
@@ -111,6 +113,8 @@ export class AdventureScene extends Phaser.Scene {
     void ensureNightExtras(this);
     configureSceneInput(this);
     const mapView = drawAdventureMap(this, this.boot);
+    const stageLayout = adventureMapLayout(this.boot.map);
+    drawAdventureViewportFrame(this, stageLayout.accent);
     this.store = getDataStore(this.registry);
     this.routeRunner = this.boot.route
       ? createRouteRunner(this.boot.route.def, this.boot.route.legIndex)
@@ -150,6 +154,7 @@ export class AdventureScene extends Phaser.Scene {
       this.boot.map,
     );
     this.stage.spawnContractAllies(this.store.allies, this.store.enemies);
+    this.followAdventureCamera();
     playMusic(this, "adventure");
     this.combatHud = createAdventureHudController({
       scene: this,
@@ -237,6 +242,7 @@ export class AdventureScene extends Phaser.Scene {
         }),
       )
       .setOrigin(0.5)
+      .setScrollFactor(0)
       .setDepth(200);
     this.add
       .text(
@@ -249,6 +255,7 @@ export class AdventureScene extends Phaser.Scene {
         }),
       )
       .setOrigin(0, 0.5)
+      .setScrollFactor(0)
       .setDepth(200);
     this.lootText = this.add
       .text(
@@ -261,6 +268,7 @@ export class AdventureScene extends Phaser.Scene {
         }),
       )
       .setOrigin(1, 0.5)
+      .setScrollFactor(0)
       .setDepth(200);
 
     this.encounter.interactionTargets().forEach((target, index) => {
@@ -288,8 +296,42 @@ export class AdventureScene extends Phaser.Scene {
     });
   }
 
+  private followAdventureCamera(): void {
+    const world = adventureMapLayout(this.boot.map).world;
+    const focus = {
+      x: this.stage.player.sprite.x,
+      y: this.stage.player.sprite.y,
+    };
+    const scroll = adventureCameraScroll(world, focus);
+    this.cameras.main.setScroll(scroll.x, scroll.y);
+    this.pinAdventureScreenUi();
+  }
+
+  /** Keep HUD, joystick and modal overlays fixed while the map camera scrolls. */
+  private pinAdventureScreenUi(): void {
+    const pin = (obj: Phaser.GameObjects.GameObject): void => {
+      const target = obj as Phaser.GameObjects.GameObject & {
+        setScrollFactor?: (x: number, y?: number) => unknown;
+        list?: Phaser.GameObjects.GameObject[];
+      };
+      target.setScrollFactor?.(0);
+      if (Array.isArray(target.list)) {
+        for (const child of target.list) pin(child);
+      }
+    };
+    for (const obj of this.children.list) {
+      const depth = (obj as Phaser.GameObjects.GameObject & { depth: number })
+        .depth;
+      const scrollFactor = (
+        obj as Phaser.GameObjects.GameObject & { scrollFactorX: number }
+      ).scrollFactorX;
+      if (depth >= 45 || scrollFactor === 0) pin(obj);
+    }
+  }
+
   override update(time: number, delta: number): void {
     if (this.paused) return;
+    this.followAdventureCamera();
     this.encounter.tick(delta);
     this.syncSpawns();
     if (this.encounter.status === "running") {
@@ -350,6 +392,7 @@ export class AdventureScene extends Phaser.Scene {
       onAbandon: () => this.abandonOuting(),
       onSettings: () => this.openSettingsFromPause(),
     });
+    this.pinAdventureScreenUi();
   }
 
   private closePauseAndResume(): void {
@@ -367,6 +410,7 @@ export class AdventureScene extends Phaser.Scene {
       this.settingsOverlay = null;
       this.pauseOverlay?.setCovered(false);
     });
+    this.pinAdventureScreenUi();
   }
 
   private abandonOuting(): void {
