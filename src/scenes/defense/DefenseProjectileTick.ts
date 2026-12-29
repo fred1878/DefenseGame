@@ -328,6 +328,45 @@ function wallDetonation(
   };
 }
 
+/** Keep a player shot's flight FX in sync with its sprite. */
+function syncPlayerShotFlightFx(p: PlayerProjectile): void {
+  if (p.spellId === ICE_BOLT_SPELL_ID && p.iceBoltFx) {
+    syncIceBoltProjectileFx(p);
+  } else if (p.pvfxFlightFx) {
+    syncPvfxProjectileFx(p);
+  }
+}
+
+/** End FX for a player shot that stops this frame. */
+function finishPlayerShotFx(
+  host: DefenseProjectileTickHost,
+  p: PlayerProjectile,
+  ended: boolean,
+  hitEnemyId: string | undefined,
+): void {
+  finishProjectileVisualsWhenShotEnds(host, p, ended);
+  if (!ended || p.spellId !== ICE_BOLT_SPELL_ID || !p.iceBoltFx) return;
+  if (hitEnemyId) {
+    finishIceBoltProjectileHit(host.scene, p, host.registerWorldDraw);
+  } else {
+    destroyIceBoltProjectileFx(p);
+  }
+}
+
+/** Detonate a player shot: structure bolts blast as structures. */
+function detonatePlayerShot(
+  host: DefenseProjectileTickHost,
+  p: PlayerProjectile,
+  detonation: SpellProjectileDetonation,
+  hitEnemyId: string | undefined,
+): void {
+  if (p.sourceStructureId) {
+    detonateStructureShot(host, p, detonation, hitEnemyId);
+  } else {
+    detonatePlayerProjectile(host, p, detonation);
+  }
+}
+
 /** One player-side projectile: flight FX, movement and what its hit does. */
 function stepPlayerProjectile(
   host: DefenseProjectileTickHost,
@@ -339,11 +378,7 @@ function stepPlayerProjectile(
     blockPlayerProjectile(host, p, blocker);
     return false;
   }
-  if (p.spellId === ICE_BOLT_SPELL_ID && p.iceBoltFx) {
-    syncIceBoltProjectileFx(p);
-  } else if (p.pvfxFlightFx) {
-    syncPvfxProjectileFx(p);
-  }
+  syncPlayerShotFlightFx(p);
   // A solid structure on this frame's path stops the shot there. Bodies it
   // hides from the shot's start point cannot be hit on the way.
   const wall = shotHitsSolid(host, p);
@@ -363,24 +398,11 @@ function stepPlayerProjectile(
   if (wallStopped && result.alive)
     releaseProjectileSprite(host.scene, p.sprite);
   const ended = !result.alive || wallStopped;
-  finishProjectileVisualsWhenShotEnds(host, p, ended);
-  if (ended && p.spellId === ICE_BOLT_SPELL_ID && p.iceBoltFx) {
-    if (result.hitEnemyId) {
-      finishIceBoltProjectileHit(host.scene, p, host.registerWorldDraw);
-    } else {
-      destroyIceBoltProjectileFx(p);
-    }
-  }
+  finishPlayerShotFx(host, p, ended, result.hitEnemyId);
   if (result.hitEnemyId) applyProjectileHit(host, p, result.hitEnemyId);
   const detonation =
     result.detonation ?? (wallHit ? wallDetonation(p, wallHit) : undefined);
-  if (detonation) {
-    if (p.sourceStructureId) {
-      detonateStructureShot(host, p, detonation, result.hitEnemyId);
-    } else {
-      detonatePlayerProjectile(host, p, detonation);
-    }
-  }
+  if (detonation) detonatePlayerShot(host, p, detonation, result.hitEnemyId);
   // A weapon shot that reaches max travel or a solid structure without
   // touching anything breaks the consecutive-hit chain; turret bolts and spell
   // projectiles are not weapons.
@@ -544,6 +566,21 @@ function applyEnemyWallStop(
   host.onEnemyShotStructureHit?.(wallHit, p);
 }
 
+/** True while Stopped Clock holds the shot; otherwise resume its flight. */
+function holdFrozenEnemyShot(
+  p: EnemyProjectile,
+  ctx: EnemyProjectileCtx,
+): boolean {
+  if (p.frozenUntilMs === undefined) return false;
+  if (p.frozenUntilMs > ctx.now) return true;
+  (p.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(
+    p.frozenVx ?? 0,
+    p.frozenVy ?? 0,
+  );
+  delete p.frozenUntilMs;
+  return false;
+}
+
 /** One enemy-side projectile: frozen-shot resume, movement and detonation. */
 function stepEnemyProjectile(
   host: DefenseProjectileTickHost,
@@ -551,15 +588,8 @@ function stepEnemyProjectile(
   ctx: EnemyProjectileCtx,
 ): { alive: boolean; playerInvulnMs: number } {
   // Stopped Clock: a frozen shot holds its place, then resumes its flight.
-  if (p.frozenUntilMs !== undefined) {
-    if (p.frozenUntilMs > ctx.now) {
-      return { alive: true, playerInvulnMs: ctx.playerInvulnMs };
-    }
-    (p.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(
-      p.frozenVx ?? 0,
-      p.frozenVy ?? 0,
-    );
-    delete p.frozenUntilMs;
+  if (holdFrozenEnemyShot(p, ctx)) {
+    return { alive: true, playerInvulnMs: ctx.playerInvulnMs };
   }
   if (p.pvfxFlightFx) {
     syncPvfxProjectileFx(p);
