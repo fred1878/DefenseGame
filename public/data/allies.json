@@ -3,19 +3,19 @@
     {
       "id": "militia-captain",
       "displayName": "Captain Thess",
-      "defenseSpawn": { "lane": "north", "offsetWu": 120 },
+      "defenseSpawn": { "lane": "south", "offsetWu": 120 },
       "enemyTemplateId": "bruiser",
       "hpMul": 2.5,
       "damageMul": 0.95,
       "role": "tank",
       "ai": "tankHold",
-      "kit": { "interceptRangeWu": 300 },
+      "kit": { "interceptRangeWu": 340 },
       "contractNightsDefault": 3
     },
     {
       "id": "chapel-medic",
       "displayName": "Sister Hale",
-      "defenseSpawn": { "lane": "south", "offsetWu": 70 },
+      "defenseSpawn": { "lane": "north", "offsetWu": 88 },
       "enemyTemplateId": "skirmisher",
       "hpMul": 2.1,
       "damageMul": 0.4,
@@ -24,14 +24,14 @@
       "kit": {
         "healAmount": 28,
         "healIntervalMs": 1800,
-        "healRangeWu": 160
+        "healRangeWu": 176
       },
       "contractNightsDefault": 2
     },
     {
       "id": "snare-setter",
       "displayName": "Nell Wire",
-      "defenseSpawn": { "lane": "north", "offsetWu": 80 },
+      "defenseSpawn": { "lane": "north", "offsetWu": 72 },
       "enemyTemplateId": "skirmisher",
       "hpMul": 1.7,
       "damageMul": 0.7,
@@ -56,7 +56,7 @@
       "damageMul": 1.05,
       "role": "tank",
       "ai": "tankHold",
-      "kit": { "interceptRangeWu": 340 },
+      "kit": { "interceptRangeWu": 360 },
       "contractNightsDefault": 2
     }
   ]
