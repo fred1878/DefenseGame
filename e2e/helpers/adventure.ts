@@ -210,6 +210,65 @@ async function waitForAdventureUiChange(
     .toBe("changed");
 }
 
+type AdventureHudState = {
+  adventure: boolean;
+  continue: boolean;
+  attack: boolean;
+};
+
+async function readAdventureHudState(page: Page): Promise<AdventureHudState> {
+  return page.evaluate(() => {
+    const s = window.__DEFENSEGAME_E2E__;
+    const targets = s?.api?.getUiTapTargets() ?? {};
+    return {
+      adventure: s?.scene === "Adventure",
+      continue: targets["adventure-travel-continue"] != null,
+      attack: targets["adventure-attack"] != null,
+    };
+  });
+}
+
+/** One loop of `attackUntilTown`: tap objectives/travel/attack when visible. */
+async function advanceAdventureRun(
+  page: Page,
+  objectiveTapIds: string[],
+  deadline: number,
+): Promise<"run-ended" | "loop"> {
+  if (await tapObjectivesOrEnded(page, objectiveTapIds)) return "run-ended";
+
+  const state = await readAdventureHudState(page);
+  if (!state.adventure) {
+    await page.waitForTimeout(100);
+    return "loop";
+  }
+  if (state.continue) {
+    if (
+      (await tapAdventureButton(page, "adventure-travel-continue", {
+        tapLastIfUnsettled: true,
+      })) === "run-ended"
+    ) {
+      return "run-ended";
+    }
+    await waitForAdventureActive(page);
+    return "loop";
+  }
+  if (state.attack) {
+    if ((await tapAttackOrEnded(page)) === "ended") return "run-ended";
+    try {
+      await waitForAdventureUiChange(
+        page,
+        objectiveTapIds,
+        Math.min(45_000, deadline - Date.now()),
+      );
+    } catch {
+      // Combat can finish without a visible HUD delta; the outer loop rechecks.
+    }
+    return "loop";
+  }
+  await page.waitForTimeout(100);
+  return "loop";
+}
+
 /**
  * Fight, travel, and tap objectives until the committed day outing ends.
  * E2E may report `scene === "Town"` while Adventure is active (Town stays
@@ -230,48 +289,9 @@ export async function attackUntilTown(
       await closeGearIfOpen(page);
       return;
     }
-
-    if (await tapObjectivesOrEnded(page, objectiveTapIds)) return;
-
-    const state = await page.evaluate(() => {
-      const s = window.__DEFENSEGAME_E2E__;
-      const targets = s?.api?.getUiTapTargets() ?? {};
-      return {
-        adventure: s?.scene === "Adventure",
-        continue: targets["adventure-travel-continue"] != null,
-        attack: targets["adventure-attack"] != null,
-      };
-    });
-
-    if (!state.adventure) {
-      await page.waitForTimeout(100);
-      continue;
+    if ((await advanceAdventureRun(page, objectiveTapIds, deadline)) === "run-ended") {
+      return;
     }
-    if (state.continue) {
-      if (
-        (await tapAdventureButton(page, "adventure-travel-continue", {
-          tapLastIfUnsettled: true,
-        })) === "run-ended"
-      ) {
-        return;
-      }
-      await waitForAdventureActive(page);
-      continue;
-    }
-    if (state.attack) {
-      if ((await tapAttackOrEnded(page)) === "ended") return;
-      try {
-        await waitForAdventureUiChange(
-          page,
-          objectiveTapIds,
-          Math.min(45_000, deadline - Date.now()),
-        );
-      } catch {
-        // Combat can finish without a visible HUD delta; the outer loop rechecks.
-      }
-      continue;
-    }
-    await page.waitForTimeout(100);
   }
   throw new Error("Timed out waiting for adventure run to finish");
 }
