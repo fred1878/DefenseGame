@@ -289,7 +289,10 @@ export async function attackUntilTown(
       await closeGearIfOpen(page);
       return;
     }
-    if ((await advanceAdventureRun(page, objectiveTapIds, deadline)) === "run-ended") {
+    if (
+      (await advanceAdventureRun(page, objectiveTapIds, deadline)) ===
+      "run-ended"
+    ) {
       return;
     }
   }
