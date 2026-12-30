@@ -69,7 +69,11 @@ import {
 } from "../../content/spells";
 import type { DefenseObstacleRect } from "../../config/defense";
 import { tuning } from "../../tuning/gameTuning";
-import { worldDisplayPx, worldUnit } from "../../config/worldScale";
+import {
+  setAdventureActorScale,
+  worldDisplayPx,
+  worldUnit,
+} from "../../config/worldScale";
 import { playerTuning } from "../../config/player";
 import { SPRITE_DISPLAY } from "../../content/assets";
 import type { EnemyDef } from "../../core/data/DataStore";
@@ -155,7 +159,6 @@ import {
 } from "../../pathfinding/navigation";
 import {
   ADVENTURE_MAP_RECT,
-  ADVENTURE_NAV_BOUNDS,
   ADVENTURE_NAV_CELL_PX,
   adventureMapLayout,
   type AdventureMapLayout,
@@ -163,12 +166,15 @@ import {
 import type { EncounterEnemySpawn } from "./adventureEncounterController";
 
 /** Stage bounds inset by one body radius, shared by steering and settling. */
-function adventureBounds(radius: number): NavBounds {
+function adventureBounds(
+  radius: number,
+  world: { x: number; y: number; w: number; h: number } = ADVENTURE_MAP_RECT,
+): NavBounds {
   return {
-    minX: ADVENTURE_MAP_RECT.x + radius,
-    maxX: ADVENTURE_MAP_RECT.x + ADVENTURE_MAP_RECT.w - radius,
-    minY: ADVENTURE_MAP_RECT.y + radius,
-    maxY: ADVENTURE_MAP_RECT.y + ADVENTURE_MAP_RECT.h - radius,
+    minX: world.x + radius,
+    maxX: world.x + world.w - radius,
+    minY: world.y + radius,
+    maxY: world.y + world.h - radius,
   };
 }
 
@@ -312,13 +318,20 @@ export class AdventureCombatStage
     save: SaveGame,
     map?: AdventureMapDef,
   ) {
+    const layout = adventureMapLayout(map);
+    const world = layout.world;
+    // One central factor: every world length and sprite size read through
+    // worldUnit/worldDisplayPx (speeds, ranges, radii, bodies, FX) shrinks by
+    // the map's actorScale while this stage is live. Terrain is drawn in fixed
+    // tile pixels, so only actors and combat change.
+    setAdventureActorScale(scene.registry, map?.actorScale ?? 1);
     super(scene, {
-      minX: ADVENTURE_MAP_RECT.x,
-      maxX: ADVENTURE_MAP_RECT.x + ADVENTURE_MAP_RECT.w,
-      minY: ADVENTURE_MAP_RECT.y,
-      maxY: ADVENTURE_MAP_RECT.y + ADVENTURE_MAP_RECT.h,
+      minX: world.x,
+      maxX: world.x + world.w,
+      minY: world.y,
+      maxY: world.y + world.h,
     });
-    this.layout = adventureMapLayout(map);
+    this.layout = layout;
     this.obstacleBlockers = this.layout.props;
     this.save = save;
     this.hooks = hooks;
@@ -328,15 +341,15 @@ export class AdventureCombatStage
       worldUnit(maxNavObstacleClearancePx(), scene.registry),
       scene.registry,
       undefined,
-      ADVENTURE_NAV_BOUNDS,
+      {
+        minX: world.x,
+        minY: world.y,
+        maxX: world.x + world.w,
+        maxY: world.y + world.h,
+      },
     );
     this.navRectIndex = createSolidRectIndex(this.obstacleBlockers);
-    scene.physics.world.setBounds(
-      ADVENTURE_MAP_RECT.x,
-      ADVENTURE_MAP_RECT.y,
-      ADVENTURE_MAP_RECT.w,
-      ADVENTURE_MAP_RECT.h,
-    );
+    scene.physics.world.setBounds(world.x, world.y, world.w, world.h);
     const start = this.layout.playerStart;
     this.player = new Player(scene, start.x, start.y, playerHp);
     this.player.sprite.body!.immovable = true;
@@ -369,10 +382,10 @@ export class AdventureCombatStage
       navGrid: () => this.navGrid,
       obstacles: () => this.obstacleBlockers,
       bounds: () => ({
-        x: ADVENTURE_MAP_RECT.x,
-        y: ADVENTURE_MAP_RECT.y,
-        width: ADVENTURE_MAP_RECT.w,
-        height: ADVENTURE_MAP_RECT.h,
+        x: world.x,
+        y: world.y,
+        width: world.w,
+        height: world.h,
       }),
       applySlow: (id, pct, ms) =>
         this.enemySpellStatus.applySlow(id, pct, ms, { raw: true }),
@@ -979,7 +992,7 @@ export class AdventureCombatStage
       target.y,
       delta,
       {
-        bounds: adventureBounds(radius),
+        bounds: adventureBounds(radius, this.layout.world),
         waypointRadius,
         replanMs: pathing.replanMs,
         stallMs: pathing.stallMs,
@@ -1079,7 +1092,7 @@ export class AdventureCombatStage
       settleSolidBody(
         body,
         {
-          bounds: adventureBounds(body.radius),
+          bounds: adventureBounds(body.radius, this.layout.world),
           obstacles: this.obstacleBlockers,
           rectIndex: this.navRectIndex,
           blockers,
@@ -1277,6 +1290,7 @@ export class AdventureCombatStage
   }
 
   destroy(): void {
+    setAdventureActorScale(this.scene.registry, 1);
     this.spellDirector?.clearSpellChannelState();
     this.spellDirector?.clearGroundCastTelegraphs();
     this.spellDirector?.clearLingerAoeTelegraph();
