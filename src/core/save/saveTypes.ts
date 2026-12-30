@@ -23,7 +23,7 @@ import type { WallDefenseId } from "../../wallDefenses/wallDefenseTypes";
  * Bump this and add a `SAVE_MIGRATIONS` step (with a fixture) for any save
  * change that cannot be read as-is.
  */
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 export type SaveSpellBar = {
   /** One spell id per slot; empty string = unassigned (8 slots, 4×2 grid) */

@@ -255,9 +255,11 @@ describe("applyDayRewards", () => {
     ).toEqual([
       { allyId: "militia-captain", nightsLeft: 2, spawnLane: "north" },
     ]);
+    const noAllies = base();
+    const expected = structuredClone(noAllies);
     expect(
-      applyDayRewards(base(), [{ kind: "allySpawnLane", lane: "south" }]),
-    ).toEqual(base());
+      applyDayRewards(noAllies, [{ kind: "allySpawnLane", lane: "south" }]),
+    ).toEqual(expected);
   });
 
   it("skips rewards whose required permanent is not owned", () => {
