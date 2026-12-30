@@ -170,6 +170,19 @@ export class ShopLevelBelt {
     });
     // Widths come from the labels just written, so fit before the faces paint.
     this.fitButtons();
+    // Keep the drawn buttons at 22px, but give their tap zones a little more
+    // room above and below (and a touch to each side) for easier tapping.
+    const tapPadX = 6;
+    const tapPadTop = 8;
+    const tapPadBottom = 8;
+    for (const btn of [this.upgradeBtn, this.rerollBtn]) {
+      btn.tap.move(
+        btn.box.x - tapPadX,
+        btn.box.y - tapPadTop,
+        btn.box.w + tapPadX * 2,
+        btn.box.h + tapPadTop + tapPadBottom,
+      );
+    }
     this.paintPlate(this.upgradeBtn);
     this.paintRerollChip(lv.canReroll);
   }

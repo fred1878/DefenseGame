@@ -8,7 +8,6 @@ import { DG_THEME } from "../../theme/dgTheme";
 import { type CardLabel, textLabel } from "../cardLabelAtlas";
 import {
   attachPurseCoin,
-  BELT,
   BELT_GROWTH,
   BELT_RULE,
   CLOSE_EDGE,
@@ -38,6 +37,13 @@ export function createHeader(
   belt: { x: number; y: number; w: number; h: number };
 } {
   const skin = kit.skin;
+  // Layout follows the canvas width, so a wider or narrower canvas keeps its
+  // margins instead of clipping or floating the right-hand controls.
+  const canvasW = kit.scene.scale.width;
+  const plateW = canvasW - 32;
+  const beltW = canvasW - 64;
+  const closeCx = canvasW - 48;
+  const goldRight = canvasW - 74;
   // A shop leaves the plate's foot to its level belt, so the title row (and
   // with it the purse and the close) lifts to sit above it.
   const mid = opts.belt ? 34 : 52;
@@ -45,7 +51,7 @@ export function createHeader(
   kit.box(
     HEADER.x,
     HEADER.y + HEADER.h - plateH,
-    HEADER.w,
+    plateW,
     plateH,
     skin
       ? {
@@ -82,16 +88,23 @@ export function createHeader(
   if (opts.belt) {
     // The mockup's `.levelbar`: a dark rule across the plate's foot, with the
     // belt's own row (rank, buttons) laid out by the caller inside it.
-    kit.box(BELT.x, BELT.y - BELT_RULE, BELT.w, 2, {
+    kit.box(32, 66 - BELT_RULE, beltW, 2, {
       fill: skin ? skin.plateEdge : DG_THEME.borderIron,
       radius: 0,
     });
   }
-  const gold = opts.pill === false ? noGold(kit) : goldPill(kit, mid);
-  closeButton(kit, 492, mid);
+  const gold =
+    opts.pill === false ? noGold(kit) : goldPill(kit, mid, closeCx, goldRight);
+  closeButton(kit, closeCx, mid);
   // Generous hit area for the close button (touch).
-  const close = kit.tap(464, mid - 32, 60, 64, onClose);
-  return { title: titleText, subtitle, gold, close, belt: { ...BELT } };
+  const close = kit.tap(closeCx - 28, mid - 24, 60, 48, onClose);
+  return {
+    title: titleText,
+    subtitle,
+    gold,
+    close,
+    belt: { x: 32, y: 66, w: beltW, h: 22 },
+  };
 }
 
 /** Header without a gold pill: a hidden text keeps the return shape. */
@@ -100,18 +113,24 @@ function noGold(kit: KitPaint): CardLabel {
 }
 
 /** Current-gold pill in the header (shared by Blacksmith, Trader and Inventory). */
-function goldPill(kit: KitPaint, mid: number): CardLabel {
+function goldPill(
+  kit: KitPaint,
+  mid: number,
+  closeCx: number,
+  goldRight: number,
+): CardLabel {
   const skin = kit.skin;
   if (!skin) {
-    kit.box(350, 38, 110, 44, {
+    const pillX = closeCx - 142;
+    kit.box(pillX, 38, 110, 44, {
       fill: DG_THEME.bgSlot,
       stroke: DG_THEME.accentGold,
       strokeWidth: 1,
       radius: 16,
       frame: "dark",
     });
-    kit.icon(368, 52, "coins", 14, DG_THEME.accentGold);
-    return kit.label(380, 52, "", {
+    kit.icon(pillX + 18, 52, "coins", 14, DG_THEME.accentGold);
+    return kit.label(pillX + 30, 52, "", {
       size: 12,
       title: true,
       color: DG_THEME.accentGoldBright,
@@ -120,7 +139,7 @@ function goldPill(kit: KitPaint, mid: number): CardLabel {
   }
   // The mockup's material header runs the purse bare: an 18px coin and a 20px
   // figure, no plate, right-aligned so it keeps its distance from the close.
-  const right = 466;
+  const right = goldRight;
   // The mockup inks the coin gold on both plates and only the figure follows
   // the material, so the oak's dark purse still carries a gold coin.
   const coin = kit.icon(0, mid, "coins", 18, PURSE_COIN);
