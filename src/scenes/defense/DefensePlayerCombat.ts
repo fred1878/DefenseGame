@@ -1,3 +1,4 @@
+import { adventureActorScale } from "../../config/worldScale";
 import { playerTuning } from "../../config/player";
 import { tuning } from "../../tuning/gameTuning";
 import {
@@ -199,7 +200,8 @@ export class DefensePlayerCombat {
       player.sprite.x,
       player.sprite.y,
       angle,
-      playerTuning().projectileSpeedWu,
+      playerTuning().projectileSpeedWu *
+        adventureActorScale(this.host.scene.registry),
       damage,
       this.host.wu(playerTuning().rangedMaxRangeWu),
       id,

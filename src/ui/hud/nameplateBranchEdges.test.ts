@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { GAME } from "../../config";
+import { setAdventureActorScale } from "../../config/worldScale";
 import { asScene, fakeScene } from "../../test/fakeScene";
 
 // A shadow style with no offsets: the plate code defaults each field.
@@ -146,5 +147,29 @@ describe("defense top HUD", () => {
     hud.pulseHero(5);
     hud.setVisible(true);
     expect(scene.made("nineslice").length).toBeGreaterThan(0);
+  });
+});
+
+describe("nameplate scale", () => {
+  it.each([
+    [1, 1],
+    [0.9, 0.9],
+    [0.5, 0.8],
+  ])("creates readable plates at actor scale %s", (scale, expected) => {
+    const restore = installFakeDocument();
+    try {
+      const scene = fakeScene({ bitmapFont: true });
+      setAdventureActorScale(asScene(scene).registry, scale);
+      const enemy = createEnemyNameplate(asScene(scene), 0, 0, "Ghoul", 1);
+      const ally = createAllyNameplate(asScene(scene), 10, 20, "Wraith", 48);
+      for (const plate of [enemy, ally]) {
+        const container = plate.container as unknown as {
+          last: (method: string) => unknown[];
+        };
+        expect(container.last("setScale")).toEqual([expected]);
+      }
+    } finally {
+      restore();
+    }
   });
 });
