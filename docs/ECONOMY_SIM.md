@@ -1631,6 +1631,117 @@ builds improve in point estimate (ranged 0.4220 → 0.3778, no-spend 0.4957 →
 0.2462 → 0.2367, destruction 0.5783 → 0.5735); kairos (0.0695 → 0.0703) and
 survivor (0.0664 → 0.0972) get worse.
 
+### Tuned bar budget, caster offsets and tank/survivor offsets (December 2026)
+
+Three model changes land before the diverse strategy offset refit below and
+all ship in `DEFAULT_POWER_MODEL`.
+
+Bar budget and sustain cap. A bar with the zero-cooldown move-cast filler
+(shadow bolt) now carries its own cast and spell budget. The filler cast time
+takes weapon uptime because the player cannot swing during a cast:
+
+- `moveFillerCastShare` 0.56. In the seed-2 diverse sweep no-spend cast shadow
+  bolt 56.2 times a fight in 33.4 s at 0.38 s a cast = 0.64 of fight time (all
+  builds 82.6 × 0.38 / 43.7 = 0.72), not the paper 1 / castMs = 1.0. Tuned to
+  0.56 on the seed-2 corpora so ranged stays calibrated. Bars without the
+  filler keep full weapon uptime.
+- `moveFillerSpellUptime` 0.25. Recorded spell DPS ÷ (paper spell DPS × crit ×
+  gear) is 0.19–0.33 across the eight builds (median about 0.25) on bars with
+  the filler. Bars without the filler keep `spellUptime` 0.028.
+- `sustainCapShare` 0.8. Lifesteal and spell-vamp sustain for builds with
+  Undying's low-health ramp (`hangOn`) is capped at 0.8 of the night's damage
+  taken. Recorded healing averages 0.67 of damage taken (301 HP a fight
+  against 446); 0.8 leaves the capped builds calibrated.
+
+Caster offsets. All four caster offsets were refitted level-only at ridge 1 on
+the three caster corpora combined (1,499 fights: `casterfit` 500, `casterhold`
+499, `seed2-caster` 500), with the night offsets held fixed and `frost-caster`
+keeping its steepness 1.35. They replace the 26 December values:
+
+| Strategy | Old offset | New offset | Predicted | Real | Log loss |
+|---|---:|---:|---:|---:|---:|
+| fire-caster | −1.342 | −1.675 | 63% | 63% | 0.395 |
+| frost-caster | −1.402 | −2.11 | 65% | 62% | 0.388 |
+| lightning-caster | −1.876 | −2.165 | 55% | 58% | 0.464 |
+| spell-caster | −0.823 | −2.074 | 48% | 36% | 0.455 |
+
+The predicted / real / log loss columns are for `casterfit`. Across all three
+caster corpora the model scores 57.7% predicted vs 55.0% real on `casterfit`
+(log loss 0.4252), 59.2% vs 58.7% on `casterhold` (0.4386), and 77.5% vs
+79.2% on `seed2-caster` (0.4013). The refit check is in
+`sim-output/fit-casters-out.txt` and the rescore in
+`sim-output/score-tuned-guardrail.txt`.
+
+Tank and survivor offsets. Both offsets were refitted level-only at ridge 1 on
+the fresh `tank-survivor-fresh` corpus (246 fights: tank 125, survivor 121) on
+new campaigns and a new seed, with the night offsets held fixed:
+
+| Strategy | Old offset | New offset | Predicted | Real | Log loss |
+|---|---:|---:|---:|---:|---:|
+| tank | 0.862 | −0.738 | 84.6% | 84.0% | 0.340 |
+| survivor | 1.476 | −1.291 | 82.9% | 81.8% | 0.833 |
+
+On the 246 fresh fights log loss falls from 0.7186 to 0.5821 (paired −0.1365,
+95% CI [−0.2348, −0.0380]) and predicted wins from 96.7% to 83.8% against
+82.9% real (was 95.5% predicted for tank and 97.8% for survivor). The same
+offsets also improve held-out `fit8` (log loss 0.4637 → 0.4576), `hold8`
+(0.4553 → 0.4455) and `seed3-diverse` (0.5879 → 0.5400, paired −0.0479,
+95% CI [−0.1000, −0.0019]). `seed2-diverse` gets worse (0.3741 → 0.3951)
+because its tank and survivor rows win 92% and 92.5% of fights, much easier
+than the fresh corpus; adding `seed2-diverse` pulled both offsets toward zero
+(fresh + seed3 + seed2: tank −0.409, survivor −0.842) and worsened
+`tank-survivor-fresh` (0.5821 → 0.5836) and `seed3-diverse` (0.5400 →
+0.5443), so the fresh-only fit was kept. Full table in
+`sim-output/refit-tank-survivor-tuned-guardrail.txt`.
+
+Diverse strategy offsets (December 2026). On the tuned model (the move-cast
+bar budget and the refitted caster and tank/survivor offsets), the six diverse
+strategy offsets were refitted level-only at ridge 1 on the tuned `fit8` and
+`hold8` corpora combined (1,985 scored fights: 992 and 993), with the 25 night
+offsets held fixed. Destruction, gear-first and walls-first moved and were
+applied to `DEFAULT_POWER_MODEL`; no-spend, ranged and kairos keep their
+earlier offsets:
+
+| Strategy | Old offset | New offset |
+|---|---:|---:|
+| destruction | 0.5 | −0.49 |
+| gear-first | −0.149 | −0.557 |
+| walls-first | −0.196 | −1.532 |
+| no-spend | 0.2 | 0.2 |
+| ranged | −1.172 | −1.172 |
+| kairos | 2.606 | 2.606 |
+
+Rescored with the applied offsets, the three corpora agree. `diverse-fresh`
+(1,000 fights on a new seed, campaigns 601–750, replay seed 3) is held out
+from the fit:
+
+| Corpus | Fights | Log loss | Predicted | Real |
+|---|---:|---:|---:|---:|
+| fit8 | 992 | 0.4381 | 76.8% | 75.9% |
+| hold8 | 993 | 0.4230 | 77.0% | 77.5% |
+| diverse-fresh | 996 | 0.4207 | 77.9% | 78.2% |
+
+On the six strategies alone:
+
+| Corpus | Fights | Log loss | Predicted | Real |
+|---|---:|---:|---:|---:|
+| fit8 | 747 | 0.4317 | 74.7% | 72.0% |
+| hold8 | 745 | 0.4038 | 74.8% | 74.2% |
+| diverse-fresh | 747 | 0.3938 | 75.1% | 74.7% |
+
+Per changed strategy (predicted / real, fit8, hold8, diverse-fresh):
+
+| Strategy | fit8 | hold8 | diverse-fresh |
+|---|---:|---:|---:|
+| destruction | 78.5% / 77.6% | 78.7% / 79.2% | 78.6% / 79.2% |
+| gear-first | 86.3% / 85.2% | 86.6% / 87.2% | 86.9% / 84.7% |
+| walls-first | 73.9% / 75.2% | 73.9% / 71.3% | 74.3% / 76.6% |
+
+The full refit output is in `sim-output/refit-six-diverse-applied.txt` (the
+script `sim-output/refit-six-diverse.mjs` fits the six offsets and scores
+`fit8`, `hold8`, `diverse-fresh`, `tank-survivor-fresh`, `seed3-diverse` and
+`seed2-diverse`).
+
 ### The `crowdControl` 0
 
 The shipped model carries `crowdControl` 0.3; harness refits pin it at 0

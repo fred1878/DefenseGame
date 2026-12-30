@@ -1,7 +1,7 @@
 import { basePlayerTuning, type PlayerTuning } from "../../config/player";
 import { pickAutoCastSpell } from "../../combat/rules/spellAutoCast";
 import { DAMAGE_TYPES, type DamageType } from "../../combat/rules/damageTypes";
-import { everySpellBar } from "./spellBars";
+import { everySpellBar, FILLER_MAX_COOLDOWN_MS } from "./spellBars";
 import {
   createDefaultSpellBarSlots,
   spellById,
@@ -72,6 +72,30 @@ export type PowerModel = {
    */
   spellUptime: number;
   /**
+   * Share of fight time a zero-cooldown move-cast filler (shadow bolt) spends
+   * casting. Measured on the seed-2 diverse sweep: no-spend cast shadow bolt
+   * 56.2 times a fight in 33.4 s at 0.38 s a cast = 0.64 of fight time (all
+   * builds 82.6 × 0.38 / 43.7 = 0.72), not the paper 1/castMs = 1.0. Tuned to
+   * 0.56 on the seed-2 corpora so ranged builds, which lose weapon uptime
+   * here, stay calibrated. Bars without the filler keep full weapon uptime.
+   */
+  moveFillerCastShare: number;
+  /**
+   * Share of the auto-cast rotation's spell DPS that lands in a fight on a
+   * bar with a move-cast filler. Measured on the seed-2 diverse sweep:
+   * recorded spell DPS ÷ (paper spell DPS × crit × gear) is 0.19–0.33 across
+   * the eight builds (median about 0.25). Bars without the filler keep
+   * `spellUptime` 0.028.
+   */
+  moveFillerSpellUptime: number;
+  /**
+   * Cap on lifesteal and spell-vamp sustain for builds with the low-health
+   * lifesteal ramp (Undying's hangOn), as a share of the night's damage taken.
+   * Recorded healing averages 0.67 of damage taken (301 HP a fight against
+   * 446); 0.8 leaves the capped builds calibrated.
+   */
+  sustainCapShare: number;
+  /**
    * Share of single-target weapon DPS that lands over a fight (walking
    * between targets, knockback, kiting), melee and ranged.
    */
@@ -119,6 +143,13 @@ export type PowerModel = {
    * a bar or school suffix (`balanced/frost`) falls back to its base strategy.
    */
   strategyOffsets: Record<string, number>;
+  /**
+   * Fitted log-odds steepness per strategy. It multiplies the whole log-odds
+   * (the power ratio and the calibration offset) for that strategy. A strategy
+   * with no entry uses 1, and a bar or school suffix falls back to its base
+   * strategy.
+   */
+  strategySteepness: Record<string, number>;
   /**
    * Area (world units²) the living enemies are spread over around the
    * player. An attack covering area A hits 1 + (alive − 1) × min(1, A / this)
@@ -236,6 +267,17 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
    * of pricing the damage the fights show.
    */
   spellUptime: 0.028,
+  // Measured on the seed-2 diverse sweep (28 Dec 2026): a bar with the
+  // zero-cooldown move-cast filler (shadow bolt) casts it for 0.64 of the
+  // fight (no-spend: 56.2 casts × 0.38 s / 33.4 s) and lands about 0.25 of
+  // its paper spell DPS. Tuned to 0.56 cast share on the seed-2 corpora so
+  // ranged stays calibrated. The cast time takes weapon uptime because the
+  // player cannot swing during a cast.
+  moveFillerCastShare: 0.56,
+  moveFillerSpellUptime: 0.25,
+  // Recorded healing averages 0.67 of damage taken (301 HP against 446);
+  // capped for the low-health lifesteal ramp (Undying's hangOn).
+  sustainCapShare: 0.8,
   meleeUptime: 0.8,
   /**
    * Measured, not fitted: the ranged saves in the 980-fight sweep dealt 0.88
@@ -259,12 +301,17 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   // Night and strategy offsets: refitted together on the same all-strategy
   // corpus (51476234240 + 51941053650, 1,496 valid fights) after the gate was
   // removed and the weights above were applied, with ridge 1 for nights and
-  // for strategies. The fit is level-only (additive log-odds, no per-build
-  // steepness), and all 12 strategies carry an offset. Earlier night offsets
-  // came from sweep 51476234240 alone; earlier strategy offsets came from
-  // sweep 51352990644 and the caster fits. See docs/ECONOMY_SIM.md, "Global
-  // survival-weight fit and holdout" and "Night offsets refit (December 2026,
-  // nights 1–25)".
+  // for strategies; all 12 strategies carry an offset. The four caster offsets
+  // (fire, frost, lightning, spell) were then refitted level-only with ridge 1
+  // on the 1,499 fights of the three caster corpora (casterfit, casterhold and
+  // seed2-caster) after the move-cast bar budget landed. Destruction,
+  // gear-first and walls-first were refitted level-only with ridge 1 on the
+  // tuned fit8 + hold8 corpora (1,985 fights) and checked held out on
+  // diverse-fresh; no-spend, ranged and kairos keep their earlier offsets.
+  // Earlier night offsets came from sweep 51476234240 alone; earlier strategy
+  // offsets came from sweep 51352990644 and the caster fits. See
+  // docs/ECONOMY_SIM.md, "Global survival-weight fit and holdout" and "Night
+  // offsets refit (December 2026, nights 1–25)".
   // Other strategies use 0.
   nightOffsets: {
     "1": 1.081,
@@ -294,18 +341,26 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
     "25": -1.216,
   },
   strategyOffsets: {
-    destruction: 0.5,
-    "fire-caster": -1.707,
-    "frost-caster": -2.445,
-    "gear-first": -0.149,
+    destruction: -0.49,
+    "fire-caster": -1.675,
+    "frost-caster": -2.11,
+    "gear-first": -0.557,
     kairos: 2.606,
-    "lightning-caster": -2.102,
+    "lightning-caster": -2.165,
     "no-spend": 0.2,
     ranged: -1.172,
-    "spell-caster": -1.003,
-    survivor: 1.476,
-    tank: 0.862,
-    "walls-first": -0.196,
+    "spell-caster": -2.074,
+    survivor: -1.291,
+    tank: -0.738,
+    "walls-first": -1.532,
+  },
+  // The element casters' log-odds read too shallow as a group: their fit and
+  // holdout calibration slopes were 1.37 and 1.32, while spell-caster and the
+  // 8-build corpora were near 1. Only frost-caster holds up at 1.35 out of
+  // sample (seed-2 and pooled caster holdout), so it is the only strategy with
+  // a steepness; fire-caster, lightning-caster and the rest use 1.
+  strategySteepness: {
+    "frost-caster": 1.35,
   },
   crowdAreaWu2: 640000,
   meleePackAreaWu2: 80000,
@@ -396,6 +451,10 @@ export type PlayerPower = {
   /** Still / moving shares this build's own bar casts at (over the model's). */
   castStillShare: number;
   castMovingShare: number;
+  /** Share of a fight a zero-cooldown move-cast filler spends casting. */
+  fillerCastShare: number;
+  /** Share of the paper spell rotation this bar's fights support. */
+  spellUptime: number;
   /** Risen allies' single-target DPS (calibrated, crit and rider included). */
   allyDps: number;
   /** Zombie share of `allyDps` (the bodies enemies can target). */
@@ -1656,6 +1715,31 @@ export function playerPower(
   const zeroCd = model.zeroSpellCooldown;
   const still = spellCycleRates(bar, cdPct, false, resetMs, zeroCd);
   const move = spellCycleRates(bar, cdPct, true, resetMs, zeroCd);
+  // A zero-cooldown filler that casts while moving (shadow bolt) fills the
+  // fight's cast time; the weapon cannot swing during its windup. Fights
+  // spend 0.64 of the fight on it (seed-2 no-spend: 56.2 casts × 0.38 s /
+  // 33.4 s), not the paper 1/castMs = 1.0; the model tunes that to 0.56.
+  const moveFiller = bar.find((id) => {
+    const def = spellById(id);
+    return (
+      def !== undefined &&
+      def.cooldownMs <= FILLER_MAX_COOLDOWN_MS &&
+      def.castWhileMoving === true &&
+      spellCastMs(def) > 0 &&
+      spellCastDamage(def) > 0
+    );
+  });
+  const fillerPaperShare = moveFiller
+    ? Math.min(
+        1,
+        (move.get(moveFiller) ?? 0) *
+          (spellCastMs(spellById(moveFiller)!) / 1000),
+      )
+    : 0;
+  const fillerCastShare = fillerPaperShare * model.moveFillerCastShare;
+  const spellUptime = moveFiller
+    ? model.moveFillerSpellUptime
+    : model.spellUptime;
   // The bar casts in the time its own rotation takes: four bolts at 0.4 s a
   // cast keep the player busy nearly every second. The fitted shares stay as
   // a floor, since they also carry the moving the fight forces on the player.
@@ -1869,6 +1953,8 @@ export function playerPower(
     spellDps,
     castStillShare: stillShare,
     castMovingShare: movingShare,
+    fillerCastShare,
+    spellUptime,
     allyDps: ally.dps,
     zombieDps: ally.zombieDps,
     wraithDps: ally.wraithDps,
@@ -2107,6 +2193,23 @@ export function calibrationOffset(
   return byNight + byStrategy;
 }
 
+/**
+ * Fitted log-odds steepness for a strategy (1 when none is set). A strategy
+ * label with a bar or school suffix (`fire-caster/frost`) reads its base
+ * strategy's steepness unless the full label was fitted itself.
+ */
+export function calibrationSteepness(
+  model: PowerModel,
+  strategy?: string,
+): number {
+  if (!strategy) return 1;
+  return (
+    model.strategySteepness?.[strategy] ??
+    model.strategySteepness?.[strategy.split("/")[0]!] ??
+    1
+  );
+}
+
 /** Compare player power and wall HP to a night's enemy totals. */
 /**
  * Bomb blast pricing for one night: total damage after Detonate and the
@@ -2194,7 +2297,8 @@ export function nightPressure(
   const thornsDps = (power.gear.thornsFlat * hitsTaken) / fightSec;
   const weaponHit =
     power.weaponDps *
-    (power.meleeBest ? model.meleeUptime : model.rangedUptime);
+    (power.meleeBest ? model.meleeUptime : model.rangedUptime) *
+    (1 - power.fillerCastShare);
   // Allies swing single-target at their own pace; their damage is flat DPS.
   const allyDps = power.allyDps * model.meleeUptime;
   /** Extra enemies one melee swing catches (0 for ranged). */
@@ -2255,14 +2359,14 @@ export function nightPressure(
     }
     // The bar's paper rotation is not what a fight casts: `spellUptime` is the
     // share of it the records support.
-    spells *= model.spellUptime;
+    spells *= power.spellUptime;
     let bonus = 0;
     for (const b of power.bonusDps) {
       bonus += b.dps * crowdTargets(crowdAlive(alive), b.areaWu2, model);
     }
     // Powder Keg / Ignite ride the bar's casts; price them at the same share
     // of the paper rotation that spells actually reach in a fight.
-    bonus *= model.spellUptime;
+    bonus *= power.spellUptime;
     // Bombs take bomb gear and their own blast def: spell power, the blast
     // bonus and the bomb's own element, with its own radius (see `bombBlast`).
     const bomb = bombBlast(power, boost, fightSec);
@@ -2281,7 +2385,7 @@ export function nightPressure(
     // bolt at a second body when the fight has one.
     const bolts =
       power.deathlessBoltDps *
-      model.spellUptime *
+      power.spellUptime *
       (1 + Math.min(1, crowdAlive(alive) - 1));
     const scaled =
       (weaponHit * wt * power.weaponCritMult +
@@ -2370,7 +2474,6 @@ export function nightPressure(
   const ehp =
     power.ehp +
     boost.healHp +
-    sustain +
     gravePact.healHp +
     allySupport +
     rewindHp +
@@ -2417,8 +2520,17 @@ export function nightPressure(
     survivorIncomingMult(power, rangedShare, model) *
     gravePact.incomingMult *
     power.incomingMult;
+  // Undying's low-health lifesteal ramp (hangOn) over-states sustain on the
+  // seed-2 corpus; recorded healing averages 0.67 of the damage taken (301 HP
+  // against 446). Cap sustain for builds with that ramp.
+  const sustainCapped = power.abilities.hangOn
+    ? Math.min(sustain, model.sustainCapShare * incoming)
+    : sustain;
   const flatSaved = power.flatDamageReduction * count * exposure;
-  const defenceRatio = ratio(ehp, Math.max(0, incoming - flatSaved));
+  const defenceRatio = ratio(
+    ehp + sustainCapped,
+    Math.max(0, incoming - flatSaved),
+  );
   // Wall defenses add Beacon Flare's effective wall HP and cut wall damage
   // by the share their slow / root / stun / knockback control buys.
   const wallDefense = boost.wallDefense;
@@ -2436,6 +2548,7 @@ export function nightPressure(
     wallRatio,
     model,
   );
+  const steepness = calibrationSteepness(model, strategy);
   return {
     requiredDps,
     effectiveDps: cur.dps,
@@ -2448,8 +2561,8 @@ export function nightPressure(
     threatDamage,
     winChance: winChance(
       powerRatio,
-      model.steepness,
-      calibrationOffset(model, night.night, strategy),
+      model.steepness * steepness,
+      calibrationOffset(model, night.night, strategy) * steepness,
     ),
   };
 }
