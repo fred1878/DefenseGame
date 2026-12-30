@@ -18520,13 +18520,13 @@ window.CONFIG_MOCK = {
               "name": "Weapon Mastery",
               "icon": "crossed-swords",
               "station": 3,
-              "maxRank": 5,
+              "maxRank": 2,
               "description": "Your swings reach further.",
               "perRank": {
                 "modifiers": [
                   {
                     "stat": "meleeRangePct",
-                    "value": 2
+                    "value": 5
                   }
                 ]
               }
@@ -19444,21 +19444,18 @@ window.CONFIG_MOCK = {
               "name": "Bone Wall",
               "icon": "ribcage",
               "station": 4,
-              "maxRank": 5,
-              "description": "A rampart of the fallen.",
+              "maxRank": 3,
+              "description": "The fallen rise once more, as a rampart of bones.",
               "perRank": {
-                "modifiers": [
+                "abilities": [
                   {
-                    "stat": "allyFlatReduction",
-                    "value": 1
-                  },
-                  {
-                    "stat": "allyArmour",
-                    "value": 5
-                  },
-                  {
-                    "stat": "allyMaxHpPct",
-                    "value": 5
+                    "kind": "boneWall",
+                    "hp": 60,
+                    "ms": 4000,
+                    "damage": 2,
+                    "slowPct": 10,
+                    "cursePct": 5,
+                    "debuffMs": 2000
                   }
                 ]
               },
@@ -19793,6 +19790,23 @@ window.CONFIG_MOCK = {
               ]
             },
             {
+              "id": "winds_of_change",
+              "name": "Winds of Change",
+              "icon": "windy-stripes",
+              "station": 2,
+              "maxRank": 3,
+              "description": "Everything that slows now slows a little more.",
+              "perRank": {
+                "abilities": [
+                  {
+                    "kind": "slowStrength",
+                    "pctPerRank": 3,
+                    "aoeRadiusPct": 30
+                  }
+                ]
+              }
+            },
+            {
               "id": "stutter",
               "name": "Stutter",
               "icon": "time-trap",
@@ -19844,23 +19858,6 @@ window.CONFIG_MOCK = {
                     "kind": "stun",
                     "chancePct": 10,
                     "ms": 1200
-                  }
-                ]
-              }
-            },
-            {
-              "id": "winds_of_change",
-              "name": "Winds of Change",
-              "icon": "windy-stripes",
-              "station": 2,
-              "maxRank": 3,
-              "description": "Everything that slows now slows a little more.",
-              "perRank": {
-                "abilities": [
-                  {
-                    "kind": "slowStrength",
-                    "pctPerRank": 3,
-                    "aoeRadiusPct": 30
                   }
                 ]
               }
@@ -20170,24 +20167,6 @@ window.CONFIG_MOCK = {
               "requires": []
             },
             {
-              "id": "sharp_edge",
-              "name": "Sharp Edge",
-              "icon": "bowie-knife",
-              "station": 4,
-              "maxRank": 3,
-              "description": "Every ten percent of crit chance sharpens the blade.",
-              "perRank": {
-                "abilities": [
-                  {
-                    "kind": "critWeaponDamage",
-                    "damage": 1,
-                    "perCritPct": 8
-                  }
-                ]
-              },
-              "requires": []
-            },
-            {
               "id": "double_or_nothing",
               "name": "Double or Nothing",
               "icon": "dice-target",
@@ -20267,6 +20246,44 @@ window.CONFIG_MOCK = {
               ]
             },
             {
+              "id": "roulette",
+              "name": "Roulette",
+              "icon": "bullseye",
+              "station": 2,
+              "maxRank": 2,
+              "description": "Every hit spins the wheel.",
+              "perRank": {
+                "modifiers": [
+                  {
+                    "stat": "critChancePct",
+                    "value": 3
+                  }
+                ]
+              },
+              "requires": []
+            },
+            {
+              "id": "card_sharp",
+              "name": "Card Sharp",
+              "icon": "card-play",
+              "station": 2,
+              "maxRank": 2,
+              "description": "Fast hands, faster feet.",
+              "perRank": {
+                "modifiers": [
+                  {
+                    "stat": "attackSpeedPct",
+                    "value": 4
+                  },
+                  {
+                    "stat": "moveSpeedPct",
+                    "value": 4
+                  }
+                ]
+              },
+              "requires": []
+            },
+            {
               "id": "snake_eyes",
               "name": "Snake Eyes",
               "icon": "inverted-dice-1",
@@ -20336,38 +20353,18 @@ window.CONFIG_MOCK = {
               "requires": []
             },
             {
-              "id": "roulette",
-              "name": "Roulette",
-              "icon": "bullseye",
-              "station": 2,
-              "maxRank": 2,
-              "description": "Every hit spins the wheel.",
+              "id": "sharp_edge",
+              "name": "Sharp Edge",
+              "icon": "bowie-knife",
+              "station": 4,
+              "maxRank": 3,
+              "description": "Every ten percent of crit chance sharpens the blade.",
               "perRank": {
-                "modifiers": [
+                "abilities": [
                   {
-                    "stat": "critChancePct",
-                    "value": 3
-                  }
-                ]
-              },
-              "requires": []
-            },
-            {
-              "id": "card_sharp",
-              "name": "Card Sharp",
-              "icon": "card-play",
-              "station": 2,
-              "maxRank": 2,
-              "description": "Fast hands, faster feet.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "attackSpeedPct",
-                    "value": 4
-                  },
-                  {
-                    "stat": "moveSpeedPct",
-                    "value": 4
+                    "kind": "critWeaponDamage",
+                    "damage": 1,
+                    "perCritPct": 8
                   }
                 ]
               },
@@ -20446,7 +20443,7 @@ window.CONFIG_MOCK = {
               "icon": "card-draw",
               "station": 4,
               "maxRank": 5,
-              "description": "Every card a winner.",
+              "description": "Every card a winner, until the deck takes a hit.",
               "perRank": {
                 "modifiers": [
                   {
@@ -20708,7 +20705,8 @@ window.CONFIG_MOCK = {
                   }
                 ]
               },
-              "group": "survivor_3"
+              "group": "survivor_3",
+              "attunement": 2
             },
             {
               "station": 3,
@@ -20731,8 +20729,7 @@ window.CONFIG_MOCK = {
                     "fromHpPct": 50
                   }
                 ]
-              },
-              "group": "survivor_3"
+              }
             },
             {
               "station": 3,
@@ -20748,7 +20745,9 @@ window.CONFIG_MOCK = {
                     "armour": 7
                   }
                 ]
-              }
+              },
+              "group": "survivor_3",
+              "attunement": 2
             },
             {
               "station": 3,

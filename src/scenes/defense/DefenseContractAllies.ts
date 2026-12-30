@@ -69,6 +69,8 @@ export type DefenseContractAlliesHost = {
   obstacles: () => readonly SolidRect[];
   bounds: () => { x: number; y: number; width: number; height: number };
   applySlow: (enemyId: string, slowPct: number, durationMs: number) => void;
+  /** A contract ally died here (Bone Wall). */
+  onAllyDeathAt?: ((x: number, y: number) => void) | undefined;
 };
 
 type ContractSnare = {
@@ -523,6 +525,7 @@ export class DefenseContractAllies {
         this.allies[write++] = ally;
         continue;
       }
+      this.host.onAllyDeathAt?.(ally.sprite.x, ally.sprite.y);
       retireContractAlly(ally);
     }
     this.allies.length = write;

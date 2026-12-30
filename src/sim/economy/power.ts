@@ -1550,7 +1550,16 @@ function allyNightSupport(
     Math.min(1, power.abilities.zombies) *
     count *
     exposure;
-  return power.allyEhp + lifeSteal + flat;
+  // Bone Wall: each risen ally can leave one wall. The wall only stands for a
+  // few seconds, so credit the share of a fight it lasts, capped at half.
+  const wall = power.abilities.boneWall;
+  const walls =
+    wall && fightSec > 0
+      ? (power.abilities.zombies + power.abilities.wraiths) *
+        wall.hp *
+        Math.min(0.5, (2 * wall.ms) / 1000 / fightSec)
+      : 0;
+  return power.allyEhp + lifeSteal + flat + walls;
 }
 
 export function playerPower(

@@ -517,6 +517,11 @@ describe("tickDefenseWorld", () => {
     };
     const allies = {
       tick: vi.fn(),
+      boneWalls: {
+        living: () => [],
+        hurtById: () => 0,
+        flushRetaliation: () => {},
+      },
       livingAllies: vi.fn(() => [ally]),
       targetableAllies: vi.fn(() => []),
       hurtAllyById: vi.fn(() => 4),
@@ -596,6 +601,68 @@ describe("tickDefenseWorld", () => {
     expect(crush.wu(5)).toBe(5);
     // A run with no starting wall HP reports the band as full.
     expect(run.wallHp).toBe(10);
+  });
+
+  it("includes bone walls as bodies and routes enemy swings to them", () => {
+    const wall = {
+      id: "bone_wall_0",
+      x: 30,
+      y: 40,
+      radius: 24,
+      damageable: {
+        id: "bone_wall_0",
+        hp: 60,
+        maxHp: 60,
+        alive: true,
+        team: "ally",
+      },
+      sprite: { x: 30, y: 40, setDepth: vi.fn() },
+    };
+    const boneWalls = {
+      living: () => [wall],
+      hurtById: vi.fn(() => 3),
+      flushRetaliation: vi.fn(),
+    };
+    const allies = {
+      tick: vi.fn(),
+      boneWalls,
+      livingAllies: vi.fn(() => []),
+      targetableAllies: vi.fn(() => []),
+      hurtAllyById: vi.fn(() => 0),
+      aliveCount: vi.fn(() => 0),
+    };
+    const run = makeRun({ allies });
+    tickDefenseWorld(makeHost(run), 16, 10, 20);
+    const enemyHost = callOf<
+      [
+        {
+          allies: Array<{ id: string }>;
+          swingAllies: Array<{ id: string }>;
+          damageAlly: (
+            id: string,
+            amount: number,
+            type: string,
+            attackerId?: string,
+          ) => void;
+        },
+      ]
+    >(mocks.tickEnemies)[0];
+    expect(boneWalls.flushRetaliation).toHaveBeenCalledOnce();
+    expect(enemyHost.allies.map((a) => a.id)).toContain("bone_wall_0");
+    expect(enemyHost.swingAllies.map((a) => a.id)).toContain("bone_wall_0");
+    const projHost = callOf<
+      [{ allyBodies: () => Array<{ damageable: { id: string } }> }]
+    >(mocks.tickProjectiles)[0];
+    expect(projHost.allyBodies().map((b) => b.damageable.id)).toContain(
+      "bone_wall_0",
+    );
+    enemyHost.damageAlly("bone_wall_0", 3, "impact", "e1");
+    expect(boneWalls.hurtById).toHaveBeenCalledWith(
+      "bone_wall_0",
+      3,
+      "impact",
+      "e1",
+    );
   });
 
   it("applies enemy debuffs and reports rescued bodies through the callbacks", () => {

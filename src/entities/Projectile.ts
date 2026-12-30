@@ -373,7 +373,7 @@ export type EnemyProjectileBody = {
   y: number;
   radius: number;
   damageable: Damageable;
-  sprite: Phaser.Physics.Arcade.Sprite;
+  sprite: Phaser.Physics.Arcade.Sprite | Phaser.GameObjects.Graphics;
 };
 
 /** Queue the ground blast a lob / arc bomb leaves where it stops. */

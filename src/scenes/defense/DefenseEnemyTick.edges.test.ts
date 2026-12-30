@@ -174,7 +174,7 @@ describe("tickDefenseEnemies ally targets", () => {
 
     tickDefenseEnemies(host, 16);
 
-    expect(damageAlly).toHaveBeenCalledWith("z2", 11, expect.anything());
+    expect(damageAlly).toHaveBeenCalledWith("z2", 11, expect.anything(), "e");
   });
 
   it("runs the swing with no ally list to sweep", () => {
