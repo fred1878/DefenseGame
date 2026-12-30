@@ -128,6 +128,10 @@ import {
   type AssetLoadToastKind,
   showAssetLoadToast,
 } from "../../ui/panels/AssetLoadToast";
+import {
+  applyDegradableAssetPlaceholder,
+  isDegradableAssetKey,
+} from "../../core/loading/degradableAssets";
 
 const ASSET_ROOT = "assets";
 /** Field art a night start needs (sprites, sheets, terrain, fonts). */
@@ -643,6 +647,28 @@ function hasStopped(scene: Phaser.Scene): boolean {
   return status === SCENE_STATUS_SHUTDOWN || status === SCENE_STATUS_DESTROYED;
 }
 
+/** A failed broken-wall clip becomes a blank sheet instead of failing the batch. */
+function settleDegradableLoadError(
+  scene: Phaser.Scene,
+  fileKey: string,
+  own: Map<string, number> | null,
+  ownRemaining: number,
+  settle: (outcome: BatchOutcome) => void,
+): number {
+  applyDegradableAssetPlaceholder(scene, fileKey);
+  configurePixelArtTexture(scene, fileKey);
+  if (!own) {
+    settle({ ok: true });
+    return ownRemaining;
+  }
+  const left = own.get(fileKey)!;
+  if (left <= 1) own.delete(fileKey);
+  else own.set(fileKey, left - 1);
+  const remaining = ownRemaining - 1;
+  if (remaining === 0) settle({ ok: true });
+  return remaining;
+}
+
 /**
  * A batch the caller needs, queued on the calling scene when the attempt that
  * owned it lost its scene. A night shuts Town's loader down mid-batch, and
@@ -873,6 +899,20 @@ export function runQueuedLoader(
     // or effect must not fail the field art loading beside it.
     const onFileLoadError = (file: { key: string }): void => {
       if (own && !own.has(file.key)) return;
+      if (
+        !options.optionalKind &&
+        isDegradableAssetKey(file.key) &&
+        !scene.textures.exists(file.key)
+      ) {
+        ownRemaining = settleDegradableLoadError(
+          scene,
+          file.key,
+          own,
+          ownRemaining,
+          settle,
+        );
+        return;
+      }
       const error = new AssetLoadError(
         `Failed to load asset: ${file.key}`,
         file.key,
