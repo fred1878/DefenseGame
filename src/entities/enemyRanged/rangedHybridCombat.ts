@@ -1,3 +1,4 @@
+import { worldUnit } from "../../config/worldScale";
 import type { EnemyInstance } from "../Enemy";
 import {
   enemyIsAttacking,
@@ -33,17 +34,19 @@ export function updateRangedHybridCombat(
   const dx = target.x - enemy.sprite.x;
   const dy = target.y - enemy.sprite.y;
   const dist = Math.hypot(dx, dy);
+  const reg = enemy.sprite.scene.registry;
 
   if (target.kind === "player" && melee && !enemyIsAttacking(c)) {
-    const inMeleePattern = dist <= melee.triggerRangeWu;
+    const inMeleePattern = dist <= worldUnit(melee.triggerRangeWu, reg);
     const atPreferred =
-      dist >= hybrid.preferredRangeWu - hybrid.retreatRangeSlackWu;
+      dist >=
+      worldUnit(hybrid.preferredRangeWu - hybrid.retreatRangeSlackWu, reg);
 
     if (extra.mode === "melee") {
       const canAbortMelee =
         extra.meleeSwings === 0 &&
         c.phase === "idle" &&
-        dist > hybrid.closeMeleeRadiusWu;
+        dist > worldUnit(hybrid.closeMeleeRadiusWu, reg);
       if (canAbortMelee) {
         extra.mode = "ranged";
         extra.meleeSwings = 0;
