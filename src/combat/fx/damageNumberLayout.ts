@@ -18,8 +18,10 @@ export type LiveLabel = { entry: ActiveDamageNumber; size: LabelSize };
 
 const PAD = 3;
 
-function labelBoxesOverlap(a: LabelBox, b: LabelBox): boolean {
-  return a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+function overlapArea(a: LabelBox, b: LabelBox): number {
+  const w = Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l));
+  const h = Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
+  return w * h;
 }
 
 function progress(elapsed: number, duration: number): number {
@@ -74,19 +76,34 @@ function clampAxis(lo: number, hi: number, min: number, max: number): number {
   return 0;
 }
 
-type Prepared = {
-  base: LabelBox;
-  obstacles: Array<{ id: number; spawnedAtMs: number; box: LabelBox }>;
-  candidates: LayoutOffset[];
+type Candidate = {
+  layout: LayoutOffset;
+  placed: LayoutOffset;
 };
 
-function prepare(
+type Scored = Candidate & { area: number };
+
+/** Prefer less overlap, then the nearest spot, then the upper one. */
+function better(a: Scored, b: Scored): boolean {
+  if (a.area !== b.area) return a.area < b.area;
+  const da = Math.hypot(a.layout.dx, a.layout.dy);
+  const db = Math.hypot(b.layout.dx, b.layout.dy);
+  if (da !== db) return da < db;
+  return a.layout.dy < b.layout.dy;
+}
+
+/**
+ * Pick a fixed offset within one label width sideways, one label height up
+ * and half a label height down. Camera clamping is applied afterwards.
+ * If no allowed spot is free, return the one with the least overlap area.
+ */
+export function placeDamageNumber(
   entry: ActiveDamageNumber,
   size: LabelSize,
   live: ReadonlyArray<LiveLabel>,
   nowMs: number,
-  view: LayoutView | undefined,
-): Prepared {
+  view?: LayoutView,
+): LayoutOffset {
   const cfg = damageNumbersConfig();
   const base = sweptBounds(
     { ...entry, layoutDx: 0, layoutDy: 0 },
@@ -94,34 +111,9 @@ function prepare(
     nowMs,
     cfg,
   );
-  const obstacles = live.map((item) => ({
-    id: item.entry.id,
-    spawnedAtMs: item.entry.spawnedAtMs,
-    box: sweptBounds(item.entry, item.size, nowMs, cfg),
-  }));
-
-  const raw: LayoutOffset[] = [{ dx: 0, dy: 0 }];
-  if (entry.layoutDx !== undefined) {
-    raw.unshift({ dx: entry.layoutDx, dy: entry.layoutDy! });
-  }
-  const w = base.r - base.l;
-  const h = base.b - base.t;
-  // A grid sized to the label, plus positions directly beside each live label.
-  for (let row = -5; row <= 3; row++) {
-    for (let col = -3; col <= 3; col++) {
-      raw.push({ dx: (col * w) / 2, dy: (row * h) / 2 });
-    }
-  }
-  for (const o of obstacles) {
-    raw.push(
-      // A fraction of a pixel keeps floating-point rounding from touching edges.
-      { dx: 0, dy: o.box.t - base.b - 0.01 },
-      { dx: 0, dy: o.box.b - base.t + 0.01 },
-      { dx: o.box.l - base.r - 0.01, dy: 0 },
-      { dx: o.box.r - base.l + 0.01, dy: 0 },
-    );
-  }
-
+  const obstacles = live.map((item) =>
+    sweptBounds(item.entry, item.size, nowMs, cfg),
+  );
   // Keep labels of visible targets on screen. A target far outside the camera
   // stays outside rather than pulling its number into view.
   const clampView =
@@ -130,87 +122,33 @@ function prepare(
     entry.startX <= view.right &&
     entry.startY >= view.y &&
     entry.startY <= view.bottom;
-  const keepInView = (c: LayoutOffset): LayoutOffset => {
-    if (!clampView) return c;
-    const b = shifted(base, c.dx, c.dy);
-    return {
-      dx: c.dx + clampAxis(b.l, b.r, view!.x, view!.right),
-      dy: c.dy + clampAxis(b.t, b.b, view!.y, view!.bottom),
-    };
-  };
-  const first = keepInView(raw[0]!);
-  const rest = raw
-    .slice(1)
-    .map(keepInView)
-    // Prefer nearby spots, and upward rather than downward.
-    .map((c, i) => ({
-      c,
-      i,
-      d: Math.hypot(c.dx, c.dy) + (c.dy > 0 ? c.dy * 0.5 : 0),
-    }))
-    .sort((a, b) => a.d - b.d || a.i - b.i)
-    .map((x) => x.c);
-  return {
-    base,
-    obstacles,
-    candidates: [first, ...rest],
-  };
-}
 
-/**
- * Pick a fixed offset for a label so its remaining swept path misses every
- * other live damage number. Returns null when there is no free spot.
- */
-export function placeDamageNumber(
-  entry: ActiveDamageNumber,
-  size: LabelSize,
-  live: ReadonlyArray<LiveLabel>,
-  nowMs: number,
-  view?: LayoutView,
-): LayoutOffset | null {
-  const p = prepare(entry, size, live, nowMs, view);
-  for (const c of p.candidates) {
-    const box = shifted(p.base, c.dx, c.dy);
-    if (!p.obstacles.some((o) => labelBoxesOverlap(box, o.box))) return c;
-  }
-  return null;
-}
-
-/**
- * When no spot is free, choose the spot that displaces the fewest and oldest
- * labels. The caller must remove (or merge) every returned label.
- */
-export function displacementForDamageNumber(
-  entry: ActiveDamageNumber,
-  size: LabelSize,
-  live: ReadonlyArray<LiveLabel>,
-  nowMs: number,
-  view?: LayoutView,
-): LayoutOffset & { removeIds: number[] } {
-  const p = prepare(entry, size, live, nowMs, view);
-  let best = {
-    ...p.candidates[0]!,
-    removeIds: [] as number[],
-    count: Infinity,
-    newest: Infinity,
-  };
-  for (const c of p.candidates) {
-    const box = shifted(p.base, c.dx, c.dy);
-    const hits = p.obstacles.filter((o) => labelBoxesOverlap(box, o.box));
-    let newest = -Infinity;
-    for (const hit of hits) newest = Math.max(newest, hit.spawnedAtMs);
-    if (
-      hits.length < best.count ||
-      (hits.length === best.count && newest < best.newest)
-    ) {
-      best = {
-        dx: c.dx,
-        dy: c.dy,
-        removeIds: hits.map((h) => h.id),
-        count: hits.length,
-        newest,
+  const score = (layout: LayoutOffset): Scored => {
+    let placed = layout;
+    if (clampView) {
+      const b = shifted(base, layout.dx, layout.dy);
+      placed = {
+        dx: layout.dx + clampAxis(b.l, b.r, view!.x, view!.right),
+        dy: layout.dy + clampAxis(b.t, b.b, view!.y, view!.bottom),
       };
     }
+    const box = shifted(base, placed.dx, placed.dy);
+    let area = 0;
+    for (const o of obstacles) area += overlapArea(box, o);
+    // Ignore floating-point noise so equal overlaps use the distance tie-break.
+    return { layout, placed, area: Math.round(area * 1000) / 1000 };
+  };
+
+  let best = score({ dx: 0, dy: 0 });
+  if (best.area === 0) return best.placed;
+  for (let row = -4; row <= 2; row++) {
+    for (let col = -4; col <= 4; col++) {
+      const next = score({
+        dx: (col * size.width) / 4,
+        dy: (row * size.height) / 4,
+      });
+      if (better(next, best)) best = next;
+    }
   }
-  return { dx: best.dx, dy: best.dy, removeIds: best.removeIds };
+  return best.placed;
 }

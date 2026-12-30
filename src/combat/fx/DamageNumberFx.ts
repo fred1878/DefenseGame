@@ -1,6 +1,5 @@
 import type Phaser from "phaser";
 import {
-  aggregationKey,
   areDamageNumbersEnabled,
   createDamageNumberState,
   damageNumberAppearance,
@@ -26,7 +25,6 @@ import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import { damageNumberFont, prebakeDamageNumberFonts } from "./damageNumberFont";
 import { hitStopClockOffsetMs } from "./hitStopClock";
 import {
-  displacementForDamageNumber,
   placeDamageNumber,
   type LabelSize,
   type LayoutView,
@@ -189,10 +187,6 @@ export class DamageNumberFx {
       entry.incoming === true,
       entry.weak === true,
     );
-    if (result.action === "aggregate") {
-      delete entry.layoutDx;
-      delete entry.layoutDy;
-    }
     this.layout(entry, text);
     this.applyPose(entry);
   }
@@ -216,76 +210,25 @@ export class DamageNumberFx {
       : undefined;
   }
 
-  private drop(id: number): void {
-    this.state = {
-      nextId: this.state.nextId,
-      active: this.state.active.filter((e) => e.id !== id),
-    };
-    this.release(id);
-  }
-
-  /**
-   * Place a label with measured size. If no spot is free, absorb the nearest
-   * compatible label on the same target; failing that, remove the fewest
-   * colliding labels. The result never overlaps.
-   */
+  /** Place a label near its spawn point, keeping every live label. */
   private layout(entry: ActiveDamageNumber, text: LabelObj): void {
-    const now = this.now();
-    const view = this.view();
-    for (;;) {
-      const size = this.measure(text);
-      this.sizes.set(entry.id, size);
-      const live: LiveLabel[] = this.state.active
-        .filter((other) => other.id !== entry.id)
-        .map((other) => ({
-          entry: other,
-          size: this.sizes.get(other.id)!,
-        }));
-      const offset = placeDamageNumber(entry, size, live, now, view);
-      if (offset) {
-        entry.layoutDx = offset.dx;
-        entry.layoutDy = offset.dy;
-        return;
-      }
-      const key = labelKey(entry);
-      let nearest: ActiveDamageNumber | undefined;
-      let distance = Infinity;
-      for (const { entry: other } of live) {
-        if (labelKey(other) !== key) continue;
-        const d = Math.hypot(
-          other.startX - entry.startX,
-          other.startY - entry.startY,
-        );
-        if (d < distance) {
-          nearest = other;
-          distance = d;
-        }
-      }
-      if (nearest) {
-        entry.amount += nearest.amount;
-        this.drop(nearest.id);
-        this.syncText(
-          text,
-          entry.kind,
-          entry.amount,
-          entry.isCrit,
-          entry.incoming === true,
-          entry.weak === true,
-        );
-        continue;
-      }
-      const fallback = displacementForDamageNumber(
-        entry,
-        size,
-        live,
-        now,
-        view,
-      );
-      for (const id of fallback.removeIds) this.drop(id);
-      entry.layoutDx = fallback.dx;
-      entry.layoutDy = fallback.dy;
-      return;
-    }
+    const size = this.measure(text);
+    this.sizes.set(entry.id, size);
+    const live: LiveLabel[] = this.state.active
+      .filter((other) => other.id !== entry.id)
+      .map((other) => ({
+        entry: other,
+        size: this.sizes.get(other.id)!,
+      }));
+    const offset = placeDamageNumber(
+      entry,
+      size,
+      live,
+      this.now(),
+      this.view(),
+    );
+    entry.layoutDx = offset.dx;
+    entry.layoutDy = offset.dy;
   }
 
   /** Remove expired labels and re-place any whose measured size changed. */
@@ -293,9 +236,8 @@ export class DamageNumberFx {
     const expired = expireDamageNumbers(this.state, this.now());
     this.state = expired.state;
     for (const id of expired.expiredIds) this.release(id);
-    for (const entry of [...this.state.active]) {
-      const text = this.texts.get(entry.id);
-      if (!text) continue;
+    for (const entry of this.state.active) {
+      const text = this.texts.get(entry.id)!;
       const size = this.measure(text);
       const prev = this.sizes.get(entry.id)!;
       if (
@@ -425,14 +367,4 @@ export class DamageNumberFx {
     text.setAlpha(pose.alpha);
     text.setScale(pose.scale);
   }
-}
-
-function labelKey(e: ActiveDamageNumber): string {
-  return aggregationKey(
-    e.targetId,
-    e.kind,
-    e.isCrit,
-    e.incoming === true,
-    e.weak === true,
-  );
 }

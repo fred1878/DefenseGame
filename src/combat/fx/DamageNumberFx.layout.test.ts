@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import { damageNumbersConfig } from "../../config/damageNumbers";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
+import { damageNumbersConfig } from "../../config/damageNumbers";
 import { DamageNumberFx } from "./DamageNumberFx";
 
 vi.mock("./damageNumberFont", () => ({
   prebakeDamageNumberFonts: () => undefined,
   damageNumberFont: () => ({ key: "dg-damage-test", size: 18 }),
 }));
-import { sweptBounds, type LabelSize } from "./damageNumberLayout";
-import type { ActiveDamageNumber, DamageNumberState } from "./damageNumbers";
+import type { LabelSize } from "./damageNumberLayout";
+import type { DamageNumberState } from "./damageNumbers";
 
 type Internals = {
   state: DamageNumberState;
@@ -90,27 +90,18 @@ function setup(bitmap = false) {
     expect([...inner.texts.keys()].sort()).toEqual(
       active.map((e) => e.id).sort(),
     );
-    const boxes = active.map((e: ActiveDamageNumber) =>
-      sweptBounds(e, inner.sizes.get(e.id)!, scene.time.now),
-    );
-    for (let i = 0; i < boxes.length; i++) {
-      for (let j = i + 1; j < boxes.length; j++) {
-        const a = boxes[i]!;
-        const b = boxes[j]!;
-        const intersects = a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
-        expect(
-          intersects,
-          `overlap at ${scene.time.now} between ${active[i]!.id} and ${active[j]!.id}`,
-        ).toBe(false);
-      }
+
+    for (const e of active) {
+      const o = inner.texts.get(e.id) as FakeGameObject;
+      expect(o.active && o.visible).toBe(true);
     }
   };
   return { scene, fx, inner, view, dims, objects, hit, check };
 }
 
-describe("DamageNumberFx collision-free layout", () => {
+describe("DamageNumberFx bounded layout", () => {
   it.each([1, 7, 42])(
-    "keeps every live label's swept bounds apart in a dense random crowd (seed %i)",
+    "keeps every live label near its spawn point in a dense random crowd (seed %i)",
     (seed) => {
       let n = seed;
       const rand = () => {
@@ -118,32 +109,56 @@ describe("DamageNumberFx collision-free layout", () => {
         return (n - 1) / 2147483646;
       };
       const t = setup();
+      // Use a very large camera so only the layout displacement is measured.
+      Object.assign(t.view, {
+        x: -10000,
+        y: -10000,
+        right: 10000,
+        bottom: 10000,
+      });
       const kinds = Object.keys(damageNumbersConfig().styles) as Array<
         keyof ReturnType<typeof damageNumbersConfig>["styles"]
       >;
       let most = 0;
+      const verifyCaps = () => {
+        t.check();
+        for (const e of t.inner.state.active) {
+          const size = t.inner.sizes.get(e.id)!;
+          expect(Math.abs(e.layoutDx!)).toBeLessThanOrEqual(size.width);
+          expect(e.layoutDy!).toBeGreaterThanOrEqual(-size.height);
+          expect(e.layoutDy!).toBeLessThanOrEqual(size.height / 2);
+        }
+      };
       for (let i = 0; i < 180; i++) {
-        t.scene.time.now += i % 40 === 39 ? 700 : Math.floor(rand() * 25);
-        // Shrink the camera for part of the run to force the fallbacks.
-        t.view.right = i >= 90 && i < 150 ? 360 : 1000;
-        t.view.bottom = i >= 90 && i < 150 ? 400 : 1400;
-        const x = rand() * 360;
-        const y = rand() * 400;
+        t.scene.time.now += i % 20 === 19 ? 700 : Math.floor(rand() * 25);
+        t.fx.update();
+        const before = t.inner.state.active.map((e) => ({ ...e }));
+        const amount = 1 + Math.floor(rand() * 2000);
         t.hit(
-          `e${Math.floor(rand() * 24)}`,
-          x,
-          y,
-          1 + Math.floor(rand() * 2000),
+          String(Math.floor(rand() * 12)),
+          180 + (rand() - 0.5) * 80,
+          320 + (rand() - 0.5) * 80,
+          amount,
           kinds[Math.floor(rand() * kinds.length)]!,
           rand() < 0.8,
         );
-        t.check();
+        const after = t.inner.state.active;
+        for (const old of before) {
+          expect(after.some((e) => e.id === old.id)).toBe(true);
+        }
+        expect(
+          after.length === before.length || after.length === before.length + 1,
+        ).toBe(true);
+        expect(after.reduce((sum, e) => sum + e.amount, 0)).toBe(
+          before.reduce((sum, e) => sum + e.amount, 0) + amount,
+        );
+        verifyCaps();
         if (i % 10 === 0) {
           const o = t.objects[0]!;
           o.width = 30 + rand() * 180;
         }
         t.fx.update();
-        t.check();
+        verifyCaps();
         most = Math.max(most, t.inner.state.active.length);
       }
       expect(most).toBeGreaterThan(5);
@@ -205,58 +220,7 @@ describe("DamageNumberFx collision-free layout", () => {
     vi.restoreAllMocks();
   });
 
-  it("preserves amounts when a late resize forces several labels together", () => {
-    const t = setup();
-    t.dims.fixedWidth = 20;
-    t.hit("a", 100, 100, 3);
-    t.scene.time.now = 130;
-    t.hit("a", 100, 250, 4);
-    t.scene.time.now = 260;
-    t.hit("a", 100, 400, 5);
-    expect(t.inner.state.active).toHaveLength(3);
-    t.view.right = 200;
-    t.view.bottom = 500;
-    for (const o of t.objects) {
-      o.width = 300;
-      o.height = 300;
-    }
-    t.fx.update();
-    t.check();
-    expect(t.inner.state.active).toHaveLength(1);
-    expect(t.inner.state.active[0]!.amount).toBe(12);
-    t.fx.destroy();
-    vi.restoreAllMocks();
-  });
-
-  it.each([false, true])(
-    "absorbs several same-target labels and then makes room (different target: %s)",
-    (otherTarget) => {
-      const t = setup();
-      t.hit("a", 170, 150, 3);
-      t.scene.time.now = 130;
-      t.hit("a", 180, 450, 4);
-      t.scene.time.now = 260;
-      t.hit(otherTarget ? "b" : "a", 100, 300, 5);
-      t.scene.time.now = 390;
-      t.view.right = 100;
-      t.view.bottom = 100;
-      // Keep the new label inside the reduced view by moving the view origin.
-      t.view.x = 150;
-      t.view.right = 250;
-      t.view.y = 420;
-      t.view.bottom = 520;
-      t.hit("a", 180, 450, 9999);
-      t.check();
-      const total = t.inner.state.active
-        .filter((e) => e.targetId === "a")
-        .reduce((sum, e) => sum + e.amount, 0);
-      expect(total).toBe(otherTarget ? 10006 : 10011);
-      t.fx.destroy();
-      vi.restoreAllMocks();
-    },
-  );
-
-  it("absorbs the nearest same-target label when no slot is free", () => {
+  it("never removes, hides or merges labels when there is no free spot", () => {
     const t = setup();
     t.view.right = 150;
     t.view.bottom = 150;
@@ -264,23 +228,24 @@ describe("DamageNumberFx collision-free layout", () => {
     t.hit("a", 70, 70, 3);
     t.scene.time.now = 130;
     t.hit("a", 90, 70, 4);
-    expect(t.inner.state.active).toHaveLength(1);
-    expect(t.inner.state.active[0]!.amount).toBe(7);
+    t.scene.time.now = 140;
+    t.hit("b", 70, 70, 5);
+    // Normal aggregation still combines a recent hit on the same target.
+    t.scene.time.now = 150;
+    t.hit("b", 70, 70, 6);
+    expect(t.inner.state.active.map((e) => [e.targetId, e.amount])).toEqual([
+      ["a", 3],
+      ["a", 4],
+      ["b", 11],
+    ]);
     t.check();
-    t.fx.destroy();
-    vi.restoreAllMocks();
-  });
 
-  it("evicts older labels instead of overlapping when no slot is free", () => {
-    const t = setup();
-    t.view.right = 150;
-    t.view.bottom = 150;
-    t.dims.fixedWidth = 80;
-    t.hit("a", 70, 70, 3);
-    t.scene.time.now = 10;
-    t.hit("b", 70, 70, 4);
-    expect(t.inner.state.active.map((e) => e.targetId)).toEqual(["b"]);
-    expect(t.inner.state.active[0]!.amount).toBe(4);
+    for (const o of t.objects) {
+      o.width = 300;
+      o.height = 300;
+    }
+    t.fx.update();
+    expect(t.inner.state.active.map((e) => e.amount)).toEqual([3, 4, 11]);
     t.check();
     t.fx.destroy();
     vi.restoreAllMocks();
