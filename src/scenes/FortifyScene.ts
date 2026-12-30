@@ -118,7 +118,13 @@ export class FortifyScene extends Phaser.Scene {
   private ghostLabel: Phaser.GameObjects.Text | null = null;
   /** Overlay kinds from the last draw (e2e). */
   private lastOverlay: OverlayTile[] = [];
-  private lastRoute: FortifyRoutePreview | null = null;
+  private lastRoute: FortifyRoutePreview = {
+    lanes: [],
+    detourPct: 0,
+    breachCount: 0,
+    isGhostPreview: false,
+    trapsOnRoute: new Set(),
+  };
   private lastChokeSpikes = new Set<string>();
   private dragFrom: { x: number; y: number; scrollY: number } | null = null;
   private structureDrag: StructureGrab | null = null;
@@ -655,11 +661,12 @@ export class FortifyScene extends Phaser.Scene {
   }
 
   private view(): FortifyUiView {
-    const routeHint = this.lastRoute
-      ? formatRoutePreviewSummary(this.lastRoute, this.lastChokeSpikes.size)
-      : "";
+    const routeHint = formatRoutePreviewSummary(
+      this.lastRoute,
+      this.lastChokeSpikes.size,
+    );
     const showPreviewHint =
-      this.lastRoute?.isGhostPreview === true && this.ghostVerdict() === null;
+      this.lastRoute.isGhostPreview && this.ghostVerdict() === null;
     return fortifyUiView({
       ctl: this.ctl,
       registry: this.registry,
@@ -708,11 +715,13 @@ export class FortifyScene extends Phaser.Scene {
   private previewGhost(): RoutePreviewGhost | null {
     const t = this.ghostTile;
     if (!t || this.ghostVerdict() !== null) return null;
-    if (this.ctl.movingUid !== null) {
-      const moved = this.ctl.save.defense.structures.find(
-        (s) => s.uid === this.ctl.movingUid,
-      );
-      if (!moved) return null;
+    const moved =
+      this.ctl.movingUid !== null
+        ? this.ctl.save.defense.structures.find(
+            (s) => s.uid === this.ctl.movingUid,
+          )
+        : undefined;
+    if (moved) {
       return {
         typeId: moved.typeId,
         level: moved.level,
@@ -737,14 +746,14 @@ export class FortifyScene extends Phaser.Scene {
     const structures = this.ctl.save.defense.structures;
     const ghost = this.previewGhost();
     const store = getDataStore(this.registry);
-    const gruntDetour = store.enemies.grunt?.breachDetourCells;
     const routeInput = {
       cfg,
       registry: this.registry,
       structures,
       movingUid: this.ctl.movingUid,
       ghost,
-      ...(gruntDetour !== undefined ? { detourCells: gruntDetour } : {}),
+      detourCells:
+        store.enemies.grunt?.breachDetourCells ?? cfg.breach.defaultDetourCells,
     };
     this.lastRoute = computeFortifyRoutePreview(routeInput);
     const chokeInputs = structures.map((s) => ({
@@ -858,7 +867,7 @@ export class FortifyScene extends Phaser.Scene {
       isGhostPreview: boolean;
       trapsOnRoute: string[];
       chokeSpikes: string[];
-    } | null;
+    };
   } {
     return {
       gold: this.ctl.save.gold,
@@ -876,15 +885,13 @@ export class FortifyScene extends Phaser.Scene {
               label: this.ghostLabel?.visible ? this.ghostLabel.text : null,
             }
           : null,
-      route: this.lastRoute
-        ? {
-            detourPct: this.lastRoute.detourPct,
-            breachCount: this.lastRoute.breachCount,
-            isGhostPreview: this.lastRoute.isGhostPreview,
-            trapsOnRoute: [...this.lastRoute.trapsOnRoute],
-            chokeSpikes: [...this.lastChokeSpikes],
-          }
-        : null,
+      route: {
+        detourPct: this.lastRoute.detourPct,
+        breachCount: this.lastRoute.breachCount,
+        isGhostPreview: this.lastRoute.isGhostPreview,
+        trapsOnRoute: [...this.lastRoute.trapsOnRoute],
+        chokeSpikes: [...this.lastChokeSpikes],
+      },
     };
   }
 

@@ -185,11 +185,6 @@ export class DefenseStructures {
     return chokeSpikeUids(getStructuresConfig(), this.runtimes);
   }
 
-  /** True when this spike trap currently gets the choke-point bonus. */
-  isChokeSpike(uid: string): boolean {
-    return this.chokeSpikes.has(uid);
-  }
-
   /** Sides this wall tile joins, `0` for a tile with no wall neighbours. */
   private wallMask(tileX: number, tileY: number): number {
     return this.wallMasks.get(wallTileKey(tileX, tileY)) ?? 0;

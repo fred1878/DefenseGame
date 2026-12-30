@@ -23,7 +23,6 @@ function drawDashedPath(
   chevronEvery: number,
 ): Array<{ x: number; y: number; angle: number }> {
   const chevrons: Array<{ x: number; y: number; angle: number }> = [];
-  if (points.length < 2) return chevrons;
   let drawing = true;
   let remain = dashLen;
   let nextChevron = chevronEvery * 0.6;

@@ -257,8 +257,7 @@ function solvePreviewLane(
 ): PreviewLane {
   const { spawn, goal } = endpoint;
   const baseRes = findPath(baseGrid, spawn.x, spawn.y, goal.x, goal.y);
-  const basePath =
-    baseRes.path.length > 0 ? [spawn, ...baseRes.path] : [spawn, goal];
+  const basePath = [spawn, ...baseRes.path];
   const baselinePx = Math.max(1, pathLengthPx(basePath));
 
   const res =
@@ -274,13 +273,11 @@ function solvePreviewLane(
           breachProfile,
         )
       : baseRes;
-  const path = res.path.length > 0 ? [spawn, ...res.path] : [spawn, goal];
+  const path = [spawn, ...res.path];
   const lengthPx = pathLengthPx(path);
 
   const breakTarget =
-    res.firstBreakId !== undefined && res.firstBreakId > 0
-      ? entries[res.firstBreakId - 1]
-      : undefined;
+    res.firstBreakId !== undefined ? entries[res.firstBreakId - 1] : undefined;
   const breach: PreviewBreachTarget | null = breakTarget
     ? {
         uid: breakTarget.uid,
