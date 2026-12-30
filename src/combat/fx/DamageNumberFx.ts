@@ -252,7 +252,7 @@ export class DamageNumberFx {
 
   private now(): number {
     // Presentation time keeps running while a hit-stop holds the gameplay clock.
-    return this.scene.time.now + hitStopClockOffsetMs();
+    return this.scene.time.now + hitStopClockOffsetMs(this.scene.registry);
   }
 
   private acquire(): LabelObj {

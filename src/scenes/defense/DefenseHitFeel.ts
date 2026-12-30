@@ -123,7 +123,7 @@ export class DefenseHitFeel {
     // scene clock drift apart by a few ms, which made gameplay time step back.
     const offset = this.held ? raw - this.holdAt : this.frozenMs;
     this.frozenMs = offset;
-    setHitStopClockOffsetMs(Math.max(0, offset));
+    setHitStopClockOffsetMs(this.scene.registry, Math.max(0, offset));
     if (offset !== 0) this.scene.time.now = raw - offset;
   }
 
@@ -387,7 +387,7 @@ export class DefenseHitFeel {
     const events = this.scene.events;
     events.off("preupdate", this.beforeUpdate, this);
     events.off("prerender", this.beforeRender, this);
-    setHitStopClockOffsetMs(0);
+    setHitStopClockOffsetMs(this.scene.registry, 0);
     events.off("render", this.afterRender, this);
     events.off("pause", this.clear, this);
     events.off("sleep", this.clear, this);
