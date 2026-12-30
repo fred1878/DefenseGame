@@ -19,10 +19,12 @@ import {
 } from "../../core/data/normalizeAllies";
 import type { EnemyInstance } from "../../entities/Enemy";
 import {
+  beginContractAllySupportAction,
   contractAllySpec,
   createContractAlly,
   faceContractAlly,
   retireContractAlly,
+  syncContractAllyPresentation,
   type ContractAllyInstance,
   type ContractAllySpec,
 } from "../../entities/ContractAlly";
@@ -185,6 +187,7 @@ export class DefenseContractAllies {
     const squad = this.squadContext();
     const claimed = new Set<string>();
     for (const ally of this.livingScratch) {
+      ally.moving = false;
       this.tickRoleSupport(ally, deltaMs, squad);
     }
     const ordered = this.livingScratch
@@ -197,7 +200,15 @@ export class DefenseContractAllies {
     }
     this.tickSnares(deltaMs);
     this.settleAllies();
+    this.syncPresentation(deltaMs);
     this.dropDead();
+  }
+
+  private syncPresentation(deltaMs: number): void {
+    for (const ally of this.livingScratch) {
+      ally.supportActionMs = Math.max(0, ally.supportActionMs - deltaMs);
+      syncContractAllyPresentation(ally);
+    }
   }
 
   private squadContext(): {
@@ -347,6 +358,8 @@ export class DefenseContractAllies {
     for (const body of wounded) {
       applyHealAmount(body.damageable, ally.spec.kit.healAmount);
     }
+    const patient = pickHealPatient(wounded) ?? wounded[0]!;
+    beginContractAllySupportAction(ally, patient.x, patient.y);
     ally.healCooldownMs = ally.spec.kit.healIntervalMs;
   }
 
@@ -382,6 +395,7 @@ export class DefenseContractAllies {
     );
     if (!prey) return;
     this.dropSnare(ally.spec.kit, prey.sprite.x, prey.sprite.y);
+    beginContractAllySupportAction(ally, prey.sprite.x, prey.sprite.y);
     ally.snareCooldownMs = ally.spec.kit.snareCooldownMs;
   }
 
@@ -533,6 +547,7 @@ export class DefenseContractAllies {
     if (!move.moved) return;
     ally.sprite.x = move.x;
     ally.sprite.y = move.y;
+    ally.moving = true;
     faceContractAlly(ally, move.dx, move.dy);
   }
 
@@ -659,7 +674,7 @@ export class DefenseContractAllies {
         continue;
       }
       this.host.onAllyDeathAt?.(ally.sprite.x, ally.sprite.y);
-      retireContractAlly(ally);
+      retireContractAlly(ally, true);
     }
     this.allies.length = write;
   }

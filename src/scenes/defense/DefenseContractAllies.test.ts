@@ -456,7 +456,7 @@ describe("DefenseContractAllies", () => {
   });
 
   it("takes damage, dies without touching its contract and clears cleanly", () => {
-    const { allies } = setUp();
+    const { allies, scene } = setUp();
     const contracts = [{ allyId: "militia-captain", nightsLeft: 2 }];
     allies.spawnNight(contracts, ALLIES_CFG, ENEMY_DEFS);
     const ally = allies.livingAllies()[0]!;
@@ -470,6 +470,9 @@ describe("DefenseContractAllies", () => {
     expect(allies.livingAllies()).toHaveLength(0);
     expect(allies.aliveCount()).toBe(0);
     expect(contracts).toEqual([{ allyId: "militia-captain", nightsLeft: 2 }]);
+    const fade = scene.tweenConfigs.at(-1);
+    expect(fade?.duration).toBe(220);
+    (fade?.onComplete as (() => void) | undefined)?.();
     expect((ally.sprite as unknown as { destroyed: boolean }).destroyed).toBe(
       true,
     );
