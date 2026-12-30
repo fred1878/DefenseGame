@@ -573,7 +573,8 @@ describe("DataStore wave lookup and prefetch", () => {
           return new Response("busy", { status: 503 });
         }
         const url = String(input);
-        const name = url.slice(url.lastIndexOf("/") + 1);
+        const leaf = url.slice(url.lastIndexOf("/") + 1);
+        const name = leaf.split("?")[0] ?? leaf;
         return new Response(readFileSync(path.join(dataDir, name), "utf8"));
       }),
     );
