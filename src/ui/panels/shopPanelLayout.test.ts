@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { FakeGameObject } from "../../test/fakeScene";
 import { owned, panelSave, shopPanelCtx } from "../../test/gearPanelFixture";
 import { openPanel } from "../../test/panelHarness";
-import { SHOP_SORT_TAP_LEFT } from "./shopFilterChips";
+import {
+  SHOP_CHIP_ROW_MID,
+  SHOP_PAGER_TAP_LEFT,
+  SHOP_SORT_TAP_LEFT,
+} from "./shopFilterChips";
 import { ShopPanel } from "./ShopPanel";
 
 function tapExtents(
@@ -42,9 +46,12 @@ describe("shopPanelLayout", () => {
     const h = openShop("trader");
     const targets = h.panel.e2eTapTargets();
     const last = tapExtents(h.scene, "shop-chip-consumables", targets);
+    expect(last.right).toBeLessThan(SHOP_PAGER_TAP_LEFT);
     expect(last.right).toBeLessThan(SHOP_SORT_TAP_LEFT);
     const sort = tapExtents(h.scene, "shop-sort", targets);
     expect(sort.left).toBe(SHOP_SORT_TAP_LEFT);
+    expect(targets["shop-sort"]?.y).toBe(SHOP_CHIP_ROW_MID);
+    h.panel.destroy();
   });
 
   it("keeps macrotabs from overlapping on the three-tab trader belt", () => {
@@ -87,7 +94,16 @@ describe("shopPanelLayout", () => {
       ["ui_icons_24", "ui_icons_48", "ui_atk_circle"],
     );
     h.tap("shop-tab-sell");
-    expect(h.panel.e2eTapTargets()["shop-next"]).toBeDefined();
+    expect(h.panel.e2eTapTargets()["shop-next"]?.y).toBe(SHOP_CHIP_ROW_MID);
+    h.tap("shop-next");
+    const targets = h.panel.e2eTapTargets();
+    expect(targets["shop-prev"]?.y).toBe(SHOP_CHIP_ROW_MID);
+    expect(targets["shop-sort"]?.y).toBe(SHOP_CHIP_ROW_MID);
+    const last = tapExtents(h.scene, "shop-chip-jewellery", targets);
+    const prev = tapExtents(h.scene, "shop-prev", targets);
+    const sort = tapExtents(h.scene, "shop-sort", targets);
+    expect(last.right).toBeLessThan(prev.left);
+    expect(prev.right).toBeLessThanOrEqual(sort.left);
     expect(h.texts().join("\n")).not.toMatch(/YOUR BAG/);
     expect(h.texts().join("\n")).not.toMatch(/\b\d+\/\d+\b/);
     h.panel.destroy();

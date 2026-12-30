@@ -58,7 +58,12 @@ import {
 import { shopSkin, type ShopSkin } from "../theme/shopTheme";
 import { addTapTarget, type E2eTapTargets } from "./panelE2E";
 import { ShopCardGrid } from "./shopCardGrid";
-import { ShopFilterChips } from "./shopFilterChips";
+import {
+  SHOP_CHIP_ROW_MID,
+  SHOP_PAGER_NEXT_X,
+  SHOP_PAGER_PREV_X,
+  ShopFilterChips,
+} from "./shopFilterChips";
 import { ShopLevelBelt } from "./shopLevelBelt";
 
 const DETAIL_TOP = 760;
@@ -78,7 +83,7 @@ const HEAD_FACE = 14;
  *
  * The header carries the mockup's level belt — the rank, what the next level
  * costs, and a stall's reroll — while the bar at the foot keeps the card's own
- * actions. The filter row and the slip grid live in their own modules.
+ * actions. The filter row, page arrows and the slip grid live in their own modules.
  */
 export class ShopPanel {
   private readonly kit: DgKit;
@@ -177,9 +182,12 @@ export class ShopPanel {
       sort: () => this.dispatch({ type: "sort" }),
     });
 
-    this.stockLabel = kit.section(ly(198), HEAD_FACE);
-    this.pager = kit.pager(442, ly(506), ly(198), (delta) =>
-      this.dispatch({ type: "page", delta }),
+    this.stockLabel = kit.section(ly(210), HEAD_FACE);
+    this.pager = kit.pager(
+      SHOP_PAGER_PREV_X,
+      SHOP_PAGER_NEXT_X,
+      SHOP_CHIP_ROW_MID,
+      (delta) => this.dispatch({ type: "page", delta }),
     );
 
     // A wide item's card grows over the stock grid to show all of its compare
@@ -408,7 +416,7 @@ export class ShopPanel {
     this.stockLabel.right
       .setText(empty)
       .setVisible(empty.length > 0)
-      .setPosition(524, shopPanelLayoutY(198, this.ctx.shopBandTop ?? 0));
+      .setPosition(524, shopPanelLayoutY(210, this.ctx.shopBandTop ?? 0));
     this.pager.set(page, pages);
   }
 
