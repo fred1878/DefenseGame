@@ -12,6 +12,7 @@ import {
   bindShadowBoltFlightOrigin,
 } from "./shadowBoltPvfxOrigin";
 import type { PlayerProjectile } from "../../entities/Projectile";
+import { worldDisplayPx } from "../../config/worldScale";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.projectile;
 
@@ -31,13 +32,17 @@ function flightAngle(projectile: PlayerProjectile): number {
   return Math.atan2(body.velocity.y, body.velocity.x);
 }
 
-function displaySizeForTexture(textureKey: string): { w: number; h: number } {
+function displaySizeForTexture(
+  textureKey: string,
+  registry: Phaser.Data.DataManager,
+): { w: number; h: number } {
   const entry = PVFX_FX_ASSETS.find((a) => a.key === textureKey);
-  if (!entry) return { w: 48, h: 32 };
+  if (!entry)
+    return { w: worldDisplayPx(48, registry), h: worldDisplayPx(32, registry) };
   const scale = textureKey === "fx_pvfx_arrow_flight" ? 2.1 : 1.85;
   return {
-    w: entry.frameWidth * scale,
-    h: entry.frameHeight * scale,
+    w: worldDisplayPx(entry.frameWidth * scale, registry),
+    h: worldDisplayPx(entry.frameHeight * scale, registry),
   };
 }
 
@@ -52,7 +57,7 @@ export function attachPvfxProjectileFx(
   if (!animKey) return;
   registerCombatPvfxAnimations(scene);
   if (!(scene.anims?.exists(animKey) ?? false)) return;
-  const { w, h } = displaySizeForTexture(textureKey);
+  const { w, h } = displaySizeForTexture(textureKey, scene.registry);
   const { sprite: body } = projectile;
   const overlay = scene.add
     .sprite(body.x, body.y, textureKey)

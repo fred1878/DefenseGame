@@ -8,6 +8,7 @@ import {
   ICE_FX_TEXTURE,
 } from "../../content/iceFxAssets";
 import type { PlayerProjectile } from "../../entities/Projectile";
+import { worldDisplayPx } from "../../config/worldScale";
 import { projectileTravelAngle } from "./impactRotation";
 import { fxTextureGuard } from "../../content/fxGuard";
 
@@ -44,7 +45,10 @@ export function attachIceBoltProjectileFx(
     .setDepth(DEPTH + 0.2)
     .setBlendMode(Phaser.BlendModes.ADD)
     .setAlpha(ICE_FX_BOLT_ALPHA)
-    .setDisplaySize(ICE_FX_BOLT_DISPLAY_W_PX, ICE_FX_BOLT_DISPLAY_H_PX)
+    .setDisplaySize(
+      worldDisplayPx(ICE_FX_BOLT_DISPLAY_W_PX, scene.registry),
+      worldDisplayPx(ICE_FX_BOLT_DISPLAY_H_PX, scene.registry),
+    )
     .setRotation(travelAngleRad(projectile));
   registerWorldDraw?.(overlay);
   const state: IceBoltProjectileFxState = { sprite: overlay, phase: "start" };
@@ -88,7 +92,10 @@ export function playIceBoltHitFx(
     .setDepth(DEPTH + 0.3)
     .setBlendMode(Phaser.BlendModes.ADD)
     .setAlpha(ICE_FX_BOLT_ALPHA)
-    .setDisplaySize(ICE_FX_BOLT_DISPLAY_W_PX, ICE_FX_BOLT_DISPLAY_H_PX)
+    .setDisplaySize(
+      worldDisplayPx(ICE_FX_BOLT_DISPLAY_W_PX, scene.registry),
+      worldDisplayPx(ICE_FX_BOLT_DISPLAY_H_PX, scene.registry),
+    )
     .setRotation(angleRad)
     .play(ICE_FX_ANIM.boltHit);
   registerWorldDraw?.(hit);

@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
+import { worldDisplayPx } from "../../config/worldScale";
 
 /**
  * Permanent ground scars where an enemy area attack landed.
@@ -77,7 +78,10 @@ export function stampBattlefieldDecal(
   const decal: BattlefieldDecal = {
     x,
     y,
-    radiusPx: Math.max(5, blastRadiusPx * DECAL_RADIUS_SHARE),
+    radiusPx: Math.max(
+      worldDisplayPx(5, scene.registry),
+      blastRadiusPx * DECAL_RADIUS_SHARE,
+    ),
     seed: decalSeed(x, y, field.decals.length),
   };
   field.decals.push(decal);

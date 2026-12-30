@@ -8,6 +8,7 @@ import {
 import type { PlayerProjectile } from "../../entities/Projectile";
 import { projectileTravelAngle } from "./impactRotation";
 import { fxTextureGuard } from "../../content/fxGuard";
+import { worldDisplayPx } from "../../config/worldScale";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.projectile;
 
@@ -16,13 +17,16 @@ export const CHAIN_LIGHTNING_SPELL_ID = "chain_lightning" as const;
 
 const IMPACT_SCALE = 1.85;
 
-function impactDisplaySize(): { w: number; h: number } {
+function impactDisplaySize(registry: Phaser.Data.DataManager): {
+  w: number;
+  h: number;
+} {
   const entry = PVFX_FX_ASSETS.find(
     (a) => a.key === PVFX_TEXTURE.lightningImpact,
   )!;
   return {
-    w: entry.frameWidth * IMPACT_SCALE,
-    h: entry.frameHeight * IMPACT_SCALE,
+    w: worldDisplayPx(entry.frameWidth * IMPACT_SCALE, registry),
+    h: worldDisplayPx(entry.frameHeight * IMPACT_SCALE, registry),
   };
 }
 
@@ -42,7 +46,7 @@ export function playLightningBoltImpactFx(
     )
   )
     return;
-  const { w, h } = impactDisplaySize();
+  const { w, h } = impactDisplaySize(scene.registry);
   const hit = scene.add
     .sprite(x, y, PVFX_TEXTURE.lightningImpact)
     .setDepth(DEPTH + 0.35)

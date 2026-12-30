@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import type { SpellDefinition } from "../../content/spells";
 import { spellCastMs, spellTargetMode } from "../../content/spellTargeting";
+import { worldDisplayPx } from "../../config/worldScale";
 
 export type SpellAoeTelegraphPalette = {
   fill: number;
@@ -104,7 +105,11 @@ export function updateSpellGroundAoeTelegraph(
   const strokeAlpha = active ? 0.88 : 0.42 + t * 0.38;
 
   telegraph.gfx.clear();
-  telegraph.gfx.lineStyle(3, pal.stroke, strokeAlpha);
+  telegraph.gfx.lineStyle(
+    3 * worldDisplayPx(1, telegraph.gfx.scene.registry),
+    pal.stroke,
+    strokeAlpha,
+  );
   telegraph.gfx.fillStyle(pal.fill, fillAlpha);
   telegraph.gfx.strokeCircle(telegraph.zoneX, telegraph.zoneY, r);
   telegraph.gfx.fillCircle(telegraph.zoneX, telegraph.zoneY, r);

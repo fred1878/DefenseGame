@@ -7,6 +7,7 @@ import {
   HOLY_FX_FLASH_DISPLAY_PX,
   HOLY_FX_TEXTURE,
 } from "../../content/holyFxAssets";
+import { worldDisplayPx } from "../../config/worldScale";
 
 const FLASH_DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
 const FLASH_DURATION_MS = 420;
@@ -29,6 +30,7 @@ export function showFlashHealPulseFx(
   gfx.setDepth(FLASH_DEPTH);
   gfx.setBlendMode(Phaser.BlendModes.ADD);
   registerWorldDraw?.(gfx);
+  const actor = worldDisplayPx(1, scene.registry);
 
   const anim = { t: 0 };
   let overlay: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite | undefined;
@@ -43,7 +45,10 @@ export function showFlashHealPulseFx(
       .setDepth(FLASH_DEPTH + 1)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAlpha(HOLY_FX_FLASH_ALPHA)
-      .setDisplaySize(HOLY_FX_FLASH_DISPLAY_PX, HOLY_FX_FLASH_DISPLAY_PX)
+      .setDisplaySize(
+        HOLY_FX_FLASH_DISPLAY_PX * actor,
+        HOLY_FX_FLASH_DISPLAY_PX * actor,
+      )
       .play(HOLY_FX_ANIM.flashImpact);
     registerWorldDraw?.(holy);
     overlay = holy;
@@ -60,7 +65,7 @@ export function showFlashHealPulseFx(
         .setTint(0xfff0c0)
         .setAlpha(0.75)
         .setBlendMode(Phaser.BlendModes.ADD)
-        .setDisplaySize(56, 56);
+        .setDisplaySize(56 * actor, 56 * actor);
       registerWorldDraw?.(shock);
       overlay = shock;
     }
@@ -68,14 +73,14 @@ export function showFlashHealPulseFx(
 
   const redraw = () => {
     const t = anim.t;
-    const r = FLASH_RING_START_PX + FLASH_RING_SPAN_PX * t;
+    const r = (FLASH_RING_START_PX + FLASH_RING_SPAN_PX * t) * actor;
     const fade = 1 - t * 0.88;
     gfx.clear();
     gfx.fillStyle(RING_WHITE, 0.32 * fade);
     gfx.fillCircle(centerX, centerY, r * 0.58);
-    gfx.lineStyle(6, RING_GOLD, 0.92 * fade);
+    gfx.lineStyle(6 * actor, RING_GOLD, 0.92 * fade);
     gfx.strokeCircle(centerX, centerY, r);
-    gfx.lineStyle(3.5, RING_WHITE, 0.82 * fade);
+    gfx.lineStyle(3.5 * actor, RING_WHITE, 0.82 * fade);
     gfx.strokeCircle(centerX, centerY, r * 0.78);
   };
 

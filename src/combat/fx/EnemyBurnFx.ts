@@ -6,6 +6,7 @@ import {
   BURN_STATUS_FX_TEXTURE,
 } from "../../content/burnStatusFxAssets";
 import type { EnemySpellStatusMap } from "../rules/enemySpellStatus";
+import { worldDisplayPx } from "../../config/worldScale";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.enemyCombatFx;
 
@@ -162,12 +163,17 @@ function maybeRerollBurnOffsets(
 }
 
 function syncBurnLayerPositions(
+  scene: Phaser.Scene,
   entry: EnemyBurnEntry,
   pos: { x: number; y: number },
 ): void {
+  const actor = worldDisplayPx(1, scene.registry);
   for (let i = 0; i < entry.layers.length; i++) {
     const off = entry.offsets[i]!;
-    entry.layers[i]!.setPosition(pos.x + off.offsetX, pos.y + off.offsetY);
+    entry.layers[i]!.setPosition(
+      pos.x + off.offsetX * actor,
+      pos.y + off.offsetY * actor,
+    );
   }
 }
 
@@ -227,7 +233,7 @@ export class EnemyBurnFxController {
     for (const [id, entry] of this.entries) {
       const pos = posById.get(id)!;
       maybeRerollBurnOffsets(entry, id, now);
-      syncBurnLayerPositions(entry, pos);
+      syncBurnLayerPositions(this.scene, entry, pos);
     }
   }
 
@@ -243,13 +249,21 @@ export class EnemyBurnFxController {
     for (let i = 0; i < BURN_LAYERS.length; i++) {
       const spec = BURN_LAYERS[i]!;
       const off = offsets[i]!;
+      const actor = worldDisplayPx(1, this.scene.registry);
       const sprite = this.scene.add
-        .sprite(pos.x + off.offsetX, pos.y + off.offsetY, spec.texture)
+        .sprite(
+          pos.x + off.offsetX * actor,
+          pos.y + off.offsetY * actor,
+          spec.texture,
+        )
         .setDepth(DEPTH)
         .setBlendMode(Phaser.BlendModes.ADD)
         .setAlpha(spec.alpha)
         .setOrigin(spec.originX, spec.originY)
-        .setDisplaySize(spec.displayW, spec.displayH)
+        .setDisplaySize(
+          worldDisplayPx(spec.displayW, this.scene.registry),
+          worldDisplayPx(spec.displayH, this.scene.registry),
+        )
         .play(spec.anim);
       registerWorldDraw?.(sprite);
       layers.push(sprite);
