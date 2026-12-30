@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { contractAllyClipTexture } from "../content/contractAllySprites";
-import { asScene, fakeGameObject, fakeScene } from "../test/fakeScene";
+import {
+  asScene,
+  fakeGameObject,
+  fakeScene,
+  type FakeGameObject,
+} from "../test/fakeScene";
 import {
   beginContractAllySupportAction,
   createContractAlly,
@@ -28,6 +33,10 @@ const SPEC: ContractAllySpec = {
   kit: { interceptRangeWu: 300 },
 };
 
+function fakeSprite(ally: { sprite: unknown }): FakeGameObject {
+  return ally.sprite as unknown as FakeGameObject;
+}
+
 function sceneWithSheets(keys: string[]) {
   const scene = fakeScene({ textures: keys });
   const sprite = (x: number, y: number, key: string) => {
@@ -52,7 +61,7 @@ describe("ContractAlly sprites", () => {
       y: 20,
     });
     expect(ally.sprite.texture.key).toBe(idle);
-    expect(ally.sprite.last("setFlipX")?.[0]).toBe(false);
+    expect(fakeSprite(ally).last("setFlipX")?.[0]).toBe(false);
     expect(ally.supportActionMs).toBe(0);
     expect(ally.moving).toBe(false);
   });
@@ -80,7 +89,7 @@ describe("ContractAlly sprites", () => {
     });
     faceContractAlly(loaded, -4, 0);
     expect(loaded.facing).toBeCloseTo(Math.PI);
-    expect(loaded.sprite.last("setFlipX")?.[0]).toBe(false);
+    expect(fakeSprite(loaded).last("setFlipX")?.[0]).toBe(false);
 
     const fallback = createContractAlly(asScene(sceneWithSheets([])), {
       id: "a2",
@@ -89,7 +98,7 @@ describe("ContractAlly sprites", () => {
       y: 0,
     });
     faceContractAlly(fallback, -4, 0);
-    expect(fallback.sprite.last("setFlipX")?.[0]).toBe(true);
+    expect(fakeSprite(fallback).last("setFlipX")?.[0]).toBe(true);
   });
 
   it("plays walk while moving and attack during a support action", () => {
@@ -112,13 +121,13 @@ describe("ContractAlly sprites", () => {
     ally.facing = 0;
     ally.moving = true;
     syncContractAllyPresentation(ally);
-    expect(ally.sprite.last("play")?.[0]).toBe(`${walk}_e`);
+    expect(fakeSprite(ally).last("play")?.[0]).toBe(`${walk}_e`);
 
     beginContractAllySupportAction(ally, 0, 10);
     expect(ally.supportActionMs).toBe(800);
     expect(ally.facing).toBeCloseTo(Math.PI / 2);
     syncContractAllyPresentation(ally);
-    expect(ally.sprite.last("play")?.[0]).toBe(`${attack}_s`);
+    expect(fakeSprite(ally).last("play")?.[0]).toBe(`${attack}_s`);
   });
 
   it("skips presentation when the sheet is not loaded", () => {
@@ -129,7 +138,7 @@ describe("ContractAlly sprites", () => {
       y: 0,
     });
     syncContractAllyPresentation(ally);
-    expect(ally.sprite.last("play")).toBeUndefined();
+    expect(fakeSprite(ally).last("play")).toBeUndefined();
   });
 
   it("uses a measured attack duration when the sheet reports frames", () => {
@@ -162,11 +171,11 @@ describe("ContractAlly sprites", () => {
       y: 0,
     });
     retireContractAlly(ally, true);
-    expect(ally.sprite.last("setTint")?.[0]).toBe(0x6d5c5c);
-    expect(ally.sprite.destroyed).toBe(false);
+    expect(fakeSprite(ally).last("setTint")?.[0]).toBe(0x6d5c5c);
+    expect(fakeSprite(ally).destroyed).toBe(false);
     const fade = scene.tweenConfigs.at(-1);
     (fade?.onComplete as (() => void) | undefined)?.();
-    expect(ally.sprite.destroyed).toBe(true);
+    expect(fakeSprite(ally).destroyed).toBe(true);
 
     const bare = createContractAlly(asScene(sceneWithSheets([])), {
       id: "a2",
@@ -176,7 +185,7 @@ describe("ContractAlly sprites", () => {
     });
     (bare.sprite as unknown as { scene: { tweens?: unknown } }).scene = {};
     retireContractAlly(bare, true);
-    expect(bare.sprite.destroyed).toBe(true);
+    expect(fakeSprite(bare).destroyed).toBe(true);
 
     const cleared = createContractAlly(asScene(sceneWithSheets([])), {
       id: "a3",
@@ -185,6 +194,6 @@ describe("ContractAlly sprites", () => {
       y: 0,
     });
     retireContractAlly(cleared);
-    expect(cleared.sprite.destroyed).toBe(true);
+    expect(fakeSprite(cleared).destroyed).toBe(true);
   });
 });
