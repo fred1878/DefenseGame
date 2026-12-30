@@ -29,6 +29,7 @@ import {
 import { setSpellVampSink } from "../../combat/rules/spellVamp";
 import { talentLifestealScale } from "../../combat/rules/talentHooks";
 import { northWallAttackY } from "../../config";
+import { defenseWallFieldSign } from "../../config/defense";
 import { playerTuning } from "../../config/player";
 import type { DataStore } from "../../core/data/DataStore";
 import { getDataStore, getSave } from "../../core/registryKeys";
@@ -615,6 +616,7 @@ function raiseNightAllies(
     applySlow: (id, pct, ms) =>
       scene.run.enemySpellStatus.applySlow(id, pct, ms, { raw: true }),
     onAllyDeathAt: (x, y) => scene.run.allies?.raiseBoneWall(x, y),
+    threatFieldSign: () => defenseWallFieldSign(),
   });
   const contracts = scene.run.save.allies;
   if (

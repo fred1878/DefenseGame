@@ -80,6 +80,10 @@ import {
   registerPlayerSpriteSheetAnimations,
 } from "../../content/playerSpriteSheets";
 import {
+  CONTRACT_ALLY_SPRITE_SHEET_ASSETS,
+  registerContractAllySpriteSheetAnimations,
+} from "../../content/contractAllySprites";
+import {
   MELEE_FX_ASSETS,
   MELEE_FX_ROOT,
   registerMeleeFxAnimations,
@@ -430,6 +434,17 @@ export function queueDefenseBootAssets(
     frameWidth,
     frameHeight,
   } of PLAYER_SPRITE_SHEET_ASSETS) {
+    loader.spritesheet(key, bustAssetUrl(`${ASSET_ROOT}/${file}`), {
+      frameWidth,
+      frameHeight,
+    });
+  }
+  for (const {
+    key,
+    file,
+    frameWidth,
+    frameHeight,
+  } of CONTRACT_ALLY_SPRITE_SHEET_ASSETS) {
     loader.spritesheet(key, bustAssetUrl(`${ASSET_ROOT}/${file}`), {
       frameWidth,
       frameHeight,
@@ -1118,6 +1133,7 @@ export function ensureDefenseAssetsLoaded(scene: Phaser.Scene): Promise<void> {
     .then(() => {
       registerEnemySpriteSheetAnimations(scene);
       registerPlayerSpriteSheetAnimations(scene);
+      registerContractAllySpriteSheetAnimations(scene);
       scene.game.registry.set(DEFENSE_ASSETS_READY_KEY, true);
     })
     .catch((err) => {
