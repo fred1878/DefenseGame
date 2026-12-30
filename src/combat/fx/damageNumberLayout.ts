@@ -12,124 +12,205 @@ export type LayoutView = {
 };
 
 export type LabelSize = { width: number; height: number };
+type LabelBox = { l: number; r: number; t: number; b: number };
+type LayoutOffset = { dx: number; dy: number };
+export type LiveLabel = { entry: ActiveDamageNumber; size: LabelSize };
 
 const PAD = 3;
-const STEP_Y = 18;
-const STEP_X = 22;
-const SAMPLE_MS = 40;
 
-type Box = { l: number; r: number; t: number; b: number };
-
-function overlapArea(a: Box, b: Box): number {
-  const w = Math.min(a.r, b.r) - Math.max(a.l, b.l);
-  const h = Math.min(a.b, b.b) - Math.max(a.t, b.t);
-  return w > 0 && h > 0 ? w * h : 0;
+function labelBoxesOverlap(a: LabelBox, b: LabelBox): boolean {
+  return a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
 }
 
-/** Swept bounds of a label from `fromMs` until it expires, including pop scale. */
+function progress(elapsed: number, duration: number): number {
+  const t = Math.min(1, Math.max(0, elapsed / Math.max(1, duration)));
+  return t * (2 - t);
+}
+
+/**
+ * Conservative bounds of everything a label can draw from `fromMs` until it
+ * expires. Analytic, so waves and jitter between sampled frames are covered.
+ */
 export function sweptBounds(
   entry: ActiveDamageNumber,
   size: LabelSize,
   fromMs: number,
-  cfg?: Readonly<DamageNumbersConfig>,
-  reducedMotion = false,
-): Box {
-  const duration = (cfg ?? damageNumbersConfig()).styles[entry.kind].motion
-    .durationMs;
-  const end = entry.spawnedAtMs + duration;
-  let box: Box | null = null;
-  const start = Math.max(fromMs, entry.spawnedAtMs);
-  for (let t = start; t <= end + SAMPLE_MS; t += SAMPLE_MS) {
-    const pose = damageNumberPose(entry, Math.min(t, end), cfg, reducedMotion);
-    const hw = (size.width * pose.scale) / 2 + PAD;
-    const hh = (size.height * pose.scale) / 2 + PAD;
-    const next = {
-      l: pose.x - hw,
-      r: pose.x + hw,
-      t: pose.y - hh,
-      b: pose.y + hh,
-    };
-    if (!box) box = next;
-    else {
-      box.l = Math.min(box.l, next.l);
-      box.r = Math.max(box.r, next.r);
-      box.t = Math.min(box.t, next.t);
-      box.b = Math.max(box.b, next.b);
-    }
-  }
-  return box!;
+  cfg: Readonly<DamageNumbersConfig> = damageNumbersConfig(),
+): LabelBox {
+  const motion = cfg.styles[entry.kind].motion;
+  const elapsed = Math.min(
+    motion.durationMs,
+    Math.max(0, fromMs - entry.spawnedAtMs),
+  );
+  const p0 = progress(elapsed, motion.durationMs);
+  const x0 = entry.startX + (entry.layoutDx ?? 0) + motion.driftX * p0;
+  const x1 = entry.startX + (entry.layoutDx ?? 0) + motion.driftX;
+  const y0 = entry.startY + (entry.layoutDy ?? 0) + motion.driftY * p0;
+  const y1 = entry.startY + (entry.layoutDy ?? 0) + motion.driftY;
+  // Pop eases down to 1, so the scale now is the largest remaining scale.
+  const scale = Math.max(
+    1,
+    damageNumberPose(entry, entry.spawnedAtMs + elapsed, cfg, false).scale,
+  );
+  const jx = Math.abs(motion.waveAmp ?? 0) + Math.abs(motion.jitterPx ?? 0);
+  const jy = Math.abs(motion.jitterPx ?? 0) * 0.6;
+  const hw = (size.width * scale) / 2 + PAD;
+  const hh = (size.height * scale) / 2 + PAD;
+  return {
+    l: Math.min(x0, x1) - hw - jx,
+    r: Math.max(x0, x1) + hw + jx,
+    t: Math.min(y0, y1) - hh - jy,
+    b: Math.max(y0, y1) + hh + jy,
+  };
 }
 
-function shifted(box: Box, dx: number, dy: number): Box {
+function shifted(box: LabelBox, dx: number, dy: number): LabelBox {
   return { l: box.l + dx, r: box.r + dx, t: box.t + dy, b: box.b + dy };
 }
 
-function candidates(): Array<{ dx: number; dy: number }> {
-  const out = [{ dx: 0, dy: 0 }];
-  for (let ring = 1; ring <= 6; ring++) {
-    out.push({ dx: 0, dy: -ring * STEP_Y });
-    out.push({ dx: -ring * STEP_X, dy: -Math.floor(ring / 2) * STEP_Y });
-    out.push({ dx: ring * STEP_X, dy: -Math.floor(ring / 2) * STEP_Y });
-    out.push({ dx: -ring * STEP_X, dy: 0 });
-    out.push({ dx: ring * STEP_X, dy: 0 });
-  }
-  return out;
+function clampAxis(lo: number, hi: number, min: number, max: number): number {
+  if (lo < min || hi - lo > max - min) return min - lo;
+  if (hi > max) return max - hi;
+  return 0;
 }
 
-const CANDIDATES = candidates();
+type Prepared = {
+  base: LabelBox;
+  obstacles: Array<{ id: number; spawnedAtMs: number; box: LabelBox }>;
+  candidates: LayoutOffset[];
+};
 
-function inside(box: Box, view: LayoutView | undefined): boolean {
-  if (!view) return true;
-  return (
-    box.l >= view.x &&
-    box.r <= view.right &&
-    box.t >= view.y &&
-    box.b <= view.bottom
-  );
-}
-
-/**
- * Pick a fixed offset for a new label so its swept path misses other live
- * damage numbers. Existing labels keep their offsets. Deterministic.
- */
-export function placeDamageNumber(
+function prepare(
   entry: ActiveDamageNumber,
   size: LabelSize,
-  live: ReadonlyArray<{ entry: ActiveDamageNumber; size: LabelSize }>,
+  live: ReadonlyArray<LiveLabel>,
   nowMs: number,
-  view?: LayoutView,
-  cfg?: Readonly<DamageNumbersConfig>,
-  reducedMotion = false,
-): { dx: number; dy: number } {
+  view: LayoutView | undefined,
+): Prepared {
+  const cfg = damageNumbersConfig();
   const base = sweptBounds(
     { ...entry, layoutDx: 0, layoutDy: 0 },
     size,
     nowMs,
     cfg,
-    reducedMotion,
   );
-  const others = live
-    .filter((item) => item.entry.id !== entry.id)
-    .map((item) =>
-      sweptBounds(item.entry, item.size, nowMs, cfg, reducedMotion),
-    );
-  let best = { dx: 0, dy: 0, cost: Infinity };
-  for (const c of CANDIDATES) {
-    const box = shifted(base, c.dx, c.dy);
-    let cost = 0;
-    for (const other of others) cost += overlapArea(box, other);
-    const offscreen = !inside(
-      {
-        l: entry.startX + c.dx - size.width / 2,
-        r: entry.startX + c.dx + size.width / 2,
-        t: entry.startY + c.dy - size.height / 2,
-        b: entry.startY + c.dy + size.height / 2,
-      },
-      view,
-    );
-    if (cost === 0 && !offscreen) return c;
-    const ranked = cost + (offscreen ? 1e6 : 0);
-    if (ranked < best.cost) best = { dx: c.dx, dy: c.dy, cost: ranked };
+  const obstacles = live.map((item) => ({
+    id: item.entry.id,
+    spawnedAtMs: item.entry.spawnedAtMs,
+    box: sweptBounds(item.entry, item.size, nowMs, cfg),
+  }));
+
+  const raw: LayoutOffset[] = [{ dx: 0, dy: 0 }];
+  if (entry.layoutDx !== undefined) {
+    raw.unshift({ dx: entry.layoutDx, dy: entry.layoutDy! });
   }
-  return { dx: best.dx, dy: best.dy };
+  const w = base.r - base.l;
+  const h = base.b - base.t;
+  // A grid sized to the label, plus positions directly beside each live label.
+  for (let row = -5; row <= 3; row++) {
+    for (let col = -3; col <= 3; col++) {
+      raw.push({ dx: (col * w) / 2, dy: (row * h) / 2 });
+    }
+  }
+  for (const o of obstacles) {
+    raw.push(
+      // A fraction of a pixel keeps floating-point rounding from touching edges.
+      { dx: 0, dy: o.box.t - base.b - 0.01 },
+      { dx: 0, dy: o.box.b - base.t + 0.01 },
+      { dx: o.box.l - base.r - 0.01, dy: 0 },
+      { dx: o.box.r - base.l + 0.01, dy: 0 },
+    );
+  }
+
+  // Keep labels of visible targets on screen. A target far outside the camera
+  // stays outside rather than pulling its number into view.
+  const clampView =
+    view !== undefined &&
+    entry.startX >= view.x &&
+    entry.startX <= view.right &&
+    entry.startY >= view.y &&
+    entry.startY <= view.bottom;
+  const keepInView = (c: LayoutOffset): LayoutOffset => {
+    if (!clampView) return c;
+    const b = shifted(base, c.dx, c.dy);
+    return {
+      dx: c.dx + clampAxis(b.l, b.r, view!.x, view!.right),
+      dy: c.dy + clampAxis(b.t, b.b, view!.y, view!.bottom),
+    };
+  };
+  const first = keepInView(raw[0]!);
+  const rest = raw
+    .slice(1)
+    .map(keepInView)
+    // Prefer nearby spots, and upward rather than downward.
+    .map((c, i) => ({
+      c,
+      i,
+      d: Math.hypot(c.dx, c.dy) + (c.dy > 0 ? c.dy * 0.5 : 0),
+    }))
+    .sort((a, b) => a.d - b.d || a.i - b.i)
+    .map((x) => x.c);
+  return {
+    base,
+    obstacles,
+    candidates: [first, ...rest],
+  };
+}
+
+/**
+ * Pick a fixed offset for a label so its remaining swept path misses every
+ * other live damage number. Returns null when there is no free spot.
+ */
+export function placeDamageNumber(
+  entry: ActiveDamageNumber,
+  size: LabelSize,
+  live: ReadonlyArray<LiveLabel>,
+  nowMs: number,
+  view?: LayoutView,
+): LayoutOffset | null {
+  const p = prepare(entry, size, live, nowMs, view);
+  for (const c of p.candidates) {
+    const box = shifted(p.base, c.dx, c.dy);
+    if (!p.obstacles.some((o) => labelBoxesOverlap(box, o.box))) return c;
+  }
+  return null;
+}
+
+/**
+ * When no spot is free, choose the spot that displaces the fewest and oldest
+ * labels. The caller must remove (or merge) every returned label.
+ */
+export function displacementForDamageNumber(
+  entry: ActiveDamageNumber,
+  size: LabelSize,
+  live: ReadonlyArray<LiveLabel>,
+  nowMs: number,
+  view?: LayoutView,
+): LayoutOffset & { removeIds: number[] } {
+  const p = prepare(entry, size, live, nowMs, view);
+  let best = {
+    ...p.candidates[0]!,
+    removeIds: [] as number[],
+    count: Infinity,
+    newest: Infinity,
+  };
+  for (const c of p.candidates) {
+    const box = shifted(p.base, c.dx, c.dy);
+    const hits = p.obstacles.filter((o) => labelBoxesOverlap(box, o.box));
+    let newest = -Infinity;
+    for (const hit of hits) newest = Math.max(newest, hit.spawnedAtMs);
+    if (
+      hits.length < best.count ||
+      (hits.length === best.count && newest < best.newest)
+    ) {
+      best = {
+        dx: c.dx,
+        dy: c.dy,
+        removeIds: hits.map((h) => h.id),
+        count: hits.length,
+        newest,
+      };
+    }
+  }
+  return { dx: best.dx, dy: best.dy, removeIds: best.removeIds };
 }

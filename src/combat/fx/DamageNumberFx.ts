@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import {
+  aggregationKey,
   areDamageNumbersEnabled,
   createDamageNumberState,
   damageNumberAppearance,
@@ -24,7 +25,13 @@ import { uiTextResolution } from "../../core/render/displayScale";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import { damageNumberFont, prebakeDamageNumberFonts } from "./damageNumberFont";
 import { hitStopClockOffsetMs } from "./hitStopClock";
-import { placeDamageNumber, type LabelSize } from "./damageNumberLayout";
+import {
+  displacementForDamageNumber,
+  placeDamageNumber,
+  type LabelSize,
+  type LayoutView,
+  type LiveLabel,
+} from "./damageNumberLayout";
 
 type TextObj = Phaser.GameObjects.Text;
 type BitmapObj = Phaser.GameObjects.BitmapText;
@@ -152,6 +159,7 @@ export class DamageNumberFx {
     weak = false,
   ): void {
     if (!this.enabled || amount <= 0) return;
+    this.refreshLive();
     const x = sprite.x;
     const y =
       sprite.y -
@@ -181,55 +189,128 @@ export class DamageNumberFx {
       entry.incoming === true,
       entry.weak === true,
     );
+    if (result.action === "aggregate") {
+      delete entry.layoutDx;
+      delete entry.layoutDy;
+    }
     this.layout(entry, text);
     this.applyPose(entry);
   }
 
   private readonly sizes = new Map<number, LabelSize>();
 
-  private layout(entry: ActiveDamageNumber, text: LabelObj): void {
-    const size = {
-      width: Math.max(8, text.width),
-      height: Math.max(8, text.height),
+  /** Unscaled size; Phaser 4 BitmapText reports its width and height scaled. */
+  private measure(text: LabelObj): LabelSize {
+    const sx = this.bitmap ? text.scaleX : 1;
+    const sy = this.bitmap ? text.scaleY : 1;
+    return {
+      width: Math.max(8, text.width / sx),
+      height: Math.max(8, text.height / sy),
     };
-    this.sizes.set(entry.id, size);
-    const live = this.state.active
-      .filter((other) => other.id !== entry.id)
-      .map((other) => ({
-        entry: other,
-        size: this.sizes.get(other.id)!,
-      }));
-    const cam = this.scene.cameras?.main;
-    const wv = cam?.worldView;
-    const view = wv
-      ? {
-          x: wv.x,
-          y: wv.y,
-          right: wv.right,
-          bottom: wv.bottom,
-        }
+  }
+
+  private view(): LayoutView | undefined {
+    const wv = this.scene.cameras?.main?.worldView;
+    return wv
+      ? { x: wv.x, y: wv.y, right: wv.right, bottom: wv.bottom }
       : undefined;
-    const reduced =
-      (entry.isCrit || entry.weak === true) && prefersReducedMotion();
-    const offset = placeDamageNumber(
-      entry,
-      size,
-      live,
-      this.now(),
-      view,
-      undefined,
-      reduced,
-    );
-    entry.layoutDx = offset.dx;
-    entry.layoutDy = offset.dy;
+  }
+
+  private drop(id: number): void {
+    this.state = {
+      nextId: this.state.nextId,
+      active: this.state.active.filter((e) => e.id !== id),
+    };
+    this.release(id);
+  }
+
+  /**
+   * Place a label with measured size. If no spot is free, absorb the nearest
+   * compatible label on the same target; failing that, remove the fewest
+   * colliding labels. The result never overlaps.
+   */
+  private layout(entry: ActiveDamageNumber, text: LabelObj): void {
+    const now = this.now();
+    const view = this.view();
+    for (;;) {
+      const size = this.measure(text);
+      this.sizes.set(entry.id, size);
+      const live: LiveLabel[] = this.state.active
+        .filter((other) => other.id !== entry.id)
+        .map((other) => ({
+          entry: other,
+          size: this.sizes.get(other.id)!,
+        }));
+      const offset = placeDamageNumber(entry, size, live, now, view);
+      if (offset) {
+        entry.layoutDx = offset.dx;
+        entry.layoutDy = offset.dy;
+        return;
+      }
+      const key = labelKey(entry);
+      let nearest: ActiveDamageNumber | undefined;
+      let distance = Infinity;
+      for (const { entry: other } of live) {
+        if (labelKey(other) !== key) continue;
+        const d = Math.hypot(
+          other.startX - entry.startX,
+          other.startY - entry.startY,
+        );
+        if (d < distance) {
+          nearest = other;
+          distance = d;
+        }
+      }
+      if (nearest) {
+        entry.amount += nearest.amount;
+        this.drop(nearest.id);
+        this.syncText(
+          text,
+          entry.kind,
+          entry.amount,
+          entry.isCrit,
+          entry.incoming === true,
+          entry.weak === true,
+        );
+        continue;
+      }
+      const fallback = displacementForDamageNumber(
+        entry,
+        size,
+        live,
+        now,
+        view,
+      );
+      for (const id of fallback.removeIds) this.drop(id);
+      entry.layoutDx = fallback.dx;
+      entry.layoutDy = fallback.dy;
+      return;
+    }
+  }
+
+  /** Remove expired labels and re-place any whose measured size changed. */
+  private refreshLive(): void {
+    const expired = expireDamageNumbers(this.state, this.now());
+    this.state = expired.state;
+    for (const id of expired.expiredIds) this.release(id);
+    for (const entry of [...this.state.active]) {
+      const text = this.texts.get(entry.id);
+      if (!text) continue;
+      const size = this.measure(text);
+      const prev = this.sizes.get(entry.id)!;
+      if (
+        Math.abs(size.width - prev.width) > 0.01 ||
+        Math.abs(size.height - prev.height) > 0.01
+      ) {
+        this.layout(entry, text);
+        this.applyPose(entry);
+      }
+    }
   }
 
   update(): void {
     if (!this.enabled) return;
-    const now = this.now();
-    const expired = expireDamageNumbers(this.state, now);
-    this.state = expired.state;
-    for (const id of expired.expiredIds) this.release(id);
+    this.refreshLive();
     for (const entry of this.state.active) this.applyPose(entry);
   }
 
@@ -344,4 +425,14 @@ export class DamageNumberFx {
     text.setAlpha(pose.alpha);
     text.setScale(pose.scale);
   }
+}
+
+function labelKey(e: ActiveDamageNumber): string {
+  return aggregationKey(
+    e.targetId,
+    e.kind,
+    e.isCrit,
+    e.incoming === true,
+    e.weak === true,
+  );
 }
