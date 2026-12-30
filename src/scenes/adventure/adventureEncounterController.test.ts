@@ -675,4 +675,24 @@ describe("AdventureEncounterController linked-map spawn ownership", () => {
     c.leaveMap("map-a", [{ id: "nope", hp: 3 }]);
     expect(c.restoreSpawnsForMap("map-a")).toHaveLength(2);
   });
+
+  it("reports remaining undefeated enemies grouped by owning map", () => {
+    const c = makeController({ encounter: twoGroups });
+    c.tick(0);
+    // Before drain/leaveMap, spawns have no owner yet -> omitted
+    expect(c.remainingEnemiesByMap().size).toBe(0);
+    const placedA = c.drainSpawns("map-a");
+    expect(c.remainingEnemiesByMap().get("map-a")).toBe(2);
+    c.noteEnemyKilled(placedA[0]!.id);
+    expect(c.remainingEnemiesByMap().get("map-a")).toBe(1);
+    c.leaveMap("map-a", [{ id: placedA[1]!.id, hp: 15 }]);
+    c.tick(5000);
+    c.drainSpawns("map-b");
+    expect(c.remainingEnemiesByMap()).toEqual(
+      new Map([
+        ["map-a", 1],
+        ["map-b", 1],
+      ]),
+    );
+  });
 });
