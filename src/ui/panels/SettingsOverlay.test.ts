@@ -1,3 +1,5 @@
+import type Phaser from "phaser";
+import { isHitStopEnabled } from "../../core/render/hitFeelSettings";
 import { afterEach, describe, expect, it } from "vitest";
 import { stopMusic } from "../../audio/music";
 import {
@@ -104,6 +106,22 @@ describe("SettingsOverlay", () => {
     expect(getSfxVolumePercent()).toBe(100);
     expect(getMusicVolumePercent()).toBe(100);
     expect(h.texts()).toEqual(expect.arrayContaining(["100%"]));
+    void fonts.settle();
+  });
+  it("turns hit-stop off and back on", () => {
+    const fonts = stubFontLoading();
+    const h = open();
+    const panel = h.panel as unknown as {
+      root: { scene: Phaser.Scene };
+    };
+    const scene = panel.root.scene;
+    expect(isHitStopEnabled(scene)).toBe(true);
+    h.tap("settings-hitStop-off");
+    expect(isHitStopEnabled(scene)).toBe(false);
+    h.tap("settings-hitStop-on");
+    expect(isHitStopEnabled(scene)).toBe(true);
+    h.tap("settings-close");
+
     void fonts.settle();
   });
 });

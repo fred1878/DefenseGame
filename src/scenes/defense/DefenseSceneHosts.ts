@@ -12,6 +12,9 @@ import type { DefenseRunState } from "./DefenseRunState";
 import type { DefenseSceneE2eHost } from "./DefenseSceneE2EHost";
 import { applyKitDamage } from "../../combat/rules/DamageSystem";
 import { showArcBombDetonationFx } from "../../combat/fx/ArcBombDetonationFx";
+import { isDirectDamage } from "../../combat/fx/hitFeel";
+import type { DamageNumberSource } from "../../combat/fx/damageNumbers";
+import type { DefenseHitFeel } from "./DefenseHitFeel";
 import { eliteModifierDef } from "../../core/eliteModifiers";
 import { scaleNightEnemyDef } from "../../systems/nightEnemyScale";
 import { worldUnit } from "../../config/worldScale";
@@ -82,6 +85,8 @@ export type DefenseSpawnerHostInput = {
   run: DefenseRunState;
   enemyGroup: Phaser.Physics.Arcade.Group;
   damageNumbers: DamageNumberFx;
+  /** Render-only hit feedback; absent in hosts that only route damage numbers. */
+  hitFeel?: () => DefenseHitFeel;
   registerWorldDraw: (go: Phaser.GameObjects.GameObject) => void;
   onRemovedFromPlay: () => void;
 };
@@ -143,11 +148,25 @@ export function defenseEnemySpawnerHost(
       if (isE2EEnabled()) {
         recordCombatDamage(hit.type, amount, hit.sourceId ?? hit.cause);
       }
+      const source: DamageNumberSource = { damageType: hit.type };
+      if (h.hitFeel) {
+        const status = run.enemySpellStatus;
+        if (
+          isDirectDamage(hit) &&
+          // The multipliers applyDamage used: a curse is synced onto the enemy
+          // each world tick, and Brittle is read directly.
+          ((enemy.damageable.damageTakenMult ?? 1) > 1 ||
+            status.brittleDamageTakenMult(enemy.id, hit.type) > 1)
+        ) {
+          source.weak = true;
+        }
+        h.hitFeel().onEnemyHit(enemy, amount, hit, crit === true);
+      }
       h.damageNumbers.floatFromSource(
         enemy.damageable.id,
         enemy.sprite,
         amount,
-        { damageType: hit.type },
+        source,
         crit,
       );
     },

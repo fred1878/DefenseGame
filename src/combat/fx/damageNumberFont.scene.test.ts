@@ -37,6 +37,13 @@ describe("damage-number glyph atlas", () => {
     expect(damageNumberFont(scene, "physical", false, true).key).not.toBe(
       hit.key,
     );
+    const weak = damageNumberFont(scene, "physical", false, false, true);
+    expect(weak.key).not.toBe(hit.key);
+    expect(weak.key).not.toBe(crit.key);
+    expect(weak.size).toBeGreaterThan(hit.size);
+    expect(damageNumberFont(scene, "fire", false, false, true).key).toBe(
+      weak.key,
+    );
     expect(damageNumberFont(scene, "fire", false, false).key).not.toBe(hit.key);
 
     const font = scene.cache.bitmapFont.get(hit.key);
@@ -57,6 +64,12 @@ describe("damage-number glyph atlas", () => {
     const cold = new DamageNumberFx(scene, { prebake: false });
     expect(cold.usesGlyphAtlas).toBe(true);
     cold.destroy();
+    const weakLabels = new DamageNumberFx(scene, { prebake: false });
+    weakLabels.floatFromSource("e1", { x: 0, y: 0, displayHeight: 40 }, 5, {
+      damageType: "fire",
+      weak: true,
+    });
+    weakLabels.destroy();
     window.history.replaceState({}, "", "/?dmgNum=0");
     const off = new DamageNumberFx(scene);
     expect(off.isEnabled).toBe(false);

@@ -312,7 +312,7 @@ Arcane uses the *Arcane Blurple* palette ([color-hex palette 1031263](https://ww
   "stroke": "#1c0039",
   "strokeThickness": 4,
   "fontSize": 18,
-  "critFontSize": 26,
+  "critFontSize": 32,
   "motion": {
     "durationMs": 840,
     "fadeStartT": 0.45,
@@ -320,7 +320,7 @@ Arcane uses the *Arcane Blurple* palette ([color-hex palette 1031263](https://ww
     "driftX": 0,
     "popScale": 1.3,
     "popMs": 120,
-    "critPopScale": 1.7,
+    "critPopScale": 1.9,
     "waveAmp": 3,
     "waveHz": 3.2
   }
@@ -333,6 +333,12 @@ The first block is the `hit-flash.json` entry (`tint` is `0x9e56ff`); the second
 - `damage-numbers.json` has one style per family, and `DAMAGE_NUMBER_KINDS` **MUST** contain every family plus `heal`/`blocked` and no orphan styles. This fixes the current defect where shadow hits render as physical numbers.
 - The unused `poison`/`plague` styles are removed; they come back with a real type.
 - If a type's art is not ready, it waits. `arcane` therefore needs its two entries above before Stolen Frame's retype ships.
+
+### Hit feel in the Defense scene
+
+Crit numbers are golden orange with a dark blue outline and are larger (32, against 18 for a normal hit), with a 1.9× pop that settles over at least 180 ms. Direct hits amplified by a curse or Brittle are lime and size 25; a crit keeps its crit styling, and incoming damage to the player keeps its red number.
+
+The Defense scene adds render-only feedback in `src/scenes/defense/DefenseHitFeel.ts`. Direct hits make a surviving enemy's sprite flinch away from the hero and ease back over 150 ms. The hero's own melee weapon crits hold the drawn positions and animation frames of the hero and enemies for 60 ms, with no cooldown between freezes. Crits that land during a freeze share it and do not extend it. Pausing, sleeping or shutting down the scene clears the effect. Spells, ranged attacks, procs and damage over time do not freeze the battlefield, and burn, lingering and channel ticks also cause no flinch. Everything is restored right after rendering, so movement, physics and the simulation are unchanged. Hit-stop can be turned off in Settings → Combat; the device's reduced-motion preference disables these motion effects.
 
 ## 4. Data model
 
