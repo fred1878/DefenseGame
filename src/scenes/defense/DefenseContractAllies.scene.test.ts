@@ -1,3 +1,5 @@
+import { setTalentAbilities } from "../../talents/talentCombatInstall";
+import { talentCombatAbilities } from "../../talents/talentCombat";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { DefenseScene } from "../DefenseScene";
 import {
@@ -63,5 +65,46 @@ describe("Contract allies in a live night (real Phaser)", () => {
     e2e.killAllEnemies();
     boot.h.step(10);
     expect(living[0]!.sprite.active).toBe(true);
+  });
+  it("raises a retaliating bone wall when a contracted ally dies", () => {
+    const previous = talentCombatAbilities();
+    try {
+      setTalentAbilities({
+        ...previous,
+        boneWall: {
+          hp: 60,
+          ms: 4000,
+          damage: 2,
+          slowPct: 10,
+          cursePct: 5,
+          debuffMs: 2000,
+        },
+      });
+      const allies = defense.run.allies;
+      const contract = defense.run.contractAllies.livingAllies()[0]!;
+      const at = { x: contract.sprite.x, y: contract.sprite.y };
+      contract.damageable.alive = false;
+      defense.run.contractAllies.tick(16);
+      const wall = allies.boneWalls.living()[0]!;
+      expect({ x: wall.x, y: wall.y }).toEqual(at);
+
+      const enemy = defense.run.enemies[0];
+      allies.boneWalls.hurtById(wall.id, 5, "impact", enemy?.id ?? "none");
+      expect(wall.damageable.hp).toBe(55);
+
+      // The scene's curse callback reaches the same status map as Curse.
+      const host = (
+        allies as unknown as {
+          host: { applyCurse: (id: string, pct: number, ms: number) => void };
+        }
+      ).host;
+      host.applyCurse("bone-wall-test", 5, 2000);
+      expect(defense.run.enemySpellStatus.cursePct("bone-wall-test")).toBe(5);
+
+      boot.h.step(2);
+      allies.boneWalls.clear();
+    } finally {
+      setTalentAbilities(previous);
+    }
   });
 });

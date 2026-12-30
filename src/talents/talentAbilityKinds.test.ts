@@ -169,6 +169,15 @@ const SAMPLES: TalentAbility[] = [
   { kind: "summonMaxHp", hp: 6 },
   { kind: "chorusSpeed", pctPerAlly: 4 },
   { kind: "frostShadowRider", pct: 50 },
+  {
+    kind: "boneWall",
+    hp: 60,
+    ms: 4000,
+    damage: 2,
+    slowPct: 10,
+    cursePct: 5,
+    debuffMs: 2000,
+  },
   { kind: "gravePact", healPct: 20, ms: 4000, damageTakenMult: 0.5 },
   {
     kind: "deathlessShadowform",
@@ -646,6 +655,14 @@ describe("talentAbilities (every kind)", () => {
       summonMaxHp: 6,
       chorusSpeed: { pctPerAlly: 4 },
       frostShadowRiderPct: 50,
+      boneWall: {
+        hp: 60,
+        ms: 4000,
+        damage: 2,
+        slowPct: 10,
+        cursePct: 5,
+        debuffMs: 2000,
+      },
       gravePact: { healPct: 20, ms: 4000, damageTakenMult: 0.5 },
       deathlessShadowform: {
         durationMs: 50000,
@@ -938,6 +955,16 @@ const MERGE_RULES: Record<TalentAbility["kind"], Partial<TalentAbilities>> = {
   summonMaxHp: { summonMaxHp: 18 },
   chorusSpeed: { chorusSpeed: { pctPerAlly: 12 } },
   frostShadowRider: { frostShadowRiderPct: 150 },
+  boneWall: {
+    boneWall: {
+      hp: 120,
+      ms: 8000,
+      damage: 4,
+      slowPct: 20,
+      cursePct: 10,
+      debuffMs: 4000,
+    },
+  },
   gravePact: {
     gravePact: { healPct: 60, ms: 8000, damageTakenMult: 0.5 },
   },
@@ -1027,6 +1054,7 @@ const RANK_RULES: Record<TalentAbility["kind"], "scales" | "fixed" | "table"> =
     frostBrittle: "scales",
     frostCritDamage: "fixed",
     frostShadowRider: "scales",
+    boneWall: "scales",
     gravePact: "fixed",
     gritStacks: "scales",
     hangOn: "fixed",

@@ -258,6 +258,15 @@ export type TalentAbilities = {
   chorusSpeed: { pctPerAlly: number } | null;
   /** Necrotic Bloom: share of a frost spell's damage repeated as shadow. */
   frostShadowRiderPct: number;
+  /** Bone Wall: the wall raised by an ally's death. */
+  boneWall: {
+    hp: number;
+    ms: number;
+    damage: number;
+    slowPct: number;
+    cursePct: number;
+    debuffMs: number;
+  } | null;
   /** Grave Pact: the window an ally's death opens. */
   gravePact: {
     healPct: number;
@@ -387,6 +396,7 @@ export function emptyAbilities(): TalentAbilities {
     summonMaxHp: 0,
     chorusSpeed: null,
     frostShadowRiderPct: 0,
+    boneWall: null,
     gravePact: null,
     deathlessShadowform: null,
     allyDamageHealPct: 0,
@@ -506,6 +516,16 @@ export function abilityAtRank(
       return { ...ability, armour: ability.armour * rank };
     case "outOfCombatRegen":
       return { ...ability, hpPctPerSec: ability.hpPctPerSec * rank };
+    case "boneWall":
+      // Each rank raises HP, duration, retaliation, slow and curse.
+      return {
+        ...ability,
+        hp: ability.hp * rank,
+        ms: ability.ms + (ability.ms / 2) * (rank - 1),
+        damage: ability.damage * rank,
+        slowPct: ability.slowPct + 5 * (rank - 1),
+        cursePct: ability.cursePct + 5 * (rank - 1),
+      };
     case "zombieRevive":
       return { ...ability, reductionPerRank: ability.reductionPerRank * rank };
     case "chorusSpeed":
@@ -600,6 +620,11 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
     case "frostShadowRider":
       out.frostShadowRiderPct += a.pct;
       return true;
+    case "boneWall": {
+      const { kind: _kind, ...wall } = a;
+      if (!out.boneWall || wall.hp > out.boneWall.hp) out.boneWall = wall;
+      return true;
+    }
     case "gravePact":
       out.gravePact = {
         healPct: add(out.gravePact?.healPct, a.healPct),

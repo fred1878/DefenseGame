@@ -168,7 +168,7 @@ export function abilityLine(ability: TalentAbility): string {
     case "critHaste":
       return `A critical hit grants +${round1(ability.attackSpeedPct)}% attack speed and +${round1(ability.moveSpeedPct)}% move speed for ${seconds(ability.ms)}`;
     case "loadedDeck":
-      return `Each kill loads a card: +${round1(ability.chancePct)}% crit chance and +${round1(ability.damagePct)}% crit damage for the night, up to ${ability.maxStacks} cards · a full deck adds +${round1(ability.fullDeckCritChancePct)}% crit chance`;
+      return `Each kill loads a card: +${round1(ability.chancePct)}% crit chance and +${round1(ability.damagePct)}% crit damage for the night, up to ${ability.maxStacks} cards · a full deck adds +${round1(ability.fullDeckCritChancePct)}% crit chance · each hit you take discards a card, which ends the full-deck bonus until the deck is full again`;
     case "frostCritDamage":
       return `Crit damage equal to ${round1(ability.pctOfFrost)}% of your frost damage bonus`;
     case "controlCrit":
@@ -297,6 +297,8 @@ export function abilityLine(ability: TalentAbility): string {
       return `+${round1(ability.pctPerAlly)}% attack speed per ally currently summoned`;
     case "frostShadowRider":
       return `Frost spells deal ${round1(ability.pct)}% additional shadow damage`;
+    case "boneWall":
+      return `When an ally dies, a bone wall rises where it fell for ${seconds(ability.ms)} with ${round1(ability.hp)} HP; it blocks enemies and absorbs hits · an enemy that touches or hits the wall takes ${round1(ability.damage)} damage, is slowed ${round1(ability.slowPct)}% and takes ${round1(ability.cursePct)}% more damage from a curse for ${seconds(ability.debuffMs)}`;
     case "gravePact":
       return `An ally's death heals ${round1(ability.healPct)}% of your max HP over ${seconds(ability.ms)} and halves damage taken for that time`;
     case "deathlessShadowform":
