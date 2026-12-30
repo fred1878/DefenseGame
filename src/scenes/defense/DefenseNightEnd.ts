@@ -141,13 +141,10 @@ function showRunExitBanner(
   headline: string,
   [scopeLine, economyLine]: readonly [string, string],
   color: string,
+  statusLine = `Wall ${next.townWallHp} HP · HP ${next.player.hp}/${next.player.hpMax}`,
 ): void {
   ctx.hudText.setText(
-    [
-      headline,
-      `${scopeLine} · ${economyLine}`,
-      `Wall ${next.townWallHp} HP · HP ${next.player.hp}/${next.player.hpMax}`,
-    ].join("\n"),
+    [headline, `${scopeLine} · ${economyLine}`, statusLine].join("\n"),
   );
   ctx.hudText.setColor(color);
 
@@ -207,16 +204,24 @@ export function runDefenseReverseSiegeEnd(
   setSave(ctx.registry, ctx.save);
   ctx.hideLeaveEndlessBtn();
   if (e2eAutoReturnToTown(ctx)) return;
-  const scopeLine = `${input.progress.slain} raiders stopped`;
+  const slain = input.progress.slain;
+  const scopeLine =
+    slain === 1 ? "1 raider stopped" : `${slain} raiders stopped`;
   const economyLine = paidWin
     ? resolved.unlockedLine || "Activity rewards granted."
     : "No payout — try again another day.";
+  const color = input.quit
+    ? PALETTE_CSS.zinc50
+    : paidWin
+      ? PALETTE_CSS.amber200
+      : PALETTE_CSS.red300;
   showRunExitBanner(
     ctx,
     ctx.save,
     resolved.headline,
     [scopeLine, economyLine],
-    paidWin ? PALETTE_CSS.zinc400 : PALETTE_CSS.red300,
+    color,
+    `HP ${ctx.save.player.hp}/${ctx.save.player.hpMax}`,
   );
 }
 

@@ -262,6 +262,51 @@ describe("Loaded Deck", () => {
     expect(talentCritChanceBonusPct("e1")).toBeCloseTo(152, 5);
     expect(talentCritDamageBonusPct()).toBeCloseTo(52, 5);
   });
+  it("discards one card for each hit the player takes, losing the full-deck bonus", () => {
+    hooks();
+    install({
+      loadedDeck: {
+        chancePct: 1,
+        damagePct: 1,
+        maxStacks: 52,
+        fullDeckCritChancePct: 100,
+      },
+    });
+    const player: Damageable = {
+      id: "player",
+      hp: 1000,
+      maxHp: 1000,
+      alive: true,
+      team: "player",
+    };
+    const hitPlayer = () =>
+      applyDamage(player, enemyHit(1, "impact", "weapon", "melee"));
+    const tile = () =>
+      talentBuffViews().find((view) => view.id === "loadedDeck");
+
+    // Nothing below zero.
+    hitPlayer();
+    expect(talentCritChanceBonusPct("e1")).toBe(0);
+
+    for (let i = 0; i < 60; i++) noteTalentEnemyKilled(0);
+    expect(tile()).toMatchObject({ stacks: 52, stacksMax: 52 });
+
+    hitPlayer();
+    // Extra kills past a full deck do not bank spare cards.
+    expect(tile()).toMatchObject({ stacks: 51, stacksMax: 52 });
+    expect(talentCritChanceBonusPct("e1")).toBeCloseTo(51, 5);
+    expect(talentCritDamageBonusPct()).toBeCloseTo(51, 5);
+
+    noteTalentEnemyKilled(0);
+    expect(tile()).toMatchObject({ stacks: 52 });
+    expect(talentCritChanceBonusPct("e1")).toBeCloseTo(152, 5);
+
+    for (let i = 0; i < 55; i++) hitPlayer();
+    expect(tile()).toBeUndefined();
+    expect(talentCritChanceBonusPct("e1")).toBe(0);
+    noteTalentEnemyKilled(0);
+    expect(tile()).toMatchObject({ stacks: 1 });
+  });
 });
 
 describe("The House Always Wins", () => {

@@ -594,6 +594,8 @@ function raiseNightAllies(
       noteAllyDeath(scene.run.player.damageable.maxHp);
     },
     onAlliesCleared: dropSummonedMaxHp,
+    applyCurse: (id, pct, ms) =>
+      scene.run.enemySpellStatus.applyCurse(id, pct, ms),
     onAllyHit: (allyId) => noteAllyHit(allyId),
     bounds: () => scene.physics.world.bounds,
   });
@@ -612,6 +614,7 @@ function raiseNightAllies(
     bounds: () => scene.physics.world.bounds,
     applySlow: (id, pct, ms) =>
       scene.run.enemySpellStatus.applySlow(id, pct, ms, { raw: true }),
+    onAllyDeathAt: (x, y) => scene.run.allies?.raiseBoneWall(x, y),
   });
   const contracts = scene.run.save.allies;
   if (

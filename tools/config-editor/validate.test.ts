@@ -1274,6 +1274,18 @@ describe("Daytime data cross-reference validation", () => {
     expect(issues[1]?.message).toMatch(/needs a loot table id/);
   });
 
+  it("accepts a named unique loot reward and rejects an unknown unique", () => {
+    const docs = dayDocs();
+    docs["items.json"] = { uniques: { pit_laurel: { baseId: "spear" } } };
+    const activity = docs["day_activities.json"].activities[0]!;
+    activity.rewards = [{ kind: "loot", uniqueId: "pit_laurel" }];
+    expect(issuesForFile(docs, "day_activities.json")).toEqual([]);
+    activity.rewards = [{ kind: "loot", uniqueId: "missing_unique" }];
+    const issues = issuesForFile(docs, "day_activities.json");
+    expect(issues[0]?.path).toBe("activities.0.rewards.0.uniqueId");
+    expect(issues[0]?.message).toMatch(/unknown unique/);
+  });
+
   it("reports unknown loot tables in activity, profile and quest rewards", () => {
     const docs = dayDocs();
     const activity = docs["day_activities.json"].activities[0]!;

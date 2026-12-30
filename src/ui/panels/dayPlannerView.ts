@@ -6,8 +6,9 @@ import type {
 import type { AlliesConfig } from "../../core/data/normalizeAllies";
 import type { AdventureMapsConfig } from "../../core/data/normalizeAdventureMaps";
 import type { AdventureRoutesConfig } from "../../core/data/normalizeAdventureRoutes";
+import type { EnemyDef, WaveDef } from "../../core/data/DataStore";
 import type { DayRewardProfilesConfig } from "../../core/data/normalizeDayRewardProfiles";
-import type { QuestsConfig } from "../../core/data/normalizeQuests";
+import type { QuestStep, QuestsConfig } from "../../core/data/normalizeQuests";
 import type { DaySegment, SaveGame } from "../../core/save/saveTypes";
 import { getDayShopsConfig } from "../../content/dayShopsConfig";
 import {
@@ -18,13 +19,14 @@ import {
 import { isDayShopUnlocked } from "../../systems/dayShopRules";
 import { hasPermanent, permanentUnlockLabel } from "../../systems/permanents";
 import {
-  canTurnInEveningQuest,
+  canTurnInQuestStep,
   questBoard,
   type QuestBoardEntry,
 } from "../../systems/questRules";
 import { contractRoster, type ContractRoster } from "./contractRoster";
 import { resolveActivityRewards } from "../../systems/dayRewardResolve";
 import { dayRewardProfilesOrEmpty } from "../../content/dayRewardProfilesConfig";
+import { waveIntelLine } from "../../systems/waveIntel";
 
 /** Tabs of the day planner (`docs/ADVENTURE.md`). */
 export type DayPlannerTab = "activities" | "quests";
@@ -75,6 +77,8 @@ export type DayPlannerView = {
   cards: DayPlannerCard[];
   quests: DayPlannerQuestCard[];
   emptyText: string;
+  /** Tonight's wave, when the save owns permanent wave intel. */
+  intelText: string;
 };
 
 const SEGMENT_LABEL: Record<DaySegment, string> = {
@@ -117,10 +121,40 @@ function humanize(value: string): string {
 const STEP_KIND_LABEL: Record<string, string> = {
   completeActivity: "Complete activity",
   eveningTurnIn: "Evening turn in",
+  deliverItem: "Deliver item",
+  deliverMaterial: "Deliver material",
+  traderWant: "Trader want",
+  winNight: "Win the night",
+  collectFlag: "Collect flag",
 };
 
 function stepKindLabel(kind: string): string {
   return STEP_KIND_LABEL[kind] ?? humanize(kind);
+}
+
+function deliverWindowText(segments: DaySegment[]): string {
+  const labels = segments.map((segment) => segmentLabel(segment).toLowerCase());
+  if (labels.length === 1) return `Only in the ${labels[0]}.`;
+  return `Only in the ${labels.slice(0, -1).join(", ")} or ${labels[labels.length - 1]}.`;
+}
+
+function deliverDetail(
+  save: SaveGame,
+  step: QuestStep,
+  canTurnIn: boolean,
+): string {
+  if (canTurnIn) return "Free. No time spent.";
+  const segment = save.day?.segment;
+  if (
+    step.segments &&
+    step.segments.length > 0 &&
+    (segment === undefined || !step.segments.includes(segment))
+  ) {
+    return deliverWindowText(step.segments);
+  }
+  return step.kind === "deliverItem"
+    ? "Bring the required item."
+    : "Bring the required materials.";
 }
 
 function rewardChanceSuffix(reward: DayReward): string {
@@ -142,6 +176,9 @@ function rewardAmountText(reward: DayReward, night: number): string {
     return ` ${Math.round(reward.amountNightScale * night)}`;
   }
   if (reward.kind === "loot") {
+    if (typeof reward.uniqueId === "string" && reward.uniqueId.length > 0) {
+      return ` ${humanize(reward.uniqueId)}`;
+    }
     const rolls = typeof reward.rolls === "number" ? reward.rolls : 1;
     return ` ×${rolls}`;
   }
@@ -192,6 +229,8 @@ export type DayPlannerPlaces = {
   maps?: AdventureMapsConfig | undefined;
   routes?: AdventureRoutesConfig | undefined;
   profiles?: DayRewardProfilesConfig | undefined;
+  wave?: WaveDef | undefined;
+  enemies?: Record<string, Pick<EnemyDef, "displayName">> | undefined;
 };
 
 function locationLine(def: DayActivityDef, places: DayPlannerPlaces): string {
@@ -298,12 +337,19 @@ function questCardFor(
   let detail = "Complete this step on the board.";
   let canTurnIn = false;
   if (step.kind === "eveningTurnIn") {
-    canTurnIn = canTurnInEveningQuest(save, quest.id, questsCfg);
+    canTurnIn = canTurnInQuestStep(save, quest.id, questsCfg);
     detail = canTurnIn ? "Free. No time spent." : "Only in the evening.";
+  } else if (step.kind === "deliverItem" || step.kind === "deliverMaterial") {
+    canTurnIn = canTurnInQuestStep(save, quest.id, questsCfg);
+    detail = deliverDetail(save, step, canTurnIn);
   } else if (step.kind === "completeActivity") {
     const id = step.activityId!;
     const check = canStartActivity(save, id, cfg);
     detail = check.ok ? `Ready: ${check.def.label}.` : check.message;
+  } else if (step.kind === "traderWant") {
+    detail = "Fill a trader buy request.";
+  } else if (step.kind === "winNight") {
+    detail = "Win the coming night.";
   }
   return {
     id: quest.id,
@@ -340,6 +386,7 @@ export function dayPlannerView(
     cards: [],
     quests: [],
     emptyText: "",
+    intelText: waveIntelLine(save, places.wave, places.enemies),
   };
   if (tab === "quests") {
     view.quests = questBoard(save, save.night, questsCfg).map((entry) =>

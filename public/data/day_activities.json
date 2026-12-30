@@ -341,7 +341,7 @@
       "exclusive": true,
       "durationSegments": 2,
       "nightMin": 5,
-      "nightMax": 14,
+      "nightMax": 16,
       "mapSize": "medium",
       "adventureMapId": "adv-quarry-pit",
       "rewards": [
@@ -396,6 +396,26 @@
       "rewards": [
         { "kind": "gold", "amountNightScale": 35 },
         { "kind": "townMaterial", "materialId": "stone", "qty": 3 },
+        { "kind": "nightBuff", "buffId": "wall_repair_boost", "durationNights": 1 }
+      ]
+    },
+    {
+      "id": "reverse_siege_press",
+      "kind": "defense",
+      "label": "Street press (XL)",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 2,
+      "nightMin": 10,
+      "nightMax": 22,
+      "cooldownNights": 2,
+      "mapSize": "large",
+      "defenseMapId": "town-market-street",
+      "defenseEncounterId": "reverse_siege_press",
+      "rewards": [
+        { "kind": "gold", "amountNightScale": 55 },
+        { "kind": "townMaterial", "materialId": "stone", "qty": 5 },
+        { "kind": "loot", "tableId": "adventure-hunt-t2", "level": 12, "rolls": 1 },
         { "kind": "nightBuff", "buffId": "wall_repair_boost", "durationNights": 1 }
       ]
     },

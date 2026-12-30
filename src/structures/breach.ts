@@ -74,6 +74,8 @@ export type EnemyBreachInfo = {
   hitDamage: number;
   /** This enemy's damage per second against a structure. */
   dps: number;
+  /** Catalog `combat.wall.damage` used to build `hitDamage`. */
+  wallDamage?: number;
 };
 
 export function resolveEnemyBreachInfo(

@@ -1,7 +1,10 @@
 import dayActivitiesJson from "../../public/data/day_activities.json";
+import questsJson from "../../public/data/quests.json";
 import dayRewardProfilesJson from "../../public/data/day_reward_profiles.json";
 import dayShopsJson from "../../public/data/day_shops.json";
 import { setDayActivitiesConfig } from "../content/dayActivitiesConfig";
+import { setQuestsConfig } from "../content/questsConfig";
+import { normalizeQuests } from "../core/data/normalizeQuests";
 import { setDayRewardProfilesConfig } from "../content/dayRewardProfilesConfig";
 import { setDayShopsConfig } from "../content/dayShopsConfig";
 import { normalizeDayActivities } from "../core/data/normalizeDayActivities";
@@ -25,6 +28,7 @@ const TOWN_PICKS = [
 
 function ensureDayCatalogs(): void {
   setDayActivitiesConfig(normalizeDayActivities(dayActivitiesJson));
+  setQuestsConfig(normalizeQuests(questsJson));
   setDayRewardProfilesConfig(normalizeDayRewardProfiles(dayRewardProfilesJson));
   setDayShopsConfig(normalizeDayShops(dayShopsJson));
 }

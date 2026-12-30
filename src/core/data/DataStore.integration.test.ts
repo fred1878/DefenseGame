@@ -463,6 +463,9 @@ describe("DataStore.loadTownBoot", () => {
     expect(store.getDayDefenseEncounter("reverse_siege_raid")?.id).toBe(
       "reverse_siege_raid",
     );
+    expect(store.getDayDefenseEncounter("reverse_siege_press")?.id).toBe(
+      "reverse_siege_press",
+    );
     expect(store.getDayDefenseEncounter("missing")).toBeUndefined();
     vi.unstubAllGlobals();
   });

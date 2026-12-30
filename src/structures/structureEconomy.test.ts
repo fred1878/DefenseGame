@@ -59,6 +59,20 @@ describe("structureEconomy", () => {
     expect(r.save).toBe(save);
   });
 
+  it("charges the discounted Yard price when yard_discount is owned", () => {
+    const save = {
+      ...saveWith(1, 100),
+      permanents: ["yard_discount"],
+    };
+    const x = freeTiles(6, 1)[0]!;
+    const list = structureBuildCost(cfg(), "palisade");
+    const cost = structureBuildCost(cfg(), "palisade", save);
+    expect(cost).toBe(Math.round(list * 0.8));
+    const r = placeStructure(cfg(), save, "palisade", x, 6);
+    expect(r.ok).toBe(true);
+    expect(r.save.gold).toBe(100 - cost);
+  });
+
   it("builds a palisade for its price and records full hp", () => {
     const save = saveWith(1, 100);
     const x = freeTiles(6, 1)[0]!;

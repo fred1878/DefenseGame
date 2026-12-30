@@ -222,6 +222,7 @@ type OpenOpts = {
   onDismiss?: (() => void) | null;
   allies?: AlliesConfig;
   storeAllies?: AlliesConfig;
+  store?: Record<string, unknown>;
   quests?: typeof QUESTS_CFG;
   onTalentLecture?: () => void;
   onQuestTurnIn?: (questId: string) => void;
@@ -241,7 +242,9 @@ function open(start: SaveGame, cfg: typeof BASIC_CFG, opts: OpenOpts = {}) {
     opts.onDismiss === null ? undefined : (opts.onDismiss ?? vi.fn());
   const onDismiss = vi.fn(dismiss);
   const onStartNight = vi.fn();
-  if (opts.storeAllies !== undefined) {
+  if (opts.store !== undefined) {
+    scene.registry.set("dataStore", opts.store);
+  } else if (opts.storeAllies !== undefined) {
     scene.registry.set("dataStore", { allies: opts.storeAllies });
   }
   const extra =
@@ -817,5 +820,120 @@ describe("DayPlannerOverlay empty state, dismiss and font refit", () => {
     setSave(withDay({}, { gold: 123 }));
     await finishFonts();
     expect(texts()).not.toContain("123g");
+  });
+});
+
+describe("DayPlannerOverlay wave intel", () => {
+  const wave = {
+    rewardGold: 0,
+    groups: [{ atMs: 0, enemyId: "grunt", count: 3, intervalMs: 50 }],
+  };
+
+  it("refreshes tonight's wave after defense data finishes loading", async () => {
+    const store = {
+      defenseDataReady: false,
+      enemies: { grunt: { displayName: "Grunt" } },
+      getWaveForNight: () => undefined as typeof wave | undefined,
+      ensureDefenseDataLoaded: vi.fn(async () => {
+        store.defenseDataReady = true;
+        store.getWaveForNight = () => wave;
+      }),
+    };
+    const { texts } = open(
+      withDay({}, { permanents: ["wave_intel"] }),
+      BASIC_CFG,
+      { store },
+    );
+    expect(texts()).not.toContain("Tonight: 3 Grunt");
+    await store.ensureDefenseDataLoaded.mock.results[0]?.value;
+    await Promise.resolve();
+    expect(texts()).toContain("Tonight: 3 Grunt");
+  });
+
+  it("does not reload defense data that is already ready", () => {
+    const ensureDefenseDataLoaded = vi.fn(async () => undefined);
+    open(withDay({}, { permanents: ["wave_intel"] }), BASIC_CFG, {
+      store: {
+        defenseDataReady: true,
+        enemies: { grunt: { displayName: "Grunt" } },
+        getWaveForNight: () => wave,
+        ensureDefenseDataLoaded,
+      },
+    });
+    expect(ensureDefenseDataLoaded).not.toHaveBeenCalled();
+  });
+
+  it("starts only one defense-data load while intel is pending", async () => {
+    let release: (() => void) | undefined;
+    const ensureDefenseDataLoaded = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const { tap } = open(
+      withDay({}, { permanents: ["wave_intel"] }),
+      BASIC_CFG,
+      {
+        store: {
+          defenseDataReady: false,
+          ensureDefenseDataLoaded,
+        },
+      },
+    );
+    tap("day-tab-quests");
+    expect(ensureDefenseDataLoaded).toHaveBeenCalledTimes(1);
+    release?.();
+    await Promise.resolve();
+  });
+
+  it("skips the wave load when the save has no intel, the store cannot load, or the load fails", async () => {
+    const ensureDefenseDataLoaded = vi.fn(async () => {
+      throw new Error("offline");
+    });
+    open(withDay({}), BASIC_CFG, {
+      store: { defenseDataReady: false, ensureDefenseDataLoaded },
+    });
+    expect(ensureDefenseDataLoaded).not.toHaveBeenCalled();
+
+    open(withDay({}, { permanents: ["wave_intel"] }), BASIC_CFG, {
+      store: { defenseDataReady: false },
+    });
+
+    const { texts } = open(
+      withDay({}, { permanents: ["wave_intel"] }),
+      BASIC_CFG,
+      { store: { defenseDataReady: false, ensureDefenseDataLoaded } },
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(texts()).not.toContain("Tonight: 3 Grunt");
+  });
+
+  it("does not refresh wave intel after the panel closes", async () => {
+    let release: (() => void) | undefined;
+    const store = {
+      defenseDataReady: false,
+      enemies: { grunt: { displayName: "Grunt" } },
+      getWaveForNight: () => undefined as typeof wave | undefined,
+      ensureDefenseDataLoaded: vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            release = resolve;
+          }),
+      ),
+    };
+    const { panel, texts } = open(
+      withDay({}, { permanents: ["wave_intel"] }),
+      BASIC_CFG,
+      { store },
+    );
+    panel.destroy();
+    store.defenseDataReady = true;
+    store.getWaveForNight = () => wave;
+    release?.();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(texts()).not.toContain("Tonight: 3 Grunt");
   });
 });

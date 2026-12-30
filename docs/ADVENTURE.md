@@ -2,7 +2,7 @@
 
 **Town by day, wall by night.** This document is the design and implementation plan for the **daytime gameplay loop**: optional, high-reward activities on a **segmented calendar day**, separate **adventure maps** (larger than defense fields), and routing **Gallows Square** through a **day / adventure menu** instead of instant night start.
 
-Status: **core loop and follow-ups FU1–FU8 implemented on this branch**; see [ADVENTURE_WORK_STATUS.md](./ADVENTURE_WORK_STATUS.md). Players open the Day Planner from Gallows Square and can run the shipped activity catalog, including 14 adventures across 23 maps and 7 routes, quest chains, town activities, and four companion contracts. See [ROADMAP.md](../ROADMAP.md) step **8**.
+Status: **core loop, follow-ups FU1–FU8, and the quest spines are implemented on this branch**; see [ADVENTURE_WORK_STATUS.md](./ADVENTURE_WORK_STATUS.md). Players open the Day Planner from Gallows Square and can run the shipped activity catalog, including 14 adventures across 23 maps and 7 routes, quest chains, town activities, and four companion contracts. See [ROADMAP.md](../ROADMAP.md) step **8**.
 
 Cross-links: [docs/AGENTS.md](./AGENTS.md) (scene invariants), [ITEMS.md](./ITEMS.md) / `rollLoot` (adventure loot tables), [DATA_FIELDS.md](./DATA_FIELDS.md) (new save + JSON fields), [STRUCTURES.md](./STRUCTURES.md) (Fortify as a day activity).
 
@@ -524,7 +524,7 @@ On success, grants the activity’s **reward bundle** (all archetypes in [Reward
 
 ## Quests
 
-Quests are **optional** story and economy threads that stitch together **day segments**, **adventures**, and existing town loops (trader Wants, Fortify, nights). They pay with the same [reward archetypes](#reward-archetypes) as activities, often mixing several in one chain. Implemented in **P5**. `public/data/quests.json` ships the courier, lecture, pilgrimage, memorial, kindling, caravan, churchyard, refugee, barrow, and well quests. Other mapping-table quests remain designs.
+Quests are **optional** story and economy threads that stitch together **day segments**, **adventures**, and existing town loops (trader Wants, Fortify, nights). They pay with the same [reward archetypes](#reward-archetypes) as activities, often mixing several in one chain. Implemented in **P5**. `public/data/quests.json` ships the mapping-table quests, including the trade, fortify, companion, and delve spines. Menu, town, and meta activities advance `completeActivity` steps when they commit. A filled trader request advances `traderWant`. Material and item deliveries turn in on the quest board.
 
 ### Principles
 
@@ -577,7 +577,7 @@ Quests are **optional** story and economy threads that stitch together **day seg
 
 | Field | Meaning |
 |-------|---------|
-| `nightMin` / `nightMax` | Quest appears on board / auto-offers only in this campaign night window (same semantics as activities). |
+| `nightMin` / `nightMax` | Quest appears on the board and auto-offers only in this campaign night window. An accepted quest stays listed until it completes or expires. |
 | `expiresAfterNights` | **Required.** From `startedNight` (or accept night), quest **expires** after this many **town calendar advances** (won nights that reset `day`), unless completed. Alternative: `expiresAtNight` (inclusive last night) — use one, not both. |
 | `expiresOnAbandon` | Optional: if player abandons a linked `activityId`, expire immediately. |
 | `prerequisiteQuestIds` | All must be `completed` before this quest is **available**. |
@@ -982,8 +982,8 @@ A shop opens when `save.shops.unlockedShopIds` contains its id, when the quest n
 | `shop-itinerant` | `quest_courier_lost` turn-in | Morning |
 | `shop-caravan` | `refugee_column` or `caravan_escort` (`quest_caravan_rights` is still a design) | Afternoon |
 | `shop-twilight` | `memorial_rite` (`unlock` field is `shop_twilight_unlock`) | Evening |
-| `shop-smuggler` | `smugglers_crawl` or `debt_road_patrol` (`quest_smuggler_debt` is still a design) | Afternoon + evening |
-| `shop-ruin-merchant` | `barrow_descent` or `lost_settlement` (`quest_lost_hamlet_deed` is still a design) | Any |
+| `shop-smuggler` | `smugglers_crawl`, `debt_road_patrol`, or `quest_smuggler_debt` | Afternoon + evening |
+| `shop-ruin-merchant` | `barrow_descent`, `lost_settlement`, or `quest_lost_hamlet_deed` | Any |
 
 `save.shops.unlockedShopIds` permanent; `segmentShops` holds **today’s** rolled sessions only. Stock tables keyed in `day_shops.json`.
 
@@ -1277,7 +1277,7 @@ Ship **all** of these in **WP8** before **G2** sign-off. `encounter.objective` (
 
 **Random events:** after encounter load, **one Bernoulli roll ~25%**; on success pick **one** entry from `adventure_random_events.json` tagged with the run's `activityId` (else no event). A hit shows `Event: <id>` on the Adventure HUD and applies the row effect: ambush spawn, shrine night buff, or cache loot.
 
-**Map layout:** every row in `adventure-maps.json` supplies `spawnZones`, normalized `zonePositions`, `playerStart`, `props`, `ground`/`accent` colors, and optional `artImage`. Maps without layout fields fall back to the legacy stage geometry.
+**Map layout:** every row in `adventure-maps.json` supplies `spawnZones`, normalized `zonePositions`, `playerStart`, `props`, `ground`/`accent` colors, optional `artImage` (WebP scenic backdrop shown on the entry intro card), optional `tileset` (4×4 top-down Wang tileset WebP under `public/assets/adventure/tilesets/`, generated via `ArtGenerationPipeline` `POST /create-tileset`), and optional `propSprites` (map-object WebP obstacle props under `public/assets/adventure/props/`, generated via `POST /map-objects`), optional `size` (world width and height in 32px tiles; maps may be smaller than the viewport or several times larger, with a camera that follows the hero inside the map bounds), and optional `trails` (normalised polylines, including branches and loops, smoothed into the Wang trail). Each map has its own start, spawn positions, route and size. The ground is baked by interpolating the Wang corner values between tile corners, so trail and patch edges follow diagonal cuts along the curved trail instead of square steps (`adventureGroundSmooth.ts`, falling back to plain Wang tiles when pixels cannot be read). Ground variety uses a chained patch Wang tileset per theme, and decorative scatter plus edge framing are cosmetic only. Maps without layout fields fall back to the legacy stage geometry.
 
 ### Map / leg → encounter → enemies → loot
 
@@ -1302,7 +1302,7 @@ Ship **all** of these in **WP8** before **G2** sign-off. `encounter.objective` (
 
 ### `loot.json` keys to add (campaign adventure tables)
 
-**Current data:** `loot.json` contains `adventure-hunt-t1`, `adventure-hunt-t2`, `adventure-escort-t2`, `adventure-weapons-bias`, `adventure-spell-risk` and `adventure-delve-t3`. The tables `adventure-materials-t1`, `adventure-materials-t2`, `adventure-oath` and `adventure-bandit` are not in the data; `heartwood_cutting`, `grave_plot_survey` and `quarry_run` pay `townMaterial` rewards instead.
+**Current data:** `loot.json` contains `adventure-hunt-t1`, `adventure-hunt-t2`, `adventure-escort-t2`, `adventure-weapons-bias`, `adventure-spell-risk`, `adventure-delve-t3` and `adventure-oath`. The tables `adventure-materials-t1`, `adventure-materials-t2` and `adventure-bandit` are not in the data; `heartwood_cutting`, `grave_plot_survey` and `quarry_run` pay `townMaterial` rewards instead. The duel quest grants the unique polearm `pit_laurel` instead of a table roll.
 
 | Table id | Used by | Rarity bias |
 |----------|---------|-------------|
@@ -1405,7 +1405,7 @@ Backlog for designers and implementers. Not a commitment to ship every row. Each
 | `id` | Nights | `kind` | Start | Dur | Excl | `mapSize` | `adventureMapId` | `rewards` (success) | Notes |
 |------|--------|--------|-------|-----|------|-----------|------------------|---------------------|-------|
 | `caravan_escort` | 6–16 | adventure | afternoon | 2 | yes | medium | `route_caravan_escort` (Salt Ell → Copper Ford) | `gold` (night×40); `unlockShop` `shop-caravan` | Shipped. Two maps + travel |
-| `quarry_run` | 5–14 | adventure | afternoon | 2 | yes | medium | `adv-quarry-pit` | `townMaterial` `stone`×5 | Shipped. Overlaps heartwood band |
+| `quarry_run` | 5–16 | adventure | afternoon | 2 | yes | medium | `adv-quarry-pit` | `townMaterial` `stone`×5 | Shipped. Window reaches the churchyard quest so the fortify spine can finish |
 | `bandit_toll` | 4–12 | menu | afternoon | 1 | yes | none | — | `loot`×1 `adventure-hunt-t1` | Shipped. Pay / fight / intimidate branches stay later |
 | `debt_road_patrol` | 5–15 | menu | afternoon | 1 | yes | none | — | `gold` (night×20); `unlockShop` `shop-smuggler`; `permanentUpgrade` `trader_request_slot` | Shipped. Requires `west_debt_road`; opens after `refugee_column` |
 | `plague_clinic_trial` | 7–20 | menu | afternoon | 1 | yes | none | — | `nightBuff` `well_ward` | Shipped. Buff pick stays later |
@@ -1520,7 +1520,7 @@ Additional content knobs (post-v1): rumour flags rotating evening vendors; seaso
 Shipped and closed:
 
 - **Evening after whole-day:** confirmed and tested (`dayRules.test.ts`): a whole-day activity consumes morning+afternoon, so an evening activity still fits.
-- Map layouts: all 23 `adventure-maps.json` rows define `spawnZones`, `zonePositions`, `playerStart`, `props`, `ground`/`accent` colors, and a distinct `artImage` backdrop under `public/assets/adventure/`; each map has its own stage geometry.
+- Map layouts: all 23 `adventure-maps.json` rows define `spawnZones`, `zonePositions`, `playerStart`, `props`, `ground`/`accent` colors, a WebP `artImage` scenic intro backdrop under `public/assets/adventure/` (shown on an auto-dismissing/tap-to-dismiss entry card), a shared themed top-down Wang `tileset` under `public/assets/adventure/tilesets/` (9 themes, trail rendered from layout data), and themed `propSprites` under `public/assets/adventure/props/` (12 map-object props placed at the exact obstacle hit areas). Each of the 23 maps has a distinct layout and per-map `size` in tiles, with curved `trails`; larger maps scroll under a follow camera. Theme patch tilesets and decorative map objects add ground variety and scatter without changing collision.
 - Encounters: all six objective kinds are used; `enc_mustermead`, `enc_witching_crypt`, `enc_smuggler_jetty`, `enc_copper_ford` and `enc_barrow_deep` have non-empty groups and carried objectives.
 - Pause menu: Adventure HUD **Pause** opens Resume, Settings and **Abandon outing** (two-step confirm, rollback via `abandonRun`).
 - Music: Town, the day planner, Adventure and Defense each loop their own track through `src/audio/music.ts`. The player Settings panel, opened from Town or the adventure Pause menu, sets separate SFX and music volumes; the music level persists on the device.
@@ -1528,7 +1528,7 @@ Shipped and closed:
 - Talent rewards: day rewards handle `talentPoint`; `talent_lecture`, `evening_vigil`, `pilgrimage_loop` and the lecture/waystone quests grant points.
 - Adventure combat also uses the shared sight grid, so targeting, shots, and blasts respect stage props.
 
-Follow-ups FU1–FU8 are implemented on this branch (see the work-status tracker). Remaining later work:
+Follow-ups FU1–FU8 and the quest spines are implemented on this branch (see the work-status tracker). Remaining later work:
 
 - Eventually: fail state beyond wasted time (durability, injury) — explicitly out of v1.
 - Remaining design catalog rows that need new systems (branching menus, unique quest items) stay optional after the MVP town rows.
@@ -1536,3 +1536,15 @@ Follow-ups FU1–FU8 are implemented on this branch (see the work-status tracker
 ## Related docs
 
 [ROADMAP.md](../ROADMAP.md) · [AGENTS.md](./AGENTS.md) · [ADVENTURE_WORK_STATUS.md](./ADVENTURE_WORK_STATUS.md) · [ITEMS.md](./ITEMS.md) · [DATA_FIELDS.md](./DATA_FIELDS.md) · [STRUCTURES.md](./STRUCTURES.md)
+
+---
+
+## Adventure map terrain, landmarks and transitions
+
+Playable adventure maps are built from PixelLab 4×4 Wang tilesets (`public/assets/adventure/tilesets/`) and transparent `/map-objects` props and landmarks (`public/assets/adventure/props/`, `decor/`, `landmarks/`). The legacy painted backdrops (`artImage`) are stored as WebP and displayed only on the entry intro card.
+
+- **Smooth organic terrain**: `adventureGroundSmooth.ts` and `adventureGroundField.ts` bake ground textures using a 4 px signed-distance field over Catmull-Rom trail splines plus 3-octave fBM ground patches, pixel-art Bayer dithered boundaries, rim shading, and subtle world-space anti-tiling tone variation.
+- **Themed landmarks & prop variety**: Every map places 2–5 themed set-piece landmarks (`landmarks[]`, solid or walkable) alongside deterministically varied obstacle props (scaled hitboxes matching sprite scale, horizontal flips, tint jitter, and extra sprite variants) and clustered ground decor (3–7 items with radial scale falloff).
+- **Varied map shapes & sizes**: `size: { cols, rows }` (8..96 tiles) spans compact single-screen rooms (e.g. Cinderford Reliquary `14×16`), long narrow runs (e.g. West Debt Road `72×12`, Blackwater Jetty `74×12`, Undercroft Slip `12×62`), twisting town streets carved by building blocks (Cinderford Gate/Forum, Market Undercellars), and large multi-screen battlefields (Mustermead `52×50`, Waystone Heath `50×52`) with camera follow.
+- **Per-map actor scale**: Optional `actorScale` (0.25..1, default 1) on `adventure-maps.json` rows shrinks the hero, enemies, contract allies, projectiles, combat and spell FX, and name/HP plates relative to the terrain, which keeps its tile size. The same factor scales gameplay distances and speeds (movement, dash and blink, attack and spell ranges, AoE radii, body sizes, knockback, pathing clearances, projectile speeds), through the shared `worldUnit`/`worldDisplayPx` conversion while the adventure stage is live, so time-to-kill and travel time measured in actor sizes stay the same. Name plates never shrink below 0.8 so labels stay readable. Night defense always runs at 1. Open outdoor maps use 0.5, Saint Vey's Outer Yard uses 0.75, and tight interiors, the Back Pit arena, Cinderford streets and small rooms stay at 1.
+- **Linked map transitions**: Maps may define named `entries` and walk-through `exits: [{ x, y, w, h, toMap, toEntry, label }]`. Stepping into a highlighted exit marker fades out and loads the linked map at its named entry point while preserving player HP, encounter progress, kills, loot, and visited maps (wired across Cinderford Gate ⇄ Forum ⇄ Reliquary, Market Undercellars ⇄ Undercroft Slip ⇄ Blackwater Jetty, and Kings' Sleeve ⇄ Barrow Deep).

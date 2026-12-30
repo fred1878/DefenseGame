@@ -49,6 +49,7 @@ import {
   type AllySpec,
 } from "../../entities/Ally";
 import type { AllyHudDisposition } from "../../ui/hud/allyNameplate";
+import { DefenseBoneWalls } from "./DefenseBoneWalls";
 
 /** World units: with nothing in reach, the zombie walks back inside this ring. */
 export const ZOMBIE_LEASH_WU = 180;
@@ -85,6 +86,8 @@ export type DefenseAlliesHost = {
   onSummon: () => void;
   /** An ally died (Grave Pact). */
   onAllyDeath: () => void;
+  /** Bone Wall: curse an enemy that touches or hits the wall. */
+  applyCurse?: ((enemyId: string, pct: number, ms: number) => void) | undefined;
   /** The night cleared `count` living allies; no death procs run. */
   onAlliesCleared: (count: number) => void;
   /** An ally's hit landed (Requiem). */
@@ -124,7 +127,11 @@ export class DefenseAllies {
   /** Which wraith takes the next enemy the player damages. */
   private wraithTurn = 0;
 
-  constructor(private readonly host: DefenseAlliesHost) {}
+  readonly boneWalls: DefenseBoneWalls;
+
+  constructor(private readonly host: DefenseAlliesHost) {
+    this.boneWalls = new DefenseBoneWalls(host);
+  }
 
   private get abilities(): TalentAbilities {
     return talentCombatAbilities();
@@ -258,6 +265,7 @@ export class DefenseAllies {
     }
     this.tickSlowAura(now);
     this.resolveBodyOverlaps();
+    this.boneWalls.tick(deltaMs);
     this.dropDead();
   }
 
@@ -352,10 +360,17 @@ export class DefenseAllies {
         this.allies[write++] = ally;
         continue;
       }
+      this.raiseBoneWall(ally.sprite.x, ally.sprite.y);
       retireAlly(ally);
       this.host.onAllyDeath();
     }
     this.allies.length = write;
+  }
+
+  /** Bone Wall: raise a wall where any player ally died, if learned. */
+  raiseBoneWall(x: number, y: number): void {
+    const wall = this.abilities.boneWall;
+    if (wall) this.boneWalls.raise(x, y, wall);
   }
 
   private tickZombie(ally: AllyInstance, deltaMs: number, now: number): void {
@@ -790,6 +805,7 @@ export class DefenseAllies {
 
   /** Night ended: the risen dead fall where they stand, with no death procs. */
   killAll(): void {
+    this.boneWalls.clear();
     let living = 0;
     for (const ally of this.allies) {
       if (ally.damageable.alive) living++;
@@ -801,6 +817,7 @@ export class DefenseAllies {
   }
 
   clear(): void {
+    this.boneWalls.clear();
     let living = 0;
     for (const ally of this.allies) {
       if (ally.damageable.alive) living++;

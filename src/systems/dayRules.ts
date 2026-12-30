@@ -14,7 +14,10 @@ import { getDayShopsConfig } from "../content/dayShopsConfig";
 import { BLACKSMITH_REROLL_FLAG } from "../core/save/dayTonightFlags";
 import { getGearCatalog } from "../gear/gearCatalog";
 import { blacksmithStockCount, defaultShopContext } from "../gear/shops";
+import type { QuestsConfig } from "../core/data/normalizeQuests";
+import { getQuestsConfig } from "../content/questsConfig";
 import { applyDayRewards } from "./dayRewards";
+import { advanceActivityQuests } from "./questRules";
 import { resolveActivityRewards } from "./dayRewardResolve";
 import { unlockedPermanentLine } from "./permanents";
 import {
@@ -289,6 +292,8 @@ export type DayCommitResult =
 export type DayCommitOptions = DayStartOptions & {
   /** Shop context for rolling a `shopSession` vendor's stock. */
   shopCtx?: DayShopContext;
+  /** Quest catalog used to advance menu, town, and meta steps. */
+  quests?: QuestsConfig;
 };
 
 function nextDayAfterCommit(
@@ -377,6 +382,13 @@ export function commitActivity(
     nextDay.segment,
   );
   next = completeNonAdventure(next, def);
+  if (def.kind !== "adventure" && def.kind !== "defense") {
+    next = advanceActivityQuests(
+      next,
+      def.id,
+      options.quests ?? getQuestsConfig(),
+    );
+  }
   next = openShopSession(next, def, day, options);
   const spent = duration > 0 ? "Time spent." : "Done.";
   const unlocked = unlockedPermanentLine(save, next);
