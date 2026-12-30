@@ -35,6 +35,7 @@ import {
 import type { DataStore } from "../../core/data/DataStore";
 import { ENEMY_SPRITE_SHEET_ASSETS } from "../../content/enemySpriteSheets";
 import { PLAYER_SPRITE_SHEET_ASSETS } from "../../content/playerSpriteSheets";
+import { CONTRACT_ALLY_SPRITE_SHEET_ASSETS } from "../../content/contractAllySprites";
 import { PITCH_SPOUTS_SHEET_ASSETS } from "../../content/pitchSpoutsAssets";
 import { BEACON_FLARE_SHEET_ASSETS } from "../../content/beaconFlareAssets";
 import { RALLYING_CRY_SHEET_ASSETS } from "../../content/rallyingCryAssets";
@@ -255,6 +256,7 @@ describe("GameAssetLoader queues", () => {
     // ...and the field sheets, but none of the deferred effect sheets.
     expect(defense.spritesheet.mock.calls.map((c) => c[0])).toEqual([
       ...PLAYER_SPRITE_SHEET_ASSETS.map((s) => s.key),
+      ...CONTRACT_ALLY_SPRITE_SHEET_ASSETS.map((s) => s.key),
       ...ENEMY_SPRITE_SHEET_ASSETS.map((s) => s.key),
       ...WALL_SENTRY_SHEET_ASSETS.map((s) => s.key),
       ...WALL_SCORPION_SHEET_ASSETS.map((s) => s.key),
