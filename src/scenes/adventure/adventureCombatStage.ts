@@ -144,6 +144,7 @@ import {
   type EnemyTarget,
 } from "../defense/DefenseEnemyTargets";
 import { DefenseTargeting } from "../defense/DefenseTargeting";
+import { CurrentTargetRing } from "../defense/CurrentTargetRing";
 import type { DefenseTotem } from "../defense/DefenseSpellResolve";
 import { applyPlayerDebuffsFromList } from "../defense/defensePlayerDebuffs";
 import { syncShadowformRuntime } from "../defense/DefenseSceneLifecycle";
@@ -241,6 +242,7 @@ export class AdventureCombatStage
   readonly playerStatus = new PlayerStatusMap();
   readonly targeting: DefenseTargeting;
   readonly targetIndicator: TargetIndicator;
+  private readonly currentTargetRing: CurrentTargetRing;
   readonly spellBar: SpellBar;
   readonly castBar: CastBar;
   readonly groundReticle: GroundTargetReticle;
@@ -442,6 +444,11 @@ export class AdventureCombatStage
       safe: { top: 0, right: 0, bottom: 0, left: 0 },
       wu: this.wu,
     });
+    this.currentTargetRing = new CurrentTargetRing(
+      scene,
+      this.targeting,
+      () => this.player.damageable.alive,
+    );
     this.castBar = new CastBar(scene);
     this.groundReticle = new GroundTargetReticle(scene);
     this.spellCaster = new SpellCastController({
@@ -1349,6 +1356,7 @@ export class AdventureCombatStage
     this.boneWalls.clear();
     this.obstacleGroup.destroy(true, true);
     this.targetIndicator.destroy();
+    this.currentTargetRing.destroy();
     this.groundReticle.destroy();
     this.castBar.destroy();
     this.spellBar.destroy();
