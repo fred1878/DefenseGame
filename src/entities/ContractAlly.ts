@@ -3,6 +3,10 @@ import { DEFENSE_RENDER_DEPTH } from "../config";
 import { playerTuning } from "../config/player";
 import { worldDisplayPx, worldUnit } from "../config/worldScale";
 import {
+  contractAllyDisplaySize,
+  contractAllySpawnTexture,
+} from "../content/contractAllySprites";
+import {
   enemySpriteDisplaySize,
   enemySpriteTexture,
 } from "../content/enemySpriteSheets";
@@ -91,12 +95,19 @@ export function createContractAlly(
     y: number;
   },
 ): ContractAllyInstance {
+  const spawnTexture = contractAllySpawnTexture(
+    opts.spec.allyId,
+    opts.spec.textureKey,
+  );
   const side = worldDisplayPx(
-    enemySpriteDisplaySize(opts.spec.textureKey),
+    contractAllyDisplaySize(
+      opts.spec.allyId,
+      enemySpriteDisplaySize(opts.spec.textureKey),
+    ),
     scene.registry,
   );
   const sprite = scene.physics.add
-    .sprite(opts.x, opts.y, enemySpriteTexture(opts.spec.textureKey))
+    .sprite(opts.x, opts.y, enemySpriteTexture(spawnTexture))
     .setDisplaySize(side, side)
     .setOrigin(0.5, 0.85)
     .setDepth(DEFENSE_RENDER_DEPTH.player - 1);
@@ -131,7 +142,11 @@ export function createContractAlly(
   };
 }
 
-/** Point the contract ally toward its movement or swing direction. */
+/**
+ * Point the contract ally toward its movement or swing direction.
+ * `ally.facing` is the 8-dir source; once `contractAllyFacingTexture` has a
+ * sheet, swap the sprite here instead of flipping.
+ */
 export function faceContractAlly(
   ally: ContractAllyInstance,
   dx: number,

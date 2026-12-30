@@ -62,6 +62,13 @@ describe("Contract allies in a live night (real Phaser)", () => {
         defense.run.enemySpellStatus.isSlowed(enemy.id),
       ),
     ).toBe(true);
+    const hero = defense.run.player.sprite;
+    const tank = living.find((ally) => ally.allyId === "militia-captain")!;
+    const trapper = living.find((ally) => ally.allyId === "snare-setter")!;
+    boot.h.step(90);
+    expect(trapper.damageable.alive).toBe(true);
+    expect(tank.sprite.y).toBeGreaterThan(trapper.sprite.y);
+    expect(tank.sprite.y).toBeGreaterThan(hero.y - 40);
     e2e.killAllEnemies();
     boot.h.step(10);
     expect(living[0]!.sprite.active).toBe(true);

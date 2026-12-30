@@ -935,7 +935,7 @@ Grant once via `applyDayRewards`; duplicates no-op. Checked in shop/talent/gear 
     {
       "id": "militia-captain",
       "displayName": "Captain Thess",
-      "defenseSpawn": { "lane": "north", "offsetWu": 120 },
+      "defenseSpawn": { "lane": "south", "offsetWu": 120 },
       "enemyTemplateId": "bruiser",
       "hpMul": 2.2,
       "damageMul": 1.1,
@@ -962,7 +962,7 @@ Companions are the daytime loop's biggest power fantasy: finish an adventure, an
 | Contract | `save.allies[]`: `{ allyId, nightsLeft }`; decrement on a **won** night only and drop at zero |
 | Adventure | Active contracts spawn beside the hero on later adventure encounters |
 | Night defense | Companions join a **campaign** night when at least one contract still has nights left. Endless and wave-planner runs do not spawn them |
-| Roles | Tank intercepts the enemy closest to the hero. Healer pulses heals on wounded hero and allies in range. Trapper drops slowing snares on nearby enemies |
+| Roles | Tanks peel supports and intercept the enemy closest to the hero, holding the threat side. Healers and trappers stay behind the front, kite when pressed, heal or snare from range, and only melee if cornered |
 | Death | Ally despawn; contract unchanged (not killed permanently) |
 | Briefing step | Shipped as `night_watch_briefing`. The activity sets `save.allies[].spawnLane` to `north`; otherwise allies use their `allies.json` `defenseSpawn` lane |
 
