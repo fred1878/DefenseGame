@@ -4,7 +4,7 @@
   "aggregateWindowMs": 120,
   "offsetY": -6,
   "anchorHeightFrac": 0.4,
-  "critFill": "#ff7a00",
+  "critFill": "#ffc02e",
   "incomingFill": "#ff3b30",
   "styles": {
     "physical": {
@@ -12,7 +12,7 @@
       "stroke": "#18181b",
       "strokeThickness": 4,
       "fontSize": 18,
-      "critFontSize": 26,
+      "critFontSize": 32,
       "motion": {
         "durationMs": 800,
         "fadeStartT": 0.45,
@@ -20,7 +20,7 @@
         "driftX": 0,
         "popScale": 1.35,
         "popMs": 120,
-        "critPopScale": 1.7
+        "critPopScale": 1.9
       }
     },
     "fire": {
@@ -28,7 +28,7 @@
       "stroke": "#4a1a00",
       "strokeThickness": 4,
       "fontSize": 18,
-      "critFontSize": 26,
+      "critFontSize": 32,
       "motion": {
         "durationMs": 740,
         "fadeStartT": 0.45,
@@ -36,7 +36,7 @@
         "driftX": 0,
         "popScale": 1.4,
         "popMs": 120,
-        "critPopScale": 1.7,
+        "critPopScale": 1.9,
         "flickerHz": 14
       }
     },
@@ -45,7 +45,7 @@
       "stroke": "#16324a",
       "strokeThickness": 4,
       "fontSize": 18,
-      "critFontSize": 26,
+      "critFontSize": 32,
       "motion": {
         "durationMs": 920,
         "fadeStartT": 0.45,
@@ -53,7 +53,7 @@
         "driftX": 0,
         "popScale": 1.2,
         "popMs": 120,
-        "critPopScale": 1.7
+        "critPopScale": 1.9
       }
     },
     "lightning": {
@@ -61,7 +61,7 @@
       "stroke": "#3f2a00",
       "strokeThickness": 4,
       "fontSize": 18,
-      "critFontSize": 26,
+      "critFontSize": 32,
       "motion": {
         "durationMs": 680,
         "fadeStartT": 0.45,
@@ -69,7 +69,7 @@
         "driftX": 0,
         "popScale": 1.45,
         "popMs": 120,
-        "critPopScale": 1.7,
+        "critPopScale": 1.9,
         "jitterPx": 3
       }
     },
@@ -78,7 +78,7 @@
       "stroke": "#0c4a6e",
       "strokeThickness": 4,
       "fontSize": 18,
-      "critFontSize": 26,
+      "critFontSize": 32,
       "motion": {
         "durationMs": 860,
         "fadeStartT": 0.45,
@@ -86,7 +86,7 @@
         "driftX": 0,
         "popScale": 1.35,
         "popMs": 120,
-        "critPopScale": 1.7,
+        "critPopScale": 1.9,
         "waveAmp": 8,
         "waveHz": 2.2
       }
@@ -96,7 +96,7 @@
       "stroke": "#241436",
       "strokeThickness": 4,
       "fontSize": 18,
-      "critFontSize": 26,
+      "critFontSize": 32,
       "motion": {
         "durationMs": 900,
         "fadeStartT": 0.45,
@@ -104,7 +104,7 @@
         "driftX": 0,
         "popScale": 1.2,
         "popMs": 120,
-        "critPopScale": 1.7,
+        "critPopScale": 1.9,
         "waveAmp": 4,
         "waveHz": 1.6
       }
@@ -114,7 +114,7 @@
       "stroke": "#1c0039",
       "strokeThickness": 4,
       "fontSize": 18,
-      "critFontSize": 26,
+      "critFontSize": 32,
       "motion": {
         "durationMs": 840,
         "fadeStartT": 0.45,
@@ -122,7 +122,7 @@
         "driftX": 0,
         "popScale": 1.3,
         "popMs": 120,
-        "critPopScale": 1.7,
+        "critPopScale": 1.9,
         "waveAmp": 3,
         "waveHz": 3.2
       }
