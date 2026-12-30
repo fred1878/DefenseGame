@@ -10,6 +10,8 @@ const base = (): SaveGame => {
   const save = createNewSave();
   save.night = 5;
   save.gold = 100;
+  // A fixed seed keeps two base() saves equal across a millisecond tick.
+  save.runSeed = 4242;
   return save;
 };
 

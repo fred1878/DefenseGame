@@ -117,9 +117,13 @@ describe("saveSlots", () => {
       JSON.stringify({ version: SAVE_VERSION, savedAt: 1, save: "nope" }),
     );
     const slots = listSaveSlots();
-    expect(slots[0]?.empty).toBe(true);
-    expect(slots[1]?.empty).toBe(true);
-    expect(slots[2]?.empty).toBe(true);
+    expect(slots[0]).toEqual({ index: 0, name: "Slot 1", empty: true });
+    expect(slots[1]).toEqual({ index: 1, name: "Slot 2", empty: true });
+    expect(slots[2]).toEqual({ index: 2, name: "Slot 3", empty: true });
+    for (const slot of slots.slice(0, 3)) {
+      expect(isNewerVersionSlot(slot)).toBe(false);
+      expect(formatSaveSlotMeta(slot)).toBe("Empty");
+    }
     expect(items.has(saveSlotStorageKey(0))).toBe(false);
     expect(items.has(saveSlotStorageKey(1))).toBe(false);
     expect(items.has(saveSlotStorageKey(2))).toBe(false);
