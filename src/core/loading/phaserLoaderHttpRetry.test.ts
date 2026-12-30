@@ -29,6 +29,26 @@ describe("phaser loader HTTP retry helpers", () => {
     ).toBe(false);
   });
 
+  it("stops scheduling when retries are exhausted", () => {
+    const file: LoaderFile = {
+      url: "a.png",
+      load: vi.fn(),
+      __httpRetryLeft: 0,
+    };
+    expect(scheduleLoaderFileRetry(file)).toBe(false);
+    expect(file.load).not.toHaveBeenCalled();
+  });
+
+  it("keeps an existing retry budget without re-initializing", () => {
+    const file: LoaderFile = {
+      url: "a.png",
+      load: vi.fn(),
+      __httpRetryLeft: 2,
+    };
+    expect(scheduleLoaderFileRetry(file)).toBe(true);
+    expect(file.__httpRetryLeft).toBe(1);
+  });
+
   it("cache-busts the url and re-queues load", () => {
     const file: LoaderFile = {
       url: "assets/a.png?v=1",
@@ -75,5 +95,15 @@ describe("phaser loader HTTP retry helpers", () => {
       false,
     );
     expect(original).toHaveBeenCalledOnce();
+
+    original.mockClear();
+    const retryable: LoaderFile = {
+      url: "c.png",
+      load: vi.fn(),
+      xhrLoader: { status: 503 } as XMLHttpRequest,
+    };
+    proto.nextFile(retryable, false);
+    expect(original).not.toHaveBeenCalled();
+    expect(retryable.__httpRetryLeft).toBe(HTTP_LOAD_ATTEMPTS - 2);
   });
 });

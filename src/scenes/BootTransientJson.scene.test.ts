@@ -1,3 +1,4 @@
+import "../test/scene/installLoaderHttpRetry";
 import { afterAll, describe, expect, it } from "vitest";
 import { bootHeadlessGame } from "../test/scene/phaserHarness";
 import { startPublicServer } from "../test/scene/staticServer";

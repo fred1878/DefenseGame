@@ -646,8 +646,7 @@ function settleDegradableLoadError(
     settle({ ok: true });
     return ownRemaining;
   }
-  const left = own.get(fileKey);
-  if (left === undefined) return ownRemaining;
+  const left = own.get(fileKey)!;
   if (left <= 1) own.delete(fileKey);
   else own.set(fileKey, left - 1);
   const remaining = ownRemaining - 1;

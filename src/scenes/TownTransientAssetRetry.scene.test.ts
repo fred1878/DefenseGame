@@ -1,3 +1,4 @@
+import "../test/scene/installLoaderHttpRetry";
 import { afterAll, describe, expect, it } from "vitest";
 import { findText } from "../test/scene/sceneFlow";
 import { bootToTown, seedMathRandom } from "../test/scene/townBoot";
