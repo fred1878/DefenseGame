@@ -31,6 +31,8 @@ export type StructureRuntime = {
   cooldowns: Map<string, number>;
   /** Accumulated ms for the structure's own timer (tar pit wear, turret reload). */
   timerMs: number;
+  /** Spike traps: uid of the solid structure this spike is mounted on. */
+  anchorUid?: string | undefined;
 };
 
 /** World rect of a footprint whose top-left tile is (tileX, tileY). */
@@ -80,6 +82,7 @@ export function createStructureRuntimes(
       alive,
       cooldowns: new Map(),
       timerMs: 0,
+      ...(p.anchorUid === undefined ? {} : { anchorUid: p.anchorUid }),
     };
   });
 }

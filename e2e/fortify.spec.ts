@@ -78,7 +78,7 @@ test.describe("Fortify (Gravewright's Yard)", () => {
 
     // Every type the Yard 3 palette offers, the 2x2 siege engines included.
     for (const [type, tx, ty] of [
-      ["spike_trap", 0, 11],
+      ["spike_trap", 0, 9],
       ["tar_pit", 4, 12],
       ["powder_keg", 8, 11],
       ["arrow_turret", 2, 11],

@@ -59,7 +59,12 @@ describe("spike trap", () => {
     const s = sinks();
     const e = on(runtime);
     expect(tickSpikeTrap(runtime, stats, [e], 16, s)).toBe(1);
-    expect(s.hurt).toHaveBeenCalledWith("e", stats.damage, "lingerTick");
+    expect(s.hurt).toHaveBeenCalledWith(
+      "e",
+      Math.round((stats.damage ?? 0) * 1.25),
+      "lingerTick",
+    );
+    expect(s.slow).toHaveBeenCalledWith("e", 0.25, 900);
     expect(runtime.charges).toBe((stats.charges ?? 0) - 1);
     // Still on cooldown: nothing for the next 600 ms.
     for (let t = 0; t < 600; t += 100)

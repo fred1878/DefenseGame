@@ -1,6 +1,7 @@
 import type { EconomyPolicy } from "../core/economyPolicy";
 import type { SaveGame } from "../core/save/saveTypes";
 import { normalizeLayoutName } from "./saveDefense";
+import { attachSpikes } from "./spikeMount";
 import {
   maxAllowedLevelForType,
   type PlacementRules,
@@ -105,7 +106,11 @@ export function sanitizeLayoutStructures(
   items: readonly LayoutStructure[],
 ): LayoutStructure[] {
   const out: LayoutStructure[] = [];
-  for (const item of items) {
+  const ordered = [
+    ...items.filter((i) => i.typeId !== "spike_trap"),
+    ...items.filter((i) => i.typeId === "spike_trap"),
+  ];
+  for (const item of ordered) {
     const level = Math.min(
       maxAllowedLevelForType(cfg, item.typeId, SANDBOX_RULES),
       Math.max(1, Math.floor(item.level) || 1),
@@ -138,7 +143,7 @@ export function fullHpStructures(
   cfg: StructuresConfig,
   items: readonly LayoutStructure[],
 ): PlacedStructure[] {
-  return items.map((item, i) => ({
+  const placed: PlacedStructure[] = items.map((item, i) => ({
     uid: `d${i + 1}`,
     typeId: item.typeId,
     tileX: item.tileX,
@@ -146,6 +151,7 @@ export function fullHpStructures(
     level: item.level,
     ...freshStats(cfg.types[item.typeId], item.level),
   }));
+  return attachSpikes(cfg, placed).structures;
 }
 
 export type ResolvedRunLayout = {
@@ -282,9 +288,18 @@ export function sandboxEditSave(
     ...save,
     defense: {
       ...save.defense,
-      structures: fullHpStructures(cfg, layout?.structures ?? []).map(
-        (s, i) => ({ ...s, uid: `s${i + 1}` }),
-      ),
+      structures: (() => {
+        const list = fullHpStructures(cfg, layout?.structures ?? []);
+        const renamed = new Map(list.map((s, i) => [s.uid, `s${i + 1}`]));
+        return list.map((s) => {
+          const next = { ...s, uid: renamed.get(s.uid)! };
+          if (s.anchorUid !== undefined) {
+            // A kept anchor is another structure in the same list.
+            next.anchorUid = renamed.get(s.anchorUid)!;
+          }
+          return next;
+        });
+      })(),
     },
   };
 }
