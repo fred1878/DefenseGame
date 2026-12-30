@@ -183,11 +183,12 @@ export class ShopPanel {
     // rows; its minimise button gives the grid back.
     this.detail = createDetailBox(
       kit,
-      ly(DETAIL_TOP),
-      ly(ACTION_BAND.detailBottom),
+      bandTop > 0 ? 488 : DETAIL_TOP,
+      bandTop > 0 ? 612 : ly(ACTION_BAND.detailBottom),
       (view) => this.itemInfo.open(view),
       skin,
       (slot) => this.dispatch({ type: "compareSlot", slot }),
+      bandTop === 0,
     );
     this.actionBar = createActionBar(
       kit,
@@ -419,7 +420,7 @@ export class ShopPanel {
           : `${stock.right}${sortNote}`,
       )
       .setPosition(
-        paged ? 408 : 524,
+        paged ? 368 : 524,
         shopPanelLayoutY(198, this.ctx.shopBandTop ?? 0),
       );
     this.pager.set(page, pages);
@@ -446,6 +447,7 @@ export class ShopPanel {
       detail.idle ? null : detail,
       detail.idle ? detail.subline : "",
     );
+    if ((this.ctx.shopBandTop ?? 0) > 0) this.detail.setShown(!detail.idle);
   }
 
   /** True while the panel is on screen (closed panels stay built for reuse). */

@@ -10,8 +10,11 @@ export const TOWN_INTERIOR_TEXTURE: Record<ShopId, string> = {
   trader: "town_interior_trader",
 };
 
-/** Shop sheet starts here; the art band sits above it in {@link TownShopInteriorScene}. */
-export const TOWN_INTERIOR_SHOP_BAND_TOP = 400;
+/**
+ * Shop counter starts here. The interior still fills the whole 540×1200 canvas;
+ * the Buy / Sell sheet sits on the lower counter so the room stays visible.
+ */
+export const TOWN_INTERIOR_SHOP_BAND_TOP = 500;
 
 export const TOWN_INTERIOR_IMAGE_ASSETS = [
   {

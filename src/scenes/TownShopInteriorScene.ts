@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { GAME } from "../config";
 import {
   TOWN_INTERIOR_SHOP_BAND_TOP,
   TOWN_INTERIOR_TEXTURE,
@@ -8,6 +9,7 @@ import { getLootConfig } from "../gear/loot";
 import { defaultShopContext, ensureShopStock } from "../gear/shops";
 import { createRng, randomSeed } from "../core/rng";
 import { getDataStore } from "../core/registryKeys";
+import type { SaveGame } from "../core/save/saveTypes";
 import { configureSceneInput } from "../input/inputTuning";
 import { ShopPanel } from "../ui/panels/ShopPanel";
 import type { GearPanelContext } from "../ui/gearPanel/gearPanelLogic";
@@ -25,8 +27,9 @@ import {
 } from "./loading/GameAssetLoader";
 
 /**
- * A small interior scene for the blacksmith or night-market stall: generated art
- * above the existing shop sheet. Town stays paused underneath.
+ * A small interior scene for the blacksmith or night-market stall: the room
+ * fills the canvas and the shop sheet sits on the counter. Town stays paused
+ * underneath.
  */
 export class TownShopInteriorScene extends Phaser.Scene {
   private launch!: TownShopInteriorLaunchData;
@@ -48,11 +51,14 @@ export class TownShopInteriorScene extends Phaser.Scene {
     configureSceneInput(this);
     void this.mount();
     this.events.on("wake", (_s: unknown, data: TownShopInteriorLaunchData) => {
+      const sameShop = this.launch?.shop === data.shop;
       this.launch = data;
-      if (this.panel) {
+      if (this.panel && sameShop) {
         this.syncInteriorArt();
         this.panel.reopen();
       } else {
+        this.panel?.destroy();
+        this.panel = null;
         void this.mount();
       }
     });
@@ -85,6 +91,7 @@ export class TownShopInteriorScene extends Phaser.Scene {
     this.interior = this.add
       .image(0, 0, key)
       .setOrigin(0, 0)
+      .setDisplaySize(GAME.width, GAME.height)
       .setScrollFactor(0)
       .setDepth(0);
   }
@@ -141,11 +148,15 @@ export class TownShopInteriorScene extends Phaser.Scene {
     this.panel = new ShopPanel(
       this,
       () => this.launch.getSave(),
-      (save) => this.launch.onGearChanged(save),
+      this.onGearChanged,
       () => this.dismiss(),
       ctx,
     );
   }
+
+  private readonly onGearChanged = (save: SaveGame): void => {
+    this.launch.onGearChanged(save);
+  };
 
   private dismiss(): void {
     this.panel?.close();

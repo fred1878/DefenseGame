@@ -58,6 +58,24 @@ describe("shopPanelLayout", () => {
     expect(wants.right).toBeLessThanOrEqual(528);
   });
 
+  it("keeps a paged interior stock count left of the pager", () => {
+    const h = openPanel(
+      panelSave(3, 5000),
+      (scene, get, change, dismiss) =>
+        new ShopPanel(scene, get, change, dismiss, {
+          ...shopPanelCtx("trader", true),
+          shopBandTop: 500,
+        }),
+      ["ui_icons_24", "ui_icons_48", "ui_atk_circle"],
+    );
+    const count = h.scene
+      .made("text")
+      .find((t) => String(t.last("setText")?.[0] ?? t.args[2]).includes("/"));
+    expect(count).toBeDefined();
+    expect(count!.x).toBeLessThanOrEqual(368);
+    h.panel.destroy();
+  });
+
   it("keeps macrotabs from overlapping on the blacksmith belt", () => {
     const h = openShop("blacksmith");
     const targets = h.panel.e2eTapTargets();

@@ -723,6 +723,34 @@ describe("ShopPanel", () => {
     expect(refresh.mock.calls.length).toBe(beforeLate);
   });
 
+  it("keeps an interior shop buyable and hides the idle detail plate", () => {
+    const h = openPanel(
+      panelSave(1, 5000),
+      (scene, get, change, dismiss) =>
+        new ShopPanel(scene, get, change, dismiss, {
+          ...shopPanelCtx("blacksmith", true),
+          shopBandTop: 500,
+        }),
+      ["ui_icons_24", "ui_icons_48", "ui_atk_circle"],
+    );
+    expect(h.ids()).toEqual(
+      expect.arrayContaining(["shop-close", "shop-card-0", "shop-tab-sell"]),
+    );
+    expect(h.ids()).not.toContain("shop-buy");
+    h.tap("shop-card-0");
+    expect(h.ids()).toEqual(
+      expect.arrayContaining([
+        "shop-buy",
+        "shop-buyEquip",
+        "shop-card-1",
+        "shop-close",
+      ]),
+    );
+    h.tap("shop-buy");
+    expect(h.save().gear.items).toHaveLength(1);
+    h.panel.destroy();
+  });
+
   it("refuses to reopen after destroy", () => {
     const h = open("trader");
     h.panel.destroy();

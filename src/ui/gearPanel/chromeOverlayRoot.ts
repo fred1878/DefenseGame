@@ -106,7 +106,7 @@ export function createOverlayRoot(
   const grad = scene.add.graphics();
   if (interior) {
     root.setY(bandTop);
-    paintBackdrop(grad, 0, GAME.height - bandTop, skin);
+    paintInteriorWash(grad, GAME.height - bandTop, skin);
   } else {
     paintBackdrop(grad, 0, GAME.height, skin);
   }
@@ -117,4 +117,29 @@ export function createOverlayRoot(
     lease,
     modal,
   };
+}
+
+/**
+ * Interior shops keep the room visible: a wash behind the header and stock,
+ * then the counter art below the idle grid.
+ */
+export function paintInteriorWash(
+  g: Phaser.GameObjects.Graphics,
+  paneH: number,
+  skin?: ShopSkin,
+): void {
+  const ground = skin ? hexToInt(skin.ground) : BACKDROP.bottom;
+  const headerH = Math.min(214, paneH);
+  g.fillStyle(ground, 1);
+  g.fillRect(0, 0, GAME.width, headerH);
+  const gridBottom = Math.min(488, paneH);
+  if (gridBottom > headerH) {
+    g.fillStyle(ground, 0.22);
+    g.fillRect(0, headerH, GAME.width, gridBottom - headerH);
+  }
+  const footTop = Math.min(620, paneH);
+  if (paneH > footTop) {
+    g.fillStyle(ground, 0.42);
+    g.fillRect(0, footTop, GAME.width, paneH - footTop);
+  }
 }

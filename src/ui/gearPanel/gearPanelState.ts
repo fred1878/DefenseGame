@@ -13,6 +13,8 @@ import type { ShopContext, ShopId } from "../../gear/shops";
  * there is one page size for a shop.
  */
 export const SHOP_CARDS_PER_PAGE = 8;
+/** Interior shops keep two rows so the room and counter stay on screen. */
+export const SHOP_INTERIOR_CARDS_PER_PAGE = 4;
 
 /** Inventory bag grid: 7 × 3 tiles per page. */
 export const BAG_TILES_PER_PAGE = 21;
@@ -189,5 +191,9 @@ export function createGearPanelState(
 export function shopPanelLayoutY(y: number, bandTop = 0): number {
   if (bandTop <= 0) return y;
   const shopPaneH = GAME.height - bandTop;
-  return y > shopPaneH ? y - bandTop : y;
+  if (y <= shopPaneH) return y;
+  // Pin foot controls to the pane foot instead of sliding them by the band
+  // height (that left the action bar on top of the card grid).
+  const fromFoot = GAME.height - y;
+  return Math.max(0, shopPaneH - fromFoot);
 }

@@ -210,6 +210,7 @@ describe("TownShopInteriorScene", () => {
     scene.create();
     await vi.waitFor(() => expect(hooks.panel).not.toBeNull());
     expect(launch.onShopStockChanged).toHaveBeenCalledOnce();
+    expect(hooks.panel!.getSave()).toBe(save);
     const next = { ...save, gold: 1 };
     hooks.panel!.onGear(next);
     expect(launch.onGearChanged).toHaveBeenCalledWith(next);
@@ -226,12 +227,21 @@ describe("TownShopInteriorScene", () => {
     const reopen = panel.reopen;
     panel.reopen = vi.fn(reopen);
     events.emit("wake", scene, {
-      shop: "trader",
+      shop: "blacksmith",
       getSave: () => bareSave(),
       onGearChanged: vi.fn(),
       onShopStockChanged: vi.fn(),
     });
     expect(panel.reopen).toHaveBeenCalledOnce();
+    events.emit("wake", scene, {
+      shop: "trader",
+      getSave: () => bareSave(),
+      onGearChanged: vi.fn(),
+      onShopStockChanged: vi.fn(),
+    });
+    await vi.waitFor(() =>
+      expect(vi.mocked(ShopPanel).mock.calls.length).toBe(2),
+    );
     (scene as unknown as { panel: unknown }).panel = null;
     hooks.panel = null;
     events.emit("wake", scene, {
@@ -269,6 +279,12 @@ describe("TownShopInteriorScene", () => {
     scene.create();
     await Promise.resolve();
     expect(vi.mocked(ShopPanel)).not.toHaveBeenCalled();
+  });
+
+  it("reports no tap targets before the shop sheet mounts", () => {
+    const { scene } = mountScene();
+    expect(scene.e2eGetUiTapTargets()).toEqual({});
+    expect(scene.e2eIsOpen()).toBe(false);
   });
 
   it("prefetches town assets while the interior scene is running", async () => {
