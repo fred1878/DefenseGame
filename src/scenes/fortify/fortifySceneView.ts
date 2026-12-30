@@ -35,6 +35,8 @@ export type FortifyViewInput = {
   /** Sandbox session, or null on the base layout. */
   sandbox: { name: string } | null;
   hint: string;
+  /** Route preview summary shown when `hint` is empty. */
+  routeHint?: string;
 };
 
 /** Repaint model for the Fortify header and build sheet. */
@@ -76,7 +78,7 @@ export function fortifyUiView(p: FortifyViewInput): FortifyUiView {
           )
         : 0,
     sandbox: p.sandbox,
-    hint: p.hint,
+    hint: p.hint || p.routeHint || "",
   };
 }
 
@@ -101,9 +103,10 @@ export function fortifyCardView(
   const cfg = getStructuresConfig();
   const def = cfg.types[sel.typeId];
   const stats = levelStats(def, sel.level);
+  const mounted = sel.typeId === "spike_trap" && sel.ruined !== true;
   return {
     title: `${def.label} · L${sel.level}`,
-    detail: cardDetail(sel, def, stats),
+    detail: cardDetail(sel, def, stats, mounted),
     refund: sandbox ? 0 : ctl.sellRefund(),
     hpRatio: sel.ruined === true ? null : hpBarRatio(sel, def, stats),
     repairCost: sandbox ? 0 : ctl.selectedRepairCost(),
@@ -127,6 +130,7 @@ function cardDetail(
   sel: PlacedStructure,
   def: StructureDef,
   stats: StructureLevelStats,
+  mounted = false,
 ): string {
   if (sel.ruined === true) return "Destroyed";
   const parts: string[] = [];
@@ -135,6 +139,9 @@ function cardDetail(
   }
   if (stats.charges !== undefined && stats.charges > 0) {
     parts.push(`Uses ${sel.charges ?? stats.charges}/${stats.charges}`);
+  }
+  if (mounted) {
+    parts.push("Wall-mounted (+25% dmg, 25% slow)");
   }
   if (stats.rangeWu !== undefined && stats.damage !== undefined) {
     const dps = stats.damage / ((stats.cooldownMs ?? 700) / 1000);

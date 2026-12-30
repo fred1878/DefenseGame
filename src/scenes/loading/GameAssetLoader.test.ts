@@ -35,6 +35,7 @@ import {
 import type { DataStore } from "../../core/data/DataStore";
 import { ENEMY_SPRITE_SHEET_ASSETS } from "../../content/enemySpriteSheets";
 import { PLAYER_SPRITE_SHEET_ASSETS } from "../../content/playerSpriteSheets";
+import { CONTRACT_ALLY_SPRITE_SHEET_ASSETS } from "../../content/contractAllySprites";
 import { PITCH_SPOUTS_SHEET_ASSETS } from "../../content/pitchSpoutsAssets";
 import { BEACON_FLARE_SHEET_ASSETS } from "../../content/beaconFlareAssets";
 import { RALLYING_CRY_SHEET_ASSETS } from "../../content/rallyingCryAssets";
@@ -171,6 +172,13 @@ function fakeScene(
         textures.set(key, created);
         return created;
       },
+      createCanvas: (key: string) => {
+        textures.set(key, { setFilter: vi.fn() });
+        return {
+          context: { clearRect: vi.fn() },
+          refresh: vi.fn(),
+        } as unknown as Phaser.Textures.CanvasTexture;
+      },
     },
     anims: {
       exists: () => false,
@@ -255,6 +263,7 @@ describe("GameAssetLoader queues", () => {
     // ...and the field sheets, but none of the deferred effect sheets.
     expect(defense.spritesheet.mock.calls.map((c) => c[0])).toEqual([
       ...PLAYER_SPRITE_SHEET_ASSETS.map((s) => s.key),
+      ...CONTRACT_ALLY_SPRITE_SHEET_ASSETS.map((s) => s.key),
       ...ENEMY_SPRITE_SHEET_ASSETS.map((s) => s.key),
       ...WALL_SENTRY_SHEET_ASSETS.map((s) => s.key),
       ...WALL_SCORPION_SHEET_ASSETS.map((s) => s.key),
@@ -443,6 +452,76 @@ describe("runQueuedLoader", () => {
     const second = runQueuedLoader(scene, () => undefined);
     loader.emit(Phaser.Loader.Events.COMPLETE);
     await expect(second).resolves.toBeUndefined();
+  });
+
+  it("uses a placeholder when a degradable broken clip fails without own-file tracking", async () => {
+    const loader = fakeLoader(1);
+    const scene = fakeScene(loader);
+    vi.spyOn(scene.textures, "createCanvas").mockImplementation(
+      (...args: unknown[]) => {
+        const key = String(args[0]);
+        scene.texturesMap.set(key, { setFilter: vi.fn() });
+        return {
+          context: { clearRect: vi.fn() },
+          refresh: vi.fn(),
+        } as unknown as Phaser.Textures.CanvasTexture;
+      },
+    );
+    const pending = runQueuedLoader(scene, (queued) => {
+      queued.spritesheet("wall_sentry_tier1_north_broken", "x.png", {
+        frameWidth: 32,
+        frameHeight: 32,
+      });
+    });
+    loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, {
+      key: "wall_sentry_tier1_north_broken",
+    });
+    await expect(pending).resolves.toBeUndefined();
+  });
+
+  it("uses a placeholder when a degradable broken wall clip fails", async () => {
+    const loader = fakeLoader(1, { iterable: true });
+    const scene = fakeScene(loader);
+    loader.spritesheet.mockImplementation((key: unknown) => {
+      if (typeof key === "string")
+        (loader.list as Set<{ key: string }>).add({ key });
+    });
+    const pending = runQueuedLoader(scene, (queued) => {
+      queued.spritesheet("wall_sentry_tier1_north_broken", "x.png", {
+        frameWidth: 32,
+        frameHeight: 32,
+      });
+    });
+    loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, {
+      key: "wall_sentry_tier1_north_broken",
+    });
+    await expect(pending).resolves.toBeUndefined();
+    expect(scene.texturesMap.has("wall_sentry_tier1_north_broken")).toBe(true);
+  });
+
+  it("defers batch settle when one degradable failure still has duplicate queue counts", async () => {
+    const loader = fakeLoader(0, { iterable: true });
+    const scene = fakeScene(loader);
+    const pending = runQueuedLoader(scene, (queued) => {
+      const sheet = (k: string) =>
+        queued.spritesheet(k, "x.png", { frameWidth: 32, frameHeight: 32 });
+      sheet("wall_sentry_tier1_north_broken");
+      sheet("wall_sentry_tier1_north_broken");
+    });
+    loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, {
+      key: "wall_sentry_tier1_north_broken",
+    });
+    let settled = false;
+    void pending.then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    loader.emit(
+      Phaser.Loader.Events.FILE_COMPLETE,
+      "wall_sentry_tier1_north_broken",
+    );
+    await expect(pending).resolves.toBeUndefined();
   });
 });
 

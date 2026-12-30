@@ -7,6 +7,7 @@ import {
 import { scaleUiX } from "../../config/uiScale";
 import { uiTextResolution } from "../../core/render/displayScale";
 import { ensurePlateFont } from "../../ui/hud/plateBitmapFont";
+import { damageNumberAppearance } from "./damageNumbers";
 
 /**
  * Glyph atlas for the floating damage numbers.
@@ -50,6 +51,7 @@ export function prebakeDamageNumberFonts(scene: Phaser.Scene): void {
     damageNumberFont(scene, kind, true, false);
     damageNumberFont(scene, kind, false, true);
   }
+  damageNumberFont(scene, "physical", false, false, true);
 }
 
 /**
@@ -61,19 +63,19 @@ export function damageNumberFont(
   kind: DamageNumberKind,
   isCrit: boolean,
   incoming: boolean,
+  weak = false,
 ): DamageNumberFont {
   const cfg = damageNumbersConfig();
   const style = cfg.styles[kind];
-  const size = scaleUiX(isCrit ? style.critFontSize : style.fontSize);
-  const color = incoming
-    ? cfg.incomingFill
-    : isCrit
-      ? cfg.critFill
-      : style.fill;
+  const look = damageNumberAppearance(kind, isCrit, incoming, weak, cfg);
+  // Every weak-spot number looks the same, so all kinds share one atlas.
+  const isWeak = look.variant === "weak";
+  const size = scaleUiX(look.fontSize);
+  const color = look.fill;
   const res = uiTextResolution(scene);
   const key = [
     DAMAGE_NUMBER_FONT_PREFIX,
-    kind,
+    isWeak ? "weak" : kind,
     isCrit ? "crit" : "hit",
     incoming ? "in" : "out",
     Math.round(size * res),
@@ -81,7 +83,7 @@ export function damageNumberFont(
   ensurePlateFont(scene, key, {
     fontPx: size,
     color,
-    stroke: style.stroke,
+    stroke: look.stroke,
     strokeThickness: Math.max(2, scaleUiX(style.strokeThickness)),
     fontFamily: cfg.fontFamily,
     fontWeight: cfg.fontWeight,

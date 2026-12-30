@@ -68,11 +68,12 @@ export function updateStructureCast({
   if (c.phase === "idle") c.facing = Math.atan2(dy, dx);
 
   const zonePx = worldUnit(kit.zoneRadiusWu, reg);
-  const minRange = rangedMinDistance(
-    target,
-    kit.preferredRangeWu - kit.kiteBandSlackWu,
+  const minRange = worldUnit(
+    rangedMinDistance(target, kit.preferredRangeWu - kit.kiteBandSlackWu),
+    reg,
   );
-  const inRange = dist <= kit.attackTriggerRangeWu && dist >= minRange;
+  const inRange =
+    dist <= worldUnit(kit.attackTriggerRangeWu, reg) && dist >= minRange;
 
   if (c.phase === "idle" && c.cooldownMs <= 0 && inRange) {
     beginCast({ enemy, target, extra, kit, zonePx, aim, palette, structures });

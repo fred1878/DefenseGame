@@ -1757,6 +1757,14 @@ Adventure map catalog (`docs/ADVENTURE.md`). Each row carries the map id, place 
 | `ground` | Optional stage fill colour as `#rrggbb`. |
 | `accent` | Optional outline, trail and prop stroke colour as `#rrggbb`. |
 | `artImage` | Optional backdrop image path under `public/`; the stage draws the map ground colour when the texture has not loaded. |
+| `tileset` | Optional 4×4 Wang tileset WebP (32×32 tiles) under `public/assets/adventure/tilesets/`. |
+| `propSprites` | Optional list of map-object prop WebP paths under `public/assets/adventure/props/`. |
+| `size` | Optional world size in tiles `{ cols, rows }`, each an integer 8..96. Omitted maps use the on-screen stage. |
+| `trails` | Optional trail polylines; each has at least two normalized points. |
+| `landmarks` | Optional set-piece landmarks `{ sprite, x, y, w, h, solid? }`: normalized position and pixel size 24..400. |
+| `entries` | Optional named entry points for arriving from a linked map, as normalized points. |
+| `exits` | Optional walk-through exit zones `{ x, y, w, h, toMap, toEntry?, label? }` in normalized coordinates. |
+| `actorScale` | Optional actor scale, 0.25..1 (default 1). Scales adventure actors, projectiles, combat FX and gameplay distances and speeds relative to the terrain; the terrain itself is unchanged. Name and HP plates never shrink below 0.6. Resets to 1 when the adventure ends. |
 
 ---
 

@@ -163,6 +163,7 @@ import {
   defenseNightEndContext,
   publishDefenseE2eState,
 } from "./defense/DefenseSceneHosts";
+import { DefenseHitFeel } from "./defense/DefenseHitFeel";
 import { runNightSetup, type NightHandles } from "./defense/DefenseSceneSetup";
 
 /** After a structure falls, other enemies' replans spread over this many slots... */
@@ -1314,12 +1315,19 @@ export class DefenseScene extends Phaser.Scene {
 
   /** @internal Surface read by `DefenseSceneSetup`. */
   enemySpawnerHost() {
+    const run = this.run;
     return defenseEnemySpawnerHost({
       scene: this,
       store: getDataStore(this.registry),
       run: this.run,
       enemyGroup: this.enemyGroup,
       damageNumbers: this.damageNumbers,
+      hitFeel: () => {
+        if (!run.hitFeel || run.hitFeel.destroyed) {
+          run.hitFeel = new DefenseHitFeel(this, run);
+        }
+        return run.hitFeel;
+      },
       registerWorldDraw: (go) => this.registerWorldDraw(go),
       onRemovedFromPlay: () => this.scheduleEndlessRespawn(),
     });

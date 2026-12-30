@@ -489,13 +489,13 @@ function detonatePlayerProjectile(
     // The detonation is the blast center: a wall blocks its blast.
     (x0, y0, x1, y1) => solidBlocks(host.sightGrid?.(), x0, y0, x1, y1),
   );
-  const blastRadiusPx = host.wu(detonation.radiusWu);
   if (def.id === "arc_bomb") {
+    // Spell projectiles store their blast radius already converted to pixels.
     showArcBombDetonationFx(
       host.scene,
       detonation.x,
       detonation.y,
-      blastRadiusPx,
+      detonation.radiusWu,
       host.registerWorldDraw,
     );
   }

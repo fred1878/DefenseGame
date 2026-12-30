@@ -36,6 +36,13 @@ import {
   paintGhost,
   paintRangePreview,
 } from "./fortify/fortifyFieldPaint";
+import { paintRoutePreview } from "./fortify/fortifyRoutePaint";
+import {
+  computeFortifyRoutePreview,
+  formatRoutePreviewSummary,
+  type FortifyRoutePreview,
+  type RoutePreviewGhost,
+} from "./fortify/fortifyRoutePreview";
 import {
   clampFortifyCenterY,
   worldToFieldTile,
@@ -110,6 +117,13 @@ export class FortifyScene extends Phaser.Scene {
   private ghostLabel: Phaser.GameObjects.Text | null = null;
   /** Overlay kinds from the last draw (e2e). */
   private lastOverlay: OverlayTile[] = [];
+  private lastRoute: FortifyRoutePreview = {
+    lanes: [],
+    detourPct: 0,
+    breachCount: 0,
+    isGhostPreview: false,
+    trapsOnRoute: new Set(),
+  };
   private dragFrom: { x: number; y: number; scrollY: number } | null = null;
   private structureDrag: StructureGrab | null = null;
   private dragging = false;
@@ -553,6 +567,7 @@ export class FortifyScene extends Phaser.Scene {
     this.previewTile = t;
     this.ghostTile = t;
     this.drawOverlay();
+    this.ui?.update(this.view());
   }
 
   private arm(typeId: StructureTypeId | null): void {
@@ -644,11 +659,15 @@ export class FortifyScene extends Phaser.Scene {
   }
 
   private view(): FortifyUiView {
+    const routeHint = formatRoutePreviewSummary(this.lastRoute);
+    const showPreviewHint =
+      this.lastRoute.isGhostPreview && this.ghostVerdict() === null;
     return fortifyUiView({
       ctl: this.ctl,
       registry: this.registry,
       sandbox: this.sandboxName(),
-      hint: this.hint,
+      hint: showPreviewHint ? "" : this.hint,
+      routeHint,
     });
   }
 
@@ -682,8 +701,58 @@ export class FortifyScene extends Phaser.Scene {
         this.ctl.structureAt(tileX, tileY) !== undefined,
       selected: this.ctl.selected() ?? null,
     });
+    this.drawRoutePreview(this.overlay);
     this.drawRangePreview(this.overlay);
     this.drawGhost(this.overlay);
+  }
+
+  /** Hypothetical solid structure at the valid ghost tile, or null. */
+  private previewGhost(): RoutePreviewGhost | null {
+    const t = this.ghostTile;
+    if (!t || this.ghostVerdict() !== null) return null;
+    const moved =
+      this.ctl.movingUid !== null
+        ? this.ctl.save.defense.structures.find(
+            (s) => s.uid === this.ctl.movingUid,
+          )
+        : undefined;
+    if (moved) {
+      return {
+        typeId: moved.typeId,
+        level: moved.level,
+        tileX: t.tileX,
+        tileY: t.tileY,
+      };
+    }
+    if (this.ctl.armedType) {
+      return {
+        typeId: this.ctl.armedType,
+        level: 1,
+        tileX: t.tileX,
+        tileY: t.tileY,
+      };
+    }
+    return null;
+  }
+
+  /** Predicted enemy routes + mounted spike highlights on the world layer. */
+  private drawRoutePreview(g: Phaser.GameObjects.Graphics): void {
+    const cfg = getStructuresConfig();
+    const structures = this.ctl.save.defense.structures;
+    const ghost = this.previewGhost();
+    const routeInput = {
+      cfg,
+      registry: this.registry,
+      structures,
+      movingUid: this.ctl.movingUid,
+      ghost,
+    };
+    this.lastRoute = computeFortifyRoutePreview(routeInput);
+    paintRoutePreview(g, {
+      registry: this.registry,
+      preview: this.lastRoute,
+      structures,
+    });
   }
 
   /** What a tap on the ghost tile would do: null when it would build there. */
@@ -762,6 +831,13 @@ export class FortifyScene extends Phaser.Scene {
       problem: PlacementError | null;
       label: string | null;
     } | null;
+    /** Predicted enemy route summary for tests and screenshots. */
+    route: {
+      detourPct: number;
+      breachCount: number;
+      isGhostPreview: boolean;
+      trapsOnRoute: string[];
+    };
   } {
     return {
       gold: this.ctl.save.gold,
@@ -779,6 +855,12 @@ export class FortifyScene extends Phaser.Scene {
               label: this.ghostLabel?.visible ? this.ghostLabel.text : null,
             }
           : null,
+      route: {
+        detourPct: this.lastRoute.detourPct,
+        breachCount: this.lastRoute.breachCount,
+        isGhostPreview: this.lastRoute.isGhostPreview,
+        trapsOnRoute: [...this.lastRoute.trapsOnRoute],
+      },
     };
   }
 

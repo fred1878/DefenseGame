@@ -1,3 +1,4 @@
+import { worldUnit } from "../../config/worldScale";
 import type { EnemyInstance } from "../Enemy";
 import type { EnemyAttackTarget } from "../EnemyCombat";
 import { commitEnemyAttack } from "./attackCommit";
@@ -18,16 +19,18 @@ export function updateJavelineerCombat(
 ): { spawnJavelin?: JavelinSpawnRequest | undefined; meleeHit: boolean } {
   const c = enemy.combat;
   const tune = enemy.combatTuning.javelineer!;
+  const reg = enemy.sprite.scene.registry;
   const dist = tickCooldownAndFaceTarget(enemy, target, deltaMs);
 
+  const maxRange = worldUnit(tune.maxRangeWu, reg);
   const inBand =
     target.kind === "player" &&
-    dist >= tune.minRangeWu &&
-    dist <= tune.maxRangeWu;
+    dist >= worldUnit(tune.minRangeWu, reg) &&
+    dist <= maxRange;
   const wallInBand =
     target.kind === "wall" &&
-    dist >= rangedMinDistance(target, tune.minRangeWu) &&
-    dist <= tune.maxRangeWu;
+    dist >= worldUnit(rangedMinDistance(target, tune.minRangeWu), reg) &&
+    dist <= maxRange;
 
   if (c.phase === "idle" && c.cooldownMs <= 0 && (inBand || wallInBand)) {
     c.phase = "windup";

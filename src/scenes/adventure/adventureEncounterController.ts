@@ -172,6 +172,10 @@ export class AdventureEncounterController {
   private readonly targets: AdventureInteractionTarget[];
   private readonly pendingSpawns: EncounterEnemySpawn[] = [];
   private enemySerial = 0;
+  /** Map each spawn was first placed on (linked-map transitions). */
+  private readonly spawnMaps = new Map<string, string>();
+  /** HP of undefeated spawns when the hero last left their map. */
+  private readonly spawnHp = new Map<string, number>();
   private claimedUniques: Set<string>;
   private readonly level: number;
   readonly eventLabel: string;
@@ -272,9 +276,54 @@ export class AdventureEncounterController {
     return events;
   }
 
-  /** Hand the spawned group members to the scene's real entity stage. */
-  drainSpawns(): EncounterEnemySpawn[] {
-    return this.pendingSpawns.splice(0);
+  /**
+   * Hand the spawned group members to the scene's real entity stage.
+   * With a map id, each spawn belongs to the map it is first drained on, and
+   * spawns owned by another map stay queued until that map is shown again.
+   */
+  drainSpawns(mapId?: string): EncounterEnemySpawn[] {
+    if (mapId === undefined) return this.pendingSpawns.splice(0);
+    const due: EncounterEnemySpawn[] = [];
+    const keep: EncounterEnemySpawn[] = [];
+    for (const spawn of this.pendingSpawns) {
+      const owner = this.spawnMaps.get(spawn.id) ?? mapId;
+      this.spawnMaps.set(spawn.id, owner);
+      (owner === mapId ? due : keep).push(spawn);
+    }
+    this.pendingSpawns.splice(0, this.pendingSpawns.length, ...keep);
+    return due;
+  }
+
+  /**
+   * Linked-map transition away from mapId: queued spawns not yet placed
+   * belong to the map being left, and living records the current HP of the
+   * undefeated bodies standing on it.
+   */
+  leaveMap(mapId: string, living: readonly { id: string; hp: number }[]): void {
+    for (const spawn of this.pendingSpawns) {
+      // Spawns already owned by another map keep that owner.
+      this.spawnMaps.set(spawn.id, this.spawnMaps.get(spawn.id) ?? mapId);
+    }
+    for (const row of living) this.spawnHp.set(row.id, row.hp);
+  }
+
+  /**
+   * Undefeated spawns owned by mapId that were already placed on an earlier
+   * visit, with the HP they had when the hero left. Spawns still queued are
+   * left for drainSpawns.
+   */
+  restoreSpawnsForMap(
+    mapId: string,
+  ): { spawn: EncounterEnemySpawn; hp: number }[] {
+    const queued = new Set(this.pendingSpawns.map((spawn) => spawn.id));
+    const out: { spawn: EncounterEnemySpawn; hp: number }[] = [];
+    for (const spawn of this.spawnedEnemies) {
+      if (spawn.defeated || queued.has(spawn.id)) continue;
+      if (this.spawnMaps.get(spawn.id) !== mapId) continue;
+      const hp = this.spawnHp.get(spawn.id) ?? spawn.maxHp;
+      out.push({ spawn, hp: Math.min(spawn.maxHp, Math.max(1, hp)) });
+    }
+    return out;
   }
 
   /** Report one real enemy body defeated and return the resulting events. */

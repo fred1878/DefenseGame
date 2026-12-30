@@ -173,7 +173,15 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     });
     const hpLabel = () => findText(adv, /^HP \d+\/\d+$/)?.text;
     const before = hpLabel();
+    const stage = (adv as unknown as { stage: StageDebug }).stage;
+    const enemy = stage.enemies[0]!;
+    const hit = { damage: 5, critChancePct: 0, critDamagePct: 0 };
+    const hpBefore = stage.player.damageable.hp;
+    // Deliver a hit directly so the check does not depend on the map layout.
+    stage.landEnemyHit(enemy, hit);
+    expect(stage.player.damageable.hp).toBe(hpBefore);
     h().step(900);
+    expect(stage.player.damageable.hp).toBe(hpBefore);
     expect(hpLabel()).toBe(before);
     tapText(h(), adv, "Flee");
     await h().stepUntil(() => h().game.scene.isActive("Town"), {
@@ -563,16 +571,35 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
             };
           }
         ).stage;
-        stage.stick.setE2eOverride(0, -1);
-        h().step(150);
-        stage.stick.setE2eOverride(0, 0);
-        await h().stepUntil(
-          () => {
-            const hp = findText(adv, /^HP \d+\/\d+$/);
-            return hp !== null && hp.text !== "HP 1000/1000";
-          },
-          { maxFrames: 900 },
+        // Walk toward the archers until one lands a hit: on a half-scale map
+        // the hero moves at half speed and the enemies shoot from half the
+        // range, so a fixed walk time would stop short of their reach.
+        // Props block the hero now, so start right of the rocks that sit
+        // straight above the spawn, leaving a clear path north.
+        const walker = stage as unknown as {
+          player: {
+            sprite: {
+              body: { reset: (x: number, y: number) => void; y: number };
+            };
+          };
+        };
+        const archerSprite = (
+          stage as unknown as {
+            enemies: Array<{ sprite: { x: number; y: number } }>;
+          }
+        ).enemies[0]!.sprite;
+        walker.player.sprite.body.reset(
+          archerSprite.x + 20,
+          archerSprite.y + 120,
         );
+        const hurt = () => {
+          const hp = findText(adv, /^HP \d+\/\d+$/);
+          return hp !== null && hp.text !== "HP 1000/1000";
+        };
+        adv.e2eSetAutoAttackEnabled(false);
+        stage.stick.setE2eOverride(0, 0);
+        await h().stepUntil(hurt, { maxFrames: 1800 });
+        stage.stick.setE2eOverride(0, 0);
         await h().stepUntil(() => stage.enemyProjectiles.length === 0, {
           maxFrames: 600,
         });
@@ -825,6 +852,24 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
             autoCastSpellIds: [],
           },
         });
+        const store = getDataStore(town.registry);
+        const originalMaps = store.adventureMaps;
+        // Legacy stage: x=24, y=164, 492 x 672. The fixture rock is centred
+        // at (171.6, 553.76) and there are no other obstacles.
+        store.adventureMaps = {
+          maps: originalMaps.maps.map((map) =>
+            map.id === "adv-mist-grove"
+              ? {
+                  id: "adv-mist-grove",
+                  locationLabel: map.locationLabel,
+                  spawnZones: ["north_thicket"],
+                  zonePositions: { north_thicket: { x: 0.5, y: 0.12 } },
+                  playerStart: { x: 0.16, y: 0.86 },
+                  props: [{ x: 0.3, y: 0.58, w: 0.1, h: 0.07 }],
+                }
+              : map,
+          ),
+        };
         try {
           const adv = await enterMistHunt();
           await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
@@ -837,8 +882,7 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
             enemy.sprite.setPosition(x, y);
             enemy.sprite.body?.reset(x, y);
           };
-          // Map rock on Morrow Copse: centre (171.6, 553.76), 49.2 x 47.04.
-          // Hero left of it, enemy right of it: the rock hides the enemy.
+          // Hero left of the fixture rock, enemy right of it: the rock hides the enemy.
           stage.player.sprite.setPosition(100, 554);
           pin(250, 554);
           h().step(1);
@@ -874,6 +918,7 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
             maxFrames: 600,
           });
         } finally {
+          store.adventureMaps = originalMaps;
           setSave(town.registry, before);
         }
       },
@@ -1437,6 +1482,104 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
       vi.unstubAllEnvs();
     }
   });
+
+  it("transitions across linked maps when stepping into an exit and preserves player HP", async () => {
+    const store = getDataStore(town.registry);
+    const gate = store.adventureMaps.maps.find(
+      (m) => m.id === "adv-hamlet-gate",
+    )!;
+    const forum = store.adventureMaps.maps.find(
+      (m) => m.id === "adv-lost-hamlet",
+    )!;
+    const enc = store.adventureEncounters.encounters[0]!;
+    const act = {
+      id: "mist_hunt",
+      label: "Mist hunt",
+      kind: "adventure" as const,
+      durationSegments: 1,
+      adventureMapId: gate.id,
+      encounterId: enc.id,
+    };
+
+    // Start on Cinderford Gate with an extra bogus exit to cover missing-target branch
+    const gateWithMissing = {
+      ...gate,
+      exits: [
+        ...(gate.exits ?? []),
+        { x: 0.1, y: 0.1, w: 0.1, h: 0.1, toMap: "nonexistent-map" },
+      ],
+    };
+    town.scene.start("Adventure", {
+      ok: true,
+      activityId: act.id,
+      activity: act,
+      map: gateWithMissing,
+      encounter: enc,
+      playerHp: 654,
+      route: null,
+    });
+    const adv = await waitForScene<AdventureScene>(h(), "Adventure");
+    await h().stepUntil(() => findText(adv, "Cinderford Gate") !== null, {
+      maxFrames: 400,
+    });
+
+    // Step onto nonexistent exit first (should stay on adv-hamlet-gate)
+    const stageAny = adv as unknown as {
+      stage: {
+        player: { sprite: { setPosition: (x: number, y: number) => void } };
+        playerHp: number;
+      };
+      boot: {
+        map: {
+          id: string;
+          size: { cols: number; rows: number };
+          exits: Array<{ x: number; y: number }>;
+        };
+      };
+    };
+    const w = gate.size!.cols * 32;
+    const hPx = gate.size!.rows * 32;
+    const wx = 24 + (492 - w) / 2;
+    const wy = 164 + (672 - hPx) / 2;
+    stageAny.stage.player.sprite.setPosition(wx + 0.1 * w, wy + 0.1 * hPx);
+    h().step(5);
+    expect(stageAny.boot.map.id).toBe("adv-hamlet-gate");
+
+    // Now step onto real exit to Cinderford Forum
+    const realExit = gate.exits![0]!;
+    stageAny.stage.player.sprite.setPosition(
+      wx + realExit.x * w,
+      wy + realExit.y * hPx,
+    );
+    await h().stepUntil(
+      () => {
+        const cur = h().game.scene.getScene("Adventure") as unknown as {
+          sys?: { isActive: () => boolean };
+          boot?: { map?: { id: string } };
+        };
+        return Boolean(cur?.sys?.isActive() && cur?.boot?.map?.id === forum.id);
+      },
+      { maxFrames: 400 },
+    );
+    // Step through transition grace period (>900ms)
+    h().step(70);
+    const afterAdv = h().game.scene.getScene("Adventure") as unknown as {
+      boot: { map: { id: string } };
+      stage: { playerHp: number };
+    };
+    expect(afterAdv.boot.map.id).toBe(forum.id);
+    expect(afterAdv.stage.playerHp).toBe(654);
+    h().game.scene.getScene("Adventure").scene.start("Town");
+    await h().stepUntil(
+      () =>
+        h().game.scene.isActive("Town") &&
+        town.e2eGetUiTapTargets()[
+          "town-building-town_special_gallows_square"
+        ] !== undefined,
+      { maxFrames: 600 },
+    );
+  });
+
   it("raises a bone wall when a contract ally dies in an adventure", async () => {
     stageCommittedMistHunt(1000);
     const adv = await enterMistHunt();
@@ -1535,5 +1678,191 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
       maxFrames: 600,
     });
     expect(finalStage.boneWalls.living()).toHaveLength(0);
+  });
+
+  it("restores undefeated enemies with their HP after a linked-map round trip", async () => {
+    const store = getDataStore(town.registry);
+    const jetty = store.adventureMaps.maps.find(
+      (m) => m.id === "adv-smuggler-jetty",
+    )!;
+    const enc = store.adventureEncounters.encounters.find(
+      (e) => e.adventureMapId === jetty.id,
+    )!;
+    town.scene.start("Adventure", {
+      ok: true,
+      activityId: "mist_hunt",
+      activity: {
+        id: "mist_hunt",
+        label: "Mist hunt",
+        kind: "adventure" as const,
+        durationSegments: 1,
+        adventureMapId: jetty.id,
+        encounterId: enc.id,
+      },
+      map: jetty,
+      encounter: enc,
+      playerHp: 1000,
+      route: null,
+    });
+    type SceneAccess = {
+      boot: { map: { id: string; exits: Array<{ x: number; y: number }> } };
+      stage: {
+        layout: { world: { x: number; y: number; w: number; h: number } };
+        player: {
+          sprite: {
+            setPosition: (x: number, y: number) => void;
+            body: { reset: (x: number, y: number) => void };
+          };
+        };
+        enemies: Array<{
+          id: string;
+          damageable: { hp: number; alive: boolean };
+        }>;
+      };
+      encounter: { objectiveLabel: () => string; status: string };
+    };
+    const current = () =>
+      h().game.scene.getScene("Adventure") as unknown as SceneAccess;
+    const waitMap = async (id: string) => {
+      await h().stepUntil(
+        () => {
+          const cur = h().game.scene.getScene("Adventure") as unknown as {
+            sys?: { isActive: () => boolean };
+            boot?: { map?: { id: string } };
+          };
+          return Boolean(cur?.sys?.isActive() && cur?.boot?.map?.id === id);
+        },
+        { maxFrames: 400 },
+      );
+      h().step(70);
+    };
+    const stepToExit = (exitIdx: number) => {
+      const s = current();
+      const w = s.stage.layout.world;
+      const ex = s.boot.map.exits[exitIdx]!;
+      const x = w.x + ex.x * w.w;
+      const y = w.y + ex.y * w.h;
+      s.stage.player.sprite.setPosition(x, y);
+      s.stage.player.sprite.body.reset(x, y);
+    };
+
+    await waitForScene<AdventureScene>(h(), "Adventure");
+    await waitMap(jetty.id);
+    const start = current();
+    const before = start.stage.enemies.filter((e) => e.damageable.alive);
+    expect(before.length).toBeGreaterThan(0);
+    before[0]!.damageable.hp = 3;
+    const ids = before.map((e) => e.id).sort();
+
+    // Jetty west exit -> Undercroft Slip.
+    stepToExit(0);
+    await waitMap("adv-smuggler-tunnels");
+    expect(current().stage.enemies.filter((e) => e.damageable.alive)).toEqual(
+      [],
+    );
+
+    // Slip north exit -> back to the jetty.
+    stepToExit(1);
+    await waitMap(jetty.id);
+    const back = current();
+    const restored = back.stage.enemies.filter((e) => e.damageable.alive);
+    expect(restored.map((e) => e.id).sort()).toEqual(ids);
+    expect(restored.find((e) => e.id === before[0]!.id)!.damageable.hp).toBe(3);
+    expect(back.encounter.status).toBe("running");
+
+    h().game.scene.getScene("Adventure").scene.start("Town");
+    await h().stepUntil(() => h().game.scene.isActive("Town"), {
+      maxFrames: 600,
+    });
+  });
+
+  it("stops the adventure hero at prop edges", async () => {
+    stageCommittedMistHunt(1000);
+    const adv = await enterMistHunt();
+    adv.e2eSetAutoAttackEnabled(false);
+    const stage = (adv as unknown as { stage: AdventureCombatStage }).stage;
+    const priv = stage as unknown as {
+      obstacleBlockers: Array<{ x: number; y: number; w: number; h: number }>;
+      enemies: Array<{
+        sprite: { setPosition: (x: number, y: number) => void };
+      }>;
+      player: {
+        sprite: {
+          x: number;
+          y: number;
+          setPosition: (x: number, y: number) => void;
+          body: {
+            reset: (x: number, y: number) => void;
+            left: number;
+            right: number;
+            top: number;
+            bottom: number;
+            immovable: boolean;
+          };
+        };
+      };
+      stick: { setE2eOverride: (x: number, y: number) => void };
+    };
+    for (const e of priv.enemies) e.sprite.setPosition(-5000, -5000);
+    const prop = priv.obstacleBlockers
+      .slice()
+      .sort((a, b) => b.w * b.h - a.w * a.h)[0]!;
+    const x = prop.x - prop.w / 2 - 60;
+    priv.player.sprite.setPosition(x, prop.y);
+    priv.player.sprite.body.reset(x, prop.y);
+    priv.stick.setE2eOverride(1, 0);
+    h().step(120);
+    priv.stick.setE2eOverride(0, 0);
+    const b = priv.player.sprite.body;
+    const overlaps =
+      b.right > prop.x - prop.w / 2 + 2 &&
+      b.left < prop.x + prop.w / 2 - 2 &&
+      b.bottom > prop.y - prop.h / 2 + 2 &&
+      b.top < prop.y + prop.h / 2 - 2;
+    expect(overlaps).toBe(false);
+    expect(priv.player.sprite.x).toBeGreaterThan(x + 5);
+
+    // Enemy contact marks the hero immovable so the crowd cannot shove it,
+    // and the next frame's move step clears the flag again.
+    const toucher = priv as unknown as {
+      enemies: Array<{
+        sprite: {
+          x: number;
+          y: number;
+          setPosition: (x: number, y: number) => void;
+          body?: { reset: (x: number, y: number) => void };
+        };
+      }>;
+    };
+    const foe = toucher.enemies[0]!;
+    foe.sprite.setPosition(priv.player.sprite.x, priv.player.sprite.y);
+    foe.sprite.body?.reset(priv.player.sprite.x, priv.player.sprite.y);
+    // Step away from the prop first so only enemy contact decides the flag.
+    const clear = prop.x;
+    priv.player.sprite.setPosition(clear, prop.y + prop.h / 2 + 80);
+    priv.player.sprite.body.reset(clear, prop.y + prop.h / 2 + 80);
+    h().step(2);
+    for (let i = 0; i < 5; i++) {
+      const pb = priv.player.sprite.body as unknown as {
+        center: { x: number; y: number };
+      };
+      const fb = foe.sprite.body as unknown as {
+        center: { x: number; y: number };
+        reset: (x: number, y: number) => void;
+      };
+      // Body.reset takes the body's top-left, so offset by the body centre.
+      fb.reset(
+        pb.center.x - (fb.center.x - foe.sprite.x),
+        pb.center.y - (fb.center.y - foe.sprite.y),
+      );
+      h().step(1);
+    }
+    foe.sprite.setPosition(-5000, -5000);
+    foe.sprite.body?.reset(-5000, -5000);
+    h().step(2);
+    tapText(h(), adv, "Flee");
+    await h().stepUntil(() => h().game.scene.isActive("Town"), {
+      maxFrames: 600,
+    });
   });
 });

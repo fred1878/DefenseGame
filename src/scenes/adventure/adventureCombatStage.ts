@@ -69,7 +69,11 @@ import {
 } from "../../content/spells";
 import type { DefenseObstacleRect } from "../../config/defense";
 import { tuning } from "../../tuning/gameTuning";
-import { worldDisplayPx, worldUnit } from "../../config/worldScale";
+import {
+  setAdventureActorScale,
+  worldDisplayPx,
+  worldUnit,
+} from "../../config/worldScale";
 import { playerTuning } from "../../config/player";
 import { SPRITE_DISPLAY } from "../../content/assets";
 import type { EnemyDef } from "../../core/data/DataStore";
@@ -155,7 +159,6 @@ import {
 } from "../../pathfinding/navigation";
 import {
   ADVENTURE_MAP_RECT,
-  ADVENTURE_NAV_BOUNDS,
   ADVENTURE_NAV_CELL_PX,
   adventureMapLayout,
   type AdventureMapLayout,
@@ -163,12 +166,15 @@ import {
 import type { EncounterEnemySpawn } from "./adventureEncounterController";
 
 /** Stage bounds inset by one body radius, shared by steering and settling. */
-function adventureBounds(radius: number): NavBounds {
+function adventureBounds(
+  radius: number,
+  world: { x: number; y: number; w: number; h: number } = ADVENTURE_MAP_RECT,
+): NavBounds {
   return {
-    minX: ADVENTURE_MAP_RECT.x + radius,
-    maxX: ADVENTURE_MAP_RECT.x + ADVENTURE_MAP_RECT.w - radius,
-    minY: ADVENTURE_MAP_RECT.y + radius,
-    maxY: ADVENTURE_MAP_RECT.y + ADVENTURE_MAP_RECT.h - radius,
+    minX: world.x + radius,
+    maxX: world.x + world.w - radius,
+    minY: world.y + radius,
+    maxY: world.y + world.h - radius,
   };
 }
 
@@ -312,13 +318,20 @@ export class AdventureCombatStage
     save: SaveGame,
     map?: AdventureMapDef,
   ) {
+    const layout = adventureMapLayout(map);
+    const world = layout.world;
+    // One central factor: every world length and sprite size read through
+    // worldUnit/worldDisplayPx (speeds, ranges, radii, bodies, FX) shrinks by
+    // the map's actorScale while this stage is live. Terrain is drawn in fixed
+    // tile pixels, so only actors and combat change.
+    setAdventureActorScale(scene.registry, map?.actorScale ?? 1);
     super(scene, {
-      minX: ADVENTURE_MAP_RECT.x,
-      maxX: ADVENTURE_MAP_RECT.x + ADVENTURE_MAP_RECT.w,
-      minY: ADVENTURE_MAP_RECT.y,
-      maxY: ADVENTURE_MAP_RECT.y + ADVENTURE_MAP_RECT.h,
+      minX: world.x,
+      maxX: world.x + world.w,
+      minY: world.y,
+      maxY: world.y + world.h,
     });
-    this.layout = adventureMapLayout(map);
+    this.layout = layout;
     this.obstacleBlockers = this.layout.props;
     this.save = save;
     this.hooks = hooks;
@@ -328,18 +341,21 @@ export class AdventureCombatStage
       worldUnit(maxNavObstacleClearancePx(), scene.registry),
       scene.registry,
       undefined,
-      ADVENTURE_NAV_BOUNDS,
+      {
+        minX: world.x,
+        minY: world.y,
+        maxX: world.x + world.w,
+        maxY: world.y + world.h,
+      },
     );
     this.navRectIndex = createSolidRectIndex(this.obstacleBlockers);
-    scene.physics.world.setBounds(
-      ADVENTURE_MAP_RECT.x,
-      ADVENTURE_MAP_RECT.y,
-      ADVENTURE_MAP_RECT.w,
-      ADVENTURE_MAP_RECT.h,
-    );
+    scene.physics.world.setBounds(world.x, world.y, world.w, world.h);
     const start = this.layout.playerStart;
     this.player = new Player(scene, start.x, start.y, playerHp);
-    this.player.sprite.body!.immovable = true;
+    // Starts movable so props push the hero out; the player/enemy collider
+    // marks it immovable during enemy separation (see below).
+    const playerBody = this.player.sprite.body as Phaser.Physics.Arcade.Body;
+    playerBody.immovable = false;
     this.player.damageable.onDamaged = (_amount, hit: DamageHit) => {
       flashSpriteTint(scene, this.player.sprite, hit.type);
     };
@@ -369,10 +385,10 @@ export class AdventureCombatStage
       navGrid: () => this.navGrid,
       obstacles: () => this.obstacleBlockers,
       bounds: () => ({
-        x: ADVENTURE_MAP_RECT.x,
-        y: ADVENTURE_MAP_RECT.y,
-        width: ADVENTURE_MAP_RECT.w,
-        height: ADVENTURE_MAP_RECT.h,
+        x: world.x,
+        y: world.y,
+        width: world.w,
+        height: world.h,
       }),
       applySlow: (id, pct, ms) =>
         this.enemySpellStatus.applySlow(id, pct, ms, { raw: true }),
@@ -385,9 +401,30 @@ export class AdventureCombatStage
       scene.physics.add.existing(zone, true);
       this.obstacleGroup.add(zone);
     }
-    scene.physics.add.collider(this.player.sprite, this.enemyGroup);
+    // The crowd may press on the hero but must never shove it: run enemy
+    // separation with the player body marked immovable so only the enemy moves
+    // out. The move step clears the flag every frame before prop collision.
+    scene.physics.add.collider(
+      this.player.sprite,
+      this.enemyGroup,
+      undefined,
+      () => {
+        playerBody.immovable = true;
+        return true;
+      },
+    );
     scene.physics.add.collider(this.enemyGroup, this.enemyGroup);
-    scene.physics.add.collider(this.player.sprite, this.obstacleGroup);
+    // Props are static (immovable), so the hero must be movable to be pushed
+    // out even when an enemy touched it earlier in the same physics step.
+    scene.physics.add.collider(
+      this.player.sprite,
+      this.obstacleGroup,
+      undefined,
+      () => {
+        playerBody.immovable = false;
+        return true;
+      },
+    );
     scene.physics.add.collider(this.enemyGroup, this.obstacleGroup);
     this.stick = new VirtualStick(scene);
 
@@ -582,7 +619,7 @@ export class AdventureCombatStage
   }
 
   /** Spawn one real Enemy entity for a runner spawn descriptor. */
-  spawn(spawn: EncounterEnemySpawn, def: EnemyDef): void {
+  spawn(spawn: EncounterEnemySpawn, def: EnemyDef, hp?: number): void {
     const pos = this.layout.enemySpawn(spawn.slot, spawn.spawnZone);
     const spawnDef = spawn.maxHp === def.hp ? def : { ...def, hp: spawn.maxHp };
     let enemy!: EnemyInstance;
@@ -599,8 +636,18 @@ export class AdventureCombatStage
     enemy.damageable.onDamaged = (_amount, hit: DamageHit) => {
       flashSpriteTint(this.scene, enemy.sprite, hit.type);
     };
+    if (hp !== undefined) {
+      enemy.damageable.hp = Math.min(enemy.damageable.maxHp, Math.max(1, hp));
+    }
     this.enemyGroup.add(enemy.sprite);
     this.enemies.push(enemy);
+  }
+
+  /** Current HP of every living encounter enemy, keyed by its spawn id. */
+  livingSpawnHp(): { id: string; hp: number }[] {
+    return this.enemies
+      .filter((enemy) => enemy.damageable.alive)
+      .map((enemy) => ({ id: enemy.id, hp: enemy.damageable.hp }));
   }
 
   /** Tap the Attack control: face the nearest living enemy and start a swing. */
@@ -672,6 +719,10 @@ export class AdventureCombatStage
         gearNotePlayerMotion(now, Math.hypot(dir.x, dir.y) > 0.01);
       },
       move: () => {
+        // Enemy separation marks the body immovable; reset it before this
+        // frame's movement and prop collision (mirrors DefenseFrameTick).
+        (this.player.sprite.body as Phaser.Physics.Arcade.Body).immovable =
+          false;
         const shadowUp = shadowformActive(this.shadowformEndsAt, now);
         if (this.spellCaster.isChanneling()) {
           this.player.showSpellCast(
@@ -979,7 +1030,7 @@ export class AdventureCombatStage
       target.y,
       delta,
       {
-        bounds: adventureBounds(radius),
+        bounds: adventureBounds(radius, this.layout.world),
         waypointRadius,
         replanMs: pathing.replanMs,
         stallMs: pathing.stallMs,
@@ -1079,7 +1130,7 @@ export class AdventureCombatStage
       settleSolidBody(
         body,
         {
-          bounds: adventureBounds(body.radius),
+          bounds: adventureBounds(body.radius, this.layout.world),
           obstacles: this.obstacleBlockers,
           rectIndex: this.navRectIndex,
           blockers,
@@ -1277,6 +1328,7 @@ export class AdventureCombatStage
   }
 
   destroy(): void {
+    setAdventureActorScale(this.scene.registry, 1);
     this.spellDirector?.clearSpellChannelState();
     this.spellDirector?.clearGroundCastTelegraphs();
     this.spellDirector?.clearLingerAoeTelegraph();

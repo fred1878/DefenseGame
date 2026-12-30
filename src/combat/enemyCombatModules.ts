@@ -2,7 +2,7 @@ import type Phaser from "phaser";
 import { playBruiserMeleeCritHitOnPlayerFx } from "../combat/fx/BruiserPlayerCritHitFx";
 import { spawnPlayerMeleeHitFx } from "../combat/fx/ImpactDebrisFx";
 import { attachPvfxProjectileFx } from "../combat/fx/SpellPvfxProjectileFx";
-import { worldUnit } from "../config/worldScale";
+import { adventureActorScale, worldUnit } from "../config/worldScale";
 import { COMBAT_FX_TEXTURE } from "../content/assets";
 import { enemyMeleeFxClipId } from "../content/meleeFxAssets";
 import {
@@ -310,7 +310,7 @@ const chargerCombat: EnemyCombatTick = (ctx) => {
     !extra.chargeHitThisDash
   ) {
     const reg = e.sprite.scene.registry;
-    const bodyR = enemyCollisionBodyRadius(e.defId);
+    const bodyR = worldUnit(enemyCollisionBodyRadius(e.defId), reg);
     const slackWu = worldUnit(chargerTune.chargeHitSlackWu, reg);
     const touch =
       Math.hypot(ctx.playerX - e.sprite.x, ctx.playerY - e.sprite.y) <=
@@ -347,7 +347,7 @@ const lobberCombat: EnemyCombatTick = (ctx) => {
       req.fromY,
       req.toX,
       req.toY,
-      tune.projectileSpeedWu,
+      tune.projectileSpeedWu * adventureActorScale(ctx.scene.registry),
       req.damage,
       tune.blastRadiusWu,
       id,
