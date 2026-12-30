@@ -1,9 +1,6 @@
 import Phaser from "phaser";
 import { GAME } from "../config";
-import {
-  TOWN_INTERIOR_SHOP_BAND_TOP,
-  TOWN_INTERIOR_TEXTURE,
-} from "../content/townInteriorAssets";
+import { TOWN_INTERIOR_TEXTURE } from "../content/townInteriorAssets";
 import { getGearCatalog } from "../gear/gearCatalog";
 import { getLootConfig } from "../gear/loot";
 import { defaultShopContext, ensureShopStock } from "../gear/shops";
@@ -28,7 +25,7 @@ import {
 
 /**
  * A small interior scene for the blacksmith or night-market stall: the room
- * fills the canvas and the shop sheet sits on the counter. Town stays paused
+ * fills the canvas and the shop chrome sits on that art. Town stays paused
  * underneath.
  */
 export class TownShopInteriorScene extends Phaser.Scene {
@@ -132,7 +129,7 @@ export class TownShopInteriorScene extends Phaser.Scene {
       catalog,
       loot: getLootConfig(),
       registry: this.registry,
-      shopBandTop: TOWN_INTERIOR_SHOP_BAND_TOP,
+      shopInterior: true,
       shop: {
         id: shop,
         ctx: defaultShopContext(catalog),

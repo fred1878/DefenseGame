@@ -725,11 +725,11 @@ describe("ShopPanel", () => {
 
   it("keeps an interior shop buyable and hides the idle detail plate", () => {
     const h = openPanel(
-      panelSave(1, 5000),
+      panelSave(3, 5000),
       (scene, get, change, dismiss) =>
         new ShopPanel(scene, get, change, dismiss, {
           ...shopPanelCtx("blacksmith", true),
-          shopBandTop: 500,
+          shopInterior: true,
         }),
       ["ui_icons_24", "ui_icons_48", "ui_atk_circle"],
     );
@@ -743,6 +743,7 @@ describe("ShopPanel", () => {
         "shop-buy",
         "shop-buyEquip",
         "shop-card-1",
+        "shop-card-4",
         "shop-close",
       ]),
     );

@@ -11,8 +11,8 @@ export const TOWN_INTERIOR_TEXTURE: Record<ShopId, string> = {
 };
 
 /**
- * Shop counter starts here. The interior still fills the whole 540×1200 canvas;
- * the Buy / Sell sheet sits on the lower counter so the room stays visible.
+ * Legacy squeeze line. Full-screen interiors keep the shop chrome on the room
+ * itself, so this is only used by older layout tests.
  */
 export const TOWN_INTERIOR_SHOP_BAND_TOP = 500;
 

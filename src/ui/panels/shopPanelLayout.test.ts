@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FakeGameObject } from "../../test/fakeScene";
-import { panelSave, shopPanelCtx } from "../../test/gearPanelFixture";
+import { owned, panelSave, shopPanelCtx } from "../../test/gearPanelFixture";
 import { openPanel } from "../../test/panelHarness";
 import { SHOP_SORT_TAP_LEFT } from "./shopFilterChips";
 import { ShopPanel } from "./ShopPanel";
@@ -73,6 +73,30 @@ describe("shopPanelLayout", () => {
       .find((t) => String(t.last("setText")?.[0] ?? t.args[2]).includes("/"));
     expect(count).toBeDefined();
     expect(count!.x).toBeLessThanOrEqual(368);
+    h.panel.destroy();
+  });
+
+  it("keeps a paged full-screen interior stock count left of the pager", () => {
+    const items = Array.from({ length: 14 }, (_, i) =>
+      owned(i + 1, "leather_cap"),
+    );
+    const h = openPanel(
+      panelSave(1, 5000, items),
+      (scene, get, change, dismiss) =>
+        new ShopPanel(scene, get, change, dismiss, {
+          ...shopPanelCtx("blacksmith", true),
+          shopInterior: true,
+        }),
+      ["ui_icons_24", "ui_icons_48", "ui_atk_circle"],
+    );
+    h.tap("shop-tab-sell");
+    const count = h.scene
+      .made("text")
+      .find((t) =>
+        /\d+\/\d+/.test(String(t.last("setText")?.[0] ?? t.args[2] ?? "")),
+      );
+    expect(count).toBeDefined();
+    expect(count!.x).toBe(408);
     h.panel.destroy();
   });
 

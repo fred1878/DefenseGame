@@ -23,7 +23,7 @@ import {
   pageSize,
   visibleRows,
 } from "../gearPanel/gearPanelLogic";
-import { shopPanelLayoutY } from "../gearPanel/gearPanelState";
+import { isShopInterior, shopPanelLayoutY } from "../gearPanel/gearPanelState";
 import { dispatchGearPanelCommand } from "../gearPanel/panelDispatch";
 import {
   createItemInfoOverlay,
@@ -119,10 +119,14 @@ export class ShopPanel {
     this.state = createGearPanelState("shop");
     this.skin = shopSkin(ctx.shop.id);
     const skin = this.skin;
-    const overlayOpts =
-      ctx.shopBandTop === undefined
-        ? undefined
-        : { shopBandTop: ctx.shopBandTop };
+    const overlayOpts = isShopInterior(ctx)
+      ? {
+          shopInterior: true,
+          ...(ctx.shopBandTop === undefined
+            ? {}
+            : { shopBandTop: ctx.shopBandTop }),
+        }
+      : undefined;
     const o = createOverlayRoot(scene, undefined, skin, overlayOpts);
     playUiSfx(scene, "panelOpen");
     this.kit = o.kit;
@@ -420,7 +424,7 @@ export class ShopPanel {
           : `${stock.right}${sortNote}`,
       )
       .setPosition(
-        paged ? 368 : 524,
+        paged ? ((this.ctx.shopBandTop ?? 0) > 0 ? 368 : 408) : 524,
         shopPanelLayoutY(198, this.ctx.shopBandTop ?? 0),
       );
     this.pager.set(page, pages);
@@ -447,7 +451,7 @@ export class ShopPanel {
       detail.idle ? null : detail,
       detail.idle ? detail.subline : "",
     );
-    if ((this.ctx.shopBandTop ?? 0) > 0) this.detail.setShown(!detail.idle);
+    if (isShopInterior(this.ctx)) this.detail.setShown(!detail.idle);
   }
 
   /** True while the panel is on screen (closed panels stay built for reuse). */

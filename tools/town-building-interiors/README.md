@@ -1,8 +1,8 @@
 # Town building interiors (ArtGenerationPipeline)
 
 Small **interior scenes** for tappable town buildings. Each shop gets one generated
-still (`create-image-pixen`) plus an in-game scene that shows the room with the shop on the counter,
-instead of opening the forge/stall panel over the isometric town.
+still (`create-image-pixen`) plus an in-game scene that shows the room with the shop chrome
+on that still, instead of opening the forge/stall panel over the isometric town.
 
 | Building | `town_buildings.json` | Shop id | Texture key |
 |----------|----------------------|---------|-------------|

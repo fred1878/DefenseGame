@@ -228,7 +228,9 @@ export function listEntries(
 /** Cards / tiles per page for this panel. */
 export function pageSize(ctx: GearPanelContext): number {
   if (!ctx.shop) return BAG_TILES_PER_PAGE;
-  return ctx.shopBandTop ? SHOP_INTERIOR_CARDS_PER_PAGE : SHOP_CARDS_PER_PAGE;
+  return (ctx.shopBandTop ?? 0) > 0 && !ctx.shopInterior
+    ? SHOP_INTERIOR_CARDS_PER_PAGE
+    : SHOP_CARDS_PER_PAGE;
 }
 
 export function pageCount(rowCount: number, perPage: number): number {

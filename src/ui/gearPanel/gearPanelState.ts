@@ -13,7 +13,7 @@ import type { ShopContext, ShopId } from "../../gear/shops";
  * there is one page size for a shop.
  */
 export const SHOP_CARDS_PER_PAGE = 8;
-/** Interior shops keep two rows so the room and counter stay on screen. */
+/** Legacy squeezed interiors keep two rows so the lower sheet still fits. */
 export const SHOP_INTERIOR_CARDS_PER_PAGE = 4;
 
 /** Inventory bag grid: 7 × 3 tiles per page. */
@@ -112,9 +112,19 @@ export type GearPanelContext = {
     buildings?: Readonly<Record<string, BuildingDef>>;
     rng?: Rng;
   };
-  /** Town shop interior: shop chrome starts below the art band. */
+  /** Town shop interior: the room art stays behind the shop chrome. */
+  shopInterior?: boolean;
+  /** Legacy squeeze: shop chrome starts below this art band. */
   shopBandTop?: number;
 };
+
+/** True when the shop is drawn over a town interior still. */
+export function isShopInterior(ctx: {
+  shopInterior?: boolean;
+  shopBandTop?: number;
+}): boolean {
+  return !!ctx.shopInterior || (ctx.shopBandTop ?? 0) > 0;
+}
 
 /** The filter and sort each tab was last left on. */
 type TabChoices = {
