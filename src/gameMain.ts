@@ -22,6 +22,7 @@ import {
   WORLD_PIXEL_SCALE_REGISTRY_KEY,
 } from "./config/worldScale";
 import { bindViewportToScale } from "./ui/layout/screenLayout";
+import { installPhaserLoaderHttpRetry } from "./core/loading/phaserLoaderHttpRetry";
 import { BootScene } from "./scenes/BootScene";
 import { TownScene } from "./scenes/TownScene";
 import { reportFatal } from "./ui/panels/FatalErrorPanel";
@@ -57,6 +58,7 @@ async function start(): Promise<void> {
   const { default: PhaserRuntime } = await import("phaser");
   const e2e = e2eInstaller ? await e2eInstaller : null;
   markBoot("defensegame:phaser-import-end");
+  installPhaserLoaderHttpRetry(PhaserRuntime);
   installPhaser3VertexRounding(PhaserRuntime);
   installRoundedTextureUnitSelect(PhaserRuntime);
   installGraphicsReplayCache(PhaserRuntime);
