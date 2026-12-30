@@ -332,4 +332,42 @@ describe("defenseTopHud", () => {
     });
     expect(pips.filter((p) => p.visible)).toHaveLength(0);
   });
+
+  it("hides the wall bar on a no-wall street raid", () => {
+    const scene = fakeScene();
+    const hud = createDefenseTopHud(
+      asScene(scene),
+      defenseTopHudLayout(540, 0, 126),
+      200,
+      { showWall: false },
+    );
+    hud.update({
+      title: "Reverse siege",
+      subtitle: "Market street",
+      livingEnemies: 3,
+      wallHp: 100,
+      wallHpMax: 100,
+      playerHp: 80,
+      playerHpMax: 100,
+      heroTag: "",
+      spawned: 2,
+      slain: 1,
+      spawnTotal: 15,
+      wallTiers: "Sentry",
+    });
+    const texts = hud.roots
+      .map((r) => (r as unknown as FakeGameObject).last?.("setText")?.[0])
+      .filter(Boolean);
+    expect(texts).toEqual(
+      expect.arrayContaining([
+        "Reverse siege",
+        "Market street",
+        "HERO",
+        "80/100",
+      ]),
+    );
+    expect(texts).not.toEqual(expect.arrayContaining(["WALL", "100/100"]));
+    hud.setVisible(false);
+    hud.setVisible(true);
+  });
 });

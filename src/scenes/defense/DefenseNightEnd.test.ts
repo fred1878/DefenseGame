@@ -388,6 +388,9 @@ describe("run exit night ends", () => {
     expect(t.hudText.setText.mock.calls[0]?.[0]).toContain(
       "Activity rewards granted.",
     );
+    expect(t.hudText.setText.mock.calls[0]?.[0]).toContain("4 raiders stopped");
+    expect(t.hudText.setText.mock.calls[0]?.[0]).not.toContain("Wall");
+    expect(t.hudText.setColor).toHaveBeenCalledWith("#fde68a");
     expect(t.setReturnToTownBtn).toHaveBeenCalledTimes(1);
   });
 
@@ -439,6 +442,9 @@ describe("run exit night ends", () => {
     });
     expect(mocks.coinSfx).not.toHaveBeenCalled();
     expect(t.hudText.setText.mock.calls[0]?.[0]).toContain("fell");
+    expect(t.hudText.setText.mock.calls[0]?.[0]).toContain("1 raider stopped");
+    expect(t.hudText.setText.mock.calls[0]?.[0]).not.toContain("Wall");
+    expect(t.hudText.setColor).toHaveBeenCalledWith("#fca5a5");
   });
 
   it("treats a reverse siege leave as a no-payout quit", () => {
@@ -455,6 +461,8 @@ describe("run exit night ends", () => {
       progress: { slain: 0, spawned: 4 },
     });
     expect(t.hudText.setText.mock.calls[0]?.[0]).toContain("Left the street");
+    expect(t.hudText.setText.mock.calls[0]?.[0]).toContain("0 raiders stopped");
+    expect(t.hudText.setColor).toHaveBeenCalledWith("#fafafa");
   });
 
   it("hands a reverse siege end straight back to town under e2e", () => {

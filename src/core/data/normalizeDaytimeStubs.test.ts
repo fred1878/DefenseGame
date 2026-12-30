@@ -680,7 +680,9 @@ describe("shipped defense day activities", () => {
     const defense = activities.activities.filter(
       (row) => row.kind === "defense",
     );
-    expect(defense.map((row) => row.id)).toContain("reverse_siege");
+    expect(defense.map((row) => row.id)).toEqual(
+      expect.arrayContaining(["reverse_siege", "reverse_siege_press"]),
+    );
     for (const activity of defense) {
       expect(activity.defenseMapId, activity.id).toBeDefined();
       expect(activity.defenseEncounterId, activity.id).toBeDefined();
@@ -708,6 +710,31 @@ describe("shipped defense day activities", () => {
       defenseEncounterId: "reverse_siege_raid",
     });
     expect(raid?.rewards.length).toBeGreaterThan(0);
+    const press = activities.activities.find(
+      (row) => row.id === "reverse_siege_press",
+    );
+    expect(press).toMatchObject({
+      kind: "defense",
+      label: "Street press (XL)",
+      segments: ["afternoon"],
+      durationSegments: 2,
+      nightMin: 10,
+      mapSize: "large",
+      defenseMapId: "town-market-street",
+      defenseEncounterId: "reverse_siege_press",
+    });
+    expect(press?.rewards.length).toBeGreaterThan(0);
+    const pressWave = encounters.encounters.find(
+      (row) => row.id === "reverse_siege_press",
+    );
+    const raidWave = encounters.encounters.find(
+      (row) => row.id === "reverse_siege_raid",
+    );
+    const bodyCount = (groups: { count: number }[] | undefined) =>
+      (groups ?? []).reduce((sum, group) => sum + group.count, 0);
+    expect(bodyCount(pressWave?.wave.groups)).toBeGreaterThan(
+      bodyCount(raidWave?.wave.groups),
+    );
   });
 });
 
