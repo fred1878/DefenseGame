@@ -1,54 +1,69 @@
 import { describe, expect, it } from "vitest";
 import { damageNumbersConfig } from "../../config/damageNumbers";
-import { allyWeaponHit, playerWeaponHit } from "../rules/DamageSystem";
 import {
+  allyWeaponHit,
+  playerProcHit,
+  playerSpellHit,
+  playerTalentHit,
+  playerWeaponHit,
+  type DamageHit,
+} from "../rules/DamageSystem";
+import {
+  CRIT_STROKE,
   WEAK_SPOT_FILL,
+  WEAK_SPOT_STROKE,
   createDamageNumberState,
   damageNumberAppearance,
   damageNumberPose,
   spawnOrAggregateDamageNumber,
 } from "./damageNumbers";
 import {
-  Cooldown,
   HIT_FEEL,
   classifyImpact,
   flinchDirection,
   flinchWeight,
   isDirectDamage,
-  shakeOffset,
 } from "./hitFeel";
 
 describe("hit feedback classification", () => {
   const melee = playerWeaponHit(10, "impact", "melee");
 
-  it("flinches on a normal hit without stopping or shaking", () => {
+  it("flinches on a normal hit without stopping", () => {
     expect(classifyImpact(10, 100, melee, false)).toEqual({
       flinch: true,
       strong: false,
-      hitStopMs: 0,
-      shake: false,
+      hitStop: false,
     });
   });
 
-  it("stops briefly on big hits and crits, and shakes only on crits", () => {
-    expect(classifyImpact(60, 100, melee, false)).toMatchObject({
+  it("stops only on the player's own melee weapon crits", () => {
+    expect(classifyImpact(60, 100, melee, false)).toEqual({
+      flinch: true,
       strong: true,
-      hitStopMs: HIT_FEEL.bigHitStopMs,
-      shake: false,
+      hitStop: false,
     });
-    expect(classifyImpact(10, 100, melee, true)).toMatchObject({
-      hitStopMs: HIT_FEEL.critHitStopMs,
-      shake: true,
+    expect(classifyImpact(10, 100, melee, true)).toEqual({
+      flinch: true,
+      strong: true,
+      hitStop: true,
     });
-    expect(classifyImpact(80, 100, melee, true)).toMatchObject({
-      hitStopMs: HIT_FEEL.bigCritHitStopMs,
-      shake: true,
-    });
-    expect(classifyImpact(10, 0, melee, false).hitStopMs).toBe(0);
+    expect(classifyImpact(10, 0, melee, false).strong).toBe(false);
+    const excluded: DamageHit[] = [
+      playerWeaponHit(10, "impact", "projectile"),
+      playerSpellHit(10, "fire", "melee"),
+      playerSpellHit(10, "fire", "instant"),
+      playerSpellHit(10, "fire", "cone"),
+      playerProcHit(10, "impact", "melee"),
+      playerTalentHit(10, "impact", "melee"),
+      { ...melee, gain: true },
+    ];
+    for (const hit of excluded) {
+      expect(classifyImpact(90, 100, hit, true).hitStop).toBe(false);
+    }
   });
 
   it("ignores periodic, empty and enemy hits; allies only cause a flinch", () => {
-    const none = { flinch: false, strong: false, hitStopMs: 0, shake: false };
+    const none = { flinch: false, strong: false, hitStop: false };
     expect(classifyImpact(0, 100, melee, true)).toEqual(none);
     for (const delivery of [
       "dot",
@@ -72,18 +87,8 @@ describe("hit feedback classification", () => {
           { ...allyWeaponHit(90, "impact", "melee"), origin },
           true,
         ),
-      ).toEqual({ flinch: true, strong: true, hitStopMs: 0, shake: false });
+      ).toEqual({ flinch: true, strong: true, hitStop: false });
     }
-  });
-
-  it("throttles without extending the cooldown on rejected hits", () => {
-    const gate = new Cooldown(700);
-    expect(gate.take(0)).toBe(true);
-    expect(gate.take(100)).toBe(false);
-    expect(gate.take(699)).toBe(false);
-    expect(gate.take(700)).toBe(true);
-    expect(gate.take(701)).toBe(false);
-    expect(gate.take(1400)).toBe(true);
   });
 
   it("pushes flinch away from the attacker and eases back", () => {
@@ -100,17 +105,6 @@ describe("hit feedback classification", () => {
     expect(flinchWeight(HIT_FEEL.flinchMs / 2)).toBe(0.25);
     expect(flinchWeight(HIT_FEEL.flinchMs)).toBe(0);
   });
-
-  it("keeps screen shake small and ends it", () => {
-    expect(shakeOffset(-1)).toEqual({ x: 0, y: 0 });
-    expect(shakeOffset(0)).toEqual({ x: 3, y: -2 });
-    for (let t = 0; t < HIT_FEEL.shakeMs; t += 5) {
-      const s = shakeOffset(t);
-      expect(Math.abs(s.x)).toBeLessThanOrEqual(3);
-      expect(Math.abs(s.y)).toBeLessThanOrEqual(2);
-    }
-    expect(shakeOffset(HIT_FEEL.shakeMs)).toEqual({ x: 0, y: 0 });
-  });
 });
 
 describe("damage number emphasis", () => {
@@ -119,6 +113,7 @@ describe("damage number emphasis", () => {
     Object.assign(cfg, { critFill: "#123456", incomingFill: "#654321" });
     Object.assign(cfg.styles.fire, {
       fill: "#abcdef",
+      stroke: "#000001",
       fontSize: 10,
       critFontSize: 20,
     });
@@ -126,26 +121,31 @@ describe("damage number emphasis", () => {
       variant: "normal",
       fontSize: 10,
       fill: "#abcdef",
+      stroke: "#000001",
     });
     expect(damageNumberAppearance("fire", true, false, true, cfg)).toEqual({
       variant: "crit",
       fontSize: 20,
       fill: "#123456",
+      stroke: CRIT_STROKE,
     });
     expect(damageNumberAppearance("fire", false, false, true, cfg)).toEqual({
       variant: "weak",
       fontSize: 15,
       fill: WEAK_SPOT_FILL,
+      stroke: WEAK_SPOT_STROKE,
     });
     expect(damageNumberAppearance("fire", false, true, true, cfg)).toEqual({
       variant: "incoming",
       fontSize: 10,
       fill: "#654321",
+      stroke: "#000001",
     });
     expect(damageNumberAppearance("fire", true, true, false, cfg)).toEqual({
       variant: "incoming",
       fontSize: 20,
       fill: "#654321",
+      stroke: "#000001",
     });
     expect(
       damageNumberAppearance("heal", false, false, true, cfg).variant,

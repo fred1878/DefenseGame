@@ -295,14 +295,17 @@ function hashedUnit(seed: number, bucket: number): number {
 /** Hits amplified by a curse or Brittle: lime, between normal and crit size. */
 export const WEAK_SPOT_FILL = "#c6ff4d";
 export const WEAK_SPOT_STROKE = "#182000";
+/** Dark blue outline separates golden-orange crits from fire damage. */
+export const CRIT_STROKE = "#101a4d";
 
 export type DamageNumberAppearance = {
   variant: "normal" | "crit" | "weak" | "incoming";
   fontSize: number;
   fill: string;
+  stroke: string;
 };
 
-/** Size and colour; incoming damage keeps red, and a crit takes precedence. */
+/** Size, colour and outline; incoming damage keeps red, and a crit takes precedence. */
 export function damageNumberAppearance(
   kind: DamageNumberKind,
   isCrit: boolean,
@@ -316,6 +319,7 @@ export function damageNumberAppearance(
       variant: "incoming",
       fontSize: isCrit ? style.critFontSize : style.fontSize,
       fill: cfg.incomingFill,
+      stroke: style.stroke,
     };
   }
   if (isCrit) {
@@ -323,6 +327,7 @@ export function damageNumberAppearance(
       variant: "crit",
       fontSize: style.critFontSize,
       fill: cfg.critFill,
+      stroke: CRIT_STROKE,
     };
   }
   if (weak && kind !== "heal" && kind !== "blocked") {
@@ -330,9 +335,15 @@ export function damageNumberAppearance(
       variant: "weak",
       fontSize: Math.round((style.fontSize + style.critFontSize) / 2),
       fill: WEAK_SPOT_FILL,
+      stroke: WEAK_SPOT_STROKE,
     };
   }
-  return { variant: "normal", fontSize: style.fontSize, fill: style.fill };
+  return {
+    variant: "normal",
+    fontSize: style.fontSize,
+    fill: style.fill,
+    stroke: style.stroke,
+  };
 }
 
 function popScaleAt(

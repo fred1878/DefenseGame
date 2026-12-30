@@ -1,17 +1,15 @@
 import type Phaser from "phaser";
 import type { DamageHit } from "../../combat/rules/DamageSystem";
 import {
-  Cooldown,
   HIT_FEEL,
   classifyImpact,
   flinchDirection,
   flinchWeight,
-  shakeOffset,
   type Vec,
 } from "../../combat/fx/hitFeel";
 import { worldUnit } from "../../config/worldScale";
 import {
-  isHitFeelOptionEnabled,
+  isHitStopEnabled,
   prefersReducedMotion,
 } from "../../core/render/hitFeelSettings";
 import type { EnemyInstance } from "../../entities/Enemy";
@@ -34,18 +32,11 @@ type Flinch = {
   strong: boolean;
 };
 
-/** Phaser 4 camera matrices, absent from its older camera declarations. */
-type ShakeMatrix = {
-  matrix: Float32Array;
-  translate(x: number, y: number): unknown;
-  multiply(rhs: ShakeMatrix, out: ShakeMatrix): unknown;
-};
-type ShakeCamera = {
-  matrix: ShakeMatrix;
-  matrixExternal: ShakeMatrix;
-  matrixCombined: ShakeMatrix;
-  zoomX: number;
-  zoomY: number;
+type Stop = {
+  start: number;
+  shown: boolean;
+  enemies: Map<EnemyInstance, Snapshot>;
+  player: Snapshot;
 };
 
 export type HitFeelWorld = {
@@ -53,23 +44,26 @@ export type HitFeelWorld = {
   player: { sprite: Phaser.Physics.Arcade.Sprite };
 };
 
+function snapshot(sprite: Phaser.Physics.Arcade.Sprite, id = ""): Snapshot {
+  return {
+    id,
+    x: sprite.x,
+    y: sprite.y,
+    texture: sprite.texture,
+    frame: sprite.frame,
+  };
+}
+
 /**
  * Render-only hit feedback for Defense. Positions and animation frames are
  * swapped just before the scene draws and put back immediately afterwards, so
  * the simulation, physics, input and pathing always read the real values.
- * Creates no display objects.
+ * Creates no display objects and no timers.
  */
 export class DefenseHitFeel {
-  private readonly stopGate = new Cooldown(HIT_FEEL.hitStopCooldownMs);
-  private readonly shakeGate = new Cooldown(HIT_FEEL.shakeCooldownMs);
   private readonly flinches = new Map<EnemyInstance, Flinch>();
   private readonly restore: Array<() => void> = [];
-  private stop: { start: number; ms: number; shown: boolean } | null = null;
-  private enemiesAtStop = new Map<EnemyInstance, Snapshot>();
-  private playerAtStop: Snapshot | null = null;
-  private shakeStart: number | null = null;
-  private shake: Readonly<Vec> = { x: 0, y: 0 };
-  private readonly camera: Phaser.Cameras.Scene2D.Camera;
+  private stop: Stop | null = null;
   private disposed = false;
 
   constructor(
@@ -77,25 +71,13 @@ export class DefenseHitFeel {
     private readonly world: HitFeelWorld,
     private readonly clock: () => number = () => performance.now(),
   ) {
-    this.camera = scene.cameras.main;
-    const camera = this.camera;
-    const original = camera.preRender;
-    // Installed after the pixel-snapping wrapper, which rebuilds the matrices
-    // and would otherwise erase the shake.
-    const withShake = (): void => {
-      original.call(camera);
-      this.applyShake();
-    };
-    camera.preRender = withShake;
-    this.uninstallCamera = () => {
-      if (camera.preRender === withShake) camera.preRender = original;
-    };
     scene.events.on("prerender", this.beforeRender, this);
     scene.events.on("render", this.afterRender, this);
+    scene.events.on("pause", this.clear, this);
+    scene.events.on("sleep", this.clear, this);
     scene.events.once("shutdown", this.destroy, this);
+    scene.events.once("destroy", this.destroy, this);
   }
-
-  private uninstallCamera!: () => void;
 
   get destroyed(): boolean {
     return this.disposed;
@@ -113,26 +95,17 @@ export class DefenseHitFeel {
     const now = this.clock();
     if (enemy.damageable.hp > 0) this.startFlinch(enemy, impact.strong, now);
 
-    if ((impact.hitStopMs > 0 || impact.shake) && this.onScreen(enemy.sprite)) {
-      if (
-        impact.hitStopMs > 0 &&
-        isHitFeelOptionEnabled(this.scene, "hitStop") &&
-        this.stopGate.take(now)
-      ) {
-        this.startStop(now, impact.hitStopMs);
-      }
-      if (
-        impact.shake &&
-        isHitFeelOptionEnabled(this.scene, "screenShake") &&
-        this.shakeGate.take(now)
-      ) {
-        this.shakeStart = now;
-      }
+    if (
+      impact.hitStop &&
+      isHitStopEnabled(this.scene) &&
+      this.scene.cameras.main.worldView.contains(enemy.sprite.x, enemy.sprite.y)
+    ) {
+      // No cooldown: a crit starts a new stop as soon as the previous one ends.
+      // Crits landing during a stop share it, so repeated hits can't hold the
+      // battlefield frozen indefinitely.
+      const stop = this.stop;
+      if (!stop || now - stop.start >= HIT_FEEL.hitStopMs) this.startStop(now);
     }
-  }
-
-  private onScreen(p: Point): boolean {
-    return this.camera.worldView.contains(p.x, p.y);
   }
 
   private startFlinch(
@@ -160,86 +133,52 @@ export class DefenseHitFeel {
     });
   }
 
-  private snapshot(sprite: Phaser.Physics.Arcade.Sprite, id = ""): Snapshot {
-    return {
-      id,
-      x: sprite.x,
-      y: sprite.y,
-      texture: sprite.texture,
-      frame: sprite.frame,
+  private startStop(now: number): void {
+    const enemies = new Map<EnemyInstance, Snapshot>();
+    for (const enemy of this.world.enemies) {
+      if (enemy.damageable.hp > 0 && enemy.sprite.active) {
+        enemies.set(enemy, snapshot(enemy.sprite, enemy.id));
+      }
+    }
+    this.stop = {
+      start: now,
+      shown: false,
+      enemies,
+      player: snapshot(this.world.player.sprite),
     };
   }
 
-  private startStop(now: number, ms: number): void {
-    this.stop = { start: now, ms, shown: false };
-    this.enemiesAtStop = new Map();
-    for (const enemy of this.world.enemies) {
-      if (enemy.damageable.hp > 0 && enemy.sprite.active) {
-        this.enemiesAtStop.set(enemy, this.snapshot(enemy.sprite, enemy.id));
-      }
-    }
-    this.playerAtStop = this.snapshot(this.world.player.sprite);
-  }
-
   /** The hit-stop draws at least one frame, even when the frame rate dips. */
-  private stopActive(now: number): boolean {
+  private activeStop(now: number): Stop | null {
     const stop = this.stop;
-    if (!stop) return false;
+    if (!stop) return null;
     const elapsed = now - stop.start;
-    const enabled = isHitFeelOptionEnabled(this.scene, "hitStop");
-    if (enabled && (elapsed < stop.ms || (!stop.shown && elapsed < 120))) {
-      return true;
+    if (
+      isHitStopEnabled(this.scene) &&
+      (elapsed < HIT_FEEL.hitStopMs || (!stop.shown && elapsed < 120))
+    ) {
+      return stop;
     }
     this.stop = null;
-    this.enemiesAtStop.clear();
-    this.playerAtStop = null;
-    return false;
+    return null;
   }
 
   private beforeRender(): void {
     this.afterRender();
-    this.shake = { x: 0, y: 0 };
     const now = this.clock();
     if (prefersReducedMotion()) {
-      this.flinches.clear();
       this.stop = null;
-      this.enemiesAtStop.clear();
-      this.playerAtStop = null;
-      this.shakeStart = null;
+      this.flinches.clear();
       return;
     }
-    const stopped = this.stopActive(now);
-    if (stopped && this.stop) this.stop.shown = true;
-
-    if (this.shakeStart !== null) {
-      const elapsed = now - this.shakeStart;
-      if (
-        elapsed >= HIT_FEEL.shakeMs ||
-        !isHitFeelOptionEnabled(this.scene, "screenShake")
-      ) {
-        this.shakeStart = null;
-      } else {
-        this.shake = shakeOffset(elapsed);
-      }
-    }
-
-    if (stopped && this.playerAtStop) {
+    const stop = this.activeStop(now);
+    if (stop) {
+      stop.shown = true;
       const p = this.world.player.sprite;
-      const s = this.playerAtStop;
+      const s = stop.player;
       this.apply(p, s.x - p.x, s.y - p.y);
       this.holdFrame(p, s);
     }
-    this.expireFlinches(now);
-    if (stopped) {
-      for (const enemy of this.enemiesAtStop.keys()) this.drawEnemy(enemy, now);
-    }
-    for (const enemy of this.flinches.keys()) {
-      if (!stopped || !this.enemiesAtStop.has(enemy))
-        this.drawEnemy(enemy, now);
-    }
-  }
-
-  private expireFlinches(now: number): void {
     for (const [enemy, flinch] of this.flinches) {
       if (
         enemy.id !== flinch.id ||
@@ -250,21 +189,31 @@ export class DefenseHitFeel {
         this.flinches.delete(enemy);
       }
     }
+    if (stop) {
+      for (const enemy of stop.enemies.keys()) this.drawEnemy(enemy, now, stop);
+    }
+    for (const enemy of this.flinches.keys()) {
+      if (!stop?.enemies.has(enemy)) this.drawEnemy(enemy, now, stop);
+    }
   }
 
-  private drawEnemy(enemy: EnemyInstance, now: number): void {
+  private drawEnemy(
+    enemy: EnemyInstance,
+    now: number,
+    stop: Stop | null,
+  ): void {
     if (enemy.damageable.hp <= 0 || !enemy.sprite.active) return;
     const sprite = enemy.sprite;
     let dx = 0;
     let dy = 0;
-    const snap = this.stop ? this.enemiesAtStop.get(enemy) : undefined;
+    const snap = stop?.enemies.get(enemy);
     if (snap && snap.id === enemy.id) {
       dx = snap.x - sprite.x;
       dy = snap.y - sprite.y;
       this.holdFrame(sprite, snap);
     }
     const flinch = this.flinches.get(enemy);
-    if (flinch && flinch.id === enemy.id) {
+    if (flinch) {
       const w = flinchWeight(now - flinch.start) * flinch.distance;
       dx += flinch.dir.x * w;
       dy += flinch.dir.y * w;
@@ -301,42 +250,27 @@ export class DefenseHitFeel {
     });
   }
 
-  private applyShake(): void {
-    const s = this.shake;
-    if (s.x === 0 && s.y === 0) return;
-    const camera = this.camera as unknown as ShakeCamera;
-    const matrix = camera.matrix.matrix;
-    const combined = camera.matrixCombined.matrix;
-    const saved = [matrix[4]!, matrix[5]!, combined[4]!, combined[5]!];
-    camera.matrix.translate(s.x / camera.zoomX, s.y / camera.zoomY);
-    camera.matrixExternal.multiply(camera.matrix, camera.matrixCombined);
-    // Pointer-to-world conversion between frames keeps the unshaken camera.
-    this.restore.push(() => {
-      matrix[4] = saved[0]!;
-      matrix[5] = saved[1]!;
-      combined[4] = saved[2]!;
-      combined[5] = saved[3]!;
-    });
-  }
-
   private afterRender(): void {
     for (let i = this.restore.length - 1; i >= 0; i--) this.restore[i]!();
     this.restore.length = 0;
   }
 
+  private clear(): void {
+    this.afterRender();
+    this.flinches.clear();
+    this.stop = null;
+  }
+
   destroy(): void {
     if (this.disposed) return;
     this.disposed = true;
-    this.afterRender();
-    this.uninstallCamera();
-    this.scene.events.off("prerender", this.beforeRender, this);
-    this.scene.events.off("render", this.afterRender, this);
-    this.scene.events.off("shutdown", this.destroy, this);
-    this.flinches.clear();
-    this.enemiesAtStop.clear();
-    this.playerAtStop = null;
-    this.stop = null;
-    this.shake = { x: 0, y: 0 };
-    this.shakeStart = null;
+    this.clear();
+    const events = this.scene.events;
+    events.off("prerender", this.beforeRender, this);
+    events.off("render", this.afterRender, this);
+    events.off("pause", this.clear, this);
+    events.off("sleep", this.clear, this);
+    events.off("shutdown", this.destroy, this);
+    events.off("destroy", this.destroy, this);
   }
 }

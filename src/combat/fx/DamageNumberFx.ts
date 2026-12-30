@@ -2,7 +2,6 @@ import type Phaser from "phaser";
 import {
   areDamageNumbersEnabled,
   createDamageNumberState,
-  WEAK_SPOT_STROKE,
   damageNumberAppearance,
   damageNumberKindFromSource,
   damageNumberPose,
@@ -267,7 +266,7 @@ export class DamageNumberFx {
     const look = damageNumberAppearance(kind, isCrit, incoming, weak, cfg);
     const size = look.fontSize;
     const fill = look.fill;
-    const styleKey = `${kind}|${isCrit ? "crit" : "hit"}|${incoming ? "in" : "out"}|${scaleUiX(size)}px|${fill}|${uiTextResolution(this.scene)}`;
+    const styleKey = `${kind}|${isCrit ? "crit" : "hit"}|${look.variant}|${incoming ? "in" : "out"}|${scaleUiX(size)}px|${fill}|${look.stroke}|${uiTextResolution(this.scene)}`;
     const label = formatDamageNumberText(amount, kind, undefined, incoming);
     const last = this.labelState.get(text);
     const restyle = last?.styleKey !== styleKey;
@@ -284,7 +283,7 @@ export class DamageNumberFx {
       fontFamily: cfg.fontFamily,
       fontSize: `${scaleUiX(size)}px`,
       color: fill,
-      stroke: look.variant === "weak" ? WEAK_SPOT_STROKE : style.stroke,
+      stroke: look.stroke,
       strokeThickness: Math.max(2, scaleUiX(style.strokeThickness)),
       resolution: uiTextResolution(this.scene),
       align: "center",

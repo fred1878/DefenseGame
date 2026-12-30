@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { damageNumbersConfig } from "../../config/damageNumbers";
 import { asScene, fakeScene } from "../../test/fakeScene";
 import { DamageNumberFx } from "./DamageNumberFx";
-import { WEAK_SPOT_FILL } from "./damageNumbers";
+import { CRIT_STROKE, WEAK_SPOT_FILL } from "./damageNumbers";
 
 function sprite(x = 10, y = 20) {
   return { x, y, displayHeight: 40 } as never;
@@ -52,7 +52,10 @@ describe("DamageNumberFx emphasis", () => {
     });
     const [crit, normal, weak] = scene.made("text");
     const cfg = damageNumbersConfig();
-    expect(crit!.last("setStyle")![0]).toMatchObject({ color: cfg.critFill });
+    expect(crit!.last("setStyle")![0]).toMatchObject({
+      color: cfg.critFill,
+      stroke: CRIT_STROKE,
+    });
     expect(weak!.last("setStyle")![0]).toMatchObject({ color: WEAK_SPOT_FILL });
     expect(normal!.last("setStyle")![0]).toMatchObject({
       color: cfg.styles.fire.fill,

@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import { isHitFeelOptionEnabled } from "../../core/render/hitFeelSettings";
+import { isHitStopEnabled } from "../../core/render/hitFeelSettings";
 import { afterEach, describe, expect, it } from "vitest";
 import { stopMusic } from "../../audio/music";
 import {
@@ -108,23 +108,18 @@ describe("SettingsOverlay", () => {
     expect(h.texts()).toEqual(expect.arrayContaining(["100%"]));
     void fonts.settle();
   });
-  it("turns screen shake and hit-stop off and back on", () => {
+  it("turns hit-stop off and back on", () => {
     const fonts = stubFontLoading();
     const h = open();
     const panel = h.panel as unknown as {
       root: { scene: Phaser.Scene };
     };
     const scene = panel.root.scene;
-    expect(isHitFeelOptionEnabled(scene, "screenShake")).toBe(true);
-    expect(isHitFeelOptionEnabled(scene, "hitStop")).toBe(true);
-    h.tap("settings-screenShake-off");
+    expect(isHitStopEnabled(scene)).toBe(true);
     h.tap("settings-hitStop-off");
-    expect(isHitFeelOptionEnabled(scene, "screenShake")).toBe(false);
-    expect(isHitFeelOptionEnabled(scene, "hitStop")).toBe(false);
-    h.tap("settings-screenShake-on");
+    expect(isHitStopEnabled(scene)).toBe(false);
     h.tap("settings-hitStop-on");
-    expect(isHitFeelOptionEnabled(scene, "screenShake")).toBe(true);
-    expect(isHitFeelOptionEnabled(scene, "hitStop")).toBe(true);
+    expect(isHitStopEnabled(scene)).toBe(true);
     h.tap("settings-close");
 
     void fonts.settle();

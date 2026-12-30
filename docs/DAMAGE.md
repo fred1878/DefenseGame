@@ -336,9 +336,9 @@ The first block is the `hit-flash.json` entry (`tint` is `0x9e56ff`); the second
 
 ### Hit feel in the Defense scene
 
-Crit numbers are hot pink and larger (32, against 18 for a normal hit), with a 1.9× pop that settles over at least 180 ms. Direct hits amplified by a curse or Brittle are lime and size 25; a crit keeps its crit styling, and incoming damage to the player keeps its red number.
+Crit numbers are golden orange with a dark blue outline and are larger (32, against 18 for a normal hit), with a 1.9× pop that settles over at least 180 ms. Direct hits amplified by a curse or Brittle are lime and size 25; a crit keeps its crit styling, and incoming damage to the player keeps its red number.
 
-The Defense scene adds render-only feedback in `src/scenes/defense/DefenseHitFeel.ts`. Direct hits make a surviving enemy's sprite flinch away from the hero and ease back over 150 ms. The hero's own crits, and hits dealing at least 60% of an enemy's max HP, hold the drawn positions and animation frames of the hero and enemies for 45–65 ms, at most once per 700 ms. Crits also shake the world camera slightly. Burn, lingering and channel ticks do none of this. Everything is restored right after rendering, so movement, physics and the simulation are unchanged. Screen shake and hit-stop can be turned off separately in Settings → Combat; the device's reduced-motion preference disables all of these motion effects.
+The Defense scene adds render-only feedback in `src/scenes/defense/DefenseHitFeel.ts`. Direct hits make a surviving enemy's sprite flinch away from the hero and ease back over 150 ms. The hero's own melee weapon crits hold the drawn positions and animation frames of the hero and enemies for 60 ms, with no cooldown between freezes. Crits that land during a freeze share it and do not extend it. Pausing, sleeping or shutting down the scene clears the effect. Spells, ranged attacks, procs and damage over time do not freeze the battlefield, and burn, lingering and channel ticks also cause no flinch. Everything is restored right after rendering, so movement, physics and the simulation are unchanged. Hit-stop can be turned off in Settings → Combat; the device's reduced-motion preference disables these motion effects.
 
 ## 4. Data model
 

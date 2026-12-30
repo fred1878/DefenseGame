@@ -7,7 +7,7 @@ import {
 import { scaleUiX } from "../../config/uiScale";
 import { uiTextResolution } from "../../core/render/displayScale";
 import { ensurePlateFont } from "../../ui/hud/plateBitmapFont";
-import { WEAK_SPOT_STROKE, damageNumberAppearance } from "./damageNumbers";
+import { damageNumberAppearance } from "./damageNumbers";
 
 /**
  * Glyph atlas for the floating damage numbers.
@@ -83,7 +83,7 @@ export function damageNumberFont(
   ensurePlateFont(scene, key, {
     fontPx: size,
     color,
-    stroke: isWeak ? WEAK_SPOT_STROKE : style.stroke,
+    stroke: look.stroke,
     strokeThickness: Math.max(2, scaleUiX(style.strokeThickness)),
     fontFamily: cfg.fontFamily,
     fontWeight: cfg.fontWeight,
