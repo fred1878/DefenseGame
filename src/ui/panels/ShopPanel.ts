@@ -23,7 +23,7 @@ import {
   pageSize,
   visibleRows,
 } from "../gearPanel/gearPanelLogic";
-import { shopPanelLayoutY } from "../gearPanel/gearPanelState";
+import { isShopInterior, shopPanelLayoutY } from "../gearPanel/gearPanelState";
 import { dispatchGearPanelCommand } from "../gearPanel/panelDispatch";
 import {
   createItemInfoOverlay,
@@ -50,7 +50,6 @@ import {
   shopCards,
   shopDetail,
   shopHeader,
-  shopSections,
 } from "../gearPanel/shopPanelView";
 import {
   createShopUpgradeSheet,
@@ -59,7 +58,12 @@ import {
 import { shopSkin, type ShopSkin } from "../theme/shopTheme";
 import { addTapTarget, type E2eTapTargets } from "./panelE2E";
 import { ShopCardGrid } from "./shopCardGrid";
-import { ShopFilterChips } from "./shopFilterChips";
+import {
+  SHOP_CHIP_ROW_MID,
+  SHOP_PAGER_NEXT_X,
+  SHOP_PAGER_PREV_X,
+  ShopFilterChips,
+} from "./shopFilterChips";
 import { ShopLevelBelt } from "./shopLevelBelt";
 
 const DETAIL_TOP = 760;
@@ -79,7 +83,7 @@ const HEAD_FACE = 14;
  *
  * The header carries the mockup's level belt — the rank, what the next level
  * costs, and a stall's reroll — while the bar at the foot keeps the card's own
- * actions. The filter row and the slip grid live in their own modules.
+ * actions. The filter row, page arrows and the slip grid live in their own modules.
  */
 export class ShopPanel {
   private readonly kit: DgKit;
@@ -119,10 +123,14 @@ export class ShopPanel {
     this.state = createGearPanelState("shop");
     this.skin = shopSkin(ctx.shop.id);
     const skin = this.skin;
-    const overlayOpts =
-      ctx.shopBandTop === undefined
-        ? undefined
-        : { shopBandTop: ctx.shopBandTop };
+    const overlayOpts = isShopInterior(ctx)
+      ? {
+          shopInterior: true,
+          ...(ctx.shopBandTop === undefined
+            ? {}
+            : { shopBandTop: ctx.shopBandTop }),
+        }
+      : undefined;
     const o = createOverlayRoot(scene, undefined, skin, overlayOpts);
     playUiSfx(scene, "panelOpen");
     this.kit = o.kit;
@@ -174,20 +182,24 @@ export class ShopPanel {
       sort: () => this.dispatch({ type: "sort" }),
     });
 
-    this.stockLabel = kit.section(ly(198), HEAD_FACE);
-    this.pager = kit.pager(442, ly(506), ly(198), (delta) =>
-      this.dispatch({ type: "page", delta }),
+    this.stockLabel = kit.section(ly(210), HEAD_FACE);
+    this.pager = kit.pager(
+      SHOP_PAGER_PREV_X,
+      SHOP_PAGER_NEXT_X,
+      SHOP_CHIP_ROW_MID,
+      (delta) => this.dispatch({ type: "page", delta }),
     );
 
     // A wide item's card grows over the stock grid to show all of its compare
     // rows; its minimise button gives the grid back.
     this.detail = createDetailBox(
       kit,
-      ly(DETAIL_TOP),
-      ly(ACTION_BAND.detailBottom),
+      bandTop > 0 ? 488 : DETAIL_TOP,
+      bandTop > 0 ? 612 : ly(ACTION_BAND.detailBottom),
       (view) => this.itemInfo.open(view),
       skin,
       (slot) => this.dispatch({ type: "compareSlot", slot }),
+      bandTop === 0,
     );
     this.actionBar = createActionBar(
       kit,
@@ -386,15 +398,11 @@ export class ShopPanel {
       : lockedCards(ctx, save, st, Math.max(0, this.perPage - shown.length));
     this.grid.show([...shown, ...locked]);
 
-    // The heading names how many of the listed pieces are uniques, so a player
-    // can tell at a glance whether gold is worth spending on a reroll.
-    const uniques =
-      entries?.filter((e) => e.kind === "item" && e.item.unique).length ?? 0;
-    const sec = wants
-      ? { stock: { left: "Trader wants", right: `${all.length} today` } }
-      : shopSections(ctx, save, st, all.length, uniques);
-    this.layoutHeading(sec.stock, page, pages);
-    if (all.length === 0) this.stockLabel.right.setText(this.emptyNote(wants));
+    this.layoutHeading(
+      all.length === 0 ? this.emptyNote(wants) : "",
+      page,
+      pages,
+    );
 
     this.showDetail(save, st);
     this.actionBar.show(
@@ -402,26 +410,13 @@ export class ShopPanel {
     );
   }
 
-  /** Grid heading: the section, how much it holds, the sort and the page. */
-  private layoutHeading(
-    stock: { left: string; right: string },
-    page: number,
-    pages: number,
-  ): void {
-    const sortNote =
-      this.state.sort === "slot" ? "" : ` · by ${this.state.sort}`;
-    const paged = pages > 1;
-    this.stockLabel.left.setText(stock.left.toUpperCase());
+  /** Empty-list note, if any, and the page arrows. Stock counts stay off the grid. */
+  private layoutHeading(empty: string, page: number, pages: number): void {
+    this.stockLabel.left.setText("").setVisible(false);
     this.stockLabel.right
-      .setText(
-        paged
-          ? `${stock.right}${sortNote} · ${page + 1}/${pages}`
-          : `${stock.right}${sortNote}`,
-      )
-      .setPosition(
-        paged ? 408 : 524,
-        shopPanelLayoutY(198, this.ctx.shopBandTop ?? 0),
-      );
+      .setText(empty)
+      .setVisible(empty.length > 0)
+      .setPosition(524, shopPanelLayoutY(210, this.ctx.shopBandTop ?? 0));
     this.pager.set(page, pages);
   }
 
@@ -446,6 +441,7 @@ export class ShopPanel {
       detail.idle ? null : detail,
       detail.idle ? detail.subline : "",
     );
+    if (isShopInterior(this.ctx)) this.detail.setShown(!detail.idle);
   }
 
   /** True while the panel is on screen (closed panels stay built for reuse). */

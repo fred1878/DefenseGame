@@ -10,8 +10,11 @@ export const TOWN_INTERIOR_TEXTURE: Record<ShopId, string> = {
   trader: "town_interior_trader",
 };
 
-/** Shop sheet starts here; the art band sits above it in {@link TownShopInteriorScene}. */
-export const TOWN_INTERIOR_SHOP_BAND_TOP = 400;
+/**
+ * Legacy squeeze line. Full-screen interiors keep the shop chrome on the room
+ * itself, so this is only used by older layout tests.
+ */
+export const TOWN_INTERIOR_SHOP_BAND_TOP = 500;
 
 export const TOWN_INTERIOR_IMAGE_ASSETS = [
   {

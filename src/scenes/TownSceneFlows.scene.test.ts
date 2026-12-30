@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type Phaser from "phaser";
-import { TOWN_INTERIOR_SHOP_BAND_TOP } from "../content/townInteriorAssets";
 import type { TownShopInteriorScene } from "./TownShopInteriorScene";
 import type { TownScene } from "./TownScene";
 import type { DefenseScene } from "./DefenseScene";
@@ -181,7 +180,7 @@ describe("TownScene flows (real Phaser)", () => {
     const buyTap = activeTownUiHost(h().game)!.e2eGetUiTapTargets()[
       "shop-buy"
     ]!;
-    expect(buyTap.y).toBeGreaterThan(TOWN_INTERIOR_SHOP_BAND_TOP + 80);
+    expect(buyTap.y).toBeGreaterThan(1100);
     tapTown(h(), town, "shop-buy");
     h().step(8);
     expect(getSave(town.registry).gold).toBeLessThan(gold0);
