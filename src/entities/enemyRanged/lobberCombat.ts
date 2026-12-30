@@ -33,13 +33,15 @@ export function updateLobberCombat(
 ): { spawnLob?: LobSpawnRequest | undefined } {
   const c = enemy.combat;
   const tune = enemy.combatTuning.lobber!;
+  const reg = enemy.sprite.scene.registry;
   const dist = tickCooldownAndFaceTarget(enemy, target, deltaMs);
 
-  const minVolley = rangedMinDistance(
-    target,
-    tune.preferredRangeWu - tune.kiteBandSlackWu,
+  const minVolley = worldUnit(
+    rangedMinDistance(target, tune.preferredRangeWu - tune.kiteBandSlackWu),
+    reg,
   );
-  const inRange = dist <= tune.attackTriggerRangeWu && dist >= minVolley;
+  const inRange =
+    dist <= worldUnit(tune.attackTriggerRangeWu, reg) && dist >= minVolley;
 
   if (c.phase === "idle" && c.cooldownMs <= 0 && inRange) {
     c.phase = "windup";
