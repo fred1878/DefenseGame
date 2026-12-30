@@ -351,7 +351,6 @@ export function computeFortifyRoutePreview(
 /** Concise HUD status line summarizing the route preview. */
 export function formatRoutePreviewSummary(
   preview: FortifyRoutePreview,
-  chokeTrapCount: number,
 ): string {
   const prefix = preview.isGhostPreview ? "Preview" : "Route";
   if (preview.breachCount > 0) {
@@ -370,9 +369,6 @@ export function formatRoutePreviewSummary(
   if (preview.trapsOnRoute.size > 0) {
     const n = preview.trapsOnRoute.size;
     parts.push(`${n} trap${n > 1 ? "s" : ""} on path`);
-  }
-  if (chokeTrapCount > 0) {
-    parts.push(`${chokeTrapCount} choke`);
   }
   return `${prefix}: ${parts.join(" · ")}`;
 }

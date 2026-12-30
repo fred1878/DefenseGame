@@ -534,6 +534,11 @@ describe("FortifyScene (real Phaser)", () => {
       expect(list, type).toHaveLength(before + 1);
       return list[list.length - 1]!;
     };
+    // Spike traps are wall-mounted: stand a palisade just above the trap tile.
+    const spikeX = freeTileOnRow(8);
+    fortify.e2eArm("palisade");
+    fortify.e2eTapTile(spikeX, 7);
+    fortify.e2eArm(null);
     const trap = place("spike_trap", 8);
     const turret = place("arrow_turret", 9);
     expect(fortifyCardView(inner.ctl, trap, false).detail).toMatch(

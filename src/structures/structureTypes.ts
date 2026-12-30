@@ -154,6 +154,12 @@ export type PlacedStructure = {
   charges?: number | undefined;
   /** Destroyed last night: shown as a ruin, rebuildable for `ruinRebuildPct` (kegs: `rebuyPct`) of the gold invested. */
   ruined?: boolean | undefined;
+  /**
+   * Spike traps only: uid of the solid structure this spike is mounted on.
+   * When that structure is destroyed, sold or moved, the spike follows it
+   * (destroyed with it, sold with it, moved with it).
+   */
+  anchorUid?: string | undefined;
 };
 
 export type LayoutStructure = {

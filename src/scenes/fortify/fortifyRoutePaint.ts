@@ -8,7 +8,7 @@ const COLOR_DETOUR = 0x4dd0e1;
 const COLOR_DETOUR_GHOST = 0x80f0ff;
 const COLOR_BREACH = 0xff7043;
 const COLOR_TRAP_ON_ROUTE = 0x4dd0e1;
-const COLOR_CHOKE_SPIKE = 0xf5c542;
+const COLOR_MOUNTED_SPIKE = 0xf5c542;
 
 const DASH_LEN = 18;
 const GAP_LEN = 12;
@@ -138,12 +138,11 @@ export type RoutePaintInput = {
   registry: Phaser.Data.DataManager;
   preview: FortifyRoutePreview;
   structures: readonly PlacedStructure[];
-  chokeSpikes: ReadonlySet<string>;
 };
 
 /**
  * Paint predicted enemy routes, breach markers, on-route trap rings, and
- * choke-point spike accents onto the Fortify world overlay.
+ * mounted spike accents onto the Fortify world overlay.
  */
 export function paintRoutePreview(
   g: Phaser.GameObjects.Graphics,
@@ -156,20 +155,20 @@ export function paintRoutePreview(
   const step = defenseGroundTileStep(p.registry);
   for (const s of p.structures) {
     if (s.ruined === true) continue;
-    const isChoke = p.chokeSpikes.has(s.uid);
+    const mounted = s.typeId === "spike_trap";
     const onRoute = p.preview.trapsOnRoute.has(s.uid);
-    if (!isChoke && !onRoute) continue;
+    if (!mounted && !onRoute) continue;
 
     const c = defenseTileCenter(s.tileX, s.tileY, p.registry);
     const left = c.x - step / 2;
     const top = c.y - step / 2;
-    if (isChoke) {
-      g.lineStyle(2.5, COLOR_CHOKE_SPIKE, 0.92);
+    if (mounted) {
+      g.lineStyle(2.5, COLOR_MOUNTED_SPIKE, 0.92);
       g.strokeRect(left + 4, top + 4, step - 8, step - 8);
       const dx = left + step - 11;
       const dy = top + 11;
       const dr = 5;
-      g.fillStyle(COLOR_CHOKE_SPIKE, 0.95);
+      g.fillStyle(COLOR_MOUNTED_SPIKE, 0.95);
       g.fillCircle(dx, dy, dr);
     } else {
       g.lineStyle(2, COLOR_TRAP_ON_ROUTE, 0.65);

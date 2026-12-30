@@ -26,7 +26,6 @@ import {
   type StructureDef,
   type StructureLevelStats,
 } from "../../structures/structureTypes";
-import { chokeSpikeUids } from "../../structures/chokePoint";
 import type { FortifyUiView } from "./FortifyUi";
 
 /** What the footer needs from the scene's editor state. */
@@ -104,22 +103,10 @@ export function fortifyCardView(
   const cfg = getStructuresConfig();
   const def = cfg.types[sel.typeId];
   const stats = levelStats(def, sel.level);
-  const isChoke =
-    sel.typeId === "spike_trap" &&
-    sel.ruined !== true &&
-    chokeSpikeUids(
-      cfg,
-      ctl.save.defense.structures.map((s) => ({
-        uid: s.uid,
-        typeId: s.typeId,
-        tileX: s.tileX,
-        tileY: s.tileY,
-        alive: s.ruined !== true && (!cfg.types[s.typeId].solid || s.hp > 0),
-      })),
-    ).has(sel.uid);
+  const mounted = sel.typeId === "spike_trap" && sel.ruined !== true;
   return {
     title: `${def.label} · L${sel.level}`,
-    detail: cardDetail(sel, def, stats, isChoke),
+    detail: cardDetail(sel, def, stats, mounted),
     refund: sandbox ? 0 : ctl.sellRefund(),
     hpRatio: sel.ruined === true ? null : hpBarRatio(sel, def, stats),
     repairCost: sandbox ? 0 : ctl.selectedRepairCost(),
@@ -143,7 +130,7 @@ function cardDetail(
   sel: PlacedStructure,
   def: StructureDef,
   stats: StructureLevelStats,
-  isChoke = false,
+  mounted = false,
 ): string {
   if (sel.ruined === true) return "Destroyed";
   const parts: string[] = [];
@@ -153,8 +140,8 @@ function cardDetail(
   if (stats.charges !== undefined && stats.charges > 0) {
     parts.push(`Uses ${sel.charges ?? stats.charges}/${stats.charges}`);
   }
-  if (isChoke) {
-    parts.push("Choke (+25% dmg, 25% slow)");
+  if (mounted) {
+    parts.push("Wall-mounted (+25% dmg, 25% slow)");
   }
   if (stats.rangeWu !== undefined && stats.damage !== undefined) {
     const dps = stats.damage / ((stats.cooldownMs ?? 700) / 1000);

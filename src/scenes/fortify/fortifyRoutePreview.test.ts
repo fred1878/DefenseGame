@@ -130,46 +130,39 @@ describe("fortifyRoutePreview", () => {
   it("formats clear route summary strings including partial breach counts", () => {
     const cfg = getStructuresConfig();
     const direct = computeFortifyRoutePreview({ cfg, structures: [] });
-    expect(formatRoutePreviewSummary(direct, 0)).toBe("Route: direct path");
+    expect(formatRoutePreviewSummary(direct)).toBe("Route: direct path");
 
     const fullRow: PlacedStructure[] = [];
     for (let x = 0; x < 9; x++) fullRow.push(palisade(`p${x}`, x, 10));
     const blocked = computeFortifyRoutePreview({ cfg, structures: fullRow });
-    expect(formatRoutePreviewSummary(blocked, 0)).toContain("will breach");
+    expect(formatRoutePreviewSummary(blocked)).toContain("will breach");
 
-    expect(formatRoutePreviewSummary({ ...direct, breachCount: 1 }, 0)).toBe(
+    expect(formatRoutePreviewSummary({ ...direct, breachCount: 1 })).toBe(
       "Route: 1 lane will breach wall",
     );
     expect(
-      formatRoutePreviewSummary(
-        { ...direct, breachCount: 2, isGhostPreview: true },
-        0,
-      ),
+      formatRoutePreviewSummary({
+        ...direct,
+        breachCount: 2,
+        isGhostPreview: true,
+      }),
     ).toBe("Preview: 2 lanes will breach wall");
 
-    const summaryWithDetour = formatRoutePreviewSummary(
-      {
-        lanes: direct.lanes,
-        detourPct: 24,
-        breachCount: 0,
-        isGhostPreview: true,
-        trapsOnRoute: new Set(["t1", "t2"]),
-      },
-      1,
-    );
-    expect(summaryWithDetour).toBe(
-      "Preview: +24% detour · 2 traps on path · 1 choke",
-    );
-    const singleTrap = formatRoutePreviewSummary(
-      {
-        lanes: direct.lanes,
-        detourPct: 10,
-        breachCount: 0,
-        isGhostPreview: false,
-        trapsOnRoute: new Set(["t1"]),
-      },
-      0,
-    );
+    const summaryWithDetour = formatRoutePreviewSummary({
+      lanes: direct.lanes,
+      detourPct: 24,
+      breachCount: 0,
+      isGhostPreview: true,
+      trapsOnRoute: new Set(["t1", "t2"]),
+    });
+    expect(summaryWithDetour).toBe("Preview: +24% detour · 2 traps on path");
+    const singleTrap = formatRoutePreviewSummary({
+      lanes: direct.lanes,
+      detourPct: 10,
+      breachCount: 0,
+      isGhostPreview: false,
+      trapsOnRoute: new Set(["t1"]),
+    });
     expect(singleTrap).toBe("Route: +10% detour · 1 trap on path");
   });
 
@@ -266,7 +259,7 @@ describe("fortifyRoutePreview", () => {
     }
   });
 
-  it("shows choke bonus detail on fortifyCardView for a flanked spike trap", () => {
+  it("shows the wall-mounted bonus detail on fortifyCardView for a spike trap", () => {
     const cfg = getStructuresConfig();
     const base = createNewSave();
     const save = {
@@ -305,6 +298,6 @@ describe("fortifyRoutePreview", () => {
     };
     const ctl = new FortifyController(cfg, save, () => {});
     const card = fortifyCardView(ctl, save.defense.structures[1]!, false);
-    expect(card.detail).toContain("Choke (+25% dmg, 25% slow)");
+    expect(card.detail).toContain("Wall-mounted (+25% dmg, 25% slow)");
   });
 });

@@ -1,5 +1,6 @@
 import { defenseFieldTiles } from "../config/defense";
 import { footprintTiles, tileKey } from "./placement";
+import { attachSpikes } from "./spikeMount";
 import { getStructuresConfig } from "./structuresConfig";
 import {
   freshStats,
@@ -91,6 +92,13 @@ function normalizePlaced(
         : Math.max(0, Math.min(full.charges, Math.floor(charges)));
   }
   if (raw.ruined === true) placed.ruined = true;
+  if (
+    base.typeId === "spike_trap" &&
+    typeof raw.anchorUid === "string" &&
+    raw.anchorUid.length > 0
+  ) {
+    placed.anchorUid = raw.anchorUid;
+  }
   return placed;
 }
 
@@ -159,8 +167,11 @@ export function normalizeSaveDefense(raw: unknown): SaveDefense {
       return true;
     })
     .slice(0, cfg.maxSavedLayouts);
+  // Wall-mounted spikes: keep a valid anchor or mount on an adjacent wall.
+  // Unmounted spikes are left for the v7 -> v8 migration, which refunds them.
+  const attached = attachSpikes(cfg, dropInvalidFootprints(placedList, cfg));
   return {
-    structures: dropInvalidFootprints(placedList, cfg),
+    structures: [...attached.structures, ...attached.dropped],
     layouts,
   };
 }

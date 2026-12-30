@@ -72,7 +72,6 @@ import {
   wallLinkMasks,
   wallTileKey,
 } from "../../structures/wallConnections";
-import { chokeSpikeUids } from "../../structures/chokePoint";
 
 /** What traps and kegs need from the running night (wired by the scene). */
 export type StructureCombatHost = {
@@ -156,8 +155,6 @@ export class DefenseStructures {
   private readonly solidIndex: Map<string, number>;
   /** Wall link masks by tile (`wallTileKey`): which sides each wall joins. */
   private wallMasks = new Map<string, number>();
-  /** Uids of living spike traps flanked into a 1-tile choke point. */
-  private chokeSpikes = new Set<string>();
   private field: NavBreachField | null = null;
   private combat: StructureCombatHost | null = null;
 
@@ -171,18 +168,12 @@ export class DefenseStructures {
     this.hpBuckets = this.solids.map((r) => hpBucket(r.hp, r.hpMax));
     this.solidIndex = new Map(this.solids.map((r, i) => [r.uid, i]));
     this.wallMasks = this.computeWallMasks();
-    this.chokeSpikes = this.computeChokeSpikes();
     for (const runtime of this.runtimes) this.create(runtime);
   }
 
   /** Link masks of the walls still standing (a fallen wall does not join). */
   private computeWallMasks(): Map<string, number> {
     return wallLinkMasks(this.runtimes.filter((r) => r.alive));
-  }
-
-  /** Living spike traps currently flanked on opposite sides by solid blockers. */
-  private computeChokeSpikes(): Set<string> {
-    return chokeSpikeUids(getStructuresConfig(), this.runtimes);
   }
 
   /** Sides this wall tile joins, `0` for a tile with no wall neighbours. */
@@ -311,8 +302,7 @@ export class DefenseStructures {
     dtMs: number,
     sinks: TrapSinks,
   ): void {
-    const choke = this.chokeSpikes.has(entry.runtime.uid);
-    if (tickSpikeTrap(entry.runtime, stats, targets, dtMs, sinks, choke) > 0) {
+    if (tickSpikeTrap(entry.runtime, stats, targets, dtMs, sinks) > 0) {
       entry.animMs = 1;
       this.spawnSparks(entry.runtime);
     }
@@ -829,8 +819,27 @@ export class DefenseStructures {
     if (entry.runtime.typeId === "powder_keg") this.blast(entry.runtime, 1);
     else this.spawnSmoke(entry.runtime);
     if (isWallTileType(entry.runtime.typeId)) this.syncWallConnections();
-    this.chokeSpikes = this.computeChokeSpikes();
-    if (entry.runtime.solid) onSolidDestroyed(entry.runtime);
+    if (entry.runtime.solid) {
+      onSolidDestroyed(entry.runtime);
+      this.breakMountedSpikes(entry.runtime.uid);
+    }
+  }
+
+  /**
+   * A solid structure fell: the spike traps mounted on it break with it. They
+   * become ruins (smoke puff), so the night end saves them as ruins.
+   */
+  private breakMountedSpikes(anchorUid: string): void {
+    for (const r of this.runtimes) {
+      if (r.typeId !== "spike_trap" || r.anchorUid !== anchorUid || !r.alive) {
+        continue;
+      }
+      const spike = this.entries.get(r.uid)!;
+      r.alive = false;
+      r.hp = 0;
+      this.showRuin(spike);
+      this.spawnSmoke(r);
+    }
   }
 }
 

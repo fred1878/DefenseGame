@@ -17,7 +17,7 @@ const registry = {
 } as unknown as Phaser.Data.DataManager;
 
 describe("fortifyRoutePaint", () => {
-  it("draws dashed lines, spawn dots, choke highlights, on-route trap rings, and skips ruined traps", () => {
+  it("draws dashed lines, spawn dots, mounted spike highlights, on-route trap rings, and skips ruined traps", () => {
     const cfg = getStructuresConfig();
     const structures: PlacedStructure[] = [
       { uid: "p1", typeId: "palisade", tileX: 3, tileY: 10, level: 1, hp: 120 },
@@ -61,11 +61,10 @@ describe("fortifyRoutePaint", () => {
         trapsOnRoute: new Set(["t1", "t2", "t3"]),
       },
       structures,
-      chokeSpikes: new Set(["t1"]),
     });
     expect(g.callsTo("lineBetween").length).toBeGreaterThan(10);
-    expect(g.callsTo("fillCircle").length).toBeGreaterThanOrEqual(4); // 3 spawn dots + 1 choke badge
-    expect(g.callsTo("strokeRect").length).toBe(2); // 1 choke highlight + 1 on-route trap ring (ruined skipped)
+    expect(g.callsTo("fillCircle").length).toBeGreaterThanOrEqual(4); // 3 spawn dots + 1 mounted badge
+    expect(g.callsTo("strokeRect").length).toBe(2); // 1 mounted spike highlight + 1 on-route trap ring (ruined skipped)
   });
 
   it("draws breach circles when routes breach a wall and handles degenerate segments", () => {
@@ -112,7 +111,6 @@ describe("fortifyRoutePaint", () => {
       registry,
       preview: degenerate,
       structures,
-      chokeSpikes: new Set(),
     });
     expect(g.callsTo("strokeCircle").length).toBe(3);
   });
