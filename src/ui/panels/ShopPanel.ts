@@ -50,7 +50,6 @@ import {
   shopCards,
   shopDetail,
   shopHeader,
-  shopSections,
 } from "../gearPanel/shopPanelView";
 import {
   createShopUpgradeSheet,
@@ -391,15 +390,11 @@ export class ShopPanel {
       : lockedCards(ctx, save, st, Math.max(0, this.perPage - shown.length));
     this.grid.show([...shown, ...locked]);
 
-    // The heading names how many of the listed pieces are uniques, so a player
-    // can tell at a glance whether gold is worth spending on a reroll.
-    const uniques =
-      entries?.filter((e) => e.kind === "item" && e.item.unique).length ?? 0;
-    const sec = wants
-      ? { stock: { left: "Trader wants", right: `${all.length} today` } }
-      : shopSections(ctx, save, st, all.length, uniques);
-    this.layoutHeading(sec.stock, page, pages);
-    if (all.length === 0) this.stockLabel.right.setText(this.emptyNote(wants));
+    this.layoutHeading(
+      all.length === 0 ? this.emptyNote(wants) : "",
+      page,
+      pages,
+    );
 
     this.showDetail(save, st);
     this.actionBar.show(
@@ -407,26 +402,13 @@ export class ShopPanel {
     );
   }
 
-  /** Grid heading: the section, how much it holds, the sort and the page. */
-  private layoutHeading(
-    stock: { left: string; right: string },
-    page: number,
-    pages: number,
-  ): void {
-    const sortNote =
-      this.state.sort === "slot" ? "" : ` · by ${this.state.sort}`;
-    const paged = pages > 1;
-    this.stockLabel.left.setText(stock.left.toUpperCase());
+  /** Empty-list note, if any, and the page arrows. Stock counts stay off the grid. */
+  private layoutHeading(empty: string, page: number, pages: number): void {
+    this.stockLabel.left.setText("").setVisible(false);
     this.stockLabel.right
-      .setText(
-        paged
-          ? `${stock.right}${sortNote} · ${page + 1}/${pages}`
-          : `${stock.right}${sortNote}`,
-      )
-      .setPosition(
-        paged ? ((this.ctx.shopBandTop ?? 0) > 0 ? 368 : 408) : 524,
-        shopPanelLayoutY(198, this.ctx.shopBandTop ?? 0),
-      );
+      .setText(empty)
+      .setVisible(empty.length > 0)
+      .setPosition(524, shopPanelLayoutY(198, this.ctx.shopBandTop ?? 0));
     this.pager.set(page, pages);
   }
 

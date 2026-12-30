@@ -60,7 +60,7 @@ describe("ShopPanel", () => {
     );
     expect(ids).not.toContain("shop-buy");
     const t = h.texts().join("\n");
-    expect(t).toMatch(/FORGE STOCK/);
+    expect(t).not.toMatch(/FORGE STOCK/);
     expect(t).toMatch(/Unlocks night \d+/);
     expect(t).toContain(
       `UPGRADE · ${panelBuildings.blacksmith.costByLevel[0]}g`,
@@ -213,9 +213,10 @@ describe("ShopPanel", () => {
     expect(h.texts().join("\n")).not.toMatch(/Sword/);
     h.tap("shop-chip-all");
     h.tap("shop-sort");
-    expect(h.texts().join("\n")).toMatch(/by rarity/);
+    expect(h.ids()).toContain("shop-sort");
     h.tap("shop-tab-sell");
-    expect(h.texts().join("\n")).toMatch(/YOUR BAG/);
+    expect(h.ids()).toContain("shop-card-0");
+    expect(h.texts().join("\n")).not.toMatch(/YOUR BAG/);
     h.tap("shop-card-0");
     h.tap("shop-sell");
     expect(h.save().gear.items).toHaveLength(1);
@@ -296,9 +297,8 @@ describe("ShopPanel", () => {
     const h = open("blacksmith", panelSave(1, 0, items));
     h.tap("shop-tab-sell");
     expect(h.ids()).toContain("shop-next");
-    expect(h.texts().join("\n")).toMatch(/1\/2/);
+    expect(h.texts().join("\n")).not.toMatch(/\b1\/2\b/);
     h.tap("shop-next");
-    expect(h.texts().join("\n")).toMatch(/2\/2/);
     expect(h.ids()).not.toContain("shop-next");
     h.tap("shop-prev");
     h.tap("shop-card-0");
@@ -388,7 +388,7 @@ describe("ShopPanel", () => {
     s.buildings.trader = 1;
     s.shops.trader = [{ kind: "consumable", id: "fire_bomb", qty: 1 }];
     const h = open("trader", s, []);
-    expect(h.texts().join("\n")).toMatch(/TODAY'S STOCK/);
+    expect(h.texts().join("\n")).not.toMatch(/TODAY'S STOCK/);
     // The stall's reroll lives in the header's level belt now.
     expect(h.ids()).toContain("shop-level-reroll");
     h.tap("shop-card-0");
@@ -415,7 +415,7 @@ describe("ShopPanel", () => {
     expect(h.ids()).toContain("shop-tab-wants");
     h.tap("shop-tab-wants");
     const t = h.texts().join("\n");
-    expect(t).toMatch(/TRADER WANTS/i);
+    expect(t).not.toMatch(/TRADER WANTS/i);
     expect(t).not.toMatch(/Requests pay \d+%/);
     expect(h.ids()).not.toContain("shop-chip-all");
     expect(h.ids()).not.toContain("shop-sort");

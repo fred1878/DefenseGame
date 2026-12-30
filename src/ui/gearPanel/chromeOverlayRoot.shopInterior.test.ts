@@ -61,7 +61,7 @@ describe("createOverlayRoot shop interior band", () => {
     expect(g.callsTo("fillRect").at(-1)).toEqual([0, 0, GAME.width, 100]);
   });
 
-  it("veils a full-screen interior and backs the stock heading", () => {
+  it("veils a full-screen interior and backs the action bar", () => {
     const scene = fakeScene();
     const g = asScene(scene).add.graphics({
       x: 0,
@@ -75,7 +75,6 @@ describe("createOverlayRoot shop interior band", () => {
     );
     expect(g.callsTo("fillRect")).toEqual([
       [0, 0, GAME.width, GAME.height],
-      [0, 188, GAME.width, 26],
       [0, 1112, GAME.width, GAME.height - 1112],
     ]);
     const { root } = createOverlayRoot(asScene(scene), undefined, undefined, {

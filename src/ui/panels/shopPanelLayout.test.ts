@@ -58,7 +58,7 @@ describe("shopPanelLayout", () => {
     expect(wants.right).toBeLessThanOrEqual(528);
   });
 
-  it("keeps a paged interior stock count left of the pager", () => {
+  it("pages a squeezed interior without a stock count or page fraction", () => {
     const h = openPanel(
       panelSave(3, 5000),
       (scene, get, change, dismiss) =>
@@ -68,15 +68,12 @@ describe("shopPanelLayout", () => {
         }),
       ["ui_icons_24", "ui_icons_48", "ui_atk_circle"],
     );
-    const count = h.scene
-      .made("text")
-      .find((t) => String(t.last("setText")?.[0] ?? t.args[2]).includes("/"));
-    expect(count).toBeDefined();
-    expect(count!.x).toBeLessThanOrEqual(368);
+    expect(h.texts().join("\n")).not.toMatch(/TODAY'S STOCK/);
+    expect(h.texts().join("\n")).not.toMatch(/\b\d+\/\d+\b/);
     h.panel.destroy();
   });
 
-  it("keeps a paged full-screen interior stock count left of the pager", () => {
+  it("pages a full-screen interior without a stock count or page fraction", () => {
     const items = Array.from({ length: 14 }, (_, i) =>
       owned(i + 1, "leather_cap"),
     );
@@ -90,13 +87,9 @@ describe("shopPanelLayout", () => {
       ["ui_icons_24", "ui_icons_48", "ui_atk_circle"],
     );
     h.tap("shop-tab-sell");
-    const count = h.scene
-      .made("text")
-      .find((t) =>
-        /\d+\/\d+/.test(String(t.last("setText")?.[0] ?? t.args[2] ?? "")),
-      );
-    expect(count).toBeDefined();
-    expect(count!.x).toBe(408);
+    expect(h.panel.e2eTapTargets()["shop-next"]).toBeDefined();
+    expect(h.texts().join("\n")).not.toMatch(/YOUR BAG/);
+    expect(h.texts().join("\n")).not.toMatch(/\b\d+\/\d+\b/);
     h.panel.destroy();
   });
 

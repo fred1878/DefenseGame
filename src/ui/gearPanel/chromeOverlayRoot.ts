@@ -123,8 +123,8 @@ export function createOverlayRoot(
 }
 
 /**
- * Interior shops keep the room visible: a light veil over the still, a backing
- * behind the stock heading, and a foot wash under the action bar.
+ * Interior shops keep the room visible: a light veil over the still and a foot
+ * wash under the action bar.
  */
 export function paintInteriorWash(
   g: Phaser.GameObjects.Graphics,
@@ -137,9 +137,7 @@ export function paintInteriorWash(
     // A light veil keeps the room readable while the shop plates sit on it.
     g.fillStyle(ground, 0.18);
     g.fillRect(0, 0, GAME.width, paneH);
-    // Stock heading and the action bar sit on the art, so they get a backing.
-    g.fillStyle(ground, 0.88);
-    g.fillRect(0, 188, GAME.width, 26);
+    // The action bar sits on the art, so it gets a backing.
     g.fillStyle(ground, 0.72);
     g.fillRect(0, 1112, GAME.width, Math.max(0, paneH - 1112));
     return;
