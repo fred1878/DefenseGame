@@ -610,3 +610,69 @@ describe("resolveOutingRandomEvent", () => {
     expect(unknown.event).toBeNull();
   });
 });
+
+describe("AdventureEncounterController linked-map spawn ownership", () => {
+  const twoGroups: EncounterDef = {
+    id: "enc_linked",
+    adventureMapId: "map-a",
+    objective: { kind: "clearGroups" },
+    groups: [
+      { atSec: 0, enemyId: "grunt", count: 2 },
+      { atSec: 5, enemyId: "grunt" },
+    ],
+  };
+
+  it("restores undefeated spawns with their saved HP only on the map that owns them", () => {
+    const c = makeController({ encounter: twoGroups });
+    c.tick(0);
+    const placed = c.drainSpawns("map-a");
+    expect(placed).toHaveLength(2);
+    const [first, second] = placed;
+    c.noteEnemyKilled(second!.id);
+
+    // Leave map-a with the survivor hurt, visit map-b.
+    c.leaveMap("map-a", [{ id: first!.id, hp: 12 }]);
+    expect(c.restoreSpawnsForMap("map-b")).toEqual([]);
+    expect(c.drainSpawns("map-b")).toEqual([]);
+
+    // A timed group fires while the hero is on map-b: it belongs to map-b.
+    c.tick(5000);
+    const late = c.drainSpawns("map-b");
+    expect(late).toHaveLength(1);
+    expect(c.drainSpawns("map-b")).toEqual([]);
+
+    // Back on map-a: only the surviving map-a spawn returns, at 12 HP.
+    c.leaveMap("map-b", [{ id: late[0]!.id, hp: 20 }]);
+    expect(c.restoreSpawnsForMap("map-a")).toEqual([{ spawn: first, hp: 12 }]);
+    expect(c.restoreSpawnsForMap("map-b")).toEqual([
+      { spawn: late[0], hp: 20 },
+    ]);
+
+    // Clearing the restored spawn completes the objective.
+    c.noteEnemyKilled(first!.id);
+    c.noteEnemyKilled(late[0]!.id);
+    expect(c.status).toBe("won");
+    expect(c.restoreSpawnsForMap("map-a")).toEqual([]);
+  });
+
+  it("keeps queued spawns for their own map and clamps restored HP", () => {
+    const c = makeController({ encounter: twoGroups });
+    c.tick(0);
+    // Leave before the first drain: the queued spawns belong to map-a.
+    c.leaveMap("map-a", []);
+    expect(c.drainSpawns("map-b")).toEqual([]);
+    expect(c.restoreSpawnsForMap("map-a")).toEqual([]);
+    const placed = c.drainSpawns("map-a");
+    expect(placed).toHaveLength(2);
+    // Never recorded HP: full HP. Recorded out-of-range HP is clamped.
+    expect(c.restoreSpawnsForMap("map-a").map((r) => r.hp)).toEqual([30, 30]);
+    c.leaveMap("map-a", [
+      { id: placed[0]!.id, hp: 999 },
+      { id: placed[1]!.id, hp: 0 },
+    ]);
+    expect(c.restoreSpawnsForMap("map-a").map((r) => r.hp)).toEqual([30, 1]);
+    // Unknown ids in the living list are ignored.
+    c.leaveMap("map-a", [{ id: "nope", hp: 3 }]);
+    expect(c.restoreSpawnsForMap("map-a")).toHaveLength(2);
+  });
+});

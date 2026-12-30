@@ -203,6 +203,15 @@ export class AdventureScene extends Phaser.Scene {
       (id) =>
         this.store.adventureMaps.maps.find((m) => m.id === id)?.locationLabel,
     );
+    if (this.transition) {
+      for (const row of this.encounter.restoreSpawnsForMap(this.boot.map.id)) {
+        this.stage.spawn(
+          row.spawn,
+          this.store.enemies[row.spawn.enemyId]!,
+          row.hp,
+        );
+      }
+    }
     this.stage.spawnContractAllies(this.store.allies, this.store.enemies);
     this.followAdventureCamera();
     playMusic(this, "adventure");
@@ -424,6 +433,7 @@ export class AdventureScene extends Phaser.Scene {
     );
     if (!nextMap) return;
     this.transitioning = true;
+    this.encounter.leaveMap(this.boot.map.id, this.stage.livingSpawnHp());
     const visited = [
       ...(this.transition?.visitedMaps ?? [this.boot.map.id]),
       nextMap.id,
@@ -447,7 +457,7 @@ export class AdventureScene extends Phaser.Scene {
   }
 
   private syncSpawns(): void {
-    for (const spawn of this.encounter.drainSpawns()) {
+    for (const spawn of this.encounter.drainSpawns(this.boot.map.id)) {
       this.stage.spawn(spawn, this.store.enemies[spawn.enemyId]!);
     }
   }
