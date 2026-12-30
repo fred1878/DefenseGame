@@ -26,9 +26,12 @@ export type EnemyNameplate = {
   lastHpLabel: string;
 };
 
-/** Name and HP plates shrink with the actors, but never below 0.8 so labels stay readable. */
+/** Smallest name/HP plate scale on scaled-down adventure maps, so labels stay readable. */
+export const NAMEPLATE_MIN_SCALE = 0.6;
+
+/** Name and HP plates shrink with the actors, but never below NAMEPLATE_MIN_SCALE. */
 export function nameplateScale(scene: Phaser.Scene): number {
-  return Math.max(adventureActorScale(scene.registry), 0.8);
+  return Math.max(adventureActorScale(scene.registry), NAMEPLATE_MIN_SCALE);
 }
 
 function plateOffsetY(spriteDisplaySide: number): number {

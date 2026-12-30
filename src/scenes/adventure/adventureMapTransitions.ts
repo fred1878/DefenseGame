@@ -95,7 +95,7 @@ export function drawAdventureExits(
 ): void {
   const exits = map.exits ?? [];
   if (exits.length === 0) return;
-  const g = scene.add.graphics().setDepth(2.4);
+  const g = scene.add.graphics().setDepth(20.3);
   for (const exit of exits) {
     const rect = exitWorldRect(world, exit);
     const rx = rect.x - rect.w / 2;
@@ -131,7 +131,7 @@ export function drawAdventureExits(
         }),
       )
       .setOrigin(0.5)
-      .setDepth(2.6);
+      .setDepth(20.4);
     const padX = 8;
     const pillW = text.width + padX * 2;
     const pillH = text.height + 6;

@@ -352,7 +352,10 @@ export class AdventureCombatStage
     scene.physics.world.setBounds(world.x, world.y, world.w, world.h);
     const start = this.layout.playerStart;
     this.player = new Player(scene, start.x, start.y, playerHp);
-    this.player.sprite.body!.immovable = true;
+    // Starts movable so props push the hero out; the player/enemy collider
+    // marks it immovable during enemy separation (see below).
+    const playerBody = this.player.sprite.body as Phaser.Physics.Arcade.Body;
+    playerBody.immovable = false;
     this.player.damageable.onDamaged = (_amount, hit: DamageHit) => {
       flashSpriteTint(scene, this.player.sprite, hit.type);
     };
@@ -398,9 +401,30 @@ export class AdventureCombatStage
       scene.physics.add.existing(zone, true);
       this.obstacleGroup.add(zone);
     }
-    scene.physics.add.collider(this.player.sprite, this.enemyGroup);
+    // The crowd may press on the hero but must never shove it: run enemy
+    // separation with the player body marked immovable so only the enemy moves
+    // out. The move step clears the flag every frame before prop collision.
+    scene.physics.add.collider(
+      this.player.sprite,
+      this.enemyGroup,
+      undefined,
+      () => {
+        playerBody.immovable = true;
+        return true;
+      },
+    );
     scene.physics.add.collider(this.enemyGroup, this.enemyGroup);
-    scene.physics.add.collider(this.player.sprite, this.obstacleGroup);
+    // Props are static (immovable), so the hero must be movable to be pushed
+    // out even when an enemy touched it earlier in the same physics step.
+    scene.physics.add.collider(
+      this.player.sprite,
+      this.obstacleGroup,
+      undefined,
+      () => {
+        playerBody.immovable = false;
+        return true;
+      },
+    );
     scene.physics.add.collider(this.enemyGroup, this.obstacleGroup);
     this.stick = new VirtualStick(scene);
 
@@ -595,7 +619,7 @@ export class AdventureCombatStage
   }
 
   /** Spawn one real Enemy entity for a runner spawn descriptor. */
-  spawn(spawn: EncounterEnemySpawn, def: EnemyDef): void {
+  spawn(spawn: EncounterEnemySpawn, def: EnemyDef, hp?: number): void {
     const pos = this.layout.enemySpawn(spawn.slot, spawn.spawnZone);
     const spawnDef = spawn.maxHp === def.hp ? def : { ...def, hp: spawn.maxHp };
     let enemy!: EnemyInstance;
@@ -612,8 +636,18 @@ export class AdventureCombatStage
     enemy.damageable.onDamaged = (_amount, hit: DamageHit) => {
       flashSpriteTint(this.scene, enemy.sprite, hit.type);
     };
+    if (hp !== undefined) {
+      enemy.damageable.hp = Math.min(enemy.damageable.maxHp, Math.max(1, hp));
+    }
     this.enemyGroup.add(enemy.sprite);
     this.enemies.push(enemy);
+  }
+
+  /** Current HP of every living encounter enemy, keyed by its spawn id. */
+  livingSpawnHp(): { id: string; hp: number }[] {
+    return this.enemies
+      .filter((enemy) => enemy.damageable.alive)
+      .map((enemy) => ({ id: enemy.id, hp: enemy.damageable.hp }));
   }
 
   /** Tap the Attack control: face the nearest living enemy and start a swing. */
@@ -685,6 +719,10 @@ export class AdventureCombatStage
         gearNotePlayerMotion(now, Math.hypot(dir.x, dir.y) > 0.01);
       },
       move: () => {
+        // Enemy separation marks the body immovable; reset it before this
+        // frame's movement and prop collision (mirrors DefenseFrameTick).
+        (this.player.sprite.body as Phaser.Physics.Arcade.Body).immovable =
+          false;
         const shadowUp = shadowformActive(this.shadowformEndsAt, now);
         if (this.spellCaster.isChanneling()) {
           this.player.showSpellCast(
