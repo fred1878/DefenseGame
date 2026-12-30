@@ -395,6 +395,10 @@ describe("brittle affliction probes", () => {
     ).enemySpellStatus = status;
     (
       scene.run as unknown as { targeting: { focusEnemyId: string | null } }
+    ).targeting = { focusEnemyId: null };
+    expect(defenseSceneE2eFocusAfflictionIds(scene)).toEqual([]);
+    (
+      scene.run as unknown as { targeting: { focusEnemyId: string | null } }
     ).targeting = { focusEnemyId: "e1" };
     expect(defenseSceneE2eFocusAfflictionIds(scene)).toEqual([
       "enemy_afflict_brittled",
