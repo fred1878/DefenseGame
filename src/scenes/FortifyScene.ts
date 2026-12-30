@@ -745,15 +745,12 @@ export class FortifyScene extends Phaser.Scene {
     const cfg = getStructuresConfig();
     const structures = this.ctl.save.defense.structures;
     const ghost = this.previewGhost();
-    const store = getDataStore(this.registry);
     const routeInput = {
       cfg,
       registry: this.registry,
       structures,
       movingUid: this.ctl.movingUid,
       ghost,
-      detourCells:
-        store.enemies.grunt?.breachDetourCells ?? cfg.breach.defaultDetourCells,
     };
     this.lastRoute = computeFortifyRoutePreview(routeInput);
     const chokeInputs = structures.map((s) => ({

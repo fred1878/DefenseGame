@@ -192,23 +192,13 @@ function buildSolidEntries(p: RoutePreviewInput): {
   return { entries, isGhostPreview };
 }
 
-/** True when any point or segment midpoint of `path` crosses within `marginPx` of `rect`. */
+/** True when any waypoint of `path` lies within `marginPx` of `rect`. */
 function pathCrossesRect(
   path: readonly PathPoint[],
   rect: NavStructureRect,
   marginPx: number,
 ): boolean {
-  for (let i = 0; i < path.length; i++) {
-    const pt = path[i]!;
-    if (pointRectDistance(pt.x, pt.y, rect) <= marginPx) return true;
-    if (i > 0) {
-      const prev = path[i - 1]!;
-      const mx = (prev.x + pt.x) / 2;
-      const my = (prev.y + pt.y) / 2;
-      if (pointRectDistance(mx, my, rect) <= marginPx) return true;
-    }
-  }
-  return false;
+  return path.some((pt) => pointRectDistance(pt.x, pt.y, rect) <= marginPx);
 }
 
 function buildPreviewGrid(

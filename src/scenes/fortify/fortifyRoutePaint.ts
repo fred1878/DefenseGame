@@ -171,7 +171,7 @@ export function paintRoutePreview(
       const dr = 5;
       g.fillStyle(COLOR_CHOKE_SPIKE, 0.95);
       g.fillCircle(dx, dy, dr);
-    } else if (onRoute) {
+    } else {
       g.lineStyle(2, COLOR_TRAP_ON_ROUTE, 0.65);
       g.strokeRect(left + 5, top + 5, step - 10, step - 10);
     }
