@@ -666,7 +666,7 @@ their own ally stats, and hit single-target on the player's swing timings.
 Ally damage stays in `offenceDps` and in `nightPressure` as flat DPS at the
 melee uptime (and is kept when a profile's `noMelee` flag drops the player's
 own weapon and procs). Zombie body HP and armour give extra effective HP;
-their lifesteal and Bone Wall's flat cut extend it, and the wraith's
+their lifesteal extends it, Bone Wall adds a share of each wall's HP, and the wraith's
 Deathless Vow lifesteal is not priced because wraiths are not targetable.
 Choir Initiate and Undying add max HP per summon, Chorus Master adds attack
 speed per living ally, Chorus speed is also included in the player's swing

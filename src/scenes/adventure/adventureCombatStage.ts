@@ -120,6 +120,11 @@ import {
 } from "../../ui/hud/enemyNameplate";
 import { DefenseAllyNameplates } from "../defense/DefenseAllyNameplates";
 import { DefenseContractAllies } from "../defense/DefenseContractAllies";
+import {
+  BONE_WALL_RADIUS_WU,
+  DefenseBoneWalls,
+} from "../defense/DefenseBoneWalls";
+import { talentCombatAbilities } from "../../talents/talentCombat";
 import { DefensePlayerCombat } from "../defense/DefensePlayerCombat";
 import {
   DefenseSpellDirector,
@@ -241,6 +246,7 @@ export class AdventureCombatStage
   private readonly layout: AdventureMapLayout;
   private readonly navRectIndex: SolidRectIndex | undefined;
   readonly contractAllies: DefenseContractAllies;
+  readonly boneWalls: DefenseBoneWalls;
   private readonly allyNameplates = new DefenseAllyNameplates();
   private readonly enemyTargetCommit = new Map<EnemyInstance, string | null>();
   readonly uiBlockers: Phaser.GameObjects.GameObject[] = [];
@@ -339,8 +345,20 @@ export class AdventureCombatStage
     };
     this.player.damageable.onDeath = () => this.hooks.onPlayerDied();
     this.enemyGroup = scene.physics.add.group();
+    this.boneWalls = new DefenseBoneWalls({
+      scene,
+      wu: this.wu,
+      enemies: () => this.enemies,
+      applySlow: (id, pct, ms) => this.enemySpellStatus.applySlow(id, pct, ms),
+      applyCurse: (id, pct, ms) =>
+        this.enemySpellStatus.applyCurse(id, pct, ms),
+    });
     this.contractAllies = new DefenseContractAllies({
       scene,
+      onAllyDeathAt: (x, y) => {
+        const wall = talentCombatAbilities().boneWall;
+        if (wall) this.boneWalls.raise(x, y, wall);
+      },
       wu: this.wu,
       player: () => ({
         x: this.player.sprite.x,
@@ -512,15 +530,23 @@ export class AdventureCombatStage
     applyPlayerDebuffsFromList(this.playerStatus, debuffs, this.spellCaster);
   };
 
-  /** Contract allies are valid bodies for enemy shots. */
-  readonly allyBodies = (): EnemyProjectileBody[] =>
-    this.contractAllies.targetableAllies().map((ally) => ({
+  /** Contract allies and bone walls are valid bodies for enemy shots. */
+  readonly allyBodies = (): EnemyProjectileBody[] => [
+    ...this.contractAllies.targetableAllies().map((ally) => ({
       x: ally.sprite.x,
       y: ally.sprite.y,
       radius: this.wu(ally.spec.bodyRadiusWu),
       damageable: ally.damageable,
       sprite: ally.sprite,
-    }));
+    })),
+    ...this.boneWalls.living().map((wall) => ({
+      x: wall.x,
+      y: wall.y,
+      radius: wall.radius,
+      damageable: wall.damageable,
+      sprite: wall.sprite,
+    })),
+  ];
 
   /** Spawn the save's active contracts beside the hero for this encounter. */
   spawnContractAllies(
@@ -708,7 +734,9 @@ export class AdventureCombatStage
       },
       enemy: () => {
         this.contractAllies.tick(delta);
+        this.boneWalls.tick(delta);
         this.updateEnemies(delta);
+        this.boneWalls.flushRetaliation();
         this.flushDeaths();
       },
       projectile: () => {
@@ -724,6 +752,7 @@ export class AdventureCombatStage
           ...proj.enemyProjectiles,
         );
         this.playerInvulnMs = Math.max(0, proj.playerInvulnMs - delta);
+        this.boneWalls.flushRetaliation();
         this.flushDeaths();
         this.syncEnemyVisuals();
       },
@@ -797,6 +826,14 @@ export class AdventureCombatStage
         worldUnit(enemyPathClearancePx(enemy.defId), reg),
       );
     }
+    for (const wall of this.boneWalls.living()) {
+      this.peerRows.add(
+        wall.id,
+        wall.x,
+        wall.y,
+        worldUnit(BONE_WALL_RADIUS_WU + margin, reg),
+      );
+    }
     for (const ally of this.livingAllies) {
       this.peerRows.add(
         ally.id,
@@ -823,6 +860,17 @@ export class AdventureCombatStage
         y: this.player.sprite.y,
         radius: worldUnit(playerBodyRadiusPx(), registry),
         damageable: this.player.damageable,
+      };
+    }
+    const wall = this.boneWalls.living().find((entry) => entry.id === allyId);
+    if (wall) {
+      return {
+        allyId: wall.id,
+        kind: "player",
+        x: wall.x,
+        y: wall.y,
+        radius: wall.radius,
+        damageable: wall.damageable,
       };
     }
     const ally = this.contractAllies
@@ -877,6 +925,20 @@ export class AdventureCombatStage
           y: ally.sprite.y,
           radius: worldUnit(ally.spec.bodyRadiusWu, registry),
           damageable: ally.damageable,
+        };
+      }
+    }
+    for (const wall of this.boneWalls.living()) {
+      const d = Math.hypot(wall.x - enemy.sprite.x, wall.y - enemy.sprite.y);
+      if (d < bestD) {
+        bestD = d;
+        best = {
+          allyId: wall.id,
+          kind: "player",
+          x: wall.x,
+          y: wall.y,
+          radius: wall.radius,
+          damageable: wall.damageable,
         };
       }
     }
@@ -945,6 +1007,23 @@ export class AdventureCombatStage
     }
   }
 
+  /** Add bone walls after the contract allies already copied into the buffers. */
+  private addBoneWallBlockers(): number {
+    let count = this.livingAllies.length;
+    for (const wall of this.boneWalls.living()) {
+      let body = this.allySettleBodies[count];
+      if (!body) {
+        body = { x: 0, y: 0, radius: 0 };
+        this.allySettleBodies[count] = body;
+      }
+      body.x = wall.x;
+      body.y = wall.y;
+      body.radius = wall.radius;
+      count++;
+    }
+    return count;
+  }
+
   /** Push bodies out of props and apart from the hero and each other. */
   private settleEnemies(playerRadius: number): void {
     const registry = this.scene.registry;
@@ -964,8 +1043,7 @@ export class AdventureCombatStage
         registry,
       );
     }
-    const allyCount = this.livingAllies.length;
-    for (let i = 0; i < allyCount; i++) {
+    for (let i = 0; i < this.livingAllies.length; i++) {
       const ally = this.livingAllies[i]!;
       let body = this.allySettleBodies[i];
       if (!body) {
@@ -976,6 +1054,7 @@ export class AdventureCombatStage
       body.y = ally.sprite.y;
       body.radius = worldUnit(ally.spec.bodyRadiusWu, registry);
     }
+    const allyCount = this.addBoneWallBlockers();
     this.heroSettleBody.x = this.player.sprite.x;
     this.heroSettleBody.y = this.player.sprite.y;
     this.heroSettleBody.radius = playerRadius;
@@ -1023,6 +1102,10 @@ export class AdventureCombatStage
       return;
     }
     if (allyId) {
+      if (this.boneWalls.living().some((wall) => wall.id === allyId)) {
+        this.boneWalls.hurtById(allyId, hit.damage, enemy.damageType, enemy.id);
+        return;
+      }
       this.contractAllies.hurtAllyById(allyId, hit.damage, enemy.damageType);
       return;
     }
@@ -1211,6 +1294,7 @@ export class AdventureCombatStage
     this.allyNameplates.clear();
     this.enemyTargetCommit.clear();
     this.contractAllies.clear();
+    this.boneWalls.clear();
     this.obstacleGroup.destroy(true, true);
     this.targetIndicator.destroy();
     this.groundReticle.destroy();

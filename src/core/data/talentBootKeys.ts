@@ -53,6 +53,8 @@ export const TALENTS_ABILITY_BOOT_KEYS = [
   "critDamagePct",
   "pctPerSec",
   "fullDeckCritChancePct",
+  "cursePct",
+  "debuffMs",
   "damage",
   "fuseMs",
   "radiusWu",

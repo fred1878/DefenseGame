@@ -1,3 +1,6 @@
+import { setTalentAbilities } from "../talents/talentCombatInstall";
+import { talentCombatAbilities } from "../talents/talentCombat";
+import type { AdventureCombatStage } from "./adventure/adventureCombatStage";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AdventureScene } from "./AdventureScene";
 import type { TownScene } from "./TownScene";
@@ -1433,5 +1436,104 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+  it("raises a bone wall when a contract ally dies in an adventure", async () => {
+    stageCommittedMistHunt(1000);
+    const adv = await enterMistHunt();
+    adv.e2eSetAutoAttackEnabled(false);
+    await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
+      maxFrames: 600,
+    });
+    const previous = talentCombatAbilities();
+    try {
+      type Access = AdventureCombatStage;
+      const stage = (adv as unknown as { stage: Access }).stage;
+      const priv = stage as unknown as {
+        landEnemyHit(enemy: unknown, hit: unknown, allyId?: string): void;
+        pickEnemyTarget(enemy: unknown): { allyId: string | null };
+        enemyTargetBody(id: string): { allyId: string | null } | null;
+        enemies: Array<{
+          id: string;
+          sprite: {
+            x: number;
+            y: number;
+            setPosition(x: number, y: number): unknown;
+          };
+          damageable: { hp: number; maxHp: number; alive: boolean };
+        }>;
+        player: { sprite: { x: number; y: number } };
+      };
+      const store = getDataStore(town.registry);
+      const enemy = priv.enemies[0]!;
+      enemy.damageable.hp = 100;
+      enemy.damageable.maxHp = 100;
+
+      setTalentAbilities({ ...previous, boneWall: null });
+      stage.contractAllies.spawnNight(
+        [{ allyId: "militia-captain", nightsLeft: 1 }],
+        store.allies,
+        store.enemies,
+      );
+      stage.contractAllies.livingAllies()[0]!.damageable.alive = false;
+      stage.contractAllies.tick(16);
+      expect(stage.boneWalls.living()).toHaveLength(0);
+
+      setTalentAbilities({
+        ...previous,
+        boneWall: {
+          hp: 60,
+          ms: 4000,
+          damage: 2,
+          slowPct: 10,
+          cursePct: 5,
+          debuffMs: 2000,
+        },
+      });
+      stage.contractAllies.spawnNight(
+        [{ allyId: "militia-captain", nightsLeft: 1 }],
+        store.allies,
+        store.enemies,
+      );
+      const ally = stage.contractAllies.livingAllies()[0]!;
+      ally.sprite.setPosition(priv.player.sprite.x + 150, priv.player.sprite.y);
+      const deathAt = { x: ally.sprite.x, y: ally.sprite.y };
+      ally.damageable.alive = false;
+      stage.contractAllies.tick(16);
+      const wall = stage.boneWalls.living()[0]!;
+      expect({ x: wall.x, y: wall.y }).toEqual(deathAt);
+      expect(
+        stage.allyBodies().some((body) => body.damageable === wall.damageable),
+      ).toBe(true);
+
+      enemy.sprite.setPosition(wall.x + 5, wall.y);
+      expect(priv.pickEnemyTarget(enemy).allyId).toBe(wall.id);
+      enemy.sprite.setPosition(priv.player.sprite.x, priv.player.sprite.y);
+      expect(priv.pickEnemyTarget(enemy).allyId).toBeNull();
+      expect(priv.enemyTargetBody(wall.id)?.allyId).toBe(wall.id);
+
+      const hit = { damage: 5, critChancePct: 0, critDamagePct: 0 };
+      priv.landEnemyHit(enemy, hit, wall.id);
+      expect(wall.damageable.hp).toBe(55);
+      stage.boneWalls.flushRetaliation();
+      expect(enemy.damageable.hp).toBeLessThan(100);
+      expect(stage.enemySpellStatus.cursePct(enemy.id)).toBe(5);
+      expect(stage.enemySpellStatus.isSlowed(enemy.id)).toBe(true);
+
+      // An enemy standing inside the wall is pushed out by it.
+      enemy.sprite.setPosition(wall.x, wall.y);
+      h().step(2);
+      expect(
+        Math.hypot(enemy.sprite.x - wall.x, enemy.sprite.y - wall.y),
+      ).toBeGreaterThan(0);
+    } finally {
+      setTalentAbilities(previous);
+    }
+    const finalStage = (adv as unknown as { stage: AdventureCombatStage })
+      .stage;
+    tapText(h(), adv, "Flee");
+    await h().stepUntil(() => h().game.scene.isActive("Town"), {
+      maxFrames: 600,
+    });
+    expect(finalStage.boneWalls.living()).toHaveLength(0);
   });
 });

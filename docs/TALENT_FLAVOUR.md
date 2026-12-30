@@ -196,7 +196,7 @@ Survivor and leave each of the others with its own kind of protection.
 | Node | Now | Change to |
 |------|-----|-----------|
 | Blade **Ironclad** (V, 3) | `+1 flat reduction per rank` | `+3 armour per rank`. Blade keeps its static-armour trade. The "after armour" niche moves to Survivor, where it is the whole tree. Keep `attunement: 0`. |
-| Bone Choir **Bone Wall** (IV, 5) | `+1 flat reduction`, allies `+5 armour, +5% max HP` | Allies only: `allyFlatReduction +1`, `allyArmour +5` and `allyMaxHpPct +5` per rank. Bone Armour was removed. |
+| Bone Choir **Bone Wall** (IV, 3) | `+1 flat reduction`, allies `+5 armour, +5% max HP` | When any ally (zombie, wraith or contract ally) dies, a bone wall rises where it fell, blocking enemies and absorbing hits until it is destroyed or expires or the night ends. By rank 1 / 2 / 3: HP 60 / 120 / 180, duration 4 / 6 / 8 s. An enemy that touches or hits the wall takes 2 / 4 / 6 impact damage, is slowed 10% / 15% / 20% and is cursed to take 5% / 10% / 15% more damage. The slow and curse last 2 s; touch retaliation applies at most once a second per enemy per wall. The former ally bonuses and Bone Armour were removed. |
 | Kairos **Rewind** (V) | `+15 max HP, +2 flat reduction` | `+15 max HP, −5% cooldowns`. Rewind turns the clock back, so it refunds time; cooldowns are Kairos'. |
 
 Left after this: player flat reduction in Survivor (attunement, Last Stand) and one Kairos line (Still Field). That one is Kairos' still-time
