@@ -85,6 +85,8 @@ export class DefenseHitFeel {
   /** Completed freeze time, excluded from the gameplay clock. */
   private frozenMs = 0;
   private frozenUpdates = 0;
+  /** Freeze age from frame deltas, so a paused wall clock cannot hold it. */
+  private frozenAgeMs = 0;
   /** Gameplay time captured when the current freeze began. */
   private holdAt = 0;
 
@@ -134,16 +136,20 @@ export class DefenseHitFeel {
 
   private hitStopAllowed(): boolean {
     if (!isHitStopEnabled(this.scene) || prefersReducedMotion()) return false;
-    // E2E and fixed-step replays stay wall-clock free unless a test opts in.
-    if (isE2EEnabled() && !hitStopOptIn()) return false;
     return true;
   }
 
-  private beforeUpdate(): void {
+  private fullFreezeAllowed(): boolean {
+    if (!this.hitStopAllowed()) return false;
+    if ((isE2EEnabled() || inVitest()) && !hitStopOptIn()) return false;
+    return true;
+  }
+
+  private beforeUpdate(_time: number, delta = 0): void {
     if (!this.held) return;
+    this.frozenAgeMs += Math.max(0, delta);
     const stop = this.stop;
-    const now = this.clock();
-    const elapsed = stop ? now - stop.start : Infinity;
+    const elapsed = stop ? this.frozenAgeMs : Infinity;
     const done =
       !stop ||
       !this.hitStopAllowed() ||
@@ -178,6 +184,7 @@ export class DefenseHitFeel {
       tweens,
     };
     this.frozenUpdates = 0;
+    this.frozenAgeMs = 0;
     if (scene.time) scene.time.paused = true;
     scene.physics?.world?.pause();
     if (scene.anims) scene.anims.globalTimeScale = 0;
@@ -261,7 +268,7 @@ export class DefenseHitFeel {
       player: snapshot(this.world.player.sprite),
     };
     this.holdAt = this.scene.time?.now ?? 0;
-    this.holdFreeze();
+    if (this.fullFreezeAllowed()) this.holdFreeze();
   }
 
   /** The hit-stop draws at least one frame, even when the frame rate dips. */
@@ -394,6 +401,10 @@ export class DefenseHitFeel {
     events.off("shutdown", this.destroy, this);
     events.off("destroy", this.destroy, this);
   }
+}
+
+function inVitest(): boolean {
+  return typeof process !== "undefined" && process.env?.VITEST === "true";
 }
 
 function hitStopOptIn(): boolean {
