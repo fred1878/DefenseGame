@@ -67,7 +67,11 @@ describe("phaser loader HTTP retry helpers", () => {
 
     original.mockClear();
     proto.nextFile(
-      { url: "b.png", load: vi.fn(), xhrLoader: { status: 404 } as XMLHttpRequest },
+      {
+        url: "b.png",
+        load: vi.fn(),
+        xhrLoader: { status: 404 } as XMLHttpRequest,
+      },
       false,
     );
     expect(original).toHaveBeenCalledOnce();

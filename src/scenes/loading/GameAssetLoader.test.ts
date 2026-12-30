@@ -455,14 +455,16 @@ describe("runQueuedLoader", () => {
   it("uses a placeholder when a degradable broken clip fails without own-file tracking", async () => {
     const loader = fakeLoader(1);
     const scene = fakeScene(loader);
-    vi.spyOn(scene.textures, "createCanvas").mockImplementation((...args: unknown[]) => {
-      const key = String(args[0]);
-      scene.texturesMap.set(key, { setFilter: vi.fn() });
-      return {
-        context: { clearRect: vi.fn() },
-        refresh: vi.fn(),
-      } as unknown as Phaser.Textures.CanvasTexture;
-    });
+    vi.spyOn(scene.textures, "createCanvas").mockImplementation(
+      (...args: unknown[]) => {
+        const key = String(args[0]);
+        scene.texturesMap.set(key, { setFilter: vi.fn() });
+        return {
+          context: { clearRect: vi.fn() },
+          refresh: vi.fn(),
+        } as unknown as Phaser.Textures.CanvasTexture;
+      },
+    );
     const pending = runQueuedLoader(scene, (queued) => {
       queued.spritesheet("wall_sentry_tier1_north_broken", "x.png", {
         frameWidth: 32,
