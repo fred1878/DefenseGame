@@ -194,4 +194,3 @@ export const HEADER = { x: 16, y: 20, w: 508, h: 80 } as const;
  */
 export const BELT_GROWTH = 10;
 export const BELT_RULE = 10;
-export const BELT = { x: 32, y: 66, w: 476, h: 22 } as const;
