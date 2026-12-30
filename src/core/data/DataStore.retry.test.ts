@@ -20,9 +20,11 @@ function settled(promise: Promise<unknown>): Promise<unknown> {
 }
 
 function enemiesCalls(fetchMock: ReturnType<typeof vi.fn>): number {
-  return (fetchMock.mock.calls as unknown[][]).filter((call) =>
-    String(call[0]).endsWith(ENEMIES),
-  ).length;
+  return (fetchMock.mock.calls as unknown[][]).filter((call) => {
+    const raw = String(call[0]);
+  const path = raw.split("?")[0] ?? raw;
+    return path.endsWith(ENEMIES);
+  }).length;
 }
 
 /** Boot's JSON load: retry a 429 / 5xx or a dropped request, give up on a 4xx. */

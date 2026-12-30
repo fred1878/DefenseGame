@@ -1,5 +1,8 @@
 import Phaser from "phaser";
 import { GAME } from "../../config";
+import { installPhaserLoaderHttpRetry } from "../../core/loading/phaserLoaderHttpRetry";
+
+installPhaserLoaderHttpRetry(Phaser);
 
 /** Fixed frame length: every test sees the same simulated clock. */
 export const FRAME_MS = 1000 / 60;
