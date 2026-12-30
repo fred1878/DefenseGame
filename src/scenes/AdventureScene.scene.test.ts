@@ -1550,6 +1550,15 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     };
     expect(afterAdv.boot.map.id).toBe(forum.id);
     expect(afterAdv.stage.playerHp).toBe(654);
+    h().game.scene.getScene("Adventure").scene.start("Town");
+    await h().stepUntil(
+      () =>
+        h().game.scene.isActive("Town") &&
+        town.e2eGetUiTapTargets()[
+          "town-building-town_special_gallows_square"
+        ] !== undefined,
+      { maxFrames: 600 },
+    );
   });
 
   it("raises a bone wall when a contract ally dies in an adventure", async () => {
