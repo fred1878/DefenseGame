@@ -154,7 +154,9 @@ describe("nameplate scale", () => {
   it.each([
     [1, 1],
     [0.9, 0.9],
-    [0.5, 0.8],
+    [0.75, 0.75],
+    [0.5, 0.6],
+    [0.25, 0.6],
   ])("creates readable plates at actor scale %s", (scale, expected) => {
     const restore = installFakeDocument();
     try {

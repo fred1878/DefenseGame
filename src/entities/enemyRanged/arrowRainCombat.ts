@@ -22,6 +22,7 @@ export function updateArrowRainCombat(
 ): { hitPlayer: boolean; damage: number } {
   const c = enemy.combat;
   const tune = enemy.combatTuning.arrowRain!;
+  const reg = enemy.sprite.scene.registry;
   if (c.cooldownMs > 0) c.cooldownMs = Math.max(0, c.cooldownMs - deltaMs);
 
   const dx = target.x - enemy.sprite.x;
@@ -31,15 +32,16 @@ export function updateArrowRainCombat(
     c.facing = Math.atan2(dy, dx);
   }
 
-  const minVolleyRange = rangedMinDistance(
-    target,
-    tune.preferredRangeWu - tune.kiteBandSlackWu,
+  const minVolleyRange = worldUnit(
+    rangedMinDistance(target, tune.preferredRangeWu - tune.kiteBandSlackWu),
+    reg,
   );
-  const inRange = dist <= tune.attackTriggerRangeWu && dist >= minVolleyRange;
+  const inRange =
+    dist <= worldUnit(tune.attackTriggerRangeWu, reg) && dist >= minVolleyRange;
 
   // Same registry scale for the whole frame: one lookup feeds the volley, the
   // telegraph updates and the damage ticks.
-  const zonePx = worldUnit(tune.zoneRadiusWu, enemy.sprite.scene.registry);
+  const zonePx = worldUnit(tune.zoneRadiusWu, reg);
 
   if (c.phase === "idle" && c.cooldownMs <= 0 && inRange) {
     beginVolley(enemy, c, target, extra, tune, zonePx);
