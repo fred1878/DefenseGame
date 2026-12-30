@@ -48,6 +48,12 @@ describe("Contract allies in a live night (real Phaser)", () => {
       "Nell Wire",
     ]);
     expect(living[0]!.damageable.alive).toBe(true);
+    expect(living[0]!.sprite.texture.key).toMatch(
+      /^contract_ally_militia_captain_(idle|walk|attack)$/,
+    );
+    expect(living[1]!.sprite.texture.key).toMatch(
+      /^contract_ally_snare_setter_(idle|walk|attack)$/,
+    );
     await boot.h.stepUntil(
       () =>
         defense.run.enemies.some(
@@ -62,6 +68,13 @@ describe("Contract allies in a live night (real Phaser)", () => {
         defense.run.enemySpellStatus.isSlowed(enemy.id),
       ),
     ).toBe(true);
+    const hero = defense.run.player.sprite;
+    const tank = living.find((ally) => ally.allyId === "militia-captain")!;
+    const trapper = living.find((ally) => ally.allyId === "snare-setter")!;
+    boot.h.step(90);
+    expect(trapper.damageable.alive).toBe(true);
+    expect(tank.sprite.y).toBeGreaterThan(trapper.sprite.y);
+    expect(tank.sprite.y).toBeGreaterThan(hero.y - 40);
     e2e.killAllEnemies();
     boot.h.step(10);
     expect(living[0]!.sprite.active).toBe(true);
