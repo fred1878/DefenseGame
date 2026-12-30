@@ -102,7 +102,7 @@ export function showFlashHealPulseFx(
     scene.tweens.add({
       targets: overlay,
       alpha: 0,
-      scale: 1.35,
+      scale: 1.35 * actor,
       duration: FLASH_DURATION_MS,
       ease: "Quad.easeOut",
     });

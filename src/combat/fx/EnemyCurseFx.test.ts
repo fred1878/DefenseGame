@@ -21,6 +21,7 @@ function mockScene() {
     texture: string;
   }> = [];
   const scene = {
+    registry: { get: () => undefined },
     textures: {
       exists: (key: string) => pvfxTextures.includes(key),
     },

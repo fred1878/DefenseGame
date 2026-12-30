@@ -8,6 +8,7 @@ import { PVFX_ANIM, PVFX_FX_ASSETS } from "../../content/combatPvfxAssets";
 
 function mockScene() {
   const scene = {
+    registry: { get: () => undefined },
     textures: {
       exists: (key: string) =>
         PVFX_FX_ASSETS.some((entry) => entry.key === key),

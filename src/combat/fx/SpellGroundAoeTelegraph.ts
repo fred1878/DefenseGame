@@ -116,7 +116,7 @@ export function updateSpellGroundAoeTelegraph(
 
   const inner = r * (active ? 0.55 + pulse * 0.15 : 0.35 + t * 0.45);
   telegraph.gfx.lineStyle(
-    2,
+    worldDisplayPx(2, telegraph.gfx.scene.registry),
     pal.inner,
     active ? 0.35 + pulse * 0.25 : 0.2 + t * 0.3,
   );

@@ -107,7 +107,7 @@ export function updateArrowRainTelegraph(
   if (!raining) {
     const inner = r * (0.35 + t * 0.45);
     telegraph.gfx.lineStyle(
-      2,
+      worldDisplayPx(2, telegraph.gfx.scene.registry),
       scaleTelegraphRgb(pal.inner, TELEGRAPH_WINDUP_COLOR_SCALE),
       0.25 + t * 0.35,
     );

@@ -14,6 +14,7 @@ const testNavGrid = buildNavGrid(
 
 function spriteStub(x: number, y: number) {
   const gfx = {
+    scene: { registry: { get: () => undefined } },
     destroy: vi.fn(),
     clear: vi.fn(),
     fillStyle: vi.fn(),
