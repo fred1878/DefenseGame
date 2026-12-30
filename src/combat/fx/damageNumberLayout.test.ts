@@ -5,11 +5,7 @@ import {
   damageNumberPose,
   type ActiveDamageNumber,
 } from "./damageNumbers";
-import {
-  placeDamageNumber,
-  sweptBounds,
-  boxesOverlap,
-} from "./damageNumberLayout";
+import { placeDamageNumber, sweptBounds } from "./damageNumberLayout";
 
 function entry(
   id: number,
@@ -19,7 +15,7 @@ function entry(
 ): ActiveDamageNumber {
   return {
     id,
-    targetId: "e" + id,
+    targetId: `e${id}`,
     kind: "physical",
     isCrit: crit,
     amount: 12,
@@ -29,6 +25,13 @@ function entry(
     lastHitAtMs: 0,
     seed: id,
   };
+}
+
+function overlap(
+  a: { l: number; r: number; t: number; b: number },
+  b: { l: number; r: number; t: number; b: number },
+): boolean {
+  return a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
 }
 
 describe("damage number layout", () => {
@@ -50,7 +53,7 @@ describe("damage number layout", () => {
     expect(a.dx !== 0 || a.dy !== 0).toBe(true);
     const placed = { ...next, layoutDx: a.dx, layoutDy: a.dy };
     expect(
-      boxesOverlap(sweptBounds(placed, size, 0), sweptBounds(live, size, 0)),
+      overlap(sweptBounds(placed, size, 0), sweptBounds(live, size, 0)),
     ).toBe(false);
   });
 

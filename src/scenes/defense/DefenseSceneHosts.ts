@@ -85,7 +85,7 @@ export type DefenseSpawnerHostInput = {
   run: DefenseRunState;
   enemyGroup: Phaser.Physics.Arcade.Group;
   damageNumbers: DamageNumberFx;
-  /** Render-only hit feedback; absent in hosts that only route damage numbers. */
+  /** Hit feedback, including the melee-crit freeze; absent in hosts that only route damage numbers. */
   hitFeel?: () => DefenseHitFeel;
   registerWorldDraw: (go: Phaser.GameObjects.GameObject) => void;
   onRemovedFromPlay: () => void;

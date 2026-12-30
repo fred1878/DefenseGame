@@ -20,10 +20,6 @@ const SAMPLE_MS = 40;
 
 type Box = { l: number; r: number; t: number; b: number };
 
-function overlaps(a: Box, b: Box): boolean {
-  return a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
-}
-
 function overlapArea(a: Box, b: Box): number {
   const w = Math.min(a.r, b.r) - Math.max(a.l, b.l);
   const h = Math.min(a.b, b.b) - Math.max(a.t, b.t);
@@ -61,14 +57,7 @@ export function sweptBounds(
       box.b = Math.max(box.b, next.b);
     }
   }
-  return (
-    box ?? {
-      l: entry.startX,
-      r: entry.startX,
-      t: entry.startY,
-      b: entry.startY,
-    }
-  );
+  return box!;
 }
 
 function shifted(box: Box, dx: number, dy: number): Box {
@@ -143,8 +132,4 @@ export function placeDamageNumber(
     if (ranked < best.cost) best = { dx: c.dx, dy: c.dy, cost: ranked };
   }
   return { dx: best.dx, dy: best.dy };
-}
-
-export function boxesOverlap(a: Box, b: Box): boolean {
-  return overlaps(a, b);
 }

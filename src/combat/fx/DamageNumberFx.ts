@@ -181,32 +181,23 @@ export class DamageNumberFx {
       entry.incoming === true,
       entry.weak === true,
     );
-    this.layout(
-      entry,
-      text,
-      result.action === "spawn" || result.action === "aggregate",
-    );
+    this.layout(entry, text);
     this.applyPose(entry);
   }
 
   private readonly sizes = new Map<number, LabelSize>();
 
-  private layout(
-    entry: ActiveDamageNumber,
-    text: LabelObj,
-    place: boolean,
-  ): void {
+  private layout(entry: ActiveDamageNumber, text: LabelObj): void {
     const size = {
-      width: Math.max(8, text.width || 16),
-      height: Math.max(8, text.height || 16),
+      width: Math.max(8, text.width),
+      height: Math.max(8, text.height),
     };
     this.sizes.set(entry.id, size);
-    if (!place) return;
     const live = this.state.active
       .filter((other) => other.id !== entry.id)
       .map((other) => ({
         entry: other,
-        size: this.sizes.get(other.id) ?? { width: 24, height: 20 },
+        size: this.sizes.get(other.id)!,
       }));
     const cam = this.scene.cameras?.main;
     const wv = cam?.worldView;

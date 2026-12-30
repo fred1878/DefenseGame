@@ -70,9 +70,12 @@ function snapshot(sprite: Phaser.Physics.Arcade.Sprite, id = ""): Snapshot {
 }
 
 /**
- * Render-only hit feedback for Defense. Positions and animation frames are
- * swapped just before the scene draws and put back immediately afterwards, so
- * the simulation, physics, input and pathing always read the real values.
+ * Hit feedback for Defense. Flinch offsets are swapped onto sprites just
+ * before the scene draws and put back immediately afterwards.
+ * A player melee crit also freezes gameplay for 60 ms: the Defense update,
+ * physics, the scene clock, sprite animations and gameplay tweens. Damage
+ * numbers and hit flashes keep animating, and UI tweens stay live.
+ * Frozen time is removed from the gameplay clock so play does not catch up.
  * Creates no display objects and no timers.
  */
 export class DefenseHitFeel {
@@ -140,16 +143,16 @@ export class DefenseHitFeel {
   }
 
   private fullFreezeAllowed(): boolean {
-    if (!this.hitStopAllowed()) return false;
-    if ((isE2EEnabled() || inVitest()) && !hitStopOptIn()) return false;
-    return true;
+    // Callers already require hitStopAllowed(). E2E and Vitest stay unfrozen
+    // unless the page opts in with hitStop=1.
+    return !((isE2EEnabled() || inVitest()) && !hitStopOptIn());
   }
 
   private beforeUpdate(_time: number, delta = 0): void {
     if (!this.held) return;
     this.frozenAgeMs += Math.max(0, delta);
     const stop = this.stop;
-    const elapsed = stop ? this.frozenAgeMs : Infinity;
+    const elapsed = this.frozenAgeMs;
     const done =
       !stop ||
       !this.hitStopAllowed() ||
@@ -162,12 +165,11 @@ export class DefenseHitFeel {
   }
 
   private holdFreeze(): void {
-    if (this.held) return;
     const scene = this.scene;
     const tweens: TweenLike[] = [];
-    for (const tween of (scene.tweens?.getTweens() ?? []) as TweenLike[]) {
+    for (const tween of scene.tweens.getTweens() as TweenLike[]) {
       if (tween.paused || tween.hitFeelLive) continue;
-      const targets = tween.targets ?? [];
+      const targets = tween.targets || [];
       const ui =
         targets.length > 0 &&
         targets.every(
@@ -178,16 +180,16 @@ export class DefenseHitFeel {
       tweens.push(tween);
     }
     this.held = {
-      clockPaused: scene.time?.paused ?? false,
-      physicsPaused: scene.physics?.world?.isPaused ?? false,
-      animScale: scene.anims?.globalTimeScale ?? 1,
+      clockPaused: scene.time.paused,
+      physicsPaused: scene.physics.world.isPaused,
+      animScale: scene.anims.globalTimeScale,
       tweens,
     };
     this.frozenUpdates = 0;
     this.frozenAgeMs = 0;
-    if (scene.time) scene.time.paused = true;
-    scene.physics?.world?.pause();
-    if (scene.anims) scene.anims.globalTimeScale = 0;
+    scene.time.paused = true;
+    scene.physics.world.pause();
+    scene.anims.globalTimeScale = 0;
   }
 
   private releaseFreeze(): void {
@@ -196,11 +198,11 @@ export class DefenseHitFeel {
     this.held = null;
     // The next update anchors frozenMs to the scene clock.
     const scene = this.scene;
-    if (scene.time) scene.time.paused = held.clockPaused;
-    if (!held.physicsPaused) scene.physics?.world?.resume();
-    if (scene.anims) scene.anims.globalTimeScale = held.animScale;
+    scene.time.paused = held.clockPaused;
+    if (!held.physicsPaused) scene.physics.world.resume();
+    scene.anims.globalTimeScale = held.animScale;
     for (const tween of held.tweens) {
-      if (tween.paused) tween.resume();
+      tween.resume();
     }
   }
 
@@ -267,8 +269,10 @@ export class DefenseHitFeel {
       enemies,
       player: snapshot(this.world.player.sprite),
     };
-    this.holdAt = this.scene.time?.now ?? 0;
-    if (this.fullFreezeAllowed()) this.holdFreeze();
+    if (this.fullFreezeAllowed()) {
+      this.holdAt = this.scene.time.now;
+      this.holdFreeze();
+    }
   }
 
   /** The hit-stop draws at least one frame, even when the frame rate dips. */
