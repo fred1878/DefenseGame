@@ -62,6 +62,58 @@ export function bustUrlForRetry(url: string, attempt: number): string {
   return `${url}${sep}_retry=${attempt}&_t=${Date.now()}`;
 }
 
+type FetchAttemptResult =
+  | { ok: true; response: Response }
+  | { ok: false; failure: Error; retryable: boolean; delayMs: number };
+
+function fetchAttemptFailure(
+  sourceUrl: string,
+  err: unknown,
+  aborted: boolean,
+): Error {
+  if (aborted) return new Error(`Timed out loading ${sourceUrl}`);
+  if (err instanceof Error) return err;
+  return new Error(`Failed to load ${sourceUrl}`);
+}
+
+function fetchHttpFailure(
+  sourceUrl: string,
+  res: Response,
+  attempt: number,
+): FetchAttemptResult {
+  const retryable = isRetryableHttpStatus(res.status);
+  return {
+    ok: false,
+    failure: new Error(`Failed to load ${sourceUrl}: ${res.status}`),
+    retryable,
+    delayMs: retryable ? httpRetryDelayMs(attempt, res) : 0,
+  };
+}
+
+async function fetchOnceWithStallTimeout(
+  url: string,
+  init: RequestInit,
+  sourceUrl: string,
+  attempt: number,
+): Promise<FetchAttemptResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), HTTP_LOAD_STALL_MS);
+  try {
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    if (res.ok) return { ok: true, response: res };
+    return fetchHttpFailure(sourceUrl, res, attempt);
+  } catch (err) {
+    return {
+      ok: false,
+      failure: fetchAttemptFailure(sourceUrl, err, controller.signal.aborted),
+      retryable: true,
+      delayMs: httpRetryDelayMs(attempt),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function fetchWithHttpRetry(
   url: string,
   init: RequestInit = {},
@@ -71,30 +123,16 @@ export async function fetchWithHttpRetry(
   for (let attempt = 1; attempt <= HTTP_LOAD_ATTEMPTS; attempt += 1) {
     if (attempt > 1) await waitMs(delayMs);
     const requestUrl = attempt > 1 ? bustUrlForRetry(url, attempt - 1) : url;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), HTTP_LOAD_STALL_MS);
-    let retryable = false;
-    try {
-      const res = await fetch(requestUrl, {
-        ...init,
-        signal: controller.signal,
-      });
-      if (res.ok) return res;
-      failure = new Error(`Failed to load ${url}: ${res.status}`);
-      retryable = isRetryableHttpStatus(res.status);
-      if (retryable) delayMs = httpRetryDelayMs(attempt, res);
-    } catch (err) {
-      failure = controller.signal.aborted
-        ? new Error(`Timed out loading ${url}`)
-        : err instanceof Error
-          ? err
-          : new Error(`Failed to load ${url}`);
-      retryable = true;
-      delayMs = httpRetryDelayMs(attempt);
-    } finally {
-      clearTimeout(timer);
-    }
-    if (!retryable) break;
+    const outcome = await fetchOnceWithStallTimeout(
+      requestUrl,
+      init,
+      url,
+      attempt,
+    );
+    if (outcome.ok) return outcome.response;
+    failure = outcome.failure;
+    if (!outcome.retryable) break;
+    delayMs = outcome.delayMs;
   }
   throw failure;
 }
