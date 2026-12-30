@@ -22,7 +22,7 @@ function settled(promise: Promise<unknown>): Promise<unknown> {
 function enemiesCalls(fetchMock: ReturnType<typeof vi.fn>): number {
   return (fetchMock.mock.calls as unknown[][]).filter((call) => {
     const raw = String(call[0]);
-  const path = raw.split("?")[0] ?? raw;
+    const path = raw.split("?")[0] ?? raw;
     return path.endsWith(ENEMIES);
   }).length;
 }
