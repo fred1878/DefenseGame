@@ -20,6 +20,7 @@ export function applyDegradableAssetPlaceholder(
   if (scene.textures.exists(key)) return;
   const size = WALL_SENTRY_FRAME_SIZE;
   const texture = scene.textures.createCanvas(key, size, size);
+  if (!texture) return;
   texture.context.clearRect(0, 0, size, size);
   texture.refresh();
 }

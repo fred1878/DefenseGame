@@ -47,7 +47,7 @@ export function installPhaserLoaderHttpRetry(
   PhaserRuntime: typeof Phaser,
 ): void {
   if (installed) return;
-  const proto = PhaserRuntime.Loader?.LoaderPlugin?.prototype as
+  const proto = PhaserRuntime.Loader?.LoaderPlugin?.prototype as unknown as
     | {
         nextFile: (file: LoaderFile, success: boolean) => void;
       }
