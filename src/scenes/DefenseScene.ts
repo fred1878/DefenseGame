@@ -507,6 +507,17 @@ export class DefenseScene extends Phaser.Scene {
   }
 
   override update(_time: number, delta: number): void {
+    const hitFeel = this.run.hitFeel;
+    if (hitFeel && !hitFeel.destroyed) {
+      hitFeel.applyGameplayClock();
+      if (hitFeel.frozen) {
+        // Full-game hit-stop: gameplay, physics, timers and animations are
+        // held. Damage numbers keep animating so the crit still pops.
+        hitFeel.noteFrozenUpdate();
+        this.damageNumbers.update();
+        return;
+      }
+    }
     // One living target list per frame: projectiles, spell zones, channel
     // ticks and casts read it instead of rebuilding it at every call. Line of
     // sight is applied where it matters: player sight for targeting and aim,

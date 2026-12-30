@@ -12,6 +12,8 @@ import {
   isHitStopEnabled,
   prefersReducedMotion,
 } from "../../core/render/hitFeelSettings";
+import { isE2EEnabled } from "../../e2e/e2eMode";
+import { setHitStopClockOffsetMs } from "../../combat/fx/hitStopClock";
 import type { EnemyInstance } from "../../entities/Enemy";
 
 type Point = { x: number; y: number };
@@ -37,6 +39,19 @@ type Stop = {
   shown: boolean;
   enemies: Map<EnemyInstance, Snapshot>;
   player: Snapshot;
+};
+
+type TweenLike = Phaser.Tweens.Tween & {
+  paused: boolean;
+  hitFeelLive?: boolean;
+  targets?: unknown[];
+};
+
+type HeldSystems = {
+  clockPaused: boolean;
+  physicsPaused: boolean;
+  animScale: number;
+  tweens: TweenLike[];
 };
 
 export type HitFeelWorld = {
@@ -65,12 +80,20 @@ export class DefenseHitFeel {
   private readonly restore: Array<() => void> = [];
   private stop: Stop | null = null;
   private disposed = false;
+  /** Systems paused by the current full-game freeze, restored on resume. */
+  private held: HeldSystems | null = null;
+  /** Completed freeze time, excluded from the gameplay clock. */
+  private frozenMs = 0;
+  private frozenUpdates = 0;
+  /** Gameplay time captured when the current freeze began. */
+  private holdAt = 0;
 
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly world: HitFeelWorld,
     private readonly clock: () => number = () => performance.now(),
   ) {
+    scene.events.on("preupdate", this.beforeUpdate, this);
     scene.events.on("prerender", this.beforeRender, this);
     scene.events.on("render", this.afterRender, this);
     scene.events.on("pause", this.clear, this);
@@ -81,6 +104,97 @@ export class DefenseHitFeel {
 
   get destroyed(): boolean {
     return this.disposed;
+  }
+
+  /** True while gameplay is held by a hit-stop. */
+  get frozen(): boolean {
+    return this.held !== null;
+  }
+
+  /**
+   * Hold the gameplay clock back by the time spent frozen, so buffs, gear and
+   * cooldowns measured against scene.time.now do not lose the frozen time.
+   * Phaser rewrites time.now every frame, so this runs once per update.
+   */
+  applyGameplayClock(): void {
+    if (this.disposed) return;
+    const raw = this.scene.time.now;
+    // Anchor the offset to the scene clock itself. Wall time and the smoothed
+    // scene clock drift apart by a few ms, which made gameplay time step back.
+    const offset = this.held ? raw - this.holdAt : this.frozenMs;
+    this.frozenMs = offset;
+    setHitStopClockOffsetMs(Math.max(0, offset));
+    if (offset !== 0) this.scene.time.now = raw - offset;
+  }
+
+  /** Count a skipped gameplay update so a slow frame still shows the freeze. */
+  noteFrozenUpdate(): void {
+    if (this.held) this.frozenUpdates += 1;
+  }
+
+  private hitStopAllowed(): boolean {
+    if (!isHitStopEnabled(this.scene) || prefersReducedMotion()) return false;
+    // E2E and fixed-step replays stay wall-clock free unless a test opts in.
+    if (isE2EEnabled() && !hitStopOptIn()) return false;
+    return true;
+  }
+
+  private beforeUpdate(): void {
+    if (!this.held) return;
+    const stop = this.stop;
+    const now = this.clock();
+    const elapsed = stop ? now - stop.start : Infinity;
+    const done =
+      !stop ||
+      !this.hitStopAllowed() ||
+      (elapsed >= HIT_FEEL.hitStopMs && this.frozenUpdates > 0) ||
+      elapsed >= 250;
+    if (done) {
+      this.releaseFreeze();
+      this.stop = null;
+    }
+  }
+
+  private holdFreeze(): void {
+    if (this.held) return;
+    const scene = this.scene;
+    const tweens: TweenLike[] = [];
+    for (const tween of (scene.tweens?.getTweens() ?? []) as TweenLike[]) {
+      if (tween.paused || tween.hitFeelLive) continue;
+      const targets = tween.targets ?? [];
+      const ui =
+        targets.length > 0 &&
+        targets.every(
+          (t: unknown) => (t as { scrollFactorX?: number }).scrollFactorX === 0,
+        );
+      if (ui) continue;
+      tween.pause();
+      tweens.push(tween);
+    }
+    this.held = {
+      clockPaused: scene.time?.paused ?? false,
+      physicsPaused: scene.physics?.world?.isPaused ?? false,
+      animScale: scene.anims?.globalTimeScale ?? 1,
+      tweens,
+    };
+    this.frozenUpdates = 0;
+    if (scene.time) scene.time.paused = true;
+    scene.physics?.world?.pause();
+    if (scene.anims) scene.anims.globalTimeScale = 0;
+  }
+
+  private releaseFreeze(): void {
+    const held = this.held;
+    if (!held) return;
+    this.held = null;
+    // The next update anchors frozenMs to the scene clock.
+    const scene = this.scene;
+    if (scene.time) scene.time.paused = held.clockPaused;
+    if (!held.physicsPaused) scene.physics?.world?.resume();
+    if (scene.anims) scene.anims.globalTimeScale = held.animScale;
+    for (const tween of held.tweens) {
+      if (tween.paused) tween.resume();
+    }
   }
 
   onEnemyHit(
@@ -97,7 +211,7 @@ export class DefenseHitFeel {
 
     if (
       impact.hitStop &&
-      isHitStopEnabled(this.scene) &&
+      this.hitStopAllowed() &&
       this.scene.cameras.main.worldView.contains(enemy.sprite.x, enemy.sprite.y)
     ) {
       // No cooldown: a crit starts a new stop as soon as the previous one ends.
@@ -146,6 +260,8 @@ export class DefenseHitFeel {
       enemies,
       player: snapshot(this.world.player.sprite),
     };
+    this.holdAt = this.scene.time?.now ?? 0;
+    this.holdFreeze();
   }
 
   /** The hit-stop draws at least one frame, even when the frame rate dips. */
@@ -159,6 +275,7 @@ export class DefenseHitFeel {
     ) {
       return stop;
     }
+    this.releaseFreeze();
     this.stop = null;
     return null;
   }
@@ -167,6 +284,7 @@ export class DefenseHitFeel {
     this.afterRender();
     const now = this.clock();
     if (prefersReducedMotion()) {
+      this.releaseFreeze();
       this.stop = null;
       this.flinches.clear();
       return;
@@ -258,6 +376,7 @@ export class DefenseHitFeel {
   private clear(): void {
     this.afterRender();
     this.flinches.clear();
+    this.releaseFreeze();
     this.stop = null;
   }
 
@@ -266,11 +385,21 @@ export class DefenseHitFeel {
     this.disposed = true;
     this.clear();
     const events = this.scene.events;
+    events.off("preupdate", this.beforeUpdate, this);
     events.off("prerender", this.beforeRender, this);
+    setHitStopClockOffsetMs(0);
     events.off("render", this.afterRender, this);
     events.off("pause", this.clear, this);
     events.off("sleep", this.clear, this);
     events.off("shutdown", this.destroy, this);
     events.off("destroy", this.destroy, this);
+  }
+}
+
+function hitStopOptIn(): boolean {
+  try {
+    return new URLSearchParams(window.location.search).get("hitStop") === "1";
+  } catch {
+    return false;
   }
 }

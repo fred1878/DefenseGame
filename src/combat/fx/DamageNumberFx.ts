@@ -23,6 +23,8 @@ import {
 import { uiTextResolution } from "../../core/render/displayScale";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import { damageNumberFont, prebakeDamageNumberFonts } from "./damageNumberFont";
+import { hitStopClockOffsetMs } from "./hitStopClock";
+import { placeDamageNumber, type LabelSize } from "./damageNumberLayout";
 
 type TextObj = Phaser.GameObjects.Text;
 type BitmapObj = Phaser.GameObjects.BitmapText;
@@ -179,7 +181,56 @@ export class DamageNumberFx {
       entry.incoming === true,
       entry.weak === true,
     );
+    this.layout(
+      entry,
+      text,
+      result.action === "spawn" || result.action === "aggregate",
+    );
     this.applyPose(entry);
+  }
+
+  private readonly sizes = new Map<number, LabelSize>();
+
+  private layout(
+    entry: ActiveDamageNumber,
+    text: LabelObj,
+    place: boolean,
+  ): void {
+    const size = {
+      width: Math.max(8, text.width || 16),
+      height: Math.max(8, text.height || 16),
+    };
+    this.sizes.set(entry.id, size);
+    if (!place) return;
+    const live = this.state.active
+      .filter((other) => other.id !== entry.id)
+      .map((other) => ({
+        entry: other,
+        size: this.sizes.get(other.id) ?? { width: 24, height: 20 },
+      }));
+    const cam = this.scene.cameras?.main;
+    const wv = cam?.worldView;
+    const view = wv
+      ? {
+          x: wv.x,
+          y: wv.y,
+          right: wv.right,
+          bottom: wv.bottom,
+        }
+      : undefined;
+    const reduced =
+      (entry.isCrit || entry.weak === true) && prefersReducedMotion();
+    const offset = placeDamageNumber(
+      entry,
+      size,
+      live,
+      this.now(),
+      view,
+      undefined,
+      reduced,
+    );
+    entry.layoutDx = offset.dx;
+    entry.layoutDy = offset.dy;
   }
 
   update(): void {
@@ -200,7 +251,8 @@ export class DamageNumberFx {
   }
 
   private now(): number {
-    return this.scene.time.now;
+    // Presentation time keeps running while a hit-stop holds the gameplay clock.
+    return this.scene.time.now + hitStopClockOffsetMs();
   }
 
   private acquire(): LabelObj {
@@ -240,6 +292,7 @@ export class DamageNumberFx {
   private release(id: number): void {
     const text = this.texts.get(id)!;
     this.texts.delete(id);
+    this.sizes.delete(id);
     text.setActive(false).setVisible(false);
     this.pool.push(text);
   }
