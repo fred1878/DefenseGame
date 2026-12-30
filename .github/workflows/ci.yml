@@ -71,9 +71,11 @@ jobs:
           p2="${p[1]}"
           base=$(git merge-base "$p1" "$p2")
           set +e
-          auto_tree=$(git merge-tree --write-tree "$base" "$p1" "$p2" 2>/dev/null)
+          auto_tree=$(git merge-tree --write-tree --merge-base="$base" "$p1" "$p2" 2>/dev/null)
           merge_tree_status=$?
-          merge_tree_log=$(git merge-tree "$base" "$p1" "$p2" 2>&1 || true)
+          merge_tree_log=$(
+            git merge-tree --write-tree --messages --merge-base="$base" "$p1" "$p2" 2>&1 || true
+          )
           set -e
           actual_tree=$(git rev-parse "HEAD^{tree}")
           if echo "$merge_tree_log" | grep -qE "changed in both|CONFLICT"; then
