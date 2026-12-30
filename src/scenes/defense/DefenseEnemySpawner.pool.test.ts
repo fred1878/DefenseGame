@@ -93,6 +93,7 @@ function mockHost() {
       })),
       container: vi.fn(() => ({
         setDepth: vi.fn().mockReturnThis(),
+        setScale: vi.fn().mockReturnThis(),
         setPosition: vi.fn().mockReturnThis(),
         setAlpha: vi.fn().mockReturnThis(),
         setVisible: vi.fn().mockReturnThis(),

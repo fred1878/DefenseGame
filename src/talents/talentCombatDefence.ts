@@ -1,6 +1,7 @@
 import { gameplayRandom } from "../core/rng";
 import { gearArmourIsAllMail } from "../gear/gearRuntime";
 import { noteArmourStack } from "./talentArmour";
+import { noteLoadedDeckHitTaken } from "./talentCombatCritChance";
 import { gravePactDamageTakenMult } from "./talentBoneChoir";
 import { queueTalentHudEvent } from "./talentCombatHudEvents";
 import { holdStepsNow } from "./talentCombatMovement";
@@ -64,6 +65,7 @@ export function noteTalentPlayerHitTaken(): void {
   const now = combatClockMs();
   lastHitAt = now;
   noteArmourStack();
+  noteLoadedDeckHitTaken();
   const grit = abilities.gritStacks;
   if (grit) {
     hitTakenAt.push(now);

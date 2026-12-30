@@ -32,11 +32,14 @@ describe("shipped daytime stub files", () => {
       id: "adv-mist-grove",
       locationLabel: "Morrow Copse",
       spawnZones: ["north_thicket"],
-      zonePositions: { north_thicket: { x: 0.5, y: 0.12 } },
-      playerStart: { x: 0.16, y: 0.86 },
       ground: "#14231b",
       accent: "#3f6b52",
-      artImage: "assets/adventure/mist_hunt_map.jpg",
+      artImage: "assets/adventure/mist_hunt_map.webp",
+      tileset: "assets/adventure/tilesets/forest.webp",
+      propSprites: [
+        "assets/adventure/props/mossy_boulder.webp",
+        "assets/adventure/props/pine_stump.webp",
+      ],
     });
     expect(
       maps.maps.find((m) => m.id === "adv-mist-grove")?.props,
@@ -255,7 +258,9 @@ describe("normalizeAdventureMaps", () => {
           props: [{ x: 0.5, y: 0.5, w: 0.1, h: 0.2 }],
           ground: "#102030",
           accent: "#A0B0C0",
-          artImage: "assets/adventure/full.jpg",
+          artImage: "assets/adventure/full.webp",
+          tileset: "assets/adventure/tilesets/forest.webp",
+          propSprites: ["assets/adventure/props/mossy_boulder.webp"],
         },
       ],
     });
@@ -268,7 +273,9 @@ describe("normalizeAdventureMaps", () => {
       props: [{ x: 0.5, y: 0.5, w: 0.1, h: 0.2 }],
       ground: "#102030",
       accent: "#A0B0C0",
-      artImage: "assets/adventure/full.jpg",
+      artImage: "assets/adventure/full.webp",
+      tileset: "assets/adventure/tilesets/forest.webp",
+      propSprites: ["assets/adventure/props/mossy_boulder.webp"],
     });
   });
 
@@ -680,7 +687,9 @@ describe("shipped defense day activities", () => {
     const defense = activities.activities.filter(
       (row) => row.kind === "defense",
     );
-    expect(defense.map((row) => row.id)).toContain("reverse_siege");
+    expect(defense.map((row) => row.id)).toEqual(
+      expect.arrayContaining(["reverse_siege", "reverse_siege_press"]),
+    );
     for (const activity of defense) {
       expect(activity.defenseMapId, activity.id).toBeDefined();
       expect(activity.defenseEncounterId, activity.id).toBeDefined();
@@ -708,6 +717,31 @@ describe("shipped defense day activities", () => {
       defenseEncounterId: "reverse_siege_raid",
     });
     expect(raid?.rewards.length).toBeGreaterThan(0);
+    const press = activities.activities.find(
+      (row) => row.id === "reverse_siege_press",
+    );
+    expect(press).toMatchObject({
+      kind: "defense",
+      label: "Street press (XL)",
+      segments: ["afternoon"],
+      durationSegments: 2,
+      nightMin: 10,
+      mapSize: "large",
+      defenseMapId: "town-market-street",
+      defenseEncounterId: "reverse_siege_press",
+    });
+    expect(press?.rewards.length).toBeGreaterThan(0);
+    const pressWave = encounters.encounters.find(
+      (row) => row.id === "reverse_siege_press",
+    );
+    const raidWave = encounters.encounters.find(
+      (row) => row.id === "reverse_siege_raid",
+    );
+    const bodyCount = (groups: { count: number }[] | undefined) =>
+      (groups ?? []).reduce((sum, group) => sum + group.count, 0);
+    expect(bodyCount(pressWave?.wave.groups)).toBeGreaterThan(
+      bodyCount(raidWave?.wave.groups),
+    );
   });
 });
 
@@ -799,10 +833,23 @@ describe("shipped adventure map layouts and encounters", () => {
     );
     for (const map of maps.maps) {
       expect(map.artImage, map.id).toMatch(
-        /^assets\/adventure\/[a-z0-9_]+\.jpg$/,
+        /^assets\/adventure\/[a-z0-9_]+\.webp$/,
       );
       const file = path.join(process.cwd(), "public", map.artImage!);
       expect(existsSync(file), `${map.id}: ${map.artImage}`).toBe(true);
+      expect(map.tileset, map.id).toMatch(
+        /^assets\/adventure\/tilesets\/[a-z0-9_]+\.webp$/,
+      );
+      const tsFile = path.join(process.cwd(), "public", map.tileset!);
+      expect(existsSync(tsFile), `${map.id}: ${map.tileset}`).toBe(true);
+      expect(map.propSprites?.length, map.id).toBeGreaterThan(0);
+      for (const prop of map.propSprites ?? []) {
+        expect(prop, map.id).toMatch(
+          /^assets\/adventure\/props\/[a-z0-9_]+\.webp$/,
+        );
+        const propFile = path.join(process.cwd(), "public", prop);
+        expect(existsSync(propFile), `${map.id}: ${prop}`).toBe(true);
+      }
     }
   });
 
@@ -868,5 +915,79 @@ describe("normalizeDayShops", () => {
         { kind: "consumable", id: "healing_potion", qty: 2 },
       ],
     });
+  });
+});
+
+describe("adventure map size and trails", () => {
+  const base = {
+    id: "adv-fixture",
+    locationLabel: "Fixture",
+    spawnZones: ["north"],
+  };
+  it("preserves layout coordinates from the supplied map", () => {
+    const layout = {
+      zonePositions: { north: { x: 0.7, y: 0.2 } },
+      playerStart: { x: 0.2, y: 0.8 },
+    };
+    const maps = normalizeAdventureMaps({
+      maps: [
+        {
+          ...base,
+          zonePositions: layout.zonePositions,
+          playerStart: layout.playerStart,
+        },
+      ],
+    });
+    expect(maps.maps[0]).toMatchObject(layout);
+  });
+  it("accepts tile size and trail polylines", () => {
+    const maps = normalizeAdventureMaps({
+      maps: [
+        {
+          ...base,
+          size: { cols: 20, rows: 24 },
+          trails: [
+            [
+              { x: 0.1, y: 0.8 },
+              { x: 0.5, y: 0.2 },
+            ],
+          ],
+        },
+      ],
+    });
+    expect(maps.maps[0]?.size).toEqual({ cols: 20, rows: 24 });
+    expect(maps.maps[0]?.trails?.[0]).toHaveLength(2);
+  });
+  it("rejects invalid sizes and short trails", () => {
+    expect(() =>
+      normalizeAdventureMaps({
+        maps: [{ ...base, size: { cols: 4, rows: 20 } }],
+      }),
+    ).toThrow(/tile size/);
+    expect(() =>
+      normalizeAdventureMaps({
+        maps: [{ ...base, size: { cols: 20.5, rows: 20 } }],
+      }),
+    ).toThrow(/tile size/);
+    expect(() =>
+      normalizeAdventureMaps({
+        maps: [{ ...base, size: { cols: 100, rows: 20 } }],
+      }),
+    ).toThrow(/tile size/);
+    expect(() =>
+      normalizeAdventureMaps({
+        maps: [{ ...base, size: { cols: 20, rows: 4 } }],
+      }),
+    ).toThrow(/tile size/);
+    expect(() =>
+      normalizeAdventureMaps({
+        maps: [{ ...base, size: { cols: 20, rows: 100 } }],
+      }),
+    ).toThrow(/tile size/);
+    expect(() =>
+      normalizeAdventureMaps({
+        maps: [{ ...base, trails: [[{ x: 0.2, y: 0.2 }]] }],
+      }),
+    ).toThrow(/at least two/);
   });
 });

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cellBlocked, buildNavGrid } from "../../pathfinding/grid";
 import { findNavPath } from "../../pathfinding/navigation";
 import type { AdventureMapDef } from "../../core/data/normalizeAdventureMaps";
+import { propInstanceVariation } from "./adventureDecor";
 import {
   ADVENTURE_DEFAULT_ACCENT,
   ADVENTURE_DEFAULT_GROUND,
@@ -100,18 +101,20 @@ describe("Adventure layout nav grid", () => {
       y: ADVENTURE_MAP_RECT.y + 0.8 * ADVENTURE_MAP_RECT.h,
     });
     expect(adventurePlayerStart(CUSTOM_MAP)).toEqual(layout.playerStart);
+    const s0 = propInstanceVariation(CUSTOM_MAP.id, 0).scale;
+    const s1 = propInstanceVariation(CUSTOM_MAP.id, 1).scale;
     expect(layout.props).toEqual([
       {
         x: ADVENTURE_MAP_RECT.x + 0.5 * ADVENTURE_MAP_RECT.w,
         y: ADVENTURE_MAP_RECT.y + 0.5 * ADVENTURE_MAP_RECT.h,
-        w: 0.1 * ADVENTURE_MAP_RECT.w,
-        h: 0.1 * ADVENTURE_MAP_RECT.h,
+        w: 0.1 * ADVENTURE_MAP_RECT.w * s0,
+        h: 0.1 * ADVENTURE_MAP_RECT.h * s0,
       },
       {
         x: ADVENTURE_MAP_RECT.x + 0.7 * ADVENTURE_MAP_RECT.w,
         y: ADVENTURE_MAP_RECT.y + 0.7 * ADVENTURE_MAP_RECT.h,
-        w: 0.08 * ADVENTURE_MAP_RECT.w,
-        h: 0.06 * ADVENTURE_MAP_RECT.h,
+        w: 0.08 * ADVENTURE_MAP_RECT.w * s1,
+        h: 0.06 * ADVENTURE_MAP_RECT.h * s1,
       },
     ]);
     expect(layout.ground).toBe(0x102030);

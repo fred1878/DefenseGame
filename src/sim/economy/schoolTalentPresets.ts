@@ -61,7 +61,6 @@ const SURVIVOR_OVERFLOW = [
   "second_wind",
   "third_wind",
   "last_stand",
-  "bulwark_stance",
   "regrowth",
   "nine_lives",
 ] as const;

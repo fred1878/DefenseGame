@@ -1,3 +1,6 @@
+import { setTalentAbilities } from "../talents/talentCombatInstall";
+import { talentCombatAbilities } from "../talents/talentCombat";
+import type { AdventureCombatStage } from "./adventure/adventureCombatStage";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AdventureScene } from "./AdventureScene";
 import type { TownScene } from "./TownScene";
@@ -170,7 +173,15 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     });
     const hpLabel = () => findText(adv, /^HP \d+\/\d+$/)?.text;
     const before = hpLabel();
+    const stage = (adv as unknown as { stage: StageDebug }).stage;
+    const enemy = stage.enemies[0]!;
+    const hit = { damage: 5, critChancePct: 0, critDamagePct: 0 };
+    const hpBefore = stage.player.damageable.hp;
+    // Deliver a hit directly so the check does not depend on the map layout.
+    stage.landEnemyHit(enemy, hit);
+    expect(stage.player.damageable.hp).toBe(hpBefore);
     h().step(900);
+    expect(stage.player.damageable.hp).toBe(hpBefore);
     expect(hpLabel()).toBe(before);
     tapText(h(), adv, "Flee");
     await h().stepUntil(() => h().game.scene.isActive("Town"), {
@@ -560,16 +571,16 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
             };
           }
         ).stage;
+        // Walk toward the archers until one lands a hit: on a half-scale map
+        // the hero moves at half speed and the enemies shoot from half the
+        // range, so a fixed walk time would stop short of their reach.
+        const hurt = () => {
+          const hp = findText(adv, /^HP \d+\/\d+$/);
+          return hp !== null && hp.text !== "HP 1000/1000";
+        };
         stage.stick.setE2eOverride(0, -1);
-        h().step(150);
+        await h().stepUntil(hurt, { maxFrames: 1800 });
         stage.stick.setE2eOverride(0, 0);
-        await h().stepUntil(
-          () => {
-            const hp = findText(adv, /^HP \d+\/\d+$/);
-            return hp !== null && hp.text !== "HP 1000/1000";
-          },
-          { maxFrames: 900 },
-        );
         await h().stepUntil(() => stage.enemyProjectiles.length === 0, {
           maxFrames: 600,
         });
@@ -822,6 +833,24 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
             autoCastSpellIds: [],
           },
         });
+        const store = getDataStore(town.registry);
+        const originalMaps = store.adventureMaps;
+        // Legacy stage: x=24, y=164, 492 x 672. The fixture rock is centred
+        // at (171.6, 553.76) and there are no other obstacles.
+        store.adventureMaps = {
+          maps: originalMaps.maps.map((map) =>
+            map.id === "adv-mist-grove"
+              ? {
+                  id: "adv-mist-grove",
+                  locationLabel: map.locationLabel,
+                  spawnZones: ["north_thicket"],
+                  zonePositions: { north_thicket: { x: 0.5, y: 0.12 } },
+                  playerStart: { x: 0.16, y: 0.86 },
+                  props: [{ x: 0.3, y: 0.58, w: 0.1, h: 0.07 }],
+                }
+              : map,
+          ),
+        };
         try {
           const adv = await enterMistHunt();
           await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
@@ -834,8 +863,7 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
             enemy.sprite.setPosition(x, y);
             enemy.sprite.body?.reset(x, y);
           };
-          // Map rock on Morrow Copse: centre (171.6, 553.76), 49.2 x 47.04.
-          // Hero left of it, enemy right of it: the rock hides the enemy.
+          // Hero left of the fixture rock, enemy right of it: the rock hides the enemy.
           stage.player.sprite.setPosition(100, 554);
           pin(250, 554);
           h().step(1);
@@ -871,6 +899,7 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
             maxFrames: 600,
           });
         } finally {
+          store.adventureMaps = originalMaps;
           setSave(town.registry, before);
         }
       },
@@ -1433,5 +1462,202 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  it("transitions across linked maps when stepping into an exit and preserves player HP", async () => {
+    const store = getDataStore(town.registry);
+    const gate = store.adventureMaps.maps.find(
+      (m) => m.id === "adv-hamlet-gate",
+    )!;
+    const forum = store.adventureMaps.maps.find(
+      (m) => m.id === "adv-lost-hamlet",
+    )!;
+    const enc = store.adventureEncounters.encounters[0]!;
+    const act = {
+      id: "mist_hunt",
+      label: "Mist hunt",
+      kind: "adventure" as const,
+      durationSegments: 1,
+      adventureMapId: gate.id,
+      encounterId: enc.id,
+    };
+
+    // Start on Cinderford Gate with an extra bogus exit to cover missing-target branch
+    const gateWithMissing = {
+      ...gate,
+      exits: [
+        ...(gate.exits ?? []),
+        { x: 0.1, y: 0.1, w: 0.1, h: 0.1, toMap: "nonexistent-map" },
+      ],
+    };
+    town.scene.start("Adventure", {
+      ok: true,
+      activityId: act.id,
+      activity: act,
+      map: gateWithMissing,
+      encounter: enc,
+      playerHp: 654,
+      route: null,
+    });
+    const adv = await waitForScene<AdventureScene>(h(), "Adventure");
+    await h().stepUntil(() => findText(adv, "Cinderford Gate") !== null, {
+      maxFrames: 400,
+    });
+
+    // Step onto nonexistent exit first (should stay on adv-hamlet-gate)
+    const stageAny = adv as unknown as {
+      stage: {
+        player: { sprite: { setPosition: (x: number, y: number) => void } };
+        playerHp: number;
+      };
+      boot: {
+        map: {
+          id: string;
+          size: { cols: number; rows: number };
+          exits: Array<{ x: number; y: number }>;
+        };
+      };
+    };
+    const w = gate.size!.cols * 32;
+    const hPx = gate.size!.rows * 32;
+    const wx = 24 + (492 - w) / 2;
+    const wy = 164 + (672 - hPx) / 2;
+    stageAny.stage.player.sprite.setPosition(wx + 0.1 * w, wy + 0.1 * hPx);
+    h().step(5);
+    expect(stageAny.boot.map.id).toBe("adv-hamlet-gate");
+
+    // Now step onto real exit to Cinderford Forum
+    const realExit = gate.exits![0]!;
+    stageAny.stage.player.sprite.setPosition(
+      wx + realExit.x * w,
+      wy + realExit.y * hPx,
+    );
+    await h().stepUntil(
+      () => {
+        const cur = h().game.scene.getScene("Adventure") as unknown as {
+          sys?: { isActive: () => boolean };
+          boot?: { map?: { id: string } };
+        };
+        return Boolean(cur?.sys?.isActive() && cur?.boot?.map?.id === forum.id);
+      },
+      { maxFrames: 400 },
+    );
+    // Step through transition grace period (>900ms)
+    h().step(70);
+    const afterAdv = h().game.scene.getScene("Adventure") as unknown as {
+      boot: { map: { id: string } };
+      stage: { playerHp: number };
+    };
+    expect(afterAdv.boot.map.id).toBe(forum.id);
+    expect(afterAdv.stage.playerHp).toBe(654);
+    h().game.scene.getScene("Adventure").scene.start("Town");
+    await h().stepUntil(
+      () =>
+        h().game.scene.isActive("Town") &&
+        town.e2eGetUiTapTargets()[
+          "town-building-town_special_gallows_square"
+        ] !== undefined,
+      { maxFrames: 600 },
+    );
+  });
+
+  it("raises a bone wall when a contract ally dies in an adventure", async () => {
+    stageCommittedMistHunt(1000);
+    const adv = await enterMistHunt();
+    adv.e2eSetAutoAttackEnabled(false);
+    await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
+      maxFrames: 600,
+    });
+    const previous = talentCombatAbilities();
+    try {
+      type Access = AdventureCombatStage;
+      const stage = (adv as unknown as { stage: Access }).stage;
+      const priv = stage as unknown as {
+        landEnemyHit(enemy: unknown, hit: unknown, allyId?: string): void;
+        pickEnemyTarget(enemy: unknown): { allyId: string | null };
+        enemyTargetBody(id: string): { allyId: string | null } | null;
+        enemies: Array<{
+          id: string;
+          sprite: {
+            x: number;
+            y: number;
+            setPosition(x: number, y: number): unknown;
+          };
+          damageable: { hp: number; maxHp: number; alive: boolean };
+        }>;
+        player: { sprite: { x: number; y: number } };
+      };
+      const store = getDataStore(town.registry);
+      const enemy = priv.enemies[0]!;
+      enemy.damageable.hp = 100;
+      enemy.damageable.maxHp = 100;
+
+      setTalentAbilities({ ...previous, boneWall: null });
+      stage.contractAllies.spawnNight(
+        [{ allyId: "militia-captain", nightsLeft: 1 }],
+        store.allies,
+        store.enemies,
+      );
+      stage.contractAllies.livingAllies()[0]!.damageable.alive = false;
+      stage.contractAllies.tick(16);
+      expect(stage.boneWalls.living()).toHaveLength(0);
+
+      setTalentAbilities({
+        ...previous,
+        boneWall: {
+          hp: 60,
+          ms: 4000,
+          damage: 2,
+          slowPct: 10,
+          cursePct: 5,
+          debuffMs: 2000,
+        },
+      });
+      stage.contractAllies.spawnNight(
+        [{ allyId: "militia-captain", nightsLeft: 1 }],
+        store.allies,
+        store.enemies,
+      );
+      const ally = stage.contractAllies.livingAllies()[0]!;
+      ally.sprite.setPosition(priv.player.sprite.x + 150, priv.player.sprite.y);
+      const deathAt = { x: ally.sprite.x, y: ally.sprite.y };
+      ally.damageable.alive = false;
+      stage.contractAllies.tick(16);
+      const wall = stage.boneWalls.living()[0]!;
+      expect({ x: wall.x, y: wall.y }).toEqual(deathAt);
+      expect(
+        stage.allyBodies().some((body) => body.damageable === wall.damageable),
+      ).toBe(true);
+
+      enemy.sprite.setPosition(wall.x + 5, wall.y);
+      expect(priv.pickEnemyTarget(enemy).allyId).toBe(wall.id);
+      enemy.sprite.setPosition(priv.player.sprite.x, priv.player.sprite.y);
+      expect(priv.pickEnemyTarget(enemy).allyId).toBeNull();
+      expect(priv.enemyTargetBody(wall.id)?.allyId).toBe(wall.id);
+
+      const hit = { damage: 5, critChancePct: 0, critDamagePct: 0 };
+      priv.landEnemyHit(enemy, hit, wall.id);
+      expect(wall.damageable.hp).toBe(55);
+      stage.boneWalls.flushRetaliation();
+      expect(enemy.damageable.hp).toBeLessThan(100);
+      expect(stage.enemySpellStatus.cursePct(enemy.id)).toBe(5);
+      expect(stage.enemySpellStatus.isSlowed(enemy.id)).toBe(true);
+
+      // An enemy standing inside the wall is pushed out by it.
+      enemy.sprite.setPosition(wall.x, wall.y);
+      h().step(2);
+      expect(
+        Math.hypot(enemy.sprite.x - wall.x, enemy.sprite.y - wall.y),
+      ).toBeGreaterThan(0);
+    } finally {
+      setTalentAbilities(previous);
+    }
+    const finalStage = (adv as unknown as { stage: AdventureCombatStage })
+      .stage;
+    tapText(h(), adv, "Flee");
+    await h().stepUntil(() => h().game.scene.isActive("Town"), {
+      maxFrames: 600,
+    });
+    expect(finalStage.boneWalls.living()).toHaveLength(0);
   });
 });

@@ -8,7 +8,7 @@ import {
 } from "../talentPanel/talentIcons";
 import { BAR_ALLY, drawDarkAgesBar } from "./darkAgesBar";
 import { uiSmallLabelShadow, uiTextStyle } from "../layout/uiTextStyle";
-import type { PlateLabel } from "./enemyNameplate";
+import { nameplateScale, type PlateLabel } from "./enemyNameplate";
 import { ensurePlateFont } from "./plateBitmapFont";
 
 /** Leash HUD: what the ally is doing this frame (for the plate icon). */
@@ -150,7 +150,8 @@ export function createAllyNameplate(
   const oy = plateOffsetY(spriteDisplaySide);
   const container = scene.add
     .container(x, y + oy, [nameText, barGfx, hpText])
-    .setDepth(DEFENSE_RENDER_DEPTH.allyNameplate);
+    .setDepth(DEFENSE_RENDER_DEPTH.allyNameplate)
+    .setScale(nameplateScale(scene));
 
   return {
     container,

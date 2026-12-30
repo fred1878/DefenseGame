@@ -69,7 +69,11 @@ import {
 } from "../../content/spells";
 import type { DefenseObstacleRect } from "../../config/defense";
 import { tuning } from "../../tuning/gameTuning";
-import { worldDisplayPx, worldUnit } from "../../config/worldScale";
+import {
+  setAdventureActorScale,
+  worldDisplayPx,
+  worldUnit,
+} from "../../config/worldScale";
 import { playerTuning } from "../../config/player";
 import { SPRITE_DISPLAY } from "../../content/assets";
 import type { EnemyDef } from "../../core/data/DataStore";
@@ -120,6 +124,11 @@ import {
 } from "../../ui/hud/enemyNameplate";
 import { DefenseAllyNameplates } from "../defense/DefenseAllyNameplates";
 import { DefenseContractAllies } from "../defense/DefenseContractAllies";
+import {
+  BONE_WALL_RADIUS_WU,
+  DefenseBoneWalls,
+} from "../defense/DefenseBoneWalls";
+import { talentCombatAbilities } from "../../talents/talentCombat";
 import { DefensePlayerCombat } from "../defense/DefensePlayerCombat";
 import {
   DefenseSpellDirector,
@@ -150,7 +159,6 @@ import {
 } from "../../pathfinding/navigation";
 import {
   ADVENTURE_MAP_RECT,
-  ADVENTURE_NAV_BOUNDS,
   ADVENTURE_NAV_CELL_PX,
   adventureMapLayout,
   type AdventureMapLayout,
@@ -158,12 +166,15 @@ import {
 import type { EncounterEnemySpawn } from "./adventureEncounterController";
 
 /** Stage bounds inset by one body radius, shared by steering and settling. */
-function adventureBounds(radius: number): NavBounds {
+function adventureBounds(
+  radius: number,
+  world: { x: number; y: number; w: number; h: number } = ADVENTURE_MAP_RECT,
+): NavBounds {
   return {
-    minX: ADVENTURE_MAP_RECT.x + radius,
-    maxX: ADVENTURE_MAP_RECT.x + ADVENTURE_MAP_RECT.w - radius,
-    minY: ADVENTURE_MAP_RECT.y + radius,
-    maxY: ADVENTURE_MAP_RECT.y + ADVENTURE_MAP_RECT.h - radius,
+    minX: world.x + radius,
+    maxX: world.x + world.w - radius,
+    minY: world.y + radius,
+    maxY: world.y + world.h - radius,
   };
 }
 
@@ -241,6 +252,7 @@ export class AdventureCombatStage
   private readonly layout: AdventureMapLayout;
   private readonly navRectIndex: SolidRectIndex | undefined;
   readonly contractAllies: DefenseContractAllies;
+  readonly boneWalls: DefenseBoneWalls;
   private readonly allyNameplates = new DefenseAllyNameplates();
   private readonly enemyTargetCommit = new Map<EnemyInstance, string | null>();
   readonly uiBlockers: Phaser.GameObjects.GameObject[] = [];
@@ -306,13 +318,20 @@ export class AdventureCombatStage
     save: SaveGame,
     map?: AdventureMapDef,
   ) {
+    const layout = adventureMapLayout(map);
+    const world = layout.world;
+    // One central factor: every world length and sprite size read through
+    // worldUnit/worldDisplayPx (speeds, ranges, radii, bodies, FX) shrinks by
+    // the map's actorScale while this stage is live. Terrain is drawn in fixed
+    // tile pixels, so only actors and combat change.
+    setAdventureActorScale(scene.registry, map?.actorScale ?? 1);
     super(scene, {
-      minX: ADVENTURE_MAP_RECT.x,
-      maxX: ADVENTURE_MAP_RECT.x + ADVENTURE_MAP_RECT.w,
-      minY: ADVENTURE_MAP_RECT.y,
-      maxY: ADVENTURE_MAP_RECT.y + ADVENTURE_MAP_RECT.h,
+      minX: world.x,
+      maxX: world.x + world.w,
+      minY: world.y,
+      maxY: world.y + world.h,
     });
-    this.layout = adventureMapLayout(map);
+    this.layout = layout;
     this.obstacleBlockers = this.layout.props;
     this.save = save;
     this.hooks = hooks;
@@ -322,15 +341,15 @@ export class AdventureCombatStage
       worldUnit(maxNavObstacleClearancePx(), scene.registry),
       scene.registry,
       undefined,
-      ADVENTURE_NAV_BOUNDS,
+      {
+        minX: world.x,
+        minY: world.y,
+        maxX: world.x + world.w,
+        maxY: world.y + world.h,
+      },
     );
     this.navRectIndex = createSolidRectIndex(this.obstacleBlockers);
-    scene.physics.world.setBounds(
-      ADVENTURE_MAP_RECT.x,
-      ADVENTURE_MAP_RECT.y,
-      ADVENTURE_MAP_RECT.w,
-      ADVENTURE_MAP_RECT.h,
-    );
+    scene.physics.world.setBounds(world.x, world.y, world.w, world.h);
     const start = this.layout.playerStart;
     this.player = new Player(scene, start.x, start.y, playerHp);
     this.player.sprite.body!.immovable = true;
@@ -339,8 +358,20 @@ export class AdventureCombatStage
     };
     this.player.damageable.onDeath = () => this.hooks.onPlayerDied();
     this.enemyGroup = scene.physics.add.group();
+    this.boneWalls = new DefenseBoneWalls({
+      scene,
+      wu: this.wu,
+      enemies: () => this.enemies,
+      applySlow: (id, pct, ms) => this.enemySpellStatus.applySlow(id, pct, ms),
+      applyCurse: (id, pct, ms) =>
+        this.enemySpellStatus.applyCurse(id, pct, ms),
+    });
     this.contractAllies = new DefenseContractAllies({
       scene,
+      onAllyDeathAt: (x, y) => {
+        const wall = talentCombatAbilities().boneWall;
+        if (wall) this.boneWalls.raise(x, y, wall);
+      },
       wu: this.wu,
       player: () => ({
         x: this.player.sprite.x,
@@ -351,10 +382,10 @@ export class AdventureCombatStage
       navGrid: () => this.navGrid,
       obstacles: () => this.obstacleBlockers,
       bounds: () => ({
-        x: ADVENTURE_MAP_RECT.x,
-        y: ADVENTURE_MAP_RECT.y,
-        width: ADVENTURE_MAP_RECT.w,
-        height: ADVENTURE_MAP_RECT.h,
+        x: world.x,
+        y: world.y,
+        width: world.w,
+        height: world.h,
       }),
       applySlow: (id, pct, ms) =>
         this.enemySpellStatus.applySlow(id, pct, ms, { raw: true }),
@@ -512,15 +543,23 @@ export class AdventureCombatStage
     applyPlayerDebuffsFromList(this.playerStatus, debuffs, this.spellCaster);
   };
 
-  /** Contract allies are valid bodies for enemy shots. */
-  readonly allyBodies = (): EnemyProjectileBody[] =>
-    this.contractAllies.targetableAllies().map((ally) => ({
+  /** Contract allies and bone walls are valid bodies for enemy shots. */
+  readonly allyBodies = (): EnemyProjectileBody[] => [
+    ...this.contractAllies.targetableAllies().map((ally) => ({
       x: ally.sprite.x,
       y: ally.sprite.y,
       radius: this.wu(ally.spec.bodyRadiusWu),
       damageable: ally.damageable,
       sprite: ally.sprite,
-    }));
+    })),
+    ...this.boneWalls.living().map((wall) => ({
+      x: wall.x,
+      y: wall.y,
+      radius: wall.radius,
+      damageable: wall.damageable,
+      sprite: wall.sprite,
+    })),
+  ];
 
   /** Spawn the save's active contracts beside the hero for this encounter. */
   spawnContractAllies(
@@ -708,7 +747,9 @@ export class AdventureCombatStage
       },
       enemy: () => {
         this.contractAllies.tick(delta);
+        this.boneWalls.tick(delta);
         this.updateEnemies(delta);
+        this.boneWalls.flushRetaliation();
         this.flushDeaths();
       },
       projectile: () => {
@@ -724,6 +765,7 @@ export class AdventureCombatStage
           ...proj.enemyProjectiles,
         );
         this.playerInvulnMs = Math.max(0, proj.playerInvulnMs - delta);
+        this.boneWalls.flushRetaliation();
         this.flushDeaths();
         this.syncEnemyVisuals();
       },
@@ -797,6 +839,14 @@ export class AdventureCombatStage
         worldUnit(enemyPathClearancePx(enemy.defId), reg),
       );
     }
+    for (const wall of this.boneWalls.living()) {
+      this.peerRows.add(
+        wall.id,
+        wall.x,
+        wall.y,
+        worldUnit(BONE_WALL_RADIUS_WU + margin, reg),
+      );
+    }
     for (const ally of this.livingAllies) {
       this.peerRows.add(
         ally.id,
@@ -823,6 +873,17 @@ export class AdventureCombatStage
         y: this.player.sprite.y,
         radius: worldUnit(playerBodyRadiusPx(), registry),
         damageable: this.player.damageable,
+      };
+    }
+    const wall = this.boneWalls.living().find((entry) => entry.id === allyId);
+    if (wall) {
+      return {
+        allyId: wall.id,
+        kind: "player",
+        x: wall.x,
+        y: wall.y,
+        radius: wall.radius,
+        damageable: wall.damageable,
       };
     }
     const ally = this.contractAllies
@@ -880,6 +941,20 @@ export class AdventureCombatStage
         };
       }
     }
+    for (const wall of this.boneWalls.living()) {
+      const d = Math.hypot(wall.x - enemy.sprite.x, wall.y - enemy.sprite.y);
+      if (d < bestD) {
+        bestD = d;
+        best = {
+          allyId: wall.id,
+          kind: "player",
+          x: wall.x,
+          y: wall.y,
+          radius: wall.radius,
+          damageable: wall.damageable,
+        };
+      }
+    }
     return best;
   }
 
@@ -917,7 +992,7 @@ export class AdventureCombatStage
       target.y,
       delta,
       {
-        bounds: adventureBounds(radius),
+        bounds: adventureBounds(radius, this.layout.world),
         waypointRadius,
         replanMs: pathing.replanMs,
         stallMs: pathing.stallMs,
@@ -945,6 +1020,23 @@ export class AdventureCombatStage
     }
   }
 
+  /** Add bone walls after the contract allies already copied into the buffers. */
+  private addBoneWallBlockers(): number {
+    let count = this.livingAllies.length;
+    for (const wall of this.boneWalls.living()) {
+      let body = this.allySettleBodies[count];
+      if (!body) {
+        body = { x: 0, y: 0, radius: 0 };
+        this.allySettleBodies[count] = body;
+      }
+      body.x = wall.x;
+      body.y = wall.y;
+      body.radius = wall.radius;
+      count++;
+    }
+    return count;
+  }
+
   /** Push bodies out of props and apart from the hero and each other. */
   private settleEnemies(playerRadius: number): void {
     const registry = this.scene.registry;
@@ -964,8 +1056,7 @@ export class AdventureCombatStage
         registry,
       );
     }
-    const allyCount = this.livingAllies.length;
-    for (let i = 0; i < allyCount; i++) {
+    for (let i = 0; i < this.livingAllies.length; i++) {
       const ally = this.livingAllies[i]!;
       let body = this.allySettleBodies[i];
       if (!body) {
@@ -976,6 +1067,7 @@ export class AdventureCombatStage
       body.y = ally.sprite.y;
       body.radius = worldUnit(ally.spec.bodyRadiusWu, registry);
     }
+    const allyCount = this.addBoneWallBlockers();
     this.heroSettleBody.x = this.player.sprite.x;
     this.heroSettleBody.y = this.player.sprite.y;
     this.heroSettleBody.radius = playerRadius;
@@ -1000,7 +1092,7 @@ export class AdventureCombatStage
       settleSolidBody(
         body,
         {
-          bounds: adventureBounds(body.radius),
+          bounds: adventureBounds(body.radius, this.layout.world),
           obstacles: this.obstacleBlockers,
           rectIndex: this.navRectIndex,
           blockers,
@@ -1023,6 +1115,10 @@ export class AdventureCombatStage
       return;
     }
     if (allyId) {
+      if (this.boneWalls.living().some((wall) => wall.id === allyId)) {
+        this.boneWalls.hurtById(allyId, hit.damage, enemy.damageType, enemy.id);
+        return;
+      }
       this.contractAllies.hurtAllyById(allyId, hit.damage, enemy.damageType);
       return;
     }
@@ -1194,6 +1290,7 @@ export class AdventureCombatStage
   }
 
   destroy(): void {
+    setAdventureActorScale(this.scene.registry, 1);
     this.spellDirector?.clearSpellChannelState();
     this.spellDirector?.clearGroundCastTelegraphs();
     this.spellDirector?.clearLingerAoeTelegraph();
@@ -1211,6 +1308,7 @@ export class AdventureCombatStage
     this.allyNameplates.clear();
     this.enemyTargetCommit.clear();
     this.contractAllies.clear();
+    this.boneWalls.clear();
     this.obstacleGroup.destroy(true, true);
     this.targetIndicator.destroy();
     this.groundReticle.destroy();

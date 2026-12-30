@@ -98,7 +98,7 @@ describe("tickDefenseProjectiles arc_bomb detonation", () => {
       scene,
       20,
       30,
-      180,
+      90,
       registerWorldDraw,
     );
     expect(flashNova).toHaveBeenCalledWith(20, 30, 90, {
@@ -151,7 +151,7 @@ describe("tickDefenseProjectiles arc_bomb detonation", () => {
       scene,
       -40,
       30,
-      180,
+      90,
       registerWorldDraw,
     );
     expect(flashNova).toHaveBeenCalledWith(-40, 30, 90, {

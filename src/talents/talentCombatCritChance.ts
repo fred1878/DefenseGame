@@ -41,9 +41,15 @@ export function loadedDeckCritDamagePct(): number {
   return deck ? loadedDeckStacks() * deck.damagePct : 0;
 }
 
-/** Loaded Deck: a kill loads another card for the night. */
+/** Loaded Deck: a kill loads another card for the night, up to a full deck. */
 export function noteLoadedDeckKill(): void {
-  if (combatAbilities().loadedDeck) loadedKills += 1;
+  const deck = combatAbilities().loadedDeck;
+  if (deck) loadedKills = Math.min(deck.maxStacks, loadedKills + 1);
+}
+
+/** Loaded Deck: a landed hit on the player discards one card, down to zero. */
+export function noteLoadedDeckHitTaken(): void {
+  loadedKills = Math.max(0, loadedDeckStacks() - 1);
 }
 
 /** The Twenty-First: hits counted toward the next certain crit. */

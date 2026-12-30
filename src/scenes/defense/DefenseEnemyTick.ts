@@ -120,7 +120,12 @@ export type DefenseEnemyTickHost = {
   swingAllies?: readonly EnemyAggroAlly[] | undefined;
   /** Land a swing on an ally (the scene applies the ally's own mitigation). */
   damageAlly?:
-    | ((allyId: string, amount: number, damageType: DamageType) => void)
+    | ((
+        allyId: string,
+        amount: number,
+        damageType: DamageType,
+        attackerId?: string,
+      ) => void)
     | undefined;
   /** The field edge would not hold an enemy: it took the nearest free spot. */
   onBodyRescue?: (() => void) | undefined;
@@ -500,7 +505,7 @@ function resolveEnemyStrike(
     for (const body of host.swingAllies ?? []) {
       if (body.id === target.id || !body.damageable.alive) continue;
       if (!catches(body.x, body.y, body.radius)) continue;
-      host.damageAlly(body.id, hit.damage, enemy.damageType);
+      host.damageAlly(body.id, hit.damage, enemy.damageType, enemy.id);
     }
   }
   const hurt = host.playerHurtbox;

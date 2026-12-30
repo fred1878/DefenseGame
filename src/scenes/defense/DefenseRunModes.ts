@@ -1,3 +1,4 @@
+import { getDayActivitiesConfig } from "../../content/dayActivitiesConfig";
 import type { DataStore } from "../../core/data/DataStore";
 import { effectiveWallHpMax } from "../../systems/applyNightBuffMods";
 import type { CampaignNightLossReason } from "../../systems/nightEndMessaging";
@@ -108,10 +109,20 @@ function reverseSiegeActivityId(ctx: DefenseRunModeContext): string {
   return id;
 }
 
+function reverseSiegeHudHeader(ctx: DefenseRunModeContext): string {
+  const id = ctx.run.reverseSiegeActivityId;
+  if (!id) return "Reverse siege";
+  const label = getDayActivitiesConfig().activities.find(
+    (row) => row.id === id,
+  )?.label;
+  if (!label) return "Reverse siege";
+  return label.replace(/\s*\([^)]*\)\s*$/, "");
+}
+
 const REVERSE_SIEGE: DefenseRunModeStrategy = {
   kind: "reverseSiege",
-  hudSubtitle: "Town defense",
-  hudHeader: () => "Reverse siege",
+  hudSubtitle: "Market street",
+  hudHeader: reverseSiegeHudHeader,
   endNight: (ctx, won, lossReason) =>
     runDefenseReverseSiegeEnd(ctx.nightEnd(), {
       won,
