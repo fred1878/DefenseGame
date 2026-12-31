@@ -11,6 +11,10 @@ import type { CardLabel } from "../../ui/gearPanel/cardLabelAtlas";
 import { BAR_AMBER, drawDarkAgesBar } from "../../ui/hud/darkAgesBar";
 import { DG_THEME, hexToInt } from "../../ui/theme/dgTheme";
 import { TRAP_CHARGE_DISCOUNT_PCT } from "../../systems/materialCaps";
+import {
+  FORTIFY_ROUTE_MODE_LABEL,
+  type FortifyRouteMode,
+} from "./fortifyRouteMode";
 
 /** Screen layout of the Fortify scene (canvas px). */
 export type FortifyLayout = {
@@ -23,7 +27,7 @@ export type FortifyLayout = {
 /** Header card + Base/Sandbox tabs on top, the build sheet below the field (540 x 1200 canvas px). */
 export function fortifyLayout(): FortifyLayout {
   const headerH = 170;
-  const footerH = 348;
+  const footerH = 348 + HINT_ROW_EXTRA;
   return {
     headerH,
     footerH,
@@ -45,6 +49,8 @@ export type FortifyUiHandlers = {
   onUpgrade(): void;
   /** Switch between the base layout and the Sandbox. */
   onToggleMode(): void;
+  /** Cycle the enemy route preview: On, Off, Targets only. */
+  onCycleRoute(): void;
   /** Open the saved-layouts manager (Sandbox). */
   onLayouts(): void;
   /** Copy the base layout into the sandbox layout (never the other way). */
@@ -98,6 +104,7 @@ export type FortifyUiView = {
   /** Sandbox session (free placement, all types and tiers), or null for the base layout. */
   sandbox: { name: string } | null;
   hint: string;
+  routeMode: FortifyRouteMode;
 };
 
 /** Cut text to `n` characters with an ellipsis. */
@@ -106,6 +113,9 @@ function cut(text: string, n: number): string {
 }
 
 const PAD = 16;
+/** Extra footer height for the hint row and its phone-sized route toggle. */
+const HINT_ROW_EXTRA = 28;
+const ROUTE_BTN_W = 188;
 const PALETTE_COLS = 3;
 const CARD_W = 164;
 const CARD_H = 58;
@@ -127,6 +137,7 @@ export class FortifyUi {
   private readonly tabs: ReturnType<DgKit["tabs"]>;
   private readonly capLabel: ReturnType<DgKit["section"]>;
   private readonly hintText: Phaser.GameObjects.Text;
+  private readonly routeBtn: Button;
   private readonly yardBtn: Button;
   private readonly stoneCapBtn: Button;
   private readonly mortarCapBtn: Button;
@@ -242,21 +253,33 @@ export class FortifyUi {
       sfx("click", () => handlers.onSpendResin()),
       { size: 11 },
     );
-    // Canvas: a wrapped, centre-aligned hint line (no wrap or align on a BitmapText).
-    this.hintText = kit.text(GAME.width / 2, fy + 66, "", {
+    // Canvas: a wrapped hint line beside the route toggle (no wrap or align on a BitmapText).
+    const hintW = GAME.width - 2 * PAD - ROUTE_BTN_W - 12;
+    this.hintText = kit.text(PAD, fy + 86, "", {
       size: 13,
       color: DG_THEME.textSecondary,
-      originX: 0.5,
+      originX: 0,
       originY: 0.5,
-      wrap: GAME.width - 2 * PAD - 16,
+      wrap: hintW,
     });
-    this.hintText.setAlign("center");
+    this.hintText.setAlign("left");
+    this.routeBtn = kit.button(
+      GAME.width - PAD - ROUTE_BTN_W,
+      fy + 64,
+      ROUTE_BTN_W,
+      44,
+      FORTIFY_ROUTE_MODE_LABEL.on,
+      "neutral",
+      "refresh",
+      sfx("click", () => handlers.onCycleRoute()),
+      { size: 15 },
+    );
 
     this.paletteLayer = scene.add.container(0, 0);
     this.root.add(this.paletteLayer);
     this.paletteKit = new DgKit(scene, this.paletteLayer);
 
-    const cy = fy + 216;
+    const cy = fy + 216 + HINT_ROW_EXTRA;
     this.cardBox = kit.box(PAD, cy, GAME.width - 2 * PAD, 58, {
       fill: DG_THEME.bgRaised,
       stroke: DG_THEME.borderIron,
@@ -275,7 +298,7 @@ export class FortifyUi {
     this.cardBar = scene.add.graphics();
     this.root.add(this.cardBar);
 
-    const by = fy + 284;
+    const by = fy + 284 + HINT_ROW_EXTRA;
     const w4 = 118;
     const gap = 8;
     const at = (i: number, n = 4): number =>
@@ -397,6 +420,7 @@ export class FortifyUi {
       out[id] = b.tap.center();
     };
     out.close = this.head.close.center();
+    add("route", this.routeBtn);
     add("yard", this.yardBtn);
     add("stone", this.stoneCapBtn);
     add("mortar", this.mortarCapBtn);
@@ -461,6 +485,10 @@ export class FortifyUi {
       `Resin ${resin} · Trap -${TRAP_CHARGE_DISCOUNT_PCT}%`,
     );
     this.hintText.setText(view.hint);
+    this.routeBtn.set({
+      label: FORTIFY_ROUTE_MODE_LABEL[view.routeMode],
+      icon: view.routeMode === "targets" ? "target" : "refresh",
+    });
     this.rebuildPalette(view);
     this.updateCard(view);
     this.updateBottomRow(view);
@@ -516,7 +544,7 @@ export class FortifyUi {
       drawDarkAgesBar(
         this.cardBar,
         GAME.width - PAD - 18 - 120,
-        GAME.height - this.layout.footerH + 216 + 24,
+        GAME.height - this.layout.footerH + 216 + HINT_ROW_EXTRA + 24,
         120,
         10,
         card.hpRatio,
@@ -581,7 +609,7 @@ export class FortifyUi {
       const total = CARD_W * inRow + CARD_GAP * (inRow - 1);
       const x =
         (GAME.width - total) / 2 + (i % PALETTE_COLS) * (CARD_W + CARD_GAP);
-      const y = fy + 88 + row * (CARD_H + CARD_GAP);
+      const y = fy + 88 + HINT_ROW_EXTRA + row * (CARD_H + CARD_GAP);
       const def = this.cfg.types[entry.typeId];
       const afford = view.sandbox !== null || view.gold >= entry.cost;
       kit.box(x, y, CARD_W, CARD_H, {
