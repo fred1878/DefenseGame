@@ -542,7 +542,7 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
         const adv = await enterMistHunt();
         adv.e2eSetAutoAttackEnabled(false);
         await h().stepUntil(
-          () => findText(adv, "Protect escort: 5/5 HP") !== null,
+          () => findText(adv, /^Protect escort: 5\/5 HP/) !== null,
           { maxFrames: 600 },
         );
         await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
@@ -1919,9 +1919,17 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     // Jetty west exit -> Undercroft Slip.
     stepToExit(0);
     await waitMap("adv-smuggler-tunnels");
-    expect(current().stage.enemies.filter((e) => e.damageable.alive)).toEqual(
-      [],
+    // Undercroft Slip starts its own configured encounter on first entry.
+    const slip = current().stage.enemies.filter((e) => e.damageable.alive);
+    const slipEncounter = store.adventureEncounters.encounters.find(
+      (e) => e.adventureMapId === "adv-smuggler-tunnels",
+    )!;
+    expect(slip.length).toBe(
+      slipEncounter.groups.reduce((n, g) => n + (g.count ?? 1), 0),
     );
+    expect(slip.some((e) => ids.includes(e.id))).toBe(false);
+    slip[0]!.damageable.hp = 5;
+    const slipIds = slip.map((e) => e.id).sort();
 
     // Slip north exit -> back to the jetty.
     stepToExit(1);
@@ -1931,6 +1939,13 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     expect(restored.map((e) => e.id).sort()).toEqual(ids);
     expect(restored.find((e) => e.id === before[0]!.id)!.damageable.hp).toBe(3);
     expect(back.encounter.status).toBe("running");
+
+    // Back to the Slip: its own enemies return with their saved HP, not respawned.
+    stepToExit(0);
+    await waitMap("adv-smuggler-tunnels");
+    const slipBack = current().stage.enemies.filter((e) => e.damageable.alive);
+    expect(slipBack.map((e) => e.id).sort()).toEqual(slipIds);
+    expect(slipBack.find((e) => e.id === slip[0]!.id)!.damageable.hp).toBe(5);
 
     h().game.scene.getScene("Adventure").scene.start("Town");
     await h().stepUntil(() => h().game.scene.isActive("Town"), {

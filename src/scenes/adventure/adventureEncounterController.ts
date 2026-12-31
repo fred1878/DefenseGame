@@ -20,6 +20,7 @@ import {
   encounterObjectiveLabel,
   failEncounterRunner,
   fireEncounterTrigger,
+  mergeLinkedEncounter,
   appendEncounterGroup,
   noteEncounterEnemyKilled,
   reachEncounterExit,
@@ -129,6 +130,10 @@ export type AdventureEncounterOptions = {
   randomEvent?: AdventureRandomEventDef | null;
   /** When false, keep the event label but do not spawn, loot, or reapply it. */
   applyEventEffects?: boolean;
+  /** All encounter rows; linked maps entered through exits start their own. */
+  encounters?: readonly EncounterDef[];
+  /** Map the outing starts on; defaults to the encounter's map. */
+  startMapId?: string;
 };
 
 /** Readable button label: authored label, else a verb plus the spaced id. */
@@ -218,6 +223,10 @@ export class AdventureEncounterController {
   private readonly catalog: GearCatalog;
   private readonly loot: LootConfig;
   private readonly targets: AdventureInteractionTarget[];
+  /** Maps whose own encounter has been started (the outing's start map first). */
+  private readonly startedMaps = new Set<string>();
+  /** Every encounter definition, so linked maps can start their own. */
+  private readonly linkedEncounters: readonly EncounterDef[];
   private readonly pendingSpawns: EncounterEnemySpawn[] = [];
   private enemySerial = 0;
   /** Map each spawn was first placed on (linked-map transitions). */
@@ -251,6 +260,9 @@ export class AdventureEncounterController {
     this.randomEvent = event;
     this.eventLabel = event ? `Event: ${spacedIdLabel(event.id)}` : "";
     this.targets = buildInteractionTargets(opts.encounter);
+    this.linkedEncounters = opts.encounters ?? [];
+    const startMap = opts.startMapId ?? opts.encounter?.adventureMapId;
+    if (startMap !== undefined) this.startedMaps.add(startMap);
     if (opts.applyEventEffects !== false) this.applyRandomEvent(event);
   }
 
@@ -385,6 +397,55 @@ export class AdventureEncounterController {
   }
 
   /**
+   * First visit to a linked map: start that map's own configured encounter
+   * once, merged into this run, with its spawns owned by that map. Later
+   * visits restore the saved enemies instead.
+   */
+  enterLinkedMap(mapId: string): void {
+    if (this.startedMaps.has(mapId)) return;
+    this.startedMaps.add(mapId);
+    const runner = this.runner;
+    if (!runner || this.status !== "running") return;
+    const encounter = this.linkedEncounters.find(
+      (row) => row.adventureMapId === mapId,
+    );
+    if (!encounter || encounter.id === runner.encounterId) return;
+    const before = new Set(this.pendingSpawns);
+    mergeLinkedEncounter(runner, encounter);
+    this.applyEvents(tickEncounterRunner(runner, 0));
+    for (const spawn of this.pendingSpawns) {
+      if (!before.has(spawn)) this.spawnMaps.set(spawn.id, mapId);
+    }
+    for (const target of buildInteractionTargets(encounter)) {
+      if (
+        !this.targets.some((t) => t.kind === target.kind && t.id === target.id)
+      ) {
+        this.targets.push(target);
+      }
+    }
+  }
+
+  /** True once `mapId` has started its own encounter. */
+  hasStartedMap(mapId: string): boolean {
+    return this.startedMaps.has(mapId);
+  }
+
+  /**
+   * Enemies a not-yet-visited linked map will hold when first entered, from
+   * its configured encounter (groups without a trigger). 0 once started.
+   */
+  unvisitedEncounterCount(mapId: string): number {
+    if (this.startedMaps.has(mapId)) return 0;
+    const encounter = this.linkedEncounters.find(
+      (row) => row.adventureMapId === mapId,
+    );
+    if (!encounter) return 0;
+    return encounter.groups
+      .filter((group) => group.trigger === undefined)
+      .reduce((sum, group) => sum + (group.count ?? 1), 0);
+  }
+
+  /**
    * Hand the spawned group members to the scene's real entity stage.
    * With a map id, each spawn belongs to the map it is first drained on, and
    * spawns owned by another map stay queued until that map is shown again.
@@ -445,6 +506,20 @@ export class AdventureEncounterController {
       const owner = this.spawnMaps.get(spawn.id);
       if (!owner) continue;
       counts.set(owner, (counts.get(owner) ?? 0) + 1);
+    }
+    return counts;
+  }
+
+  /**
+   * Like remainingEnemiesByMap, plus the enemies that linked maps not yet
+   * visited will spawn on first entry, so exit labels are honest before then.
+   */
+  expectedEnemiesByMap(linkedMapIds: Iterable<string>): Map<string, number> {
+    const counts = this.remainingEnemiesByMap();
+    if (this.status !== "running") return counts;
+    for (const mapId of linkedMapIds) {
+      const extra = this.unvisitedEncounterCount(mapId);
+      if (extra > 0) counts.set(mapId, (counts.get(mapId) ?? 0) + extra);
     }
     return counts;
   }

@@ -198,6 +198,8 @@ export class AdventureScene extends Phaser.Scene {
         level: save.night,
         randomEvent: outing.event,
         applyEventEffects: outing.applyEffects,
+        encounters: this.store.adventureEncounters.encounters,
+        startMapId: this.boot.map.id,
       });
     }
     const canAct = () => !this.paused && this.encounter.status === "running";
@@ -239,7 +241,7 @@ export class AdventureScene extends Phaser.Scene {
         this.store.adventureMaps.maps.find((m) => m.id === id)?.locationLabel,
       {
         allMaps: this.store.adventureMaps.maps,
-        initialCounts: this.encounter.remainingEnemiesByMap(),
+        initialCounts: this.encounterCounts(),
       },
     );
     this.navHud = isMultiScreenAdventureMap(stageLayout.world)
@@ -254,6 +256,8 @@ export class AdventureScene extends Phaser.Scene {
         );
       }
     }
+    if (this.transition) this.encounter.enterLinkedMap(this.boot.map.id);
+    this.syncSpawns();
     this.stage.spawnContractAllies(this.store.allies, this.store.enemies);
     this.followAdventureCamera();
     playMusic(this, "adventure");
@@ -594,6 +598,15 @@ export class AdventureScene extends Phaser.Scene {
     cam.fadeOut(220, 10, 16, 14);
   }
 
+  /** Per-map enemy counts, including linked maps not yet visited. */
+  private encounterCounts(): Map<string, number> {
+    const linked = new Set<string>();
+    for (const map of this.store.adventureMaps.maps) {
+      for (const exit of map.exits ?? []) linked.add(exit.toMap);
+    }
+    return this.encounter.expectedEnemiesByMap(linked);
+  }
+
   private syncSpawns(): void {
     for (const spawn of this.encounter.drainSpawns(this.boot.map.id)) {
       this.stage.spawn(spawn, this.store.enemies[spawn.enemyId]!);
@@ -601,7 +614,7 @@ export class AdventureScene extends Phaser.Scene {
   }
 
   private syncEncounterView(): void {
-    const counts = this.encounter.remainingEnemiesByMap();
+    const counts = this.encounterCounts();
     const linked = linkedMapRemainingSummary(
       this.boot.map.id,
       counts,
@@ -626,7 +639,7 @@ export class AdventureScene extends Phaser.Scene {
   private updateNavigationHud(delta: number): void {
     if (!this.navHud) return;
     const world = adventureMapLayout(this.boot.map).world;
-    const counts = this.encounter.remainingEnemiesByMap();
+    const counts = this.encounterCounts();
     const allMaps = this.store.adventureMaps.maps;
     const exits = (this.boot.map.exits ?? []).map((exit) => {
       const rect = exitWorldRect(world, exit);

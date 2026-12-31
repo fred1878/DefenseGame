@@ -813,4 +813,74 @@ describe("AdventureEncounterController linked-map spawn ownership", () => {
       none.isInteractionDone({ kind: "trigger", id: "x", label: "x" }),
     ).toBe(true);
   });
+
+  it("starts a linked map's own encounter once and keeps its enemies on that map", () => {
+    const start: EncounterDef = {
+      id: "enc_start",
+      adventureMapId: "map-start",
+      objective: { kind: "clearGroups" },
+      groups: [{ atSec: 0, enemyId: "grunt", count: 2 }],
+    };
+    const linked: EncounterDef = {
+      id: "enc_linked",
+      adventureMapId: "map-linked",
+      objective: { kind: "clearGroups" },
+      groups: [
+        { atSec: 0, enemyId: "grunt", count: 3 },
+        { atSec: 5, enemyId: "grunt", trigger: "bell" },
+      ],
+      chests: [{ id: "linked_cache", loot: chestLoot() }],
+    };
+    const controller = makeController({
+      encounter: start,
+      encounters: [start, linked],
+      startMapId: "map-start",
+    });
+    controller.tick(0);
+    expect(controller.drainSpawns("map-start")).toHaveLength(2);
+    expect(controller.unvisitedEncounterCount("map-linked")).toBe(3);
+    expect(
+      controller.expectedEnemiesByMap(["map-linked"]).get("map-linked"),
+    ).toBe(3);
+
+    controller.enterLinkedMap("map-linked");
+    expect(controller.hasStartedMap("map-linked")).toBe(true);
+    const spawned = controller.drainSpawns("map-linked");
+    expect(spawned).toHaveLength(3);
+    expect(controller.unvisitedEncounterCount("map-linked")).toBe(0);
+    expect(controller.remainingEnemiesByMap().get("map-linked")).toBe(3);
+    expect(
+      controller.interactionTargets().some((t) => t.id === "linked_cache"),
+    ).toBe(true);
+    expect(controller.objectiveLabel()).toBe("Defeat all groups (0/3)");
+
+    // Revisiting does not spawn the encounter again.
+    controller.enterLinkedMap("map-linked");
+    expect(controller.drainSpawns("map-linked")).toHaveLength(0);
+
+    // Unknown or already-started maps are no-ops.
+    controller.enterLinkedMap("map-none");
+    controller.enterLinkedMap("map-start");
+    expect(controller.unvisitedEncounterCount("map-none")).toBe(0);
+  });
+
+  it("does not start linked encounters without a runner or after the run ended", () => {
+    const none = makeController({ encounter: undefined });
+    none.enterLinkedMap("map-x");
+    expect(none.drainSpawns("map-x")).toHaveLength(0);
+    const ended = makeController({
+      encounters: [
+        {
+          id: "enc_l",
+          adventureMapId: "map-l",
+          objective: { kind: "clearGroups" },
+          groups: [{ atSec: 0, enemyId: "grunt" }],
+        },
+      ],
+    });
+    ended.fail();
+    ended.enterLinkedMap("map-l");
+    expect(ended.drainSpawns("map-l")).toHaveLength(0);
+    expect(ended.expectedEnemiesByMap(["map-l"]).size).toBe(0);
+  });
 });

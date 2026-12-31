@@ -151,10 +151,34 @@ export function formatExitLabel(
   arrow: string,
   targetName: string,
   remaining: number,
+  beyond = 0,
 ): string {
-  return remaining > 0
-    ? `${arrow} ${targetName} (${remaining})`
+  const parts: string[] = [];
+  if (remaining > 0) parts.push(String(remaining));
+  if (beyond > 0) parts.push(`+${beyond} beyond`);
+  return parts.length > 0
+    ? `${arrow} ${targetName} (${parts.join(", ")})`
     : `${arrow} ${targetName}`;
+}
+
+/**
+ * Enemies on the exit's own target map, and enemies further along the chain
+ * beyond it (reachable without looping back through `fromMapId`).
+ */
+export function exitEnemyCounts(
+  fromMapId: string,
+  exitToMapId: string,
+  allMaps: readonly AdventureMapDef[],
+  counts: ReadonlyMap<string, number>,
+): { onMap: number; beyond: number } {
+  const onMap = counts.get(exitToMapId) ?? 0;
+  const total = reachableRemainingForExit(
+    fromMapId,
+    exitToMapId,
+    allMaps,
+    counts,
+  );
+  return { onMap, beyond: Math.max(0, total - onMap) };
 }
 
 function exitArrowGlyph(exit: AdventureExitDef): string {
@@ -184,7 +208,7 @@ export function drawAdventureExits(
     arrow: string;
     targetName: string;
     text: Phaser.GameObjects.Text;
-    lastRemaining: number;
+    lastRemaining: string;
   }> = [];
 
   for (const exit of exits) {
@@ -210,19 +234,23 @@ export function drawAdventureExits(
 
     const arrow = exitArrowGlyph(exit);
     const targetName = exit.label ?? labelLookup(exit.toMap) ?? exit.toMap;
-    const initialRemaining = options?.initialCounts
-      ? reachableRemainingForExit(
-          map.id,
-          exit.toMap,
-          allMaps,
-          options.initialCounts,
-        )
-      : 0;
+    const initial = exitEnemyCounts(
+      map.id,
+      exit.toMap,
+      allMaps,
+      options?.initialCounts ?? new Map(),
+    );
+    const initialRemaining = formatExitLabel(
+      arrow,
+      targetName,
+      initial.onMap,
+      initial.beyond,
+    );
     const text = scene.add
       .text(
         rect.x,
         rect.y,
-        formatExitLabel(arrow, targetName, initialRemaining),
+        initialRemaining,
         uiTextStyle(scene, {
           fontSize: "12px",
           color: PALETTE_CSS.amber200,
@@ -256,7 +284,7 @@ export function drawAdventureExits(
           pillH,
           6,
         );
-      if (item.lastRemaining > 0) {
+      if (item.lastRemaining.includes("(")) {
         pills
           .lineStyle(1.5, 0xf2c166, 0.9)
           .strokeRoundedRect(
@@ -274,17 +302,16 @@ export function drawAdventureExits(
   const refresh = (counts: ReadonlyMap<string, number>): void => {
     let changed = false;
     for (const item of entries) {
-      const remaining = reachableRemainingForExit(
-        map.id,
-        item.exit.toMap,
-        allMaps,
-        counts,
+      const split = exitEnemyCounts(map.id, item.exit.toMap, allMaps, counts);
+      const remaining = formatExitLabel(
+        item.arrow,
+        item.targetName,
+        split.onMap,
+        split.beyond,
       );
       if (remaining === item.lastRemaining) continue;
       item.lastRemaining = remaining;
-      item.text.setText(
-        formatExitLabel(item.arrow, item.targetName, remaining),
-      );
+      item.text.setText(remaining);
       changed = true;
     }
     if (changed) drawPills();

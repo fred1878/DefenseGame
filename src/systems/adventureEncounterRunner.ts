@@ -223,6 +223,44 @@ export function appendEncounterGroup(
   return spawnEvent(group);
 }
 
+/**
+ * Merge another map's encounter into a running one (linked maps entered by
+ * walking through an exit). Its groups join with their own timing and
+ * triggers and block the win until cleared; its chests and required markings
+ * are added too. Group timers count from now, not from the outing start.
+ */
+export function mergeLinkedEncounter(
+  state: EncounterRunnerState,
+  encounter: EncounterDef,
+): void {
+  for (const group of encounter.groups) {
+    const count = group.count ?? 1;
+    state.groups.push({
+      index: state.groups.length,
+      enemyId: group.enemyId,
+      count,
+      atMs: state.elapsedMs + group.atSec * 1000,
+      spawnZone: group.spawn?.zone,
+      trigger: group.trigger,
+      elite: group.elite,
+      spawned: false,
+      remaining: count,
+      cleared: count <= 0,
+      blocksWin: true,
+    });
+  }
+  for (const chest of encounter.chests ?? []) {
+    if (!state.chests.some((c) => c.id === chest.id)) state.chests.push(chest);
+  }
+  if (encounter.objective.kind === "interact") {
+    for (const id of encounter.objective.interactables ?? []) {
+      if (!state.interactables.some((item) => item.id === id)) {
+        state.interactables.push({ id, triggered: false });
+      }
+    }
+  }
+}
+
 /** Advance the encounter clock and spawn due groups. */
 export function tickEncounterRunner(
   state: EncounterRunnerState,
