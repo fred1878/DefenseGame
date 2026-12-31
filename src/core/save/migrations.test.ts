@@ -6,6 +6,11 @@ import saveV4 from "./fixtures/save-v4.json";
 import saveV5 from "./fixtures/save-v5.json";
 import { migrateRawSave, SAVE_MIGRATIONS } from "./migrations";
 import { SAVE_VERSION } from "./saveTypes";
+import { structureSellRefund } from "../../structures/structureEconomy";
+import { getStructuresConfig } from "../../structures/structuresConfig";
+import { useStructuresFixture } from "../../test/structuresFixture";
+
+useStructuresFixture();
 
 describe("save migrations", () => {
   it("has a step from every historical version up to the current one", () => {
@@ -232,5 +237,104 @@ describe("save migrations", () => {
     const items = (withItem.save.gear as { items: { traits?: unknown }[] })
       .items;
     expect(items[0]!.traits).toEqual([]);
+  });
+
+  it("v7 → v8 mounts on a living wall and drops a spike on a dead one", () => {
+    const wall = (hp: number) => ({
+      uid: "w",
+      typeId: "wall",
+      tileX: 2,
+      tileY: 8,
+      level: 1,
+      hp,
+    });
+    const spike = {
+      uid: "t",
+      typeId: "spike_trap",
+      tileX: 2,
+      tileY: 9,
+      level: 1,
+      hp: 0,
+      charges: 12,
+    };
+    // A non-finite wall hp counts as full hp, so the wall is still living.
+    const mounted = migrateRawSave(7, {
+      gold: 40,
+      defense: { structures: [wall(Number.NaN), spike], layouts: [] },
+    });
+    expect(mounted.ok).toBe(true);
+    if (!mounted.ok) return;
+    const mountedStructures = (
+      mounted.save.defense as {
+        structures: { uid: string; anchorUid?: string }[];
+      }
+    ).structures;
+    expect(mountedStructures.map((s) => s.uid)).toEqual(["w", "t"]);
+    expect(mountedStructures[1]).toMatchObject({ uid: "t", anchorUid: "w" });
+    expect(mounted.save.gold).toBe(40);
+    // A wall at 0 hp is not living, so the spike is dropped and refunded.
+    const dropped = migrateRawSave(7, {
+      gold: 40,
+      defense: { structures: [wall(0), spike], layouts: [] },
+    });
+    expect(dropped.ok).toBe(true);
+    if (!dropped.ok) return;
+    const droppedStructures = (
+      dropped.save.defense as { structures: { uid: string }[] }
+    ).structures;
+    expect(droppedStructures.map((s) => s.uid)).toEqual(["w"]);
+    expect(dropped.save.gold).toBe(
+      40 +
+        structureSellRefund(getStructuresConfig(), {
+          typeId: "spike_trap",
+          level: 1,
+          hp: 0,
+          charges: 12,
+        }),
+    );
+  });
+
+  it("v7 → v8 refunds a dropped standing spike but not a dropped ruin", () => {
+    const cfg = getStructuresConfig();
+    const standing = {
+      uid: "s",
+      typeId: "spike_trap",
+      tileX: 6,
+      tileY: 12,
+      level: 1,
+      hp: 0,
+      charges: 12,
+    };
+    const ruined = {
+      uid: "r",
+      typeId: "spike_trap",
+      tileX: 8,
+      tileY: 12,
+      level: 1,
+      hp: 0,
+      charges: 6,
+      ruined: true,
+    };
+    const refundFor = (charges: number) =>
+      structureSellRefund(cfg, {
+        typeId: "spike_trap",
+        level: 1,
+        hp: 0,
+        charges,
+      });
+    const standingRefund = refundFor(standing.charges);
+    const ruinedRefund = refundFor(ruined.charges);
+    expect(standingRefund).toBeGreaterThan(0);
+    expect(ruinedRefund).toBeGreaterThan(0);
+    expect(standingRefund).not.toBe(ruinedRefund);
+    const r = migrateRawSave(7, {
+      defense: { structures: [standing, ruined], layouts: [] },
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const defense = r.save.defense as { structures: unknown[] };
+    expect(defense.structures).toEqual([]);
+    // Missing gold counts as 0, so the standing spike refund is the new total.
+    expect(r.save.gold).toBe(standingRefund);
   });
 });

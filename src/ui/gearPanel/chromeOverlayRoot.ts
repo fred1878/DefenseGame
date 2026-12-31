@@ -26,8 +26,11 @@ export type OverlayRoot = {
 
 export type OverlayRootOptions = {
   /**
-   * When set, the scene paints building art above this line and the shop sheet
-   * lives below it (Town shop interiors).
+   * Town shop interior: keep the room art visible behind the shop chrome.
+   */
+  shopInterior?: boolean;
+  /**
+   * When set, the shop sheet lives below this line (legacy squeezed interiors).
    */
   shopBandTop?: number;
 };
@@ -94,7 +97,7 @@ export function createOverlayRoot(
   options?: OverlayRootOptions,
 ): OverlayRoot {
   const bandTop = options?.shopBandTop ?? 0;
-  const interior = bandTop > 0;
+  const interior = !!options?.shopInterior || bandTop > 0;
   const modal = openModalPanel(scene, {
     token,
     dimColor: 0x0c0a09,
@@ -105,8 +108,8 @@ export function createOverlayRoot(
   const lease = modal.lease;
   const grad = scene.add.graphics();
   if (interior) {
-    root.setY(bandTop);
-    paintBackdrop(grad, 0, GAME.height - bandTop, skin);
+    if (bandTop > 0) root.setY(bandTop);
+    paintInteriorWash(grad, GAME.height - bandTop, skin, bandTop === 0);
   } else {
     paintBackdrop(grad, 0, GAME.height, skin);
   }
@@ -117,4 +120,35 @@ export function createOverlayRoot(
     lease,
     modal,
   };
+}
+
+/**
+ * Interior shops keep the room visible: a light veil over the still.
+ */
+export function paintInteriorWash(
+  g: Phaser.GameObjects.Graphics,
+  paneH: number,
+  skin?: ShopSkin,
+  fullScreen = false,
+): void {
+  const ground = skin ? hexToInt(skin.ground) : BACKDROP.bottom;
+  if (fullScreen) {
+    // A light veil keeps the room readable while the shop plates sit on it.
+    g.fillStyle(ground, 0.18);
+    g.fillRect(0, 0, GAME.width, paneH);
+    return;
+  }
+  const headerH = Math.min(214, paneH);
+  g.fillStyle(ground, 1);
+  g.fillRect(0, 0, GAME.width, headerH);
+  const gridBottom = Math.min(488, paneH);
+  if (gridBottom > headerH) {
+    g.fillStyle(ground, 0.22);
+    g.fillRect(0, headerH, GAME.width, gridBottom - headerH);
+  }
+  const footTop = Math.min(620, paneH);
+  if (paneH > footTop) {
+    g.fillStyle(ground, 0.42);
+    g.fillRect(0, footTop, GAME.width, paneH - footTop);
+  }
 }

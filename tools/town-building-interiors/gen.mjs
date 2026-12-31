@@ -8,12 +8,12 @@ const SPECS = {
   blacksmith: {
     out: 'blacksmith',
     seed: 41,
-    description: `Interior of a small fantasy blacksmith forge at night, 2:1 isometric-leaning pixel art, warm orange forge glow from a round brazier and an anvil in the center, stone walls, hanging tongs and horseshoe on the back wall, wooden beam ceiling, cool blue moonlight from a small window upper left. Cozy cramped room, no characters, no text, no UI. Crisp hard pixels, limited palette: charcoal stone, rust iron, amber fire, deep blue shadows. Portrait-friendly composition: interesting detail in the upper two-thirds, darker floor band at the bottom for HUD overlap.`,
+    description: `Portrait pixel-art interior of a small fantasy blacksmith forge at night, matching a dark isometric town: timber and stone walls, wooden beam ceiling, round moonlit window upper left, glowing orange brazier and anvil in the middle of the room, hanging tongs and horseshoes, coal bucket, worn stone floor. A heavy wooden shop counter runs across the lower third so goods can sit on it. No characters, no text, no UI. Crisp hard pixels, limited palette: charcoal stone, rust iron, amber fire, deep blue shadows.`,
   },
   trader: {
     out: 'trader',
     seed: 52,
-    description: `Interior of a covered night market stall, pixel art, striped awning folds at the top, wooden counter across the middle with bottles, scrolls, bundles and a small scale, lantern warm light from above, crates stacked to the sides, night blue visible past the awning opening. No vendor character, no text, no UI. Crisp pixels, cozy cluttered trader nook, darker shelf along the bottom edge for HUD overlap.`,
+    description: `Portrait pixel-art interior of a covered night-market stall, matching a dark isometric town: striped canvas awning at the top, hanging lanterns, wooden shelves of bottles scrolls and cloth, crates to the sides, night-blue street visible past the opening. A wide oak shop counter fills the lower third. No vendor character, no text, no UI. Crisp hard pixels, cozy cluttered trader nook, warm lantern light against deep blue night.`,
   },
 };
 
@@ -26,13 +26,15 @@ const spec = SPECS[id];
 const OUT_DIR = path.join('outputs/town-building-interiors', spec.out);
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
-let token;
-try {
-  const env = fs.readFileSync('.env.local', 'utf8');
-  const m = env.match(/^PIXELLAB_API_TOKEN=(.*)$/m);
-  if (m) token = m[1].trim().replace(/^['"]|['"]$/g, '');
-} catch {
-  // no .env.local
+let token = process.env.PIXELLAB_API_TOKEN?.trim();
+if (!token) {
+  try {
+    const env = fs.readFileSync('.env.local', 'utf8');
+    const m = env.match(/^PIXELLAB_API_TOKEN=(.*)$/m);
+    if (m) token = m[1].trim().replace(/^['"]|['"]$/g, '');
+  } catch {
+    // no .env.local
+  }
 }
 
 if (!token) {
@@ -50,7 +52,7 @@ const r = await fetch(API + '/create-image-pixen', {
   headers,
   body: JSON.stringify({
     description: spec.description,
-    image_size: { width: 540, height: 520 },
+    image_size: { width: 320, height: 512 },
     no_background: false,
     seed: spec.seed,
   }),
