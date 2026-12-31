@@ -49,7 +49,9 @@ export function dispatchGearPanelCommand(
     args.perPage,
   );
   // The reducer is pure: the panel keeps the tab's chip and order.
-  rememberTabChoices(args.cmd, state);
+  // Each shop writes its own slot, so the blacksmith and the trader do not
+  // inherit each other's chip or order. The bag panel writes the bag slot.
+  rememberTabChoices(args.cmd, state, args.ctx.shop?.id ?? "bag");
   args.setState(state);
   const changed = save !== args.save;
   args.playSfx(args.cmd.type, changed);

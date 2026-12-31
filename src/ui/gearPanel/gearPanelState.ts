@@ -143,16 +143,40 @@ const DEFAULT_TAB_SORT: Record<GearPanelTab, ItemSortMode> = {
   requests: "slot",
 };
 
+/** The bag keeps one memory. Each shop keeps its own, on the same panel code. */
+export type GearPanelMemory = "bag" | ShopId;
+
 /**
  * The last chip and order each tab was left on, so a reopened panel comes back
  * the way it was left. Module level on purpose: which chip and order a player
  * likes is a UI preference, not game state, so it is never written to the save
- * and needs no schema change.
+ * and needs no schema change. The bag and each shop have their own slot.
  */
-const remembered: TabChoices = {
-  filter: { ...DEFAULT_TAB_FILTER },
-  sort: { ...DEFAULT_TAB_SORT },
-};
+const remembered = new Map<GearPanelMemory, TabChoices>();
+
+function freshChoices(): TabChoices {
+  return {
+    filter: { ...DEFAULT_TAB_FILTER },
+    sort: { ...DEFAULT_TAB_SORT },
+  };
+}
+
+function choicesFor(memory: GearPanelMemory): TabChoices {
+  const existing = remembered.get(memory);
+  if (existing) return existing;
+  const fresh = freshChoices();
+  remembered.set(memory, fresh);
+  return fresh;
+}
+
+/** Tests that open a shop without naming it share the blacksmith slot. */
+function memoryFor(
+  tab: GearPanelTab,
+  memory?: GearPanelMemory,
+): GearPanelMemory {
+  if (memory) return memory;
+  return tab === "bag" ? "bag" : "blacksmith";
+}
 
 /**
  * Keep the chip and order a command left its tab on, so the next panel of this
@@ -162,30 +186,34 @@ const remembered: TabChoices = {
 export function rememberTabChoices(
   cmd: GearPanelCommand,
   state: GearPanelState,
+  memory: GearPanelMemory,
 ): void {
   if (cmd.type !== "filter" && cmd.type !== "sort" && cmd.type !== "tab")
     return;
-  remembered.filter = { ...state.tabFilter };
-  remembered.sort = { ...state.tabSort };
+  remembered.set(memory, {
+    filter: { ...state.tabFilter },
+    sort: { ...state.tabSort },
+  });
 }
 
 /** Put the memory back on its defaults, so a test starts from a known panel. */
 export function forgetTabChoices(): void {
-  remembered.filter = { ...DEFAULT_TAB_FILTER };
-  remembered.sort = { ...DEFAULT_TAB_SORT };
+  remembered.clear();
 }
 
 export function createGearPanelState(
   tab: GearPanelTab = "bag",
+  memory?: GearPanelMemory,
 ): GearPanelState {
+  const slot = choicesFor(memoryFor(tab, memory));
   return {
     tab,
     view: "gear",
-    filter: remembered.filter[tab],
-    tabFilter: { ...remembered.filter },
-    tabSort: { ...remembered.sort },
+    filter: slot.filter[tab],
+    tabFilter: { ...slot.filter },
+    tabSort: { ...slot.sort },
     selectedOffer: null,
-    sort: remembered.sort[tab],
+    sort: slot.sort[tab],
     page: 0,
     codexGroup: "all",
     codexPage: 0,

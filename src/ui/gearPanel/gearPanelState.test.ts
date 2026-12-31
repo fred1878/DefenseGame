@@ -26,7 +26,7 @@ const save = panelSave(1, 0, [owned(1, "cap")]);
 /** Apply one command the way a panel does: reduce, then keep the choice. */
 function apply(state: GearPanelState, cmd: GearPanelCommand): GearPanelState {
   const next = reduceGearPanel(smith, save, state, cmd).state;
-  rememberTabChoices(cmd, next);
+  rememberTabChoices(cmd, next, "blacksmith");
   return next;
 }
 
@@ -68,6 +68,31 @@ describe("gear panel tab memory", () => {
     const fresh = createGearPanelState("shop");
     expect(fresh.filter).toBe("all");
     expect(fresh.sort).toBe("slot");
+  });
+
+  it("keeps each shop's chip and order apart", () => {
+    let smithState = createGearPanelState("shop", "blacksmith");
+    smithState = reduceGearPanel(smith, save, smithState, {
+      type: "filter",
+      filter: "armour",
+    }).state;
+    rememberTabChoices(
+      { type: "filter", filter: "armour" },
+      smithState,
+      "blacksmith",
+    );
+    smithState = reduceGearPanel(smith, save, smithState, {
+      type: "sort",
+    }).state;
+    rememberTabChoices({ type: "sort" }, smithState, "blacksmith");
+
+    const trader = createGearPanelState("shop", "trader");
+    expect(trader.filter).toBe("all");
+    expect(trader.sort).toBe("slot");
+
+    const smithAgain = createGearPanelState("shop", "blacksmith");
+    expect(smithAgain.filter).toBe("armour");
+    expect(smithAgain.sort).toBe(smithState.sort);
   });
 });
 

@@ -743,7 +743,7 @@ describe("ShopPanel", () => {
     h.panel.destroy();
   });
 
-  it("names the next forge unlock when stock fills the page", () => {
+  it("leaves a full forge page without an unlock hint", () => {
     const s = panelSave(3, 5000);
     s.buildings.blacksmith = 1;
     const offer = {
@@ -760,28 +760,27 @@ describe("ShopPanel", () => {
     const h = open("blacksmith", s);
     expect(h.ids()).toContain("shop-card-7");
     expect(h.texts().join("\n")).not.toMatch(/Unlocks night/);
-    expect(h.texts().join("\n")).toMatch(/More stock at night 4/);
-    h.tap("shop-tab-sell");
     expect(h.texts().join("\n")).not.toMatch(/More stock at night/);
     h.panel.destroy();
+  });
 
-    const done = panelSave(99, 5000);
-    done.shops.blacksmith = [];
-    const late = open("blacksmith", done);
-    expect(late.texts().join("\n")).not.toMatch(/More stock at night/);
-    late.panel.destroy();
+  it("keeps the blacksmith chip and order off the trader", () => {
+    const smith = open("blacksmith");
+    smith.tap("shop-chip-armour");
+    smith.tap("shop-sort");
+    expect(smith.texts()).toContain("Rarity");
+    smith.panel.destroy();
 
-    const squeezed = openPanel(
-      s,
-      (scene, get, change, dismiss) =>
-        new ShopPanel(scene, get, change, dismiss, {
-          ...shopPanelCtx("blacksmith", true),
-          shopBandTop: 500,
-        }),
-      ["ui_icons_24", "ui_icons_48", "ui_atk_circle"],
-    );
-    expect(squeezed.texts().join("\n")).toMatch(/More stock at night 4/);
-    squeezed.panel.destroy();
+    const trader = open("trader");
+    expect(trader.texts()).toContain("Slot");
+    expect(trader.texts()).not.toContain("Rarity");
+    trader.tap("shop-chip-jewellery");
+    trader.panel.destroy();
+
+    const smithAgain = open("blacksmith");
+    expect(smithAgain.texts()).toContain("Rarity");
+    expect(smithAgain.texts().join("\n")).not.toMatch(/Sword/);
+    smithAgain.panel.destroy();
   });
 
   it("keeps an interior shop buyable and hides the idle detail plate", () => {

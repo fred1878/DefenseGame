@@ -1,7 +1,6 @@
 import type Phaser from "phaser";
 import { playUiSfx } from "../../audio/uiSfx";
 import type { SaveGame } from "../../core/save/saveTypes";
-import { nextBlacksmithUnlock, shopLevel } from "../../gear/shops";
 import type { ModalPanel } from "../../input/modalBackdrop";
 import { ACTION_BAND } from "../gearPanel/actionBand";
 import type { CardLabel } from "../gearPanel/cardLabelAtlas";
@@ -123,7 +122,7 @@ export class ShopPanel {
     private readonly ctx: GearPanelContext,
   ) {
     if (!ctx.shop) throw new Error("ShopPanel needs a shop context");
-    this.state = createGearPanelState("shop");
+    this.state = createGearPanelState("shop", ctx.shop.id);
     this.skin = shopSkin(ctx.shop.id);
     const skin = this.skin;
     const overlayOpts = isShopInterior(ctx)
@@ -413,12 +412,7 @@ export class ShopPanel {
     // Locked slips still fill the grid when a filter has no stock, so the
     // empty note is only for a grid with nothing on it.
     const gridEmpty = shown.length === 0 && locked.length === 0;
-    this.layoutHeading(
-      gridEmpty ? this.emptyNote(wants) : "",
-      this.unlockHint(locked.length),
-      page,
-      pages,
-    );
+    this.layoutHeading(gridEmpty ? this.emptyNote(wants) : "", page, pages);
 
     this.showDetail(save, st);
     this.actionBar.show(
@@ -426,17 +420,9 @@ export class ShopPanel {
     );
   }
 
-  /** Empty-list note, next unlock, and the page arrows. Stock counts stay off the grid. */
-  private layoutHeading(
-    empty: string,
-    hint: string,
-    page: number,
-    pages: number,
-  ): void {
-    this.stockLabel.left
-      .setText(hint)
-      .setVisible(hint.length > 0)
-      .setPosition(16, this.unlockHintY());
+  /** Empty-list note and the page arrows. Stock counts stay off the grid. */
+  private layoutHeading(empty: string, page: number, pages: number): void {
+    this.stockLabel.left.setText("").setVisible(false);
     const showEmpty = empty.length > 0;
     this.emptyPlate.g.setVisible(showEmpty);
     this.stockLabel.right
@@ -445,29 +431,6 @@ export class ShopPanel {
       .setOrigin(0.5, 0.5)
       .setPosition(270, shopPanelLayoutY(310, this.ctx.shopBandTop ?? 0));
     this.pager.set(page, pages);
-  }
-
-  /**
-   * Next forge unlock, when this page has no locked slip to say it.
-   * A full page of stock leaves no slot for those slips.
-   */
-  private unlockHint(lockedCount: number): string {
-    const shop = this.ctx.shop;
-    if (shop?.id !== "blacksmith" || this.state.tab !== "shop") return "";
-    if (lockedCount > 0) return "";
-    const save = this.getSave();
-    const next = nextBlacksmithUnlock(
-      shop.ctx,
-      save.night,
-      shopLevel(save, shop.ctx, "blacksmith"),
-    );
-    return next === null ? "" : `More stock at night ${next}`;
-  }
-
-  /** Just above the detail card, below the last grid row. */
-  private unlockHintY(): number {
-    const detailTop = (this.ctx.shopBandTop ?? 0) > 0 ? 488 : DETAIL_TOP;
-    return detailTop - 14;
   }
 
   /** What the heading says in place of a count when there is nothing to list. */
