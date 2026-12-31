@@ -86,6 +86,10 @@ See [ROADMAP.md](./ROADMAP.md) for checklist milestones.
 | **Ground spells** | Tap/drag aim when casting ground-target spells |
 | **Debug** | Debug menu (pauses combat scene) |
 
+### Current target
+
+In both adventure combat and night defense, a gently pulsing cyan ellipse with inward-pointing side chevrons marks the ground under the hero's current target (`src/scenes/defense/CurrentTargetRing.ts`). It follows the visible focused enemy while that enemy is in attack range, and otherwise the nearest visible enemy in range for the current attack mode. If no enemy is in range, it marks a visible manual focus if there is one. When the target dies, the ring moves to the next target or hides if none remain. It is drawn above the ground and below actors and nameplates, and scales with the map's `actorScale`. Each combat scene creates one ring and reuses it. The existing amber manual-focus marker, elite auras and spell aim reticle are unchanged.
+
 ### Adventures
 
 Adventures use the same spell bar and loadout as Defense. **Flee** ends the run as a failure and keeps the time spent. **Pause** opens Resume, Settings and **Abandon outing**; abandoning restores the day to before the commitment.

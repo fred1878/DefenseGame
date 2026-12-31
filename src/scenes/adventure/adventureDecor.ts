@@ -395,3 +395,67 @@ export function edgeFrameDecor(input: {
   }
   return out;
 }
+
+/**
+ * Non-playable themed scenery (props + ground decor) scattered strictly in the
+ * verge bands outside a narrow or small map's playable rectangle.
+ */
+export function scatterVergeDecor(input: {
+  map: AdventureMapDef;
+  origin: { x: number; y: number };
+  cols: number;
+  rows: number;
+  padCols: number;
+  padRows: number;
+  tile: number;
+}): { props: DecorPlacement[]; decor: DecorPlacement[] } {
+  const { padCols, padRows, cols, rows, tile, origin } = input;
+  if (padCols <= 0 && padRows <= 0) return { props: [], decor: [] };
+  const propSprites = expandPropSpriteVariants(input.map.propSprites);
+  const decorNames = adventureDecorNames(input.map.tileset);
+  const rand = mulberry32(hashSeed(`${input.map.id}:verge`));
+  const props: DecorPlacement[] = [];
+  const decor: DecorPlacement[] = [];
+
+  const totalCols = cols + padCols * 2;
+  const totalRows = rows + padRows * 2;
+  const startX = origin.x - padCols * tile;
+  const startY = origin.y - padRows * tile;
+
+  for (let r = 0; r < totalRows; r += 2) {
+    for (let c = 0; c < totalCols; c += 2) {
+      const inPlayable =
+        c >= padCols &&
+        c < padCols + cols &&
+        r >= padRows &&
+        r < padRows + rows;
+      if (inPlayable) continue;
+
+      const x = startX + (c + 0.5 + (rand() - 0.5) * 0.9) * tile;
+      const y = startY + (r + 0.5 + (rand() - 0.5) * 0.9) * tile;
+
+      if (propSprites.length > 0 && rand() < 0.34) {
+        const key = propSprites[Math.floor(rand() * propSprites.length)]!;
+        props.push({
+          x,
+          y,
+          key,
+          scale: 0.72 + rand() * 0.58,
+          flipX: rand() < 0.5,
+          tint: subtleTint(rand),
+        });
+      } else if (decorNames.length > 0 && rand() < 0.42) {
+        const key = decorNames[Math.floor(rand() * decorNames.length)]!;
+        decor.push({
+          x,
+          y,
+          key,
+          scale: 0.75 + rand() * 0.5,
+          flipX: rand() < 0.5,
+          tint: subtleTint(rand),
+        });
+      }
+    }
+  }
+  return { props, decor };
+}

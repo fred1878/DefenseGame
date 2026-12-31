@@ -9,6 +9,7 @@ import {
 } from "./adventureLayout";
 import {
   adventureBakedGroundKey,
+  adventureBakedVergeKey,
   adventureMapArtKey,
   adventurePreloadEntries,
   adventurePropKey,
@@ -527,5 +528,252 @@ describe("drawAdventureMap landmarks", () => {
     } as never);
     expect(added.map((a) => a.depth)).toContain(2.3);
     expect(added.map((a) => a.depth)).toContain(1.3);
+  });
+});
+
+describe("narrow and small map verge backdrop", () => {
+  it("produces stable verge texture keys and renders shaded verge scenery on narrow maps", () => {
+    expect(adventureBakedVergeKey("adv-west-path")).toBe(
+      "adv_verge_adv_west_path",
+    );
+
+    const drawImage = vi.fn();
+    const refresh = vi.fn();
+    const existing = new Set<string>([
+      adventureTilesetKey("assets/adventure/tilesets/road.webp"),
+      adventurePropKey("assets/adventure/props/pine_stump.webp"),
+      adventurePropKey("assets/adventure/decor/grass_tuft.webp"),
+    ]);
+    const images: Array<{ key: string; depth?: number }> = [];
+    const graphicsFillRects: number[][] = [];
+    const makeG = () => {
+      const g = {
+        setDepth: () => g,
+        setScrollFactor: () => g,
+        fillStyle: () => g,
+        fillRect: (...args: number[]) => {
+          graphicsFillRects.push(args);
+          return g;
+        },
+        fillRoundedRect: () => g,
+        fillEllipse: () => g,
+        fillCircle: () => g,
+        lineStyle: () => g,
+        strokeRect: () => g,
+        strokeRoundedRect: () => g,
+        strokeEllipse: () => g,
+        strokeCircle: () => g,
+        beginPath: () => g,
+        moveTo: () => g,
+        lineTo: () => g,
+        strokePath: () => g,
+      };
+      return g;
+    };
+    const scene = {
+      cameras: { main: { setBackgroundColor: vi.fn() } },
+      textures: {
+        exists: (k: string) => existing.has(k),
+        get: () => ({ getSourceImage: () => ({}) }),
+        createCanvas: (key: string) => {
+          existing.add(key);
+          return {
+            getContext: () => ({ imageSmoothingEnabled: true, drawImage }),
+            refresh,
+          };
+        },
+      },
+      add: {
+        graphics: makeG,
+        image: (_x: number, _y: number, key: string) => {
+          const rec: { key: string; depth?: number } = { key };
+          images.push(rec);
+          const obj = {
+            setDepth: (d: number) => {
+              rec.depth = d;
+              return obj;
+            },
+            setDisplaySize: () => obj,
+            setScale: () => obj,
+            setFlipX: () => obj,
+            setTint: () => obj,
+            setAlpha: () => obj,
+          };
+          return obj;
+        },
+        text: () => {
+          const obj = {
+            width: 60,
+            height: 14,
+            setOrigin: () => obj,
+            setScrollFactor: () => obj,
+            setDepth: () => obj,
+            setPosition: () => obj,
+          };
+          return obj;
+        },
+      },
+      scale: { width: 540, height: 1200 },
+      game: { renderer: { type: 0 } },
+      registry: { get: () => undefined },
+    } as unknown as Phaser.Scene;
+
+    const narrowBoot = makeBoot({
+      id: "narrow-both",
+      size: { cols: 10, rows: 10 },
+      tileset: "assets/adventure/tilesets/road.webp",
+      propSprites: ["assets/adventure/props/pine_stump.webp"],
+    });
+    drawAdventureMap(scene, narrowBoot);
+    expect(
+      images.some((i) => i.key === "adv_verge_narrow_both" && i.depth === 0.8),
+    ).toBe(true);
+    expect(drawImage).toHaveBeenCalled();
+
+    // Second call hits the cached verge texture branch
+    drawAdventureMap(scene, narrowBoot);
+    expect(images.filter((i) => i.key === "adv_verge_narrow_both").length).toBe(
+      2,
+    );
+
+    // Narrow map without tileset or createCanvas skips verge gracefully
+    const noCanvasScene = {
+      ...scene,
+      textures: {
+        exists: (k: string) =>
+          k === adventureTilesetKey("assets/adventure/tilesets/road.webp"),
+        get: () => ({ getSourceImage: () => null }),
+        createCanvas: undefined,
+      },
+    } as unknown as Phaser.Scene;
+    drawAdventureMap(
+      noCanvasScene,
+      makeBoot({
+        id: "narrow-nocanvas",
+        size: { cols: 10, rows: 10 },
+        tileset: "assets/adventure/tilesets/road.webp",
+      }),
+    );
+    drawAdventureMap(
+      noCanvasScene,
+      makeBoot({
+        id: "narrow-notileset",
+        size: { cols: 10, rows: 10 },
+      }),
+    );
+
+    // Null ctx / missing tileset / single-axis pads / patch tileset
+    const nullCtxScene = {
+      ...scene,
+      textures: {
+        exists: (k: string) =>
+          k === adventureTilesetKey("assets/adventure/tilesets/road.webp"),
+        get: () => ({ getSourceImage: () => ({}) }),
+        createCanvas: () => ({ getContext: () => null, refresh: vi.fn() }),
+      },
+    } as unknown as Phaser.Scene;
+    drawAdventureMap(
+      nullCtxScene,
+      makeBoot({
+        id: "narrow-nullctx",
+        size: { cols: 10, rows: 24 },
+        tileset: "assets/adventure/tilesets/road.webp",
+      }),
+    );
+
+    // Missing tileset texture
+    const missingTsScene = {
+      ...scene,
+      textures: {
+        exists: () => false,
+        get: () => ({ getSourceImage: () => null }),
+        createCanvas: () => ({ getContext: () => null, refresh: vi.fn() }),
+      },
+    } as unknown as Phaser.Scene;
+    drawAdventureMap(
+      missingTsScene,
+      makeBoot({
+        id: "narrow-missingts",
+        size: { cols: 24, rows: 10 },
+        tileset: "assets/adventure/tilesets/road.webp",
+      }),
+    );
+
+    // With patch tileset + smooth ground path (mocked 128x128 sheet pixels via document)
+    const patchExisting = new Set<string>([
+      adventureTilesetKey("assets/adventure/tilesets/road.webp"),
+      adventureTilesetKey("assets/adventure/tilesets/road_patch.webp"),
+    ]);
+    const sheetPx = new Uint8ClampedArray(128 * 128 * 4);
+    const origDoc = globalThis.document;
+    (globalThis as unknown as Record<string, unknown>).document = {
+      createElement: () => ({
+        width: 128,
+        height: 128,
+        getContext: () => ({
+          drawImage: () => undefined,
+          getImageData: () => ({ data: sheetPx }),
+        }),
+      }),
+    };
+    try {
+      const smoothScene = {
+        ...scene,
+        textures: {
+          exists: (k: string) => patchExisting.has(k),
+          get: () => ({ getSourceImage: () => ({ width: 128, height: 128 }) }),
+          createCanvas: (key: string, w: number, h: number) => {
+            patchExisting.add(key);
+            return {
+              getContext: () => ({
+                createImageData: (iw: number, ih: number) => ({
+                  width: iw,
+                  height: ih,
+                  data: new Uint8ClampedArray(iw * ih * 4),
+                }),
+                putImageData: () => undefined,
+                drawImage: () => undefined,
+              }),
+              refresh: vi.fn(),
+              width: w,
+              height: h,
+            };
+          },
+        },
+      } as unknown as Phaser.Scene;
+      drawAdventureMap(
+        smoothScene,
+        makeBoot({
+          id: "narrow-smooth-h",
+          size: { cols: 20, rows: 10 },
+          tileset: "assets/adventure/tilesets/road.webp",
+        }),
+      );
+      drawAdventureMap(
+        smoothScene,
+        makeBoot({
+          id: "narrow-smooth-v",
+          size: { cols: 10, rows: 24 },
+          tileset: "assets/adventure/tilesets/stone_underground.webp",
+        }),
+      );
+      // Non-theme tileset path (patchPath === null) + unloaded prop sprite
+      patchExisting.add(adventureTilesetKey("custom/plain.png"));
+      drawAdventureMap(
+        smoothScene,
+        makeBoot({
+          id: "narrow-custom-ts",
+          size: { cols: 10, rows: 10 },
+          tileset: "custom/plain.png",
+          propSprites: ["assets/adventure/props/unloaded_prop.webp"],
+        }),
+      );
+    } finally {
+      if (origDoc === undefined) {
+        delete (globalThis as unknown as Record<string, unknown>).document;
+      } else {
+        (globalThis as unknown as Record<string, unknown>).document = origDoc;
+      }
+    }
   });
 });

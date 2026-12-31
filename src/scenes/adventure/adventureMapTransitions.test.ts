@@ -8,7 +8,11 @@ import {
   drawAdventureExits,
   exitWorldRect,
   findTriggeredExit,
+  formatExitLabel,
+  linkedMapRemainingSummary,
+  reachableRemainingForExit,
   resolveEntryPosition,
+  shortLinkedMapLabel,
 } from "./adventureMapTransitions";
 
 const LINKED_GATE: AdventureMapDef = {
@@ -178,5 +182,126 @@ describe("landmark and exit validation + exit drawing", () => {
       x: world.x + 0.2 * world.w,
       y: world.y + 0.85 * world.h,
     });
+  });
+});
+
+describe("linked map remaining-enemy counters", () => {
+  it("shortens long labels and builds compact objective summaries", () => {
+    expect(shortLinkedMapLabel("Barrow Deep")).toBe("Barrow Deep");
+    expect(shortLinkedMapLabel("Blackwater Jetty")).toBe("Jetty");
+    expect(shortLinkedMapLabel("Cinderford Forum")).toBe("Forum");
+
+    const counts = new Map([
+      ["m-cur", 2],
+      ["m-jetty", 3],
+      ["m-zero", 0],
+      ["m-raw", 1],
+    ]);
+    const summary = linkedMapRemainingSummary("m-cur", counts, (id) =>
+      id === "m-jetty" ? "Blackwater Jetty" : undefined,
+    );
+    expect(summary).toBe("Jetty 3 left · m-raw 1 left");
+    expect(
+      linkedMapRemainingSummary("m-cur", new Map([["m-cur", 4]]), () => "Cur"),
+    ).toBe("");
+  });
+
+  it("sums reachable remaining enemies across multi-map chains without looping", () => {
+    const chain: AdventureMapDef[] = [
+      {
+        id: "gate",
+        locationLabel: "Gate",
+        spawnZones: [],
+        exits: [{ x: 0.5, y: 0.1, w: 0.1, h: 0.1, toMap: "forum" }],
+      },
+      {
+        id: "forum",
+        locationLabel: "Forum",
+        spawnZones: [],
+        exits: [
+          { x: 0.5, y: 0.9, w: 0.1, h: 0.1, toMap: "gate" },
+          { x: 0.5, y: 0.1, w: 0.1, h: 0.1, toMap: "reliquary" },
+        ],
+      },
+      {
+        id: "reliquary",
+        locationLabel: "Reliquary",
+        spawnZones: [],
+        exits: [{ x: 0.5, y: 0.9, w: 0.1, h: 0.1, toMap: "forum" }],
+      },
+    ];
+    const counts = new Map([
+      ["gate", 1],
+      ["forum", 2],
+      ["reliquary", 3],
+    ]);
+    expect(reachableRemainingForExit("gate", "forum", chain, counts)).toBe(5);
+    expect(reachableRemainingForExit("forum", "gate", chain, counts)).toBe(1);
+    expect(reachableRemainingForExit("forum", "reliquary", chain, counts)).toBe(
+      3,
+    );
+    // Fallback when allMaps is empty
+    expect(reachableRemainingForExit("gate", "forum", [], counts)).toBe(2);
+    expect(reachableRemainingForExit("gate", "missing", [], counts)).toBe(0);
+    expect(formatExitLabel("→", "Forum", 0)).toBe("→ Forum");
+    expect(formatExitLabel("→", "Forum", 4)).toBe("→ Forum (4)");
+  });
+
+  it("renders initial counts on exit labels and refreshes live when counts change", () => {
+    const rendered: string[] = [];
+    const graphicsObj = {
+      setDepth: () => graphicsObj,
+      fillStyle: () => graphicsObj,
+      fillRoundedRect: () => graphicsObj,
+      lineStyle: () => graphicsObj,
+      strokeRoundedRect: () => graphicsObj,
+      clear: () => graphicsObj,
+    };
+    const fakeScene = {
+      add: {
+        graphics: () => graphicsObj,
+        text: (_x: number, _y: number, label: string) => {
+          const idx = rendered.push(label) - 1;
+          return {
+            width: 80,
+            height: 16,
+            setOrigin: function () {
+              return this;
+            },
+            setDepth: function () {
+              return this;
+            },
+            setText: function (next: string) {
+              rendered[idx] = next;
+              return this;
+            },
+          };
+        },
+      },
+      scale: { width: 540, height: 1200 },
+      game: { renderer: { type: 0 } },
+      registry: { get: () => undefined },
+    } as never;
+
+    const world = adventureWorldRect(LINKED_GATE);
+    const handle = drawAdventureExits(
+      fakeScene,
+      LINKED_GATE,
+      world,
+      () => undefined,
+      {
+        allMaps: [LINKED_GATE],
+        initialCounts: new Map([["fixture-forum", 3]]),
+      },
+    );
+    expect(rendered).toEqual(["↑ Forum (3)"]);
+
+    // Same count is a no-op
+    handle.refresh(new Map([["fixture-forum", 3]]));
+    expect(rendered).toEqual(["↑ Forum (3)"]);
+
+    // Count drops to 0
+    handle.refresh(new Map());
+    expect(rendered).toEqual(["↑ Forum"]);
   });
 });

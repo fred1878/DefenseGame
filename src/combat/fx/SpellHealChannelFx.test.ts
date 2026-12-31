@@ -13,6 +13,7 @@ describe("SpellHealChannelFx", () => {
     const loopDestroy = vi.fn();
     const tweenStop = vi.fn();
     const gfx = {
+      scene: { registry: { get: () => undefined } },
       setDepth: vi.fn(),
       setBlendMode: vi.fn(),
       setPosition: vi.fn(),
@@ -42,6 +43,7 @@ describe("SpellHealChannelFx", () => {
     }
     loop.play = vi.fn(() => loop);
     const scene = {
+      registry: { get: () => undefined },
       textures: {
         exists: (key: string) =>
           PVFX_KEYS.includes(key as (typeof PVFX_KEYS)[number]),
@@ -74,6 +76,7 @@ describe("SpellHealChannelFx", () => {
     const gfxDestroy = vi.fn();
     const tweenAdd = vi.fn(() => ({ stop: vi.fn() }));
     const gfx = {
+      scene: { registry: { get: () => undefined } },
       setDepth: vi.fn(),
       setBlendMode: vi.fn(),
       clear: vi.fn(),
@@ -93,6 +96,7 @@ describe("SpellHealChannelFx", () => {
       destroy: vi.fn(),
     };
     const scene = {
+      registry: { get: () => undefined },
       textures: {
         exists: (key: string) => key === PVFX_TEXTURE.regenAura,
       },
@@ -119,6 +123,7 @@ describe("SpellHealChannelFx", () => {
 
   it("throws when regen-aura PVFX is missing", () => {
     const scene = {
+      registry: { get: () => undefined },
       textures: { exists: () => false },
       anims: { exists: () => false, create: vi.fn() },
       add: { graphics: vi.fn() },
@@ -147,6 +152,7 @@ describe("SpellHealChannelFx", () => {
     }
     loop.play = vi.fn(chain);
     const gfx = {
+      scene: { registry: { get: () => undefined } },
       setDepth: vi.fn(),
       setBlendMode: vi.fn(),
       clear: vi.fn(),
@@ -162,6 +168,7 @@ describe("SpellHealChannelFx", () => {
       onComplete?: () => void;
     }> = [];
     const scene = {
+      registry: { get: () => undefined },
       textures: {
         exists: (key: string) => key === PVFX_TEXTURE.regenAura,
       },
@@ -204,6 +211,7 @@ describe("SpellHealChannelFx", () => {
 
   it("no-ops fadeOut before start and follow after stop", () => {
     const scene = {
+      registry: { get: () => undefined },
       textures: { exists: () => false },
       add: { graphics: vi.fn(), sprite: vi.fn() },
       tweens: { add: vi.fn(() => ({ stop: vi.fn() })) },

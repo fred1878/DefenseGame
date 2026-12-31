@@ -20,6 +20,7 @@ describe("ArrowRainTelegraph palettes", () => {
 
   it("draws windup strokes using the telegraph palette", () => {
     const gfx = {
+      scene: { registry: { get: () => undefined } },
       setDepth: vi.fn(),
       clear: vi.fn(),
       lineStyle: vi.fn(),
@@ -29,6 +30,7 @@ describe("ArrowRainTelegraph palettes", () => {
       destroy: vi.fn(),
     };
     const scene = {
+      registry: { get: () => undefined },
       add: { graphics: () => gfx },
     } as unknown as import("phaser").Scene;
 
@@ -54,6 +56,7 @@ describe("ArrowRainTelegraph palettes", () => {
 
   it("uses full palette brightness while raining", () => {
     const gfx = {
+      scene: { registry: { get: () => undefined } },
       setDepth: vi.fn(),
       clear: vi.fn(),
       lineStyle: vi.fn(),
@@ -63,6 +66,7 @@ describe("ArrowRainTelegraph palettes", () => {
       destroy: vi.fn(),
     };
     const scene = {
+      registry: { get: () => undefined },
       add: { graphics: () => gfx },
     } as unknown as import("phaser").Scene;
 

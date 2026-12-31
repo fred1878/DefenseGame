@@ -93,3 +93,28 @@ export function adventureCameraScroll(
     y: clampAxis(desiredY, minY, maxY),
   };
 }
+
+/** True when the map extends past the on-screen viewport on either axis. */
+export function isMultiScreenAdventureMap(world: AdventureWorldRect): boolean {
+  return world.w > MAP.w || world.h > MAP.h;
+}
+
+/**
+ * Extra non-playable verge tiles needed around a narrow or small map so the
+ * viewport never shows empty dark void bands. Returns 0 on axes that already
+ * fill or exceed the viewport.
+ */
+export function adventureVergeMarginTiles(world: AdventureWorldRect): {
+  padCols: number;
+  padRows: number;
+} {
+  const padCols =
+    world.w < MAP.w
+      ? Math.ceil((MAP.w - world.w) / 2 / ADVENTURE_TILE_SIZE) + 1
+      : 0;
+  const padRows =
+    world.h < MAP.h
+      ? Math.ceil((MAP.h - world.h) / 2 / ADVENTURE_TILE_SIZE) + 1
+      : 0;
+  return { padCols, padRows };
+}

@@ -17,7 +17,10 @@ import {
   buildAdventureWangVertices,
 } from "./adventureWangGrid";
 import { paintSmoothGround } from "./adventureGroundSmooth";
-import { adventureGroundOrigin } from "./adventureWorld";
+import {
+  adventureGroundOrigin,
+  adventureVergeMarginTiles,
+} from "./adventureWorld";
 import {
   adventureDecorNames,
   adventureDecorPath,
@@ -28,6 +31,7 @@ import {
   expandPropSpriteVariants,
   propInstanceVariation,
   scatterAdventureDecor,
+  scatterVergeDecor,
   wangIndexFromVertices,
 } from "./adventureDecor";
 
@@ -88,6 +92,11 @@ export function adventurePreloadEntries(
 /** Baked CanvasTexture key for one map's tiled Wang ground. */
 export function adventureBakedGroundKey(mapId: string): string {
   return `adv_ground_${mapId.replace(/[^a-z0-9]+/gi, "_")}`;
+}
+
+/** Baked CanvasTexture key for one narrow/small map's non-playable verge. */
+export function adventureBakedVergeKey(mapId: string): string {
+  return `adv_verge_${mapId.replace(/[^a-z0-9]+/gi, "_")}`;
 }
 
 /** Position of one spawn-zone label: beside the marker, away from the hero. */
@@ -235,6 +244,160 @@ function bakeWangGroundTexture(
   return bakedKey;
 }
 
+function bakeWangVergeTexture(
+  scene: Phaser.Scene,
+  boot: AdventureBootstrapOk,
+  layout: AdventureMapLayout,
+  padCols: number,
+  padRows: number,
+): string | null {
+  const tilesetPath = boot.map.tileset;
+  if (!tilesetPath) return null;
+  const tsKey = adventureTilesetKey(tilesetPath);
+  if (!scene.textures.exists(tsKey)) return null;
+
+  const vergeKey = adventureBakedVergeKey(boot.map.id);
+  if (scene.textures.exists(vergeKey)) return vergeKey;
+
+  const totalCols = layout.world.cols + padCols * 2;
+  const totalRows = layout.world.rows + padRows * 2;
+  const width = totalCols * ADVENTURE_TILE_SIZE;
+  const height = totalRows * ADVENTURE_TILE_SIZE;
+  const canvasTex = scene.textures.createCanvas?.(vergeKey, width, height);
+  if (!canvasTex) return null;
+
+  const ctx = canvasTex.getContext();
+  const src = scene.textures.get(tsKey).getSourceImage() as CanvasImageSource;
+  if (!ctx || !src) return null;
+
+  const emptyGrid = Array.from({ length: totalRows }, () =>
+    Array.from({ length: totalCols }, () => 0),
+  );
+  const emptyVerts = Array.from({ length: totalRows + 1 }, () =>
+    Array.from({ length: totalCols + 1 }, () => 0),
+  );
+  const patchPath = adventurePatchTilesetPath(tilesetPath);
+  const patchKey = patchPath ? adventureTilesetKey(patchPath) : null;
+  const patchSrc =
+    patchKey && scene.textures.exists(patchKey)
+      ? (scene.textures.get(patchKey).getSourceImage() as CanvasImageSource)
+      : null;
+  const patchVerts = patchSrc
+    ? buildPatchVertices(
+        `${boot.map.id}:verge`,
+        totalCols,
+        totalRows,
+        emptyGrid,
+      )
+    : null;
+  const theme = adventureThemeName(tilesetPath);
+  const smooth = paintSmoothGround(ctx, {
+    width,
+    height,
+    baseSrc: src,
+    trailVerts: emptyVerts,
+    patchSrc,
+    patchVerts,
+    mapId: `${boot.map.id}:verge`,
+    architectural: theme === "stone_underground" || theme === "churchyard",
+  });
+  if (smooth) {
+    canvasTex.refresh();
+    return vergeKey;
+  }
+
+  ctx.imageSmoothingEnabled = false;
+  for (let r = 0; r < totalRows; r++) {
+    for (let c = 0; c < totalCols; c++) {
+      ctx.drawImage(
+        src,
+        0,
+        0,
+        ADVENTURE_TILE_SIZE,
+        ADVENTURE_TILE_SIZE,
+        c * ADVENTURE_TILE_SIZE,
+        r * ADVENTURE_TILE_SIZE,
+        ADVENTURE_TILE_SIZE,
+        ADVENTURE_TILE_SIZE,
+      );
+    }
+  }
+  canvasTex.refresh();
+  return vergeKey;
+}
+
+function drawAdventureVerge(
+  scene: Phaser.Scene,
+  boot: AdventureBootstrapOk,
+  layout: AdventureMapLayout,
+): void {
+  const { padCols, padRows } = adventureVergeMarginTiles(layout.world);
+  if (padCols <= 0 && padRows <= 0) return;
+
+  const vergeKey = bakeWangVergeTexture(scene, boot, layout, padCols, padRows);
+  if (!vergeKey) return;
+
+  const origin = adventureGroundOrigin(boot.map, layout.world);
+  const groundW = layout.world.cols * ADVENTURE_TILE_SIZE;
+  const groundH = layout.world.rows * ADVENTURE_TILE_SIZE;
+  scene.add
+    .image(origin.x + groundW / 2, origin.y + groundH / 2, vergeKey)
+    .setDepth(0.8);
+
+  const scattered = scatterVergeDecor({
+    map: boot.map,
+    origin,
+    cols: layout.world.cols,
+    rows: layout.world.rows,
+    padCols,
+    padRows,
+    tile: ADVENTURE_TILE_SIZE,
+  });
+  for (const item of scattered.decor) {
+    const key = adventurePropKey(adventureDecorPath(item.key));
+    if (!scene.textures.exists(key)) continue;
+    scene.add
+      .image(item.x, item.y, key)
+      .setScale(item.scale)
+      .setFlipX(item.flipX)
+      .setTint(item.tint)
+      .setAlpha(0.82)
+      .setDepth(1.52);
+  }
+  for (const item of scattered.props) {
+    const key = adventurePropKey(item.key);
+    if (!scene.textures.exists(key)) continue;
+    scene.add
+      .image(item.x, item.y, key)
+      .setDisplaySize(42 * item.scale, 42 * item.scale)
+      .setFlipX(item.flipX)
+      .setTint(item.tint)
+      .setAlpha(0.85)
+      .setDepth(1.55);
+  }
+
+  // Subtle shaded frame over the non-playable margin bands so the playable strip
+  // remains unmistakable while no dark void shows.
+  const padW = padCols * ADVENTURE_TILE_SIZE;
+  const padH = padRows * ADVENTURE_TILE_SIZE;
+  const outerX = origin.x - padW;
+  const outerY = origin.y - padH;
+  const outerW = groundW + padW * 2;
+  const shade = scene.add.graphics().setDepth(1.7);
+  shade.fillStyle(0x07100c, 0.42);
+  if (padH > 0) {
+    shade.fillRect(outerX, outerY, outerW, padH);
+    shade.fillRect(outerX, origin.y + groundH, outerW, padH);
+  }
+  if (padW > 0) {
+    shade.fillRect(outerX, origin.y, padW, groundH);
+    shade.fillRect(origin.x + groundW, origin.y, padW, groundH);
+  }
+  shade
+    .lineStyle(2, layout.accent, 0.55)
+    .strokeRect(layout.world.x, layout.world.y, layout.world.w, layout.world.h);
+}
+
 function drawAdventureLandmarks(
   scene: Phaser.Scene,
   g: Phaser.GameObjects.Graphics,
@@ -366,6 +529,7 @@ export function drawAdventureMap(
   const bg = scene.add.graphics().setDepth(0).setScrollFactor(0);
   bg.fillStyle(0x14231b, 1).fillRect(0, 0, GAME.width, GAME.height);
 
+  drawAdventureVerge(scene, boot, layout);
   const bakedKey = bakeWangGroundTexture(scene, boot, layout);
   if (bakedKey) {
     const origin = adventureGroundOrigin(boot.map, layout.world);

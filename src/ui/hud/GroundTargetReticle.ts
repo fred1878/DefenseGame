@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import { PALETTE } from "../theme/uiPalette";
-import { worldUnit } from "../../config/worldScale";
+import { worldDisplayPx, worldUnit } from "../../config/worldScale";
 
 export type GroundReticleStyle = "fire" | "ice" | "default";
 
@@ -78,9 +78,10 @@ export class GroundTargetReticle {
       this.gfx.fillStyle(fill, alpha);
       this.gfx.fillCircle(x, y, r * k);
     }
-    const dashes = Math.max(12, Math.round(r / 5));
+    const actor = worldDisplayPx(1, this.gfx.scene.registry);
+    const dashes = Math.max(12, Math.round(r / (5 * actor)));
     const step = (Math.PI * 2) / dashes;
-    this.gfx.lineStyle(2, stroke, 0.95);
+    this.gfx.lineStyle(2 * actor, stroke, 0.95);
     for (let i = 0; i < dashes; i++) {
       const a0 = i * step;
       this.gfx.beginPath();
@@ -88,7 +89,7 @@ export class GroundTargetReticle {
       this.gfx.strokePath();
     }
     this.gfx.fillStyle(cross, 0.95);
-    this.gfx.fillCircle(x, y, 3);
+    this.gfx.fillCircle(x, y, 3 * actor);
   }
 
   static styleForSpellId(spellId: string): GroundReticleStyle {

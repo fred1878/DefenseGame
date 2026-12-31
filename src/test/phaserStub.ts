@@ -21,6 +21,7 @@ const MathNS = {
       Math.hypot(x2 - x1, y2 - y1),
   },
   DegToRad: (deg: number) => (deg * Math.PI) / 180,
+  DEG_TO_RAD: Math.PI / 180,
   Clamp: (v: number, min: number, max: number) =>
     Math.max(min, Math.min(max, v)),
   FloatBetween: (min: number, max: number) => min + Math.random() * (max - min),

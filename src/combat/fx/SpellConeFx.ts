@@ -11,7 +11,7 @@ import {
   FROST_NOVA_BURST_FRAME_INDICES,
   FROST_NOVA_FX_TEXTURE,
 } from "../../content/frostNovaFxAssets";
-import { worldUnit } from "../../config/worldScale";
+import { worldDisplayPx, worldUnit } from "../../config/worldScale";
 import { playConeOfFireFan } from "./ConeOfFireFanFx";
 import { meleeFxPlaybackTimeScale } from "./meleeFxTiming";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
@@ -322,7 +322,7 @@ function showConeWedge(
   gfx.arc(originX, originY, range, start, end, false);
   gfx.closePath();
   gfx.fillPath();
-  gfx.lineStyle(2, CONE_EDGE, 0.75);
+  gfx.lineStyle(2 * worldDisplayPx(1, scene.registry), CONE_EDGE, 0.75);
   gfx.beginPath();
   gfx.moveTo(originX, originY);
   gfx.arc(originX, originY, range, start, end, false);
