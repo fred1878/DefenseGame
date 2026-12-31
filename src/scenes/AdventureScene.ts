@@ -34,6 +34,8 @@ import { uiTextStyle } from "../ui/layout/uiTextStyle";
 import { PALETTE, PALETTE_CSS } from "../ui/theme/uiPalette";
 import { createTouchButton } from "../ui/touch/touchButton";
 import { AdventureCombatStage } from "./adventure/adventureCombatStage";
+import { FxHitboxOverlay } from "../debug/FxHitboxOverlay";
+import { fxHitboxOverlayEnabled } from "../debug/fxHitboxOverlayFlag";
 import {
   createAdventureHudController,
   type AdventureHudBuild,
@@ -114,6 +116,7 @@ export class AdventureScene extends Phaser.Scene {
   private transitionGraceMs = 0;
   private exitsHandle: AdventureExitsHandle | null = null;
   private navHud: AdventureNavigationHud | null = null;
+  private fxHitboxes: FxHitboxOverlay | null = null;
 
   constructor() {
     super({ key: "Adventure" });
@@ -235,6 +238,10 @@ export class AdventureScene extends Phaser.Scene {
     }
     this.stage.spawnContractAllies(this.store.allies, this.store.enemies);
     this.followAdventureCamera();
+    // Dev-only ?hitboxes=1: outline gameplay hit areas over the effect art.
+    this.fxHitboxes = fxHitboxOverlayEnabled()
+      ? new FxHitboxOverlay(this)
+      : null;
     playMusic(this, "adventure");
     this.combatHud = createAdventureHudController({
       scene: this,
@@ -298,6 +305,8 @@ export class AdventureScene extends Phaser.Scene {
       this.introCard = null;
       this.navHud?.destroy();
       this.navHud = null;
+      this.fxHitboxes?.destroy();
+      this.fxHitboxes = null;
       this.exitsHandle = null;
       clearInputModalities(this);
       this.stage.destroy();
@@ -452,6 +461,14 @@ export class AdventureScene extends Phaser.Scene {
       adventureTalentBuffEntries(this.stage, this.time.now),
     );
     this.finishIfEnded();
+    const st = this.stage;
+    this.fxHitboxes?.draw(delta, {
+      groundZones: st.spellGroundZones,
+      projectiles: st.projectiles,
+      enemyProjectiles: st.enemyProjectiles,
+      enemies: st.enemies,
+      iceWalls: st.iceWallExpires,
+    });
   }
 
   private checkMapTransition(delta: number): void {
