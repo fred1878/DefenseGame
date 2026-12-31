@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  ensureAdventureScene,
   ensureDebugMenuScene,
   ensureEndlessModeSetupScene,
   ensureFortifyScene,
+  ensureTownShopInteriorScene,
   ensureWavePlannerSetupScene,
   resetLazyScenesForTests,
 } from "./lazyScenes";
@@ -21,6 +23,14 @@ vi.mock("../WavePlannerSetupScene", () => ({
 
 vi.mock("../FortifyScene", () => ({
   FortifyScene: class FortifyScene {},
+}));
+
+vi.mock("../TownShopInteriorScene", () => ({
+  TownShopInteriorScene: class TownShopInteriorScene {},
+}));
+
+vi.mock("../AdventureScene", () => ({
+  AdventureScene: class AdventureScene {},
 }));
 
 describe("ensureDebugMenuScene", () => {
@@ -59,6 +69,58 @@ describe("ensureDebugMenuScene", () => {
 
   // Regression: Defense debug must call ensureDebugMenuScene before launch (see TownScene).
   // PR #277 removed DebugMenu from the initial scene list; launching without ensure crashes.
+});
+
+describe("ensureAdventureScene", () => {
+  beforeEach(() => {
+    resetLazyScenesForTests();
+  });
+
+  it("registers Adventure once and no-ops when it is already present", async () => {
+    const add = vi.fn();
+    const game = {
+      scene: { getScene: vi.fn(() => null), add },
+    } as unknown as Phaser.Game;
+    const first = ensureAdventureScene(game);
+    const second = ensureAdventureScene(game);
+    await Promise.all([first, second]);
+    expect(add).toHaveBeenCalledOnce();
+    expect(add).toHaveBeenCalledWith("Adventure", expect.any(Function), false);
+
+    resetLazyScenesForTests();
+    const already = {
+      scene: { getScene: vi.fn(() => ({})), add: vi.fn() },
+    } as unknown as Phaser.Game;
+    await ensureAdventureScene(already);
+    expect(already.scene.add).not.toHaveBeenCalled();
+  });
+
+  it("skips add when the scene registers while the chunk lands", async () => {
+    let calls = 0;
+    const add = vi.fn();
+    const game = {
+      scene: {
+        getScene: vi.fn(() => (++calls === 1 ? null : {})),
+        add,
+      },
+    } as unknown as Phaser.Game;
+    await ensureAdventureScene(game);
+    expect(add).not.toHaveBeenCalled();
+  });
+
+  it("retries the chunk after a registration failure", async () => {
+    let attempts = 0;
+    const add = vi.fn(() => {
+      attempts++;
+      if (attempts === 1) throw new Error("chunk failed");
+    });
+    const game = {
+      scene: { getScene: vi.fn(() => null), add },
+    } as unknown as Phaser.Game;
+    await expect(ensureAdventureScene(game)).rejects.toThrow("chunk failed");
+    await ensureAdventureScene(game);
+    expect(add).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("ensureDefenseScene leftover branches", () => {
@@ -157,6 +219,73 @@ describe("ensureWavePlannerSetupScene", () => {
     expect(add).toHaveBeenCalledTimes(2);
     expect(add).toHaveBeenLastCalledWith(
       "TownWavePlannerSetup",
+      expect.any(Function),
+      false,
+    );
+  });
+});
+
+describe("ensureTownShopInteriorScene", () => {
+  beforeEach(() => {
+    resetLazyScenesForTests();
+  });
+
+  it("does nothing when TownShopInterior is already registered", async () => {
+    const add = vi.fn();
+    const game = {
+      scene: { getScene: vi.fn(() => ({})), add },
+    } as unknown as Phaser.Game;
+    await ensureTownShopInteriorScene(game);
+    expect(add).not.toHaveBeenCalled();
+  });
+
+  it("registers TownShopInterior once and reuses the in-flight import", async () => {
+    const add = vi.fn();
+    const game = {
+      scene: { getScene: vi.fn(() => null), add },
+    } as unknown as Phaser.Game;
+    const first = ensureTownShopInteriorScene(game);
+    const second = ensureTownShopInteriorScene(game);
+    await Promise.all([first, second]);
+    expect(add).toHaveBeenCalledOnce();
+    expect(add).toHaveBeenCalledWith(
+      "TownShopInterior",
+      expect.any(Function),
+      false,
+    );
+  });
+
+  it("skips add when TownShopInterior is registered during import", async () => {
+    const add = vi.fn();
+    const getScene = vi.fn((key: string) => {
+      if (key !== "TownShopInterior") return null;
+      return getScene.mock.calls.length > 1 ? {} : null;
+    });
+    const game = {
+      scene: { getScene, add },
+    } as unknown as Phaser.Game;
+    await ensureTownShopInteriorScene(game);
+    expect(add).not.toHaveBeenCalled();
+  });
+
+  it("retries the shop-interior chunk after a failure", async () => {
+    let attempts = 0;
+    const add = vi.fn(() => {
+      attempts++;
+      if (attempts === 1) throw new Error("chunk failed");
+    });
+    const game = {
+      scene: { getScene: vi.fn(() => null), add },
+    } as unknown as Phaser.Game;
+
+    await expect(ensureTownShopInteriorScene(game)).rejects.toThrow(
+      "chunk failed",
+    );
+    await ensureTownShopInteriorScene(game);
+
+    expect(add).toHaveBeenCalledTimes(2);
+    expect(add).toHaveBeenLastCalledWith(
+      "TownShopInterior",
       expect.any(Function),
       false,
     );

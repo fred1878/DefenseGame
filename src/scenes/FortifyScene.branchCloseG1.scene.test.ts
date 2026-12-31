@@ -18,6 +18,7 @@ import {
 import { tapTown, waitForScene } from "../test/scene/sceneFlow";
 import { ensureFortifyScene } from "./loading/lazyScenes";
 import {
+  isFortifyReady,
   isTownReachableReady,
   resetGameAssetLoaderForTests,
 } from "./loading/GameAssetLoader";
@@ -256,7 +257,7 @@ describe("FortifyScene branch edges (real Phaser)", () => {
 describe("FortifyScene before the prefetch settles", () => {
   let boot: TownBoot;
   let town: TownScene;
-  let releaseSfx: (() => void) | undefined;
+  let releaseArt: (() => void) | undefined;
 
   beforeAll(async () => {
     seedMathRandom(13);
@@ -268,7 +269,7 @@ describe("FortifyScene before the prefetch settles", () => {
         buildings: { ...s.buildings, yard: 1 },
       }),
       beforeBoot: (server) => {
-        releaseSfx = server.hold(/\/assets\/combat\/fx\//);
+        releaseArt = server.hold(/\/assets\/sprites\/player_s\.png/);
       },
     });
     town = boot.town;
@@ -280,13 +281,9 @@ describe("FortifyScene before the prefetch settles", () => {
 
   it("returns empty hooks before build and skips a stopped scene", async () => {
     const h = boot.h;
-    expect(isTownReachableReady(h.game, getDataStore(town.registry))).toBe(
-      false,
-    );
+    expect(isFortifyReady(h.game, getDataStore(town.registry))).toBe(false);
     await ensureFortifyScene(h.game);
-    expect(isTownReachableReady(h.game, getDataStore(town.registry))).toBe(
-      false,
-    );
+    expect(isFortifyReady(h.game, getDataStore(town.registry))).toBe(false);
     town.scene.launch(TOWN_FORTIFY_SCENE_KEY, {
       getSave: () => peekSave(town.registry)!,
       onSaveChanged: () => undefined,
@@ -296,12 +293,58 @@ describe("FortifyScene before the prefetch settles", () => {
     h.step(1);
     expect(fortify.e2eGetUiTapTargets()).toEqual({});
     fortify.scene.stop();
-    releaseSfx?.();
+    releaseArt?.();
     await h.stepUntil(
       () => isTownReachableReady(h.game, getDataStore(town.registry)),
       { maxFrames: 4000 },
     );
     h.step(2);
     expect(fortify.e2eIsOpen()).toBe(false);
+    // After shutdown there is no Town reference left to pump.
+    expect(() => fortify.update()).not.toThrow();
+  });
+});
+
+describe("FortifyScene while the sounds are still loading", () => {
+  let boot: TownBoot;
+  let town: TownScene;
+  let releaseSfx: (() => void) | undefined;
+
+  beforeAll(async () => {
+    seedMathRandom(14);
+    resetGameAssetLoaderForTests();
+    boot = await bootToTown({
+      save: (s) => ({
+        ...s,
+        gold: 500,
+        buildings: { ...s.buildings, yard: 1 },
+      }),
+      beforeBoot: (server) => {
+        releaseSfx = server.hold(/\/assets\/audio\/sfx\//);
+      },
+    });
+    town = boot.town;
+  });
+
+  afterAll(async () => {
+    releaseSfx?.();
+    await boot?.teardown();
+  });
+
+  it("opens the Yard without waiting for the SFX decode", async () => {
+    const h = boot.h;
+    await h.stepUntil(
+      () => isFortifyReady(h.game, getDataStore(town.registry)),
+      { maxFrames: 4000 },
+    );
+    // The full prefetch still waits on the held sounds, as it used to.
+    expect(isTownReachableReady(h.game, getDataStore(town.registry))).toBe(
+      false,
+    );
+    tapTown(h, town, YARD_ID);
+    const fortify = await waitForScene<FortifyScene>(h, TOWN_FORTIFY_SCENE_KEY);
+    await h.stepUntil(() => fortify.e2eIsOpen(), { maxFrames: 600 });
+    const close = fortify.e2eGetUiTapTargets().close!;
+    h.tap(close.x, close.y);
   });
 });

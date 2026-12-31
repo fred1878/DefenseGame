@@ -28,7 +28,10 @@ describe("playerDebuffBuffEntries", () => {
     ]);
     for (const entry of entries) {
       expect(entry.icon?.sheet).toBe("talent");
+      expect(entry.category).toBe("debuff");
+      expect(entry.priority).toBe(30);
     }
+    expect(entries[4]?.label).toBe("Silenced");
   });
 
   it("returns nothing when clean", () => {

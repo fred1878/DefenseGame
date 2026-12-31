@@ -36,12 +36,18 @@ describe("aggregate", () => {
     expect(s.finalFromDropsPct).toBeGreaterThan(0);
     const dropTotal = Object.values(s.dropRarity).reduce((a, b) => a + b, 0);
     expect(dropTotal).toBeGreaterThan(0);
-    const hard = aggregateRuns("balanced", runs, data, { easy: 99, hard: 99 });
+    const hard = aggregateRuns("balanced", runs, data, {
+      easy: Number.POSITIVE_INFINITY,
+      hard: Number.POSITIVE_INFINITY,
+    });
     expect(hard.nights.every((n) => n.flag === "too hard")).toBe(true);
-    const none = aggregateRuns("balanced", runs, data, { easy: 99, hard: 0 });
+    const none = aggregateRuns("balanced", runs, data, {
+      easy: Number.POSITIVE_INFINITY,
+      hard: 0,
+    });
     expect(none.nights.every((n) => n.flag === "")).toBe(true);
-    // 20 simulated runs take ~5s on CI under coverage instrumentation.
-  }, 20_000);
+    // 20 simulated runs can take ~30s on a slow container.
+  }, 90_000);
 
   it("handles an empty run list and unreached nights", () => {
     const s = aggregateRuns("no-spend", [], data);

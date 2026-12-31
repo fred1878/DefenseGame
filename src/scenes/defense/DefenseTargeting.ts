@@ -7,6 +7,8 @@ import { FOCUS_SELECT_LOCK_MS } from "../../input/inputTuning";
 import { defensePlayAreaLayout } from "../../ui/layout/screenLayout";
 import type { SafeInsets } from "../../ui/layout/screenLayout";
 import type { TargetIndicator } from "../../ui/hud/TargetIndicator";
+import type { NavGrid } from "../../pathfinding/grid";
+import { playerHasSight } from "./DefenseEnemyTargets";
 
 export type DefenseTargetingHost = {
   scene: Phaser.Scene;
@@ -14,6 +16,8 @@ export type DefenseTargetingHost = {
   scale: Phaser.Scale.ScaleManager;
   input: Phaser.Input.InputPlugin;
   player: Player;
+  /** Nav grid (rocks + standing solids) for player sight; absent in tests. */
+  navGrid?: (() => NavGrid) | undefined;
   /** Live list — DefenseScene may reassign `enemies` when culling dead units. */
   getEnemies: () => EnemyInstance[];
   targetIndicator: TargetIndicator;
@@ -38,6 +42,17 @@ export class DefenseTargeting {
     return this.host.getEnemies().find((e) => e.id === id);
   }
 
+  /** True when no rock or standing solid structure hides the enemy from the player. */
+  canSeeEnemy(e: EnemyInstance): boolean {
+    return playerHasSight(
+      this.host.navGrid?.(),
+      this.host.player.sprite.x,
+      this.host.player.sprite.y,
+      e.sprite.x,
+      e.sprite.y,
+    );
+  }
+
   findEnemyNearWorldPoint(
     worldX: number,
     worldY: number,
@@ -45,7 +60,7 @@ export class DefenseTargeting {
     const r = this.host.wu(playerTuning().targetTapRadiusWu);
     let best: { e: EnemyInstance; d: number } | null = null;
     for (const e of this.host.getEnemies()) {
-      if (!e.damageable.alive) continue;
+      if (!e.damageable.alive || !this.canSeeEnemy(e)) continue;
       const d = Phaser.Math.Distance.Between(
         worldX,
         worldY,
@@ -115,6 +130,7 @@ export class DefenseTargeting {
       this.setFocusEnemy(null);
       return null;
     }
+    if (!this.canSeeEnemy(e)) return null;
     const px = this.host.player.sprite.x;
     const py = this.host.player.sprite.y;
     const d = Phaser.Math.Distance.Between(px, py, e.sprite.x, e.sprite.y);
@@ -137,7 +153,7 @@ export class DefenseTargeting {
         : this.host.wu(playerTuning().autoAttackRangedRange);
     let best: { x: number; y: number; d: number } | null = null;
     for (const e of this.host.getEnemies()) {
-      if (!e.damageable.alive) continue;
+      if (!e.damageable.alive || !this.canSeeEnemy(e)) continue;
       const d = Phaser.Math.Distance.Between(px, py, e.sprite.x, e.sprite.y);
       if (d > maxR) continue;
       if (!best || d < best.d) {
@@ -145,6 +161,63 @@ export class DefenseTargeting {
       }
     }
     return best ? { x: best.x, y: best.y } : null;
+  }
+
+  /**
+   * Enemy the hero's auto attack aims at: the focused enemy while it is in
+   * range, else the nearest visible enemy in range. With nothing in range, a
+   * visible manual focus still counts. Read-only and allocation-free.
+   */
+  currentTargetEnemy(): EnemyInstance | null {
+    const { player } = this.host;
+    const tuning = playerTuning();
+    const melee = this.host.wu(tuning.autoAttackMeleeRange);
+    let mode = player.mode;
+    if (mode === "auto") {
+      mode = this.nearestVisibleEnemy(melee) ? "melee" : "ranged";
+    }
+    const range =
+      mode === "melee" ? melee : this.host.wu(tuning.autoAttackRangedRange);
+    const focused = this.focusedEnemyForRing();
+    if (focused) {
+      const dx = focused.sprite.x - player.sprite.x;
+      const dy = focused.sprite.y - player.sprite.y;
+      if (Math.sqrt(dx * dx + dy * dy) <= range) return focused;
+    }
+    return this.nearestVisibleEnemy(range) ?? focused;
+  }
+
+  private focusedEnemyForRing(): EnemyInstance | null {
+    const id = this.focusEnemyId;
+    if (!id) return null;
+    const enemies = this.host.getEnemies();
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i]!;
+      if (e.id === id) {
+        return e.damageable.alive && this.canSeeEnemy(e) ? e : null;
+      }
+    }
+    return null;
+  }
+
+  private nearestVisibleEnemy(range: number): EnemyInstance | null {
+    const px = this.host.player.sprite.x;
+    const py = this.host.player.sprite.y;
+    const enemies = this.host.getEnemies();
+    let best: EnemyInstance | null = null;
+    let bestD = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i]!;
+      if (!e.damageable.alive) continue;
+      const dx = e.sprite.x - px;
+      const dy = e.sprite.y - py;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d > range || d >= bestD) continue;
+      if (!this.canSeeEnemy(e)) continue;
+      best = e;
+      bestD = d;
+    }
+    return best;
   }
 
   isPointerOverUi(pointer: Phaser.Input.Pointer): boolean {

@@ -9,6 +9,7 @@ import {
   createBaseItem,
   createUniqueItem,
   equipSlotsForType,
+  fittingEquipSlots,
   resolveAffixParams,
   rollItem,
   rollRarity,
@@ -24,6 +25,13 @@ describe("itemGen", () => {
     expect(equipSlotsForType("ring")).toEqual(["ring1", "ring2"]);
     expect(equipSlotsForType("trinket")).toEqual(["trinket1", "trinket2"]);
     expect(equipSlotsForType("helm")).toEqual(["helm"]);
+    expect(fittingEquipSlots("trinket")).toEqual(["trinket1", "trinket2"]);
+    expect(fittingEquipSlots("trinket", true)).toEqual([
+      "trinket1",
+      "trinket2",
+      "relic",
+    ]);
+    expect(fittingEquipSlots("ring", true)).toEqual(["ring1", "ring2"]);
   });
 
   it("picks the highest unlocked affix tier", () => {

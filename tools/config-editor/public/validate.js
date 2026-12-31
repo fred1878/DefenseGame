@@ -110,6 +110,7 @@ window.CONFIG_VALIDATE = (() => {
       "dashSpeedMul",
       "dashCooldownMs",
       "dashOvershootRangeWu",
+      "chargeHitSlackWu",
     ],
     lobber: [
       "damage",
@@ -400,7 +401,7 @@ window.CONFIG_VALIDATE = (() => {
     "heroClearingRowMax",
     "refundPct",
     "ruinRebuildPct",
-    "repairGoldPerHp",
+    "repairHpPct",
     "repairChargePct",
     "structureWinWearPct",
     "yardUnlockNight",
@@ -425,7 +426,7 @@ window.CONFIG_VALIDATE = (() => {
     "yardUnlockNight",
     "maxSavedLayouts",
   ];
-  const STRUCTURES_NON_NEGATIVE = ["refundPct", "ruinRebuildPct", "repairGoldPerHp", "repairChargePct", "structureWinWearPct"];
+  const STRUCTURES_NON_NEGATIVE = ["refundPct", "ruinRebuildPct", "repairHpPct", "repairChargePct", "structureWinWearPct"];
   const STRUCTURES_POSITIVE = ["layoutNameMaxLen", "sandboxMaxStructures", "turretBoltSpeedWu"];
   const BREACH_KEYS = [
     "defaultDetourCells",
@@ -448,6 +449,7 @@ window.CONFIG_VALIDATE = (() => {
     "slowMs",
     "radiusWu",
     "triggerWu",
+    "yardLevel",
   ];
 
   /** Mirrors `normalizeStructures`: at least 1 level per type, three or more Yard cap/tier rows. */
@@ -543,6 +545,10 @@ window.CONFIG_VALIDATE = (() => {
         for (const key of LEVEL_OPTIONAL) {
           const v = lv?.[key];
           if (v === undefined) continue;
+          if (key === "yardLevel") {
+            if (!whole(v) || v < 1) out.push({ path: `${at}.yardLevel`, message: "must be a whole number, 1 or more" });
+            continue;
+          }
           if (Number.isFinite(v) && v < 0) out.push({ path: `${at}.${key}`, message: "must be 0 or more" });
           if (key === "slowPct" && Number.isFinite(v) && v > 100) out.push({ path: `${at}.${key}`, message: "must be at most 100" });
         }
@@ -633,6 +639,7 @@ window.CONFIG_VALIDATE = (() => {
     spellEcho: { nums: ["chancePct", "powerPct"], bools: ["chain"] },
     stillness: { ints: ["rampMs"], nums: ["maxSpellDamagePct", "lightningKnockbackPct"] },
     combustion: { nums: ["critChancePct", "critDamagePct"] },
+    frostBrittle: { ints: ["ms"], nums: ["pct"] },
     spellCritBurn: { nums: ["pctPerSec"] },
     powderKeg: { ints: ["fuseMs"], nums: ["damage", "radiusWu"] },
     damageVsControlPct: { nums: ["pct"] },
@@ -675,7 +682,11 @@ window.CONFIG_VALIDATE = (() => {
     stunDurationDouble: { nums: ["chancePct", "multiplier"] },
     slowTrail: { ints: ["dropMs", "lifeMs"], nums: ["radiusWu", "slowPct"] },
     slowStrength: { nums: ["pctPerRank", "aoeRadiusPct"] },
-    lineStun: { ints: ["stunMs"], nums: ["chancePct", "widthWu", "lengthWu"] },
+    lineStun: {
+      ints: ["stunMs"],
+      nums: ["chancePct", "widthWu", "lengthWu"],
+      optional: ["stunMs"],
+    },
     critReroll: { nums: ["chancePct"] },
     critHaste: { ints: ["ms"], nums: ["attackSpeedPct", "moveSpeedPct"] },
     loadedDeck: { ints: ["maxStacks"], nums: ["chancePct", "damagePct", "fullDeckCritChancePct"] },
@@ -716,6 +727,7 @@ window.CONFIG_VALIDATE = (() => {
     summonMaxHp: { ints: ["hp"] },
     chorusSpeed: { nums: ["pctPerAlly"] },
     frostShadowRider: { nums: ["pct"] },
+    boneWall: { ints: ["ms", "debuffMs"], nums: ["hp", "damage", "slowPct", "cursePct"] },
     gravePact: { ints: ["ms"], nums: ["healPct", "damageTakenMult"] },
     deathlessShadowform: { ints: ["durationMs"], nums: ["shadowDamagePct", "boltPowerPct", "moveSpeedPct"] },
     allyDamageHeal: { nums: ["healPct"] },
@@ -779,6 +791,7 @@ window.CONFIG_VALIDATE = (() => {
       return;
     }
     for (const key of spec.ints || []) {
+      if ((spec.optional || []).includes(key) && row[key] === undefined) continue;
       if (!(key in row)) add(`${path}.${key}`, "is required by boot");
       else if (!whole(row[key]) || row[key] < 1) add(`${path}.${key}`, "must be a whole number, 1 or more");
     }
@@ -1243,6 +1256,7 @@ window.CONFIG_VALIDATE = (() => {
     const add = (file, path, message) => out.push({ file, path, message });
     const keysOf = (file, key) => new Set(Object.keys(docs[file]?.[key] || {}));
     const listOf = (file, key) => (Array.isArray(docs[file]?.[key]) ? docs[file][key] : []);
+    const lootTables = new Set(Object.keys(docs["loot.json"]?.tables || {}));
 
     const enemies = new Set(Object.keys(docs["enemies.json"] || {}));
     for (const [night, wave] of Object.entries(docs["waves.json"] || {})) {
@@ -1255,6 +1269,11 @@ window.CONFIG_VALIDATE = (() => {
 
     const items = docs["items.json"] || {};
     const bases = new Set(Object.keys(items.bases || {}));
+    const gearIds = new Set([
+      ...bases,
+      ...Object.keys(items.uniques || {}),
+      ...Object.keys(items.traits || {}),
+    ]);
     for (const [id, unique] of Object.entries(items.uniques || {})) {
       if (unique?.baseId && !bases.has(unique.baseId)) {
         add("items.json", `uniques.${id}.baseId`, `unknown base "${unique.baseId}"`);
@@ -1329,6 +1348,176 @@ window.CONFIG_VALIDATE = (() => {
     (docs["talents.json"]?.pacts || []).forEach((pact, i) => {
       (pact?.trees || []).forEach((tree, j) => {
         if (!treeIds.has(tree)) add("talents.json", `pacts.${i}.trees.${j}`, `unknown talent tree "${tree}"`);
+      });
+    });
+
+    const dayActivities = listOf("day_activities.json", "activities");
+    const dayActivityIds = new Set(dayActivities.map((a) => a?.id).filter(Boolean));
+    const adventureMaps = listOf("adventure-maps.json", "maps");
+    const adventureMapIds = new Set(adventureMaps.map((m) => m?.id).filter(Boolean));
+    const defenseMapIds = new Set(listOf("defense-maps.json", "maps").map((m) => m?.id).filter(Boolean));
+    const dayDefenseEncounterIds = new Set(listOf("day_defense_encounters.json", "encounters").map((e) => e?.id).filter(Boolean));
+    const zonesByMap = new Map(adventureMaps.map((m) => [m?.id, new Set(Array.isArray(m?.spawnZones) ? m.spawnZones : [])]));
+    adventureMaps.forEach((map, mi) => {
+      const at = `maps.${mi}.zonePositions`;
+      if (!map?.zonePositions || typeof map.zonePositions !== "object") return;
+      const zones = zonesByMap.get(map.id) || new Set();
+      Object.keys(map.zonePositions).forEach((zone) => {
+        if (!zones.has(zone)) {
+          add("adventure-maps.json", `${at}.${zone}`, `unknown spawn zone "${zone}" on map "${map.id}"`);
+        }
+      });
+    });
+    const refSet = (file, key) => new Set(listOf(file, key).map((row) => row?.id).filter(Boolean));
+    const requireRef = (file, path, value, known, label) => {
+      if (typeof value === "string" && value && !known.has(value)) {
+        add(file, path, `unknown ${label} "${value}"`);
+      }
+    };
+    const requireLootTable = (file, path, loot) => {
+      if (!loot || typeof loot !== "object") return;
+      if (typeof loot.tableId !== "string" || !loot.tableId) {
+        add(file, path, "needs a loot table id");
+        return;
+      }
+      if (!lootTables.has(loot.tableId)) {
+        add(file, path, `unknown loot table "${loot.tableId}"`);
+      }
+    };
+    const routeIds = refSet("adventure_routes.json", "routes");
+    const profileIds = refSet("day_reward_profiles.json", "profiles");
+    const buffIds = refSet("night_buffs.json", "buffs");
+    // Mirrors NIGHT_BUFF_HANDLERS in src/systems/applyNightBuffMods.ts.
+    const NIGHT_BUFF_HANDLER_IDS = new Set([
+      "structureRepairDiscount25",
+      "townWallHpMaxMul095",
+      "spellDamagePct15",
+      "memorialCourage",
+      "wellWard",
+      "comebackMorale",
+      "swarmWeak",
+    ]);
+    listOf("night_buffs.json", "buffs").forEach((buff, i) => {
+      const at = `buffs.${i}.handler`;
+      if (typeof buff?.handler !== "string" || !buff.handler) {
+        add("night_buffs.json", at, "needs a handler id");
+      } else if (!NIGHT_BUFF_HANDLER_IDS.has(buff.handler)) {
+        add("night_buffs.json", at, `unknown night buff handler "${buff.handler}"`);
+      }
+    });
+    const materialIds = refSet("town_materials.json", "materials");
+    const allyIds = refSet("allies.json", "allies");
+    const permanentIds = refSet("permanents.json", "permanents");
+    const dayShopIds = refSet("day_shops.json", "shops");
+    const checkDayRewards = (file, base, rewards) => {
+      if (!Array.isArray(rewards)) return;
+      rewards.forEach((reward, i) => {
+        const at = `${base}.${i}`;
+        const kind = reward?.kind;
+        if (kind === "nightBuff") requireRef(file, `${at}.buffId`, reward.buffId, buffIds, "night buff");
+        else if (kind === "townMaterial") requireRef(file, `${at}.materialId`, reward.materialId, materialIds, "material");
+        else if (kind === "unlockShop") requireRef(file, `${at}.shopId`, reward.shopId, dayShopIds, "day shop");
+        else if (kind === "allyContract" || kind === "allyUnlock") requireRef(file, `${at}.allyId`, reward.allyId, allyIds, "ally");
+        else if (kind === "permanentUpgrade") requireRef(file, `${at}.upgradeId`, reward.upgradeId, permanentIds, "permanent");
+        else if (kind === "loot") {
+          if (typeof reward.uniqueId === "string" && reward.uniqueId) {
+            const uniques = docs["items.json"]?.uniques;
+            if (uniques && !uniques[reward.uniqueId]) {
+              add(file, `${at}.uniqueId`, `unknown unique "${reward.uniqueId}"`);
+            }
+          } else {
+            requireLootTable(file, `${at}.tableId`, reward);
+          }
+        }
+      });
+    };
+    const DAY_FLAG_PREFIXES = ["quest_", "activity_", "scout_", "shop_", "rumour_"];
+    const hasDayFlagPrefix = (flag) => DAY_FLAG_PREFIXES.some((prefix) => flag.startsWith(prefix));
+
+    dayActivities.forEach((activity, i) => {
+      const at = `activities.${i}`;
+      if (activity?.adventureMapId) requireRef("day_activities.json", `${at}.adventureMapId`, activity.adventureMapId, adventureMapIds, "adventure map");
+      if (activity?.defenseMapId) requireRef("day_activities.json", `${at}.defenseMapId`, activity.defenseMapId, defenseMapIds, "defense map");
+      if (activity?.defenseEncounterId) requireRef("day_activities.json", `${at}.defenseEncounterId`, activity.defenseEncounterId, dayDefenseEncounterIds, "day defense encounter");
+      if (activity?.routeId) requireRef("day_activities.json", `${at}.routeId`, activity.routeId, routeIds, "adventure route");
+      if (activity?.rewardsProfile) requireRef("day_activities.json", `${at}.rewardsProfile`, activity.rewardsProfile, profileIds, "reward profile");
+      if (activity?.setsFlagOnComplete && !hasDayFlagPrefix(activity.setsFlagOnComplete)) {
+        add("day_activities.json", `${at}.setsFlagOnComplete`, `flag "${activity.setsFlagOnComplete}" needs a daytime prefix (${DAY_FLAG_PREFIXES.join(", ")})`);
+      }
+      checkDayRewards("day_activities.json", `${at}.rewards`, activity?.rewards);
+    });
+
+    listOf("adventure_routes.json", "routes").forEach((route, ri) => {
+      (Array.isArray(route?.legs) ? route.legs : []).forEach((leg, li) => {
+        const at = `routes.${ri}.legs.${li}`;
+        if (leg?.adventureMapId) requireRef("adventure_routes.json", `${at}.adventureMapId`, leg.adventureMapId, adventureMapIds, "adventure map");
+        const kind = leg?.travel?.kind;
+        if (kind && !["cutscene", "menu", "townGate"].includes(kind)) {
+          add("adventure_routes.json", `${at}.travel.kind`, `unknown travel kind "${kind}"`);
+        }
+      });
+    });
+
+    listOf("adventure_encounters.json", "encounters").forEach((encounter, ei) => {
+      const at = `encounters.${ei}`;
+      if (encounter?.adventureMapId) requireRef("adventure_encounters.json", `${at}.adventureMapId`, encounter.adventureMapId, adventureMapIds, "adventure map");
+      const zones = zonesByMap.get(encounter?.adventureMapId);
+      (Array.isArray(encounter?.groups) ? encounter.groups : []).forEach((group, gi) => {
+        const gat = `${at}.groups.${gi}`;
+        if (group?.enemyId) requireRef("adventure_encounters.json", `${gat}.enemyId`, group.enemyId, enemies, "enemy");
+        const zone = group?.spawn?.zone;
+        if (zone && zones && !zones.has(zone)) {
+          add("adventure_encounters.json", `${gat}.spawn.zone`, `unknown spawn zone "${zone}" on map "${encounter.adventureMapId}"`);
+        }
+      });
+      if (encounter?.objective?.bossEnemyId) requireRef("adventure_encounters.json", `${at}.objective.bossEnemyId`, encounter.objective.bossEnemyId, enemies, "enemy");
+      const exitZone = encounter?.objective?.exitZone;
+      if (exitZone && zones && !zones.has(exitZone)) {
+        add("adventure_encounters.json", `${at}.objective.exitZone`, `unknown exit zone "${exitZone}" on map "${encounter.adventureMapId}"`);
+      }
+      (Array.isArray(encounter?.chests) ? encounter.chests : []).forEach((chest, ci) => {
+        requireLootTable("adventure_encounters.json", `${at}.chests.${ci}.loot.tableId`, chest?.loot);
+      });
+      requireLootTable("adventure_encounters.json", `${at}.lootOnComplete.tableId`, encounter?.lootOnComplete);
+    });
+
+    listOf("day_reward_profiles.json", "profiles").forEach((profile, pi) => {
+      (Array.isArray(profile?.bands) ? profile.bands : []).forEach((band, bi) => {
+        checkDayRewards("day_reward_profiles.json", `profiles.${pi}.bands.${bi}.rewards`, band?.rewards);
+      });
+    });
+
+    listOf("adventure_random_events.json", "events").forEach((event, ei) => {
+      if (event?.activityId) requireRef("adventure_random_events.json", `events.${ei}.activityId`, event.activityId, dayActivityIds, "day activity");
+    });
+
+    const quests = listOf("quests.json", "quests");
+    const questIds = new Set(quests.map((q) => q?.id).filter(Boolean));
+    quests.forEach((quest, qi) => {
+      const at = `quests.${qi}`;
+      if (!quest?.expiresAfterNights && !quest?.expiresAtNight) {
+        add("quests.json", at, `quest "${quest?.id}" needs expiresAfterNights or expiresAtNight`);
+      }
+      if (quest?.activate !== "story" && quest?.activate !== "side") {
+        add("quests.json", `${at}.activate`, `quest "${quest?.id}" needs activate "story" or "side"`);
+      }
+      if (quest?.giver && quest.giver !== "evening_board" && !townBuildings.has(quest.giver)) {
+        add("quests.json", `${at}.giver`, `unknown giver "${quest.giver}"`);
+      }
+      (Array.isArray(quest?.prerequisiteQuestIds) ? quest.prerequisiteQuestIds : []).forEach((id, i) => {
+        requireRef("quests.json", `${at}.prerequisiteQuestIds.${i}`, id, questIds, "quest");
+      });
+      if (quest?.setsFlagOnComplete && !quest.setsFlagOnComplete.startsWith("quest_")) {
+        add("quests.json", `${at}.setsFlagOnComplete`, `quest flag "${quest.setsFlagOnComplete}" needs the quest_ prefix`);
+      }
+      (Array.isArray(quest?.steps) ? quest.steps : []).forEach((step, si) => {
+        const sat = `${at}.steps.${si}`;
+        if (step?.activityId) requireRef("quests.json", `${sat}.activityId`, step.activityId, dayActivityIds, "day activity");
+        if (step?.kind === "deliverItem") {
+          if (!step.itemId) add("quests.json", `${sat}.itemId`, "deliverItem step needs itemId");
+          else if (!gearIds.has(step.itemId)) add("quests.json", `${sat}.itemId`, `unknown gear id "${step.itemId}"`);
+        }
+        checkDayRewards("quests.json", `${sat}.rewards`, step?.rewards);
       });
     });
 

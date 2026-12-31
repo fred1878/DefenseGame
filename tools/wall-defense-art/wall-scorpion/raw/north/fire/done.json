@@ -1,0 +1,8 @@
+{
+  "direction": "north",
+  "clip": "fire",
+  "frameCount": 6,
+  "jobId": "6d2cf33f-98ec-48c0-a706-490b27d40cfb",
+  "frames": 7,
+  "action": "Six-frame one-shot firing animation of the wall-mounted ballista siege engine facing north (up toward the top edge, into the field). Frame 1 the trigger lever drops. Frame 2 the taut bowstring snaps forward and the wooden crossbow bow limbs kick forward. Frame 3 the heavy bolt releases up toward the top edge with a bright hot-edge flash at the top center of the frame. Frames 4 and 5 give a heavy recoil kick along the timber bed and settle. Frame 6 returns to the rest pose with a fresh bolt loaded. Keep the exact canvas size, position, shape, and colors. No drift, no camera move, no flying projectile, no smoke, no new parts, no extra glow, no person, no figure, no limbs, no animal, no wall, no ground, no platform."
+}

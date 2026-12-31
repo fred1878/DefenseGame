@@ -4,13 +4,15 @@ import type { WaveGroup } from "../../core/data/DataStore";
 import type { EndlessRunSelection } from "../../core/defenseRunMode";
 import type { SaveGame } from "../../core/save/saveTypes";
 import {
-  ensureNightReady,
+  ensureNightLaunchReady,
   ensureTownReachableReady,
+  isNightLaunchReady,
   isTownReachableReady,
 } from "../loading/GameAssetLoader";
 import { launchDebugMenuFromHost } from "../../debug/debugMenuLifecycle";
 import { SpellBarSortPanel } from "../../ui/panels/SpellBarSortPanel";
 import { TownDefenseLoadingOverlay } from "../../ui/panels/TownDefenseLoadingOverlay";
+import { getDayActivitiesConfig } from "../../content/dayActivitiesConfig";
 import { getGearCatalog } from "../../gear/gearCatalog";
 import { getLootConfig } from "../../gear/loot";
 import { createRng, randomSeed } from "../../core/rng";
@@ -25,6 +27,9 @@ import type { GearPanelContext } from "../../ui/gearPanel/gearPanelLogic";
 import { SaveMenuPanel } from "../../ui/panels/SaveMenuPanel";
 import { TalentPanel } from "../../ui/panels/TalentPanel";
 import { TraitwrightPanel } from "../../ui/panels/TraitwrightPanel";
+import { DayPlannerOverlay } from "../../ui/panels/DayPlannerOverlay";
+import { DayShopPanel } from "../../ui/panels/DayShopPanel";
+import { defaultDayShopContext } from "../../systems/dayShopRules";
 import type { ScreenRect } from "../../ui/layout/screenLayout";
 import {
   isEndlessModeSetupActive,
@@ -32,9 +37,14 @@ import {
   isWavePlannerSetupActive,
   openEndlessModeSetupScene,
   openFortifyScene,
+  openTownShopInteriorScene,
   openWavePlannerSetupScene,
 } from "./townSetupSceneLifecycle";
 import { getDataStore } from "../../core/registryKeys";
+import { turnInQuestStep } from "../../systems/questRules";
+import { debugEconomyPolicy } from "../../debug/debugEconomy";
+import { WallUpgradePanel } from "../../ui/panels/WallUpgradePanel";
+import { SettingsOverlay } from "../../ui/panels/SettingsOverlay";
 
 /** Scene callbacks the Town overlays need (save access + run launch). */
 export type TownOverlaysHost = {
@@ -54,10 +64,20 @@ export type TownOverlaysHost = {
    * from `onGearChanged` so Town can skip the loadout and town re-bake.
    */
   onShopStockChanged(save: SaveGame): void;
+  /** Persist a confirmed wall level and play its purchase feedback. */
+  onWallUpgraded(save: SaveGame, message: string): void;
   /** Persist a Fortify change (layout, gold, Yard level). */
   onFortifyChanged(save: SaveGame): void;
   /** Fortify closed: refresh Town from the (possibly changed) save. */
   onFortifyClosed(): void;
+  /** Persist a day planner commit (day, gold, flags, buffs). */
+  onDayChanged(save: SaveGame): void;
+  /** Start the night from the planner's Start night button. */
+  onStartNight(): void;
+  /** Commit or resume an outing: load and start AdventureScene. */
+  onStartAdventure(): void;
+  /** Commit or resume a defense day activity. */
+  onStartDefense(): void;
 };
 
 /**
@@ -78,6 +98,13 @@ export class TownOverlays {
   /** Closed talent tree, kept built so the next open is a refresh. */
   private keptTalent: TalentPanel | null = null;
   traitwrightPanel: TraitwrightPanel | null = null;
+  dayPlanner: DayPlannerOverlay | null = null;
+  /** Segment vendor session opened by a shopSession activity commit. */
+  dayShopPanel: DayShopPanel | null = null;
+  /** The Witchlight Beacon's wall upgrade confirmation sheet. */
+  wallUpgradePanel: WallUpgradePanel | null = null;
+  /** Player-facing sound settings overlay, opened from the Town header. */
+  settingsPanel: SettingsOverlay | null = null;
   private defenseLoadingOverlay: TownDefenseLoadingOverlay | null = null;
 
   constructor(
@@ -159,6 +186,17 @@ export class TownOverlays {
     this.keptSaveMenu?.destroy();
     this.keptSaveMenu = null;
     this.saveMenuPanel = null;
+  }
+
+  /** Blacksmith or night market: enter the interior scene (art + shop sheet). */
+  openShopInterior(shop: ShopId): void {
+    if (this.gearPanel?.isOpen) return;
+    openTownShopInteriorScene(this.scene, {
+      shop,
+      getSave: () => this.host.getSave(),
+      onGearChanged: (save) => this.host.onGearChanged(save),
+      onShopStockChanged: (save) => this.host.onShopStockChanged(save),
+    });
   }
 
   /** Inventory (town Gear button), or a shop (trader / blacksmith) with Buy + Sell tabs. */
@@ -257,6 +295,85 @@ export class TownOverlays {
     );
   }
 
+  /** Day planner, opened from Gallows Square on a calendar day. */
+  openDayPlannerPanel(): void {
+    if (this.dayPlanner) return;
+    const startActivity = (id: string): void => {
+      const cfg = getDayActivitiesConfig();
+      const def = cfg.activities.find((row) => row.id === id);
+      if (def?.kind === "defense") this.host.onStartDefense();
+      else this.host.onStartAdventure();
+    };
+    const store = getDataStore(this.scene.registry);
+    this.dayPlanner = new DayPlannerOverlay(
+      this.scene,
+      () => this.host.getSave(),
+      (save) => this.host.onDayChanged(save),
+      () => {
+        this.dayPlanner = null;
+      },
+      () => this.host.onStartNight(),
+      startActivity,
+      startActivity,
+      {
+        quests: store.quests,
+        onTalentLecture: () => this.openTalentPanel(),
+        onQuestTurnIn: (questId) => {
+          const save = this.host.getSave();
+          const next = turnInQuestStep(save, questId, store.quests);
+          this.host.onDayChanged(next);
+        },
+        onOpenShopSession: (shopId) => this.openDayShopPanel(shopId),
+      },
+    );
+  }
+
+  /** Special day vendor: shows today's rolled stock until dismissed. */
+  openDayShopPanel(shopId: string): void {
+    if (this.dayShopPanel) return;
+    const store = getDataStore(this.scene.registry);
+    const shop = store.dayShops.shops.find((row) => row.id === shopId);
+    if (!shop) return;
+    const ctx = defaultDayShopContext();
+    this.dayShopPanel = new DayShopPanel(this.scene, {
+      getSave: () => this.host.getSave(),
+      onSaveChange: (save) => this.host.onGearChanged(save),
+      onDismiss: () => {
+        this.dayShopPanel = null;
+      },
+      shop,
+      ctx,
+      policy: debugEconomyPolicy(this.scene.registry),
+    });
+  }
+
+  /** Witchlight Beacon: confirm the next wall level on its upgrade sheet. */
+  openWallUpgrade(): void {
+    if (this.wallUpgradePanel) return;
+    const store = getDataStore(this.scene.registry);
+    this.wallUpgradePanel = new WallUpgradePanel(
+      this.scene,
+      {
+        getSave: () => this.host.getSave(),
+        buildings: store.buildings,
+        onSaveChange: (save, message) =>
+          this.host.onWallUpgraded(save, message),
+        onDismiss: () => {
+          this.wallUpgradePanel = null;
+        },
+      },
+      debugEconomyPolicy(this.scene.registry),
+    );
+  }
+
+  /** Player-facing sound settings (separate SFX and music volume). */
+  openSettingsPanel(): void {
+    if (this.settingsPanel) return;
+    this.settingsPanel = new SettingsOverlay(this.scene, () => {
+      this.settingsPanel = null;
+    });
+  }
+
   openEndlessPanel(): void {
     if (isEndlessModeSetupActive(this.scene.game)) return;
     openEndlessModeSetupScene(this.scene, {
@@ -321,6 +438,14 @@ export class TownOverlays {
     this.talentPanel = null;
     this.traitwrightPanel?.destroy();
     this.traitwrightPanel = null;
+    this.dayPlanner?.destroy();
+    this.dayPlanner = null;
+    this.dayShopPanel?.destroy();
+    this.dayShopPanel = null;
+    this.wallUpgradePanel?.destroy();
+    this.wallUpgradePanel = null;
+    this.settingsPanel?.destroy();
+    this.settingsPanel = null;
     this.clearSaveMenu();
     this.spellSortPanel?.destroy();
     this.spellSortPanel = null;
@@ -331,14 +456,14 @@ export class TownOverlays {
   /** Run `run` once night assets are ready, showing a loading overlay meanwhile. */
   transitionToDefense(run: () => void): void {
     const store = getDataStore(this.scene.registry);
-    if (isTownReachableReady(this.scene.game, store)) {
+    if (isNightLaunchReady(this.scene.game, store)) {
       run();
       return;
     }
     if (!this.defenseLoadingOverlay) {
       this.defenseLoadingOverlay = new TownDefenseLoadingOverlay(this.scene);
     }
-    void ensureNightReady(this.scene, store)
+    void ensureNightLaunchReady(this.scene, store)
       .then(() => {
         this.defenseLoadingOverlay?.destroy();
         this.defenseLoadingOverlay = null;
@@ -374,6 +499,18 @@ export class TownOverlays {
     }
     if (this.traitwrightPanel) {
       Object.assign(out, this.traitwrightPanel.e2eTapTargets());
+    }
+    if (this.dayPlanner) {
+      Object.assign(out, this.dayPlanner.e2eTapTargets());
+    }
+    if (this.dayShopPanel) {
+      Object.assign(out, this.dayShopPanel.e2eTapTargets());
+    }
+    if (this.wallUpgradePanel) {
+      Object.assign(out, this.wallUpgradePanel.e2eTapTargets());
+    }
+    if (this.settingsPanel) {
+      Object.assign(out, this.settingsPanel.e2eTapTargets());
     }
   }
 }

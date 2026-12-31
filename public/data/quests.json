@@ -1,0 +1,771 @@
+{
+  "quests": [
+    {
+      "id": "quest_courier_lost",
+      "label": "The lost courier",
+      "giver": "town_market_stall",
+      "nightMin": 4,
+      "nightMax": 12,
+      "expiresAfterNights": 4,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "side",
+      "setsFlagOnComplete": "quest_courier_rescued",
+      "steps": [
+        {
+          "id": "search",
+          "kind": "completeActivity",
+          "activityId": "mist_hunt",
+          "objective": "Search the mist grove",
+          "segments": ["morning", "afternoon"],
+          "rewards": []
+        },
+        {
+          "id": "report",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "gold", "amount": 90 },
+            { "kind": "unlockShop", "shopId": "shop-itinerant" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_talent_lecture",
+      "label": "The lesson kept",
+      "giver": "town_special_gallows_square",
+      "nightMin": 6,
+      "nightMax": 22,
+      "expiresAfterNights": 4,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "side",
+      "setsFlagOnComplete": "quest_lecture_attended",
+      "steps": [
+        {
+          "id": "attend",
+          "kind": "completeActivity",
+          "activityId": "talent_lecture",
+          "objective": "Attend the talent lecture",
+          "segments": ["afternoon"],
+          "rewards": []
+        },
+        {
+          "id": "reflect",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "talentPoint", "amount": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_pilgrimage_relic",
+      "label": "The waystone relic",
+      "giver": "evening_board",
+      "nightMin": 8,
+      "nightMax": 16,
+      "expiresAfterNights": 3,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "side",
+      "chainId": "chain_pilgrim",
+      "chainRole": "long",
+      "setsFlagOnComplete": "quest_pilgrimage_relic_won",
+      "steps": [
+        {
+          "id": "walk",
+          "kind": "completeActivity",
+          "activityId": "pilgrimage_loop",
+          "objective": "Walk the pilgrimage loop",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "offer",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "nightBuff", "buffId": "wall_repair_boost", "durationNights": 1 },
+            { "kind": "talentPoint", "amount": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_memorial_name",
+      "label": "A name for the memorial",
+      "giver": "evening_board",
+      "nightMin": 3,
+      "expiresAfterNights": 3,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "side",
+      "chainId": "chain_memorial",
+      "chainRole": "short",
+      "setsFlagOnComplete": "quest_memorial_named",
+      "steps": [
+        {
+          "id": "rite",
+          "kind": "completeActivity",
+          "activityId": "memorial_rite",
+          "objective": "Hold the memorial rite",
+          "segments": ["evening"],
+          "rewards": []
+        },
+        {
+          "id": "speak",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "nightBuff", "buffId": "comeback_morale", "durationNights": 1 },
+            { "kind": "gold", "amount": 40 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_beacon_kindling",
+      "label": "Kindling for the beacon",
+      "giver": "town_special_gallows_square",
+      "nightMin": 3,
+      "nightMax": 10,
+      "expiresAfterNights": 3,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "story",
+      "chainId": "chain_fortify",
+      "chainRole": "short",
+      "setsFlagOnComplete": "quest_beacon_lit",
+      "steps": [
+        {
+          "id": "cut",
+          "kind": "completeActivity",
+          "activityId": "heartwood_cutting",
+          "objective": "Cut heartwood on Lantern Pine Ridge",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "deliver",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "nightBuff", "buffId": "wall_repair_boost", "durationNights": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_caravan_rights",
+      "label": "Caravan rights",
+      "giver": "town_market_stall",
+      "nightMin": 6,
+      "nightMax": 16,
+      "expiresAfterNights": 4,
+      "prerequisiteQuestIds": ["quest_trader_intro_want"],
+      "requiresFlags": [],
+      "activate": "story",
+      "chainId": "chain_trade",
+      "chainRole": "short",
+      "setsFlagOnComplete": "quest_caravan_rights_won",
+      "steps": [
+        {
+          "id": "escort",
+          "kind": "completeActivity",
+          "activityId": "caravan_escort",
+          "objective": "Escort the caravan to Copper Ford",
+          "segments": ["afternoon"],
+          "rewards": []
+        },
+        {
+          "id": "charter",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "gold", "amount": 80 },
+            { "kind": "unlockShop", "shopId": "shop-caravan" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_churchyard_tags",
+      "label": "Churchyard tags",
+      "giver": "evening_board",
+      "nightMin": 8,
+      "nightMax": 16,
+      "expiresAfterNights": 3,
+      "prerequisiteQuestIds": ["quest_beacon_kindling"],
+      "requiresFlags": [],
+      "activate": "story",
+      "chainId": "chain_fortify",
+      "chainRole": "short",
+      "setsFlagOnComplete": "quest_churchyard_tagged",
+      "steps": [
+        {
+          "id": "survey",
+          "kind": "completeActivity",
+          "activityId": "grave_plot_survey",
+          "objective": "Survey the churchyard plots",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "file",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "townMaterial", "materialId": "mortar", "qty": 2 },
+            { "kind": "permanentUpgrade", "upgradeId": "fortify_cap_+1" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_refugee_escort",
+      "label": "The refugee column",
+      "giver": "evening_board",
+      "nightMin": 5,
+      "nightMax": 15,
+      "expiresAfterNights": 4,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "story",
+      "chainId": "chain_companion",
+      "chainRole": "long",
+      "setsFlagOnComplete": "quest_refugees_settled",
+      "steps": [
+        {
+          "id": "escort",
+          "kind": "completeActivity",
+          "activityId": "refugee_column",
+          "objective": "Bring the refugee column in",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "settle",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "allyContract", "allyId": "militia-captain", "nights": 3 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_barrow_witness",
+      "label": "Witness at the barrow",
+      "giver": "evening_board",
+      "nightMin": 12,
+      "nightMax": 20,
+      "expiresAfterNights": 4,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "story",
+      "chainId": "chain_delve",
+      "chainRole": "long",
+      "setsFlagOnComplete": "quest_barrow_witnessed",
+      "steps": [
+        {
+          "id": "descend",
+          "kind": "completeActivity",
+          "activityId": "barrow_descent",
+          "objective": "Descend the barrow",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "report",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "gold", "amount": 200 },
+            { "kind": "permanentUpgrade", "upgradeId": "relic_slot" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_well_patron",
+      "label": "Patron of the well",
+      "giver": "town_special_gallows_square",
+      "nightMin": 2,
+      "expiresAfterNights": 8,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "side",
+      "chainId": "chain_well",
+      "chainRole": "long",
+      "setsFlagOnComplete": "quest_well_patron",
+      "steps": [
+        {
+          "id": "bless",
+          "kind": "completeActivity",
+          "activityId": "well_blessing",
+          "objective": "Bless the haunted well",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "bless_again",
+          "kind": "completeActivity",
+          "activityId": "well_blessing",
+          "objective": "Bless the haunted well a second morning",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "bless_third",
+          "kind": "completeActivity",
+          "activityId": "well_blessing",
+          "objective": "Bless the haunted well a third morning",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "thanks",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "permanentUpgrade", "upgradeId": "well_blessing_both" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_trader_intro_want",
+      "label": "A favour for the trader",
+      "giver": "town_market_stall",
+      "nightMin": 6,
+      "nightMax": 16,
+      "expiresAfterNights": 4,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "story",
+      "chainId": "chain_trade",
+      "chainRole": "short",
+      "setsFlagOnComplete": "quest_trader_favour",
+      "steps": [
+        {
+          "id": "want",
+          "kind": "traderWant",
+          "objective": "Fill a trader buy request",
+          "rewards": []
+        },
+        {
+          "id": "tip",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "gold", "amount": 40 },
+            { "kind": "permanentUpgrade", "upgradeId": "trader_favour" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_smuggler_debt",
+      "label": "The smuggler's debt",
+      "giver": "evening_board",
+      "nightMin": 12,
+      "nightMax": 22,
+      "expiresAfterNights": 4,
+      "prerequisiteQuestIds": ["quest_caravan_rights"],
+      "requiresFlags": [],
+      "activate": "story",
+      "chainId": "chain_trade",
+      "chainRole": "capstone",
+      "setsFlagOnComplete": "quest_smuggler_debt_paid",
+      "steps": [
+        {
+          "id": "crawl",
+          "kind": "completeActivity",
+          "activityId": "smugglers_crawl",
+          "objective": "Crawl the undercellars to Blackwater Jetty",
+          "segments": ["afternoon"],
+          "rewards": []
+        },
+        {
+          "id": "settle",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "gold", "amount": 90 },
+            { "kind": "unlockShop", "shopId": "shop-smuggler" },
+            { "kind": "loot", "tableId": "adventure-hunt-t2", "level": 12, "rolls": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_first_oath",
+      "label": "The first oath",
+      "giver": "town_special_gallows_square",
+      "nightMin": 5,
+      "nightMax": 14,
+      "expiresAfterNights": 4,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "side",
+      "chainId": "chain_oath",
+      "chainRole": "short",
+      "setsFlagOnComplete": "quest_first_oath_kept",
+      "steps": [
+        {
+          "id": "swear",
+          "kind": "completeActivity",
+          "activityId": "gallows_oath",
+          "objective": "Swear the gallows oath",
+          "segments": ["evening"],
+          "rewards": []
+        },
+        {
+          "id": "hold",
+          "kind": "winNight",
+          "objective": "Hold the wall after the oath",
+          "rewards": []
+        },
+        {
+          "id": "witness",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "loot", "tableId": "adventure-oath", "level": 8, "rolls": 1 },
+            { "kind": "permanentUpgrade", "upgradeId": "oath_keeper" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_duel_champion",
+      "label": "Champion of the pit",
+      "giver": "evening_board",
+      "nightMin": 10,
+      "nightMax": 20,
+      "expiresAfterNights": 4,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "side",
+      "chainId": "chain_duel",
+      "chainRole": "short",
+      "setsFlagOnComplete": "quest_duel_champion",
+      "steps": [
+        {
+          "id": "duel",
+          "kind": "completeActivity",
+          "activityId": "duelling_pit",
+          "objective": "Win a bout in the back pit",
+          "segments": ["afternoon"],
+          "rewards": []
+        },
+        {
+          "id": "night",
+          "kind": "winNight",
+          "objective": "Carry the win into the night",
+          "rewards": []
+        },
+        {
+          "id": "prize",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "loot", "uniqueId": "pit_laurel", "level": 14 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_quarry_charter",
+      "label": "The quarry charter",
+      "giver": "evening_board",
+      "nightMin": 8,
+      "nightMax": 16,
+      "expiresAfterNights": 4,
+      "prerequisiteQuestIds": ["quest_churchyard_tags"],
+      "requiresFlags": [],
+      "activate": "story",
+      "chainId": "chain_fortify",
+      "chainRole": "capstone",
+      "setsFlagOnComplete": "quest_quarry_chartered",
+      "steps": [
+        {
+          "id": "quarry",
+          "kind": "completeActivity",
+          "activityId": "quarry_run",
+          "objective": "Bring stone out of Broken Tooth Quarry",
+          "segments": ["afternoon"],
+          "rewards": []
+        },
+        {
+          "id": "deliver",
+          "kind": "deliverMaterial",
+          "materialId": "stone",
+          "qty": 3,
+          "objective": "Deliver three stone to the yard",
+          "segments": ["afternoon", "evening"],
+          "rewards": []
+        },
+        {
+          "id": "charter",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "permanentUpgrade", "upgradeId": "yard_discount" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_clinic_sample",
+      "label": "A clinic sample",
+      "giver": "town_special_plague_clinic",
+      "nightMin": 7,
+      "nightMax": 20,
+      "expiresAfterNights": 5,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "story",
+      "chainId": "chain_clinic",
+      "chainRole": "capstone",
+      "setsFlagOnComplete": "quest_clinic_sampled",
+      "steps": [
+        {
+          "id": "trial",
+          "kind": "completeActivity",
+          "activityId": "plague_clinic_trial",
+          "objective": "Take the plague clinic trial",
+          "segments": ["afternoon"],
+          "rewards": []
+        },
+        {
+          "id": "night",
+          "kind": "winNight",
+          "objective": "Survive the night after the trial",
+          "rewards": []
+        },
+        {
+          "id": "report",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "talentPoint", "amount": 1 },
+            { "kind": "permanentUpgrade", "upgradeId": "resist_plague" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_hive_fumigation",
+      "label": "Fumigate the hive",
+      "giver": "evening_board",
+      "nightMin": 14,
+      "nightMax": 22,
+      "expiresAfterNights": 4,
+      "prerequisiteQuestIds": ["quest_barrow_witness"],
+      "requiresFlags": [],
+      "activate": "story",
+      "chainId": "chain_delve",
+      "chainRole": "long",
+      "setsFlagOnComplete": "quest_hive_fumigated",
+      "steps": [
+        {
+          "id": "burn",
+          "kind": "completeActivity",
+          "activityId": "burn_the_hive",
+          "objective": "Burn the resin hive",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "mark",
+          "kind": "collectFlag",
+          "flagId": "activity_hive_burned",
+          "objective": "Confirm the hive is burned",
+          "rewards": []
+        },
+        {
+          "id": "pay",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "townMaterial", "materialId": "resin", "qty": 2 },
+            { "kind": "nightBuff", "buffId": "swarm_weak", "durationNights": 2 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_lost_hamlet_deed",
+      "label": "The lost hamlet deed",
+      "giver": "evening_board",
+      "nightMin": 16,
+      "nightMax": 25,
+      "expiresAfterNights": 5,
+      "prerequisiteQuestIds": ["quest_hive_fumigation"],
+      "requiresFlags": [],
+      "activate": "story",
+      "chainId": "chain_delve",
+      "chainRole": "capstone",
+      "setsFlagOnComplete": "quest_hamlet_deed",
+      "steps": [
+        {
+          "id": "settle",
+          "kind": "completeActivity",
+          "activityId": "lost_settlement",
+          "objective": "Walk Cinderford from the gate to the reliquary",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "deed",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "unlockShop", "shopId": "shop-ruin-merchant" },
+            { "kind": "permanentUpgrade", "upgradeId": "trader_request_slot" },
+            { "kind": "gold", "amount": 100 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_siege_drill",
+      "label": "The siege drill",
+      "giver": "evening_board",
+      "nightMin": 10,
+      "nightMax": 18,
+      "expiresAfterNights": 4,
+      "prerequisiteQuestIds": ["quest_refugee_escort"],
+      "requiresFlags": [],
+      "activate": "story",
+      "chainId": "chain_companion",
+      "chainRole": "long",
+      "setsFlagOnComplete": "quest_siege_drilled",
+      "steps": [
+        {
+          "id": "rehearse",
+          "kind": "completeActivity",
+          "activityId": "siege_rehearsal",
+          "objective": "Hold the rehearsal field at Mustermead",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "night",
+          "kind": "winNight",
+          "objective": "Win the night after the drill",
+          "rewards": [
+            { "kind": "allyContract", "allyId": "squire", "nights": 2 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_elite_hunter",
+      "label": "The elite hunter",
+      "giver": "evening_board",
+      "nightMin": 18,
+      "nightMax": 22,
+      "expiresAfterNights": 5,
+      "prerequisiteQuestIds": ["quest_siege_drill"],
+      "requiresFlags": [],
+      "activate": "story",
+      "chainId": "chain_companion",
+      "chainRole": "capstone",
+      "setsFlagOnComplete": "quest_elite_hunted",
+      "steps": [
+        {
+          "id": "hive",
+          "kind": "completeActivity",
+          "activityId": "burn_the_hive",
+          "objective": "Hunt the brood hollow",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "hamlet",
+          "kind": "completeActivity",
+          "activityId": "lost_settlement",
+          "objective": "Hunt the Cinderford reliquary",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "trophy",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "loot", "tableId": "adventure-delve-t3", "level": 18, "rolls": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest_scout_network",
+      "label": "The scout network",
+      "giver": "town_special_gallows_square",
+      "nightMin": 6,
+      "expiresAfterNights": 8,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "side",
+      "chainId": "chain_scout",
+      "chainRole": "long",
+      "setsFlagOnComplete": "quest_scout_network",
+      "steps": [
+        {
+          "id": "report_1",
+          "kind": "completeActivity",
+          "activityId": "scout_report",
+          "objective": "File the first scout report",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "report_2",
+          "kind": "completeActivity",
+          "activityId": "scout_report",
+          "objective": "File the second scout report",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "report_3",
+          "kind": "completeActivity",
+          "activityId": "scout_report",
+          "objective": "File the third scout report",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "report_4",
+          "kind": "completeActivity",
+          "activityId": "scout_report",
+          "objective": "File the fourth scout report",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "report_5",
+          "kind": "completeActivity",
+          "activityId": "scout_report",
+          "objective": "File the fifth scout report",
+          "segments": ["morning"],
+          "rewards": []
+        },
+        {
+          "id": "network",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "permanentUpgrade", "upgradeId": "wave_intel" }
+          ]
+        }
+      ]
+    }
+  ]
+}

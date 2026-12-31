@@ -1,5 +1,8 @@
 import { playerTuning } from "../../config/player";
-import { enemyCombatTick, type EnemyPlayerHit } from "./enemyCombatModules";
+import {
+  enemyCombatTick,
+  type EnemyPlayerHit,
+} from "../../combat/enemyCombatModules";
 import type { EnemyAttackTarget } from "../../entities/EnemyCombat";
 import { tuning } from "../../tuning/gameTuning";
 import Phaser from "phaser";
@@ -33,6 +36,7 @@ import {
   enemyPathClearancePx,
   enforceEnemyDefenseBounds,
 } from "../../entities/entityPhysics";
+import { defenseMapNoWall } from "../../config/defense";
 import {
   defenseGateSpan,
   defenseHalfHeight,
@@ -103,6 +107,11 @@ export type DefenseEnemyTickHost = {
   onWallImpact?: (x: number, y: number, material: ImpactMaterial) => void;
   /** HP the night wall actually lost to a hit (structures report separately). */
   onWallDamaged?: (amount: number) => void;
+  /** A hit landed on the town wall: wall defenses may answer (Ward Stones). */
+  onWallDefenseWallHit?: (
+    enemy: EnemyInstance,
+    impactAt: { x: number; y: number },
+  ) => void;
   /** Living zombies: an enemy takes the closer of these and the player. */
   allies?: readonly EnemyAggroAlly[] | undefined;
   /** Rocks and live structure footprints: a body is never left inside one. */
@@ -111,7 +120,12 @@ export type DefenseEnemyTickHost = {
   swingAllies?: readonly EnemyAggroAlly[] | undefined;
   /** Land a swing on an ally (the scene applies the ally's own mitigation). */
   damageAlly?:
-    | ((allyId: string, amount: number, damageType: DamageType) => void)
+    | ((
+        allyId: string,
+        amount: number,
+        damageType: DamageType,
+        attackerId?: string,
+      ) => void)
     | undefined;
   /** The field edge would not hold an enemy: it took the nearest free spot. */
   onBodyRescue?: (() => void) | undefined;
@@ -198,6 +212,7 @@ function settleEnemyBody(
   bodyRadiusPx: number,
   blockers: readonly CircleBody[],
   rectIndex: SolidRectIndex | undefined,
+  obstacleRects: readonly SolidRect[],
 ): void {
   const body = { x: enemy.sprite.x, y: enemy.sprite.y, radius: bodyRadiusPx };
   let safe = safeSpots.get(enemy);
@@ -209,7 +224,7 @@ function settleEnemyBody(
     body,
     {
       bounds: defensePlayBoundsInset(bodyRadiusPx, host.registry),
-      obstacles: host.obstacleBlockers,
+      obstacles: obstacleRects,
       rectIndex,
       blockers,
     },
@@ -262,10 +277,18 @@ function holdEnemyOnField(
   bodyRadiusPx: number,
   blockers: readonly CircleBody[],
   rectIndex: SolidRectIndex | undefined,
+  obstacleRects: readonly SolidRect[],
 ): void {
   if (stillEnteringField(enemy, bodyRadiusPx, host.registry)) return;
   enforceEnemyDefenseBounds(enemy, bodyRadiusPx);
-  settleEnemyBody(host, enemy, bodyRadiusPx, blockers, rectIndex);
+  settleEnemyBody(
+    host,
+    enemy,
+    bodyRadiusPx,
+    blockers,
+    rectIndex,
+    obstacleRects,
+  );
 }
 
 /** A zombie body used as a moving path obstacle, with the id that owns it. */
@@ -393,6 +416,7 @@ function wallHitHandler(
       if (isE2EEnabled()) recordEnemyWallHit(e.defId, wallDamage);
     }
     host.onWallImpact?.(impactAt.x, impactAt.y, "stone");
+    host.onWallDefenseWallHit?.(e, impactAt);
   };
 }
 
@@ -481,7 +505,7 @@ function resolveEnemyStrike(
     for (const body of host.swingAllies ?? []) {
       if (body.id === target.id || !body.damageable.alive) continue;
       if (!catches(body.x, body.y, body.radius)) continue;
-      host.damageAlly(body.id, hit.damage, enemy.damageType);
+      host.damageAlly(body.id, hit.damage, enemy.damageType, enemy.id);
     }
   }
   const hurt = host.playerHurtbox;
@@ -616,7 +640,8 @@ export function tickDefenseEnemies(
   const peerAllies: EnemyPeerAlly[] = [];
   // One broad phase for the frame's obstacle rects, and one sorted scan of the
   // wall bodies: both replace a per-enemy pass over the same geometry.
-  const obstacleIndex = createSolidRectIndex(host.obstacleBlockers);
+  const obstacleBlockers = [...(host.obstacleBlockers ?? [])];
+  const obstacleIndex = createSolidRectIndex(obstacleBlockers);
   refreshWallScan(liveEnemies);
   const sapperTurrets = host.structures?.sapperTurretTargets();
   for (let enemyIndex = 0; enemyIndex < liveEnemies.length; enemyIndex++) {
@@ -637,7 +662,14 @@ export function tickDefenseEnemies(
       e.knockbackVy = 0;
       setEnemyChaseVelocity(e, 0, 0);
       decayEnemyKnockback(e, delta);
-      holdEnemyOnField(host, e, bodyRadiusPx, settleBlockers, obstacleIndex);
+      holdEnemyOnField(
+        host,
+        e,
+        bodyRadiusPx,
+        settleBlockers,
+        obstacleIndex,
+        obstacleBlockers,
+      );
       continue;
     }
     fillPeerRows(
@@ -663,6 +695,7 @@ export function tickDefenseEnemies(
     for (const zombie of zombiePathPeers) {
       if (zombie.id !== aggro.id) peerAgents.push(zombie);
     }
+    const objective = defenseMapNoWall() ? "huntPlayer" : "defendWall";
     const brain = updateEnemyBrain(
       e,
       e.nav,
@@ -671,6 +704,7 @@ export function tickDefenseEnemies(
       aggro.y,
       delta,
       {
+        objective,
         peerAgents,
         peerAllies,
         wallCrowd,
@@ -698,7 +732,7 @@ export function tickDefenseEnemies(
       aggro.x,
       aggro.y,
       combatAggroPx,
-      "defendWall",
+      objective,
       playerAggroProbe,
       ignorePlayerAggro,
     );
@@ -753,7 +787,14 @@ export function tickDefenseEnemies(
     );
 
     decayEnemyKnockback(e, delta);
-    holdEnemyOnField(host, e, bodyRadiusPx, settleBlockers, obstacleIndex);
+    holdEnemyOnField(
+      host,
+      e,
+      bodyRadiusPx,
+      settleBlockers,
+      obstacleIndex,
+      obstacleBlockers,
+    );
   }
 
   host.structures?.endTick();

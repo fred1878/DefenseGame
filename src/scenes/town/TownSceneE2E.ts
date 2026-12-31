@@ -24,7 +24,9 @@ export function collectTownUiTapTargets(
     const pt = control.spriteCenter();
     out[`town-building-${id}`] = pt;
     const def = store.townBuildings[id];
-    if (def?.startsNight) {
+    // Legacy alias: Gallows (`opensDayPlanner`) keeps the `start-night` target
+    // so existing touch specs can still find and press the building.
+    if (def?.startsNight || def?.opensDayPlanner) {
       out["start-night"] = pt;
     }
   }

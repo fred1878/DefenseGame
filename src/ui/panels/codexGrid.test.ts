@@ -12,9 +12,10 @@ import {
   type FakeGameObject,
   type FakeScene,
 } from "../../test/fakeScene";
-import type { CodexPageView } from "../gearPanel/codexView";
+import type { CodexCardView, CodexPageView } from "../gearPanel/codexView";
 import { DgKit } from "../gearPanel/dgPanelKit";
-import { CHIP_INK, CodexGrid } from "./codexGrid";
+import { CHIP_INK } from "./chipRow";
+import { CodexGrid } from "./codexGrid";
 
 const PANEL_X = 16;
 const PANEL_RIGHT = 524;
@@ -109,6 +110,55 @@ function gaps(boxes: readonly Face[]): number[] {
   return boxes.slice(1).map((box, i) => box.x - (boxes[i]!.x + boxes[i]!.w));
 }
 
+function card(over: Partial<CodexCardView> = {}): CodexCardView {
+  return {
+    id: "emberbrand",
+    found: true,
+    tile: { icon: "sparkles", color: "#fff", badge: "" },
+    name: "Emberbrand",
+    meta: "LEGENDARY · Melee",
+    night: "Night 3",
+    isNew: false,
+    ownership: "worn",
+    line: "Burns",
+    sets: [],
+    info: {} as never,
+    ...over,
+  };
+}
+
+const shownTexts = (scene: FakeScene) =>
+  scene.made("text").map((t) => ({
+    text:
+      (t.last("setText")?.[0] as string | undefined) ?? String(t.args[2] ?? ""),
+    visible: t.visible,
+  }));
+
+describe("CodexGrid cards", () => {
+  it("shows the ownership suffix and a NEW badge on a fresh find", () => {
+    const { scene, grid } = makeGrid();
+    grid.show({ ...pageView(), cards: [card({ isNew: true })] });
+    const texts = shownTexts(scene);
+    expect(texts).toContainEqual({ text: "Night 3 · Worn", visible: true });
+    expect(texts).toContainEqual({ text: "NEW", visible: true });
+  });
+
+  it("hides the badge on an old find and repaints when ownership changes", () => {
+    const { scene, grid } = makeGrid();
+    grid.show({ ...pageView(), cards: [card({ ownership: "bag" })] });
+    expect(shownTexts(scene)).toContainEqual({
+      text: "Night 3 · In bag",
+      visible: true,
+    });
+    expect(shownTexts(scene)).toContainEqual({ text: "NEW", visible: false });
+    grid.show({ ...pageView(), cards: [card({ ownership: "gone" })] });
+    expect(shownTexts(scene)).toContainEqual({
+      text: "Night 3 · Not owned",
+      visible: true,
+    });
+  });
+});
+
 describe("CodexGrid chips", () => {
   it.each([
     ["a young save", YOUNG],
@@ -130,6 +180,17 @@ describe("CodexGrid chips", () => {
     const left = boxes[0]!.x - PANEL_X;
     const right = PANEL_RIGHT - (last.x + last.w);
     expect(Math.abs(left - right)).toBeLessThanOrEqual(1);
+  });
+
+  it("gives up chip padding before a full row overflows", () => {
+    const { scene, grid } = makeGrid();
+    setChipWidths(
+      scene,
+      FULL.map((w) => w + 1),
+    );
+    grid.show(pageView());
+    const last = chipBoxes(scene).at(-1)!;
+    expect(last.x + last.w).toBeLessThanOrEqual(PANEL_RIGHT);
   });
 
   it("keeps the same ink room on both sides of a chip", () => {

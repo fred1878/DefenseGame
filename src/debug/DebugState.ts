@@ -4,6 +4,7 @@ export type DebugFlags = {
   showTouchInput: boolean;
   showEnemyPaths: boolean;
   showFpsCounter: boolean;
+  showMinimap: boolean;
 };
 
 const REGISTRY_KEY = "debugFlags";
@@ -19,6 +20,7 @@ export function getDebugFlags(registry: Phaser.Data.DataManager): DebugFlags {
       showTouchInput: existing.showTouchInput ?? false,
       showEnemyPaths: existing.showEnemyPaths ?? false,
       showFpsCounter: existing.showFpsCounter ?? false,
+      showMinimap: existing.showMinimap ?? false,
     };
   }
   const defaults: DebugFlags = {
@@ -27,6 +29,7 @@ export function getDebugFlags(registry: Phaser.Data.DataManager): DebugFlags {
     showTouchInput: false,
     showEnemyPaths: false,
     showFpsCounter: false,
+    showMinimap: false,
   };
   registry.set(REGISTRY_KEY, defaults);
   return defaults;
@@ -95,6 +98,19 @@ export function setShowFpsCounter(
 
 export function showFpsCounter(registry: Phaser.Data.DataManager): boolean {
   return getDebugFlags(registry).showFpsCounter;
+}
+
+export function setShowMinimap(
+  registry: Phaser.Data.DataManager,
+  value: boolean,
+): void {
+  const flags = getDebugFlags(registry);
+  flags.showMinimap = value;
+  registry.set(REGISTRY_KEY, { ...flags });
+}
+
+export function showMinimap(registry: Phaser.Data.DataManager): boolean {
+  return getDebugFlags(registry).showMinimap;
 }
 
 /** True when any defense debug overlay (hitboxes, ranges, touch, paths, FPS) is on. */

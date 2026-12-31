@@ -16,6 +16,15 @@ useTuning("player", {
   rangedDamage: 6,
   critChancePct: 10,
   critDamagePct: 50,
+  meleeStrikeRangeWu: 100,
+  meleeArcDeg: 90,
+  meleeKnockbackWu: 200,
+  meleeWindupMs: 100,
+  meleeActiveMs: 100,
+  meleeRecoveryMs: 200,
+  rangedWindupMs: 100,
+  rangedActiveMs: 50,
+  rangedRecoveryMs: 300,
 });
 
 const item = (
@@ -122,6 +131,107 @@ describe("gearValue", () => {
       );
     expect(worn("leech").utility).toBeCloseTo(1.08, 5);
     expect(worn("leech").utility).toBeGreaterThan(worn("swift").utility);
+  });
+
+  it("counts a max HP gain at less than its percent", () => {
+    const cat: GearCatalog = {
+      ...catalog,
+      bases: {
+        ...catalog.bases,
+        padded: {
+          ...catalog.bases.cap!,
+          id: "padded",
+          name: "Padded Cap",
+          modifiers: [{ stat: "maxHp", value: 25 }],
+        },
+      },
+    };
+    const bare = gearValue(cat, gear([]));
+    const padded = gearValue(cat, gear([item(1, "padded")], { helm: 1 }));
+    // +25% max HP is worth 1.25 ** 0.8 = +19.5% of defence, not +25%.
+    expect(padded.defence / bare.defence).toBeCloseTo(1.25 ** 0.8, 5);
+  });
+
+  it("counts a weapon's own base reach and arc, not base knockback", () => {
+    const base = catalog.bases.blade!;
+    const variant = (
+      id: string,
+      rangeWu: number,
+      arcDeg: number,
+      knockbackWu: number,
+    ) => ({
+      ...base,
+      id,
+      name: id,
+      melee: { ...base.melee!, rangeWu, arcDeg, knockbackWu },
+    });
+    const cat: GearCatalog = {
+      ...catalog,
+      bases: {
+        ...catalog.bases,
+        plain_blade: variant("plain_blade", 100, 90, 200),
+        knock_blade: variant("knock_blade", 100, 90, 400),
+        short_blade: variant("short_blade", 90, 80, 160),
+        long_blade: variant("long_blade", 110, 100, 240),
+      },
+    };
+    const worn = (baseId: string) =>
+      gear([item(1, baseId)], { meleeWeapon: 1 });
+    // A weapon equal to the bare-handed base adds nothing.
+    expect(gearValue(cat, worn("plain_blade")).utility).toBeCloseTo(1, 5);
+    // Base weapon knockback is not counted: only the flat percent affix is.
+    expect(gearValue(cat, worn("knock_blade")).utility).toBeCloseTo(1, 5);
+    // Reach −10% and arc −11.1% on the flat affix scale.
+    const short = gearValue(cat, worn("short_blade"));
+    const long = gearValue(cat, worn("long_blade"));
+    expect(short.utility).toBeCloseTo(1 - 0.02 - (10 / 90) * 0.1, 5);
+    expect(long.utility).toBeCloseTo(1 + 0.02 + (10 / 90) * 0.1, 5);
+    // The swap to the long blade pays that utility difference into the score.
+    const both = gear([item(1, "short_blade"), item(2, "long_blade")], {
+      meleeWeapon: 1,
+    });
+    const swap = swapValue(cat, both, equipItem(cat, both, 2));
+    expect(swap.after.score / swap.before.score).toBeCloseTo(
+      long.utility / short.utility,
+      5,
+    );
+    expect(swap.verdict).toBe("better");
+  });
+
+  it("prices flat knockback percent but leaves base weapon knockback out", () => {
+    const base = catalog.bases.blade!;
+    const variant = (id: string, knockbackWu: number) => ({
+      ...base,
+      id,
+      name: id,
+      melee: { ...base.melee!, knockbackWu },
+    });
+    const withHeavy = catalogWith({
+      heavy: affixDef("Heavy", ["meleeWeapon"], { stat: "knockbackPct" }, 10),
+    });
+    const cat: GearCatalog = {
+      ...withHeavy,
+      bases: {
+        ...withHeavy.bases,
+        soft_blade: variant("soft_blade", 200),
+        hard_blade: variant("hard_blade", 400),
+      },
+    };
+    // A +10% knockback affix still counts at 0.1% per point.
+    const affixed = gearValue(
+      cat,
+      gear([item(1, "soft_blade", { affixes: [{ id: "heavy", value: 10 }] })], {
+        meleeWeapon: 1,
+      }),
+    );
+    expect(affixed.utility).toBeCloseTo(1.01, 5);
+    // A swap that changes only base weapon knockback leaves the score level.
+    const worn = gear([item(1, "soft_blade"), item(2, "hard_blade")], {
+      meleeWeapon: 1,
+    });
+    const swap = swapValue(cat, worn, equipItem(cat, worn, 2));
+    expect(swap.changePct).toBe(0);
+    expect(swap.verdict).toBe("same");
   });
 
   it("prices the stats the two axes cannot read", () => {
@@ -287,7 +397,7 @@ describe("gearValue", () => {
     );
   });
 
-  it("leaves a gen-3 gain splash out, since it lands on another enemy", () => {
+  it("counts a gen-3 gain splash on a second enemy at half weight", () => {
     const cat = catalogWith({
       splashing: affixDef(
         "Splashing",
@@ -302,14 +412,243 @@ describe("gearValue", () => {
         },
         20,
       ),
+      no_splash: affixDef(
+        "No Splash",
+        ["meleeWeapon"],
+        {
+          split: "gain",
+          from: "physical",
+          to: "fire",
+          scope: "any",
+          splashPct: 0,
+          radiusWu: 150,
+        },
+        20,
+      ),
     });
     const blade = (affixes: ItemInstance["affixes"]) =>
       gearValue(cat, gear([item(1, "blade", { affixes })], { meleeWeapon: 1 }));
     const plain = blade([]);
-    // 20% copy on the target; the 50% splash lands on another enemy.
+    // 20% copy on the target, plus 50% of that copy on another enemy half the
+    // time: 1 + 0.2 + 0.2 × 0.5 × 0.5 = 1.25 times the plain hit.
     expect(
       blade([{ id: "splashing", value: 20 }]).offence / plain.offence,
+    ).toBeCloseTo(1.25, 5);
+    // A zero-percent splash adds only the gain copy.
+    expect(
+      blade([{ id: "no_splash", value: 20 }]).offence / plain.offence,
     ).toBeCloseTo(1.2, 5);
+  });
+
+  it("prices damage-over-time procs in offence with dot and type bonuses", () => {
+    const cat = catalogWith({
+      fire_pct: affixDef(
+        "Fire",
+        ["meleeWeapon"],
+        { stat: "elementDamagePct", element: "fire" },
+        20,
+      ),
+      kindling: affixDef(
+        "Kindling",
+        ["meleeWeapon"],
+        { stat: "dotDamagePct" },
+        50,
+      ),
+      smolder: affixDef(
+        "Smolder",
+        ["meleeWeapon"],
+        { proc: "dot", damageType: "fire", chancePct: 50, ms: 2000 },
+        10,
+      ),
+      dud: affixDef(
+        "Dud",
+        ["meleeWeapon"],
+        { proc: "dot", damageType: "fire", chancePct: 0, ms: 1000 },
+        10,
+      ),
+    });
+    const blade = (affixes: ItemInstance["affixes"]) =>
+      gearValue(cat, gear([item(1, "blade", { affixes })], { meleeWeapon: 1 }));
+    const plain = blade([]);
+    const burning = blade([{ id: "of_burning", value: 4 }]);
+    // 4 DPS for 1 s at 100% chance: the 0.4 s swing and 0.45 s shot keep one
+    // channel lit, so it adds 4 DPS to each mode: (4 + 0.5 × 4) × 1.05 = 6.3.
+    expect(burning.offence - plain.offence).toBeCloseTo(6.3, 5);
+    // +20% fire lifts the burn to 4.8 DPS on each mode: (0.8 + 0.4) × 1.05.
+    expect(
+      blade([
+        { id: "of_burning", value: 4 },
+        { id: "fire_pct", value: 20 },
+      ]).offence - burning.offence,
+    ).toBeCloseTo(1.26, 5);
+    // +50% dot damage lifts it to 6 DPS on each mode: (2 + 1) × 1.05.
+    expect(
+      blade([
+        { id: "of_burning", value: 4 },
+        { id: "kindling", value: 50 },
+      ]).offence - burning.offence,
+    ).toBeCloseTo(3.15, 5);
+    // A 50% chance over a 2 s window is lit 1 - 0.5^(hits in window).
+    const uptime = (rate: number) => 1 - 0.5 ** (rate * 2);
+    const expected = (10 * uptime(2.5) + 0.5 * 10 * uptime(1 / 0.45)) * 1.05;
+    expect(
+      blade([{ id: "smolder", value: 10 }]).offence - plain.offence,
+    ).toBeCloseTo(expected, 5);
+    // Slow and stun procs deal no damage, and a zero-chance dot never lands.
+    expect(blade([{ id: "of_jolt", value: 300 }]).offence).toBeCloseTo(
+      plain.offence,
+      5,
+    );
+    expect(blade([{ id: "dud", value: 10 }]).offence).toBeCloseTo(
+      plain.offence,
+      5,
+    );
+    // A dot multiplier that would reach zero falls back to 1, as
+    // `setDotDamageMult` does.
+    const antiCat: GearCatalog = {
+      ...cat,
+      bases: {
+        ...cat.bases,
+        anti_blade: {
+          ...cat.bases.blade!,
+          id: "anti_blade",
+          name: "Anti Blade",
+          modifiers: [{ stat: "dotDamagePct", value: -100 }],
+        },
+      },
+    };
+    const antiBurning = gearValue(
+      antiCat,
+      gear(
+        [item(1, "anti_blade", { affixes: [{ id: "of_burning", value: 4 }] })],
+        { meleeWeapon: 1 },
+      ),
+    );
+    expect(antiBurning.offence).toBeCloseTo(burning.offence, 5);
+  });
+
+  it("prices risen-ally stats at a standard ally share", () => {
+    const cat = catalogWith({
+      ally_damage: affixDef(
+        "Ally Damage",
+        ["meleeWeapon"],
+        { stat: "allyDamagePct" },
+        10,
+      ),
+      ally_speed: affixDef(
+        "Ally Speed",
+        ["meleeWeapon"],
+        { stat: "allyAttackSpeedPct" },
+        10,
+      ),
+      ally_frost: affixDef(
+        "Ally Frost",
+        ["meleeWeapon"],
+        { stat: "allyFrostRiderPct" },
+        10,
+      ),
+      ally_leech: affixDef(
+        "Ally Leech",
+        ["meleeWeapon"],
+        { stat: "allyLifeStealPct" },
+        10,
+      ),
+      ally_hp: affixDef(
+        "Ally HP",
+        ["meleeWeapon"],
+        { stat: "allyMaxHpPct" },
+        10,
+      ),
+      ally_armour: affixDef(
+        "Ally Armour",
+        ["meleeWeapon"],
+        { stat: "allyArmour" },
+        10,
+      ),
+      ally_armour_pct: affixDef(
+        "Ally Armour Percent",
+        ["meleeWeapon"],
+        { stat: "allyArmourPct" },
+        10,
+      ),
+      ally_flat: affixDef(
+        "Ally Flat Reduction",
+        ["meleeWeapon"],
+        { stat: "allyFlatReduction" },
+        10,
+      ),
+    });
+    const blade = (affix: string) =>
+      gearValue(
+        cat,
+        gear([item(1, "blade", { affixes: [{ id: affix, value: 10 }] })], {
+          meleeWeapon: 1,
+        }),
+      );
+    const cases: Array<[string, number]> = [
+      ["ally_damage", 1.025],
+      ["ally_speed", 1.019],
+      ["ally_frost", 1.025],
+      ["ally_leech", 1.02],
+      ["ally_hp", 1.01],
+      ["ally_armour", 1.01],
+      ["ally_armour_pct", 1.002],
+      ["ally_flat", 1.02],
+    ];
+    for (const [affix, utility] of cases) {
+      expect(blade(affix).utility).toBeCloseTo(utility, 5);
+    }
+    expect(blade("ally_damage").utility).toBeGreaterThan(
+      blade("ally_hp").utility,
+    );
+  });
+
+  it("prices bomb stats at a small share of the matching player stat", () => {
+    const cat = catalogWith({
+      bomb_damage: affixDef(
+        "Bomb Damage",
+        ["meleeWeapon"],
+        { stat: "bombDamagePct" },
+        10,
+      ),
+      bomb_radius: affixDef(
+        "Bomb Radius",
+        ["meleeWeapon"],
+        { stat: "bombRadiusPct" },
+        10,
+      ),
+      bomb_range: affixDef(
+        "Bomb Range",
+        ["meleeWeapon"],
+        { stat: "bombRangePct" },
+        10,
+      ),
+      bomb_knockback: affixDef(
+        "Bomb Knockback",
+        ["meleeWeapon"],
+        { stat: "bombKnockbackPct" },
+        10,
+      ),
+    });
+    const blade = (affix: string) =>
+      gearValue(
+        cat,
+        gear([item(1, "blade", { affixes: [{ id: affix, value: 10 }] })], {
+          meleeWeapon: 1,
+        }),
+      );
+    const cases: Array<[string, number]> = [
+      ["bomb_damage", 1.01],
+      ["bomb_radius", 1.002],
+      ["bomb_range", 1.001],
+      ["bomb_knockback", 1.001],
+    ];
+    for (const [affix, utility] of cases) {
+      expect(blade(affix).utility).toBeCloseTo(utility, 5);
+    }
+    expect(blade("bomb_damage").utility).toBeGreaterThan(
+      blade("bomb_radius").utility,
+    );
   });
 
   it("leaves a convert split neutral, as the game does", () => {
@@ -401,7 +740,7 @@ describe("gearValue", () => {
     const warded = cap([{ id: "warded", value: 5 }]);
     // Cap armour 10 + 5 base, plus the 10 rider at 55%: 20.5 armour.
     expect(warded.defence).toBeCloseTo(
-      105 / (1 - armourReduction(cat, 20.5)),
+      105 ** 0.8 / (1 - armourReduction(cat, 20.5)),
       5,
     );
     expect(warded.defence).toBeGreaterThan(plain.defence);
@@ -430,7 +769,10 @@ describe("gearValue", () => {
       }),
     );
     // Cap 10 + 5 base armour, with no rider share: the condition cannot hold.
-    expect(cap.defence).toBeCloseTo(105 / (1 - armourReduction(cat, 15)), 5);
+    expect(cap.defence).toBeCloseTo(
+      105 ** 0.8 / (1 - armourReduction(cat, 15)),
+      5,
+    );
   });
 
   it("counts a rider only in the pass that can see its condition", () => {
@@ -473,12 +815,12 @@ describe("gearValue", () => {
       gearValue(cat, gear([item(1, "cap", { affixes })], { helm: 1 }));
     // Cap 10 + 5 base armour; the 10-armour rider is ignored, as in the game.
     expect(cap([{ id: "blind_ward", value: 5 }]).defence).toBeCloseTo(
-      105 / (1 - armourReduction(cat, 15)),
+      105 ** 0.8 / (1 - armourReduction(cat, 15)),
       5,
     );
     // Cap 10 × base +5% = 10.5, times the rider's 10% × 0.5 = 11.025.
     expect(cap([{ id: "moving_ward", value: 5 }]).defence).toBeCloseTo(
-      105 / (1 - armourReduction(cat, 11.025)),
+      105 ** 0.8 / (1 - armourReduction(cat, 11.025)),
       5,
     );
     const blade = (affixes: ItemInstance["affixes"]) =>
@@ -749,5 +1091,38 @@ describe("swapValue", () => {
     const swap = swapValue(catalog, worn, equipItem(catalog, worn, 2));
     expect(swap.changePct).toBe(0);
     expect(swap.verdict).toBe("same");
+  });
+
+  it("prices a set completion bonus into the swap", () => {
+    const cat: GearCatalog = {
+      ...catalog,
+      affixes: {
+        ...catalog.affixes,
+        vital: { ...catalog.affixes.vital!, family: "light" },
+      },
+      families: {
+        light: {
+          id: "light",
+          label: "Light",
+          bonuses: [
+            {
+              pieces: 2,
+              label: "+10 max HP",
+              modifiers: [{ stat: "maxHp", value: 10 }],
+            },
+          ],
+        },
+      },
+    };
+    const worn = gear([item(1, "cap", vital)], { helm: 1 });
+    worn.items.push(item(2, "band", vital));
+    const swap = swapValue(cat, worn, equipItem(cat, worn, 2));
+    // Cap 5 + Vital 4 max HP before; after adds the Band's Vital 4 and the
+    // 2-piece bonus 10, so max HP is 109 → 123 with the same 10 armour.
+    expect(swap.after.defence / swap.before.defence).toBeCloseTo(
+      (123 / 109) ** 0.8,
+      5,
+    );
+    expect(swap.verdict).toBe("better");
   });
 });

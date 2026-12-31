@@ -4,8 +4,9 @@ import {
   noteTalentEnemyDied,
   noteTalentHitIgnored,
   noteTalentNonCrit,
+  noteSpellDirectHitProcs,
   noteTalentSpellHit,
-  noteTalentWeaponHitTalent,
+  talentApplyStunFromProc,
   talentControlCritMult,
   talentCritChanceBonusPct,
   talentCritDamageBonusPct,
@@ -64,6 +65,7 @@ function hooks(status: Record<string, Partial<TalentControlStatus>> = {}) {
     line: [] as Array<[string, number, number, number]>,
     spellBurn: [] as Array<[string, number, number]>,
     detonate: [] as Array<[string, number, number]>,
+    brittle: [] as Array<[string, number, number]>,
   };
   const h: TalentSceneHooks = {
     controlStatus: (id) => ({ ...FREE, ...status[id] }),
@@ -79,6 +81,7 @@ function hooks(status: Record<string, Partial<TalentControlStatus>> = {}) {
     applySpellBurn: (id, total, ms) => calls.spellBurn.push([id, total, ms]),
     detonateBurn: (id, damage, radiusWu) =>
       calls.detonate.push([id, damage, radiusWu]),
+    applyBrittle: (id, pct, ms) => calls.brittle.push([id, pct, ms]),
   };
   setTalentSceneHooks(h);
   return calls;
@@ -266,7 +269,7 @@ describe("combustion and crit hooks", () => {
   });
 
   it("drops a powder keg on a spell crit only", () => {
-    install({ powderKeg: { damage: 30, fuseMs: 1500, radiusWu: 60 } });
+    install({ powderKeg: { damage: 20, fuseMs: 1500, radiusWu: 60 } });
     const calls = hooks();
     noteTalentCrit("e1", "weapon");
     noteTalentCrit("e2");
@@ -298,7 +301,7 @@ describe("combustion and crit hooks", () => {
 
   it("crits safely with no scene hooks installed", () => {
     install({
-      powderKeg: { damage: 30, fuseMs: 1500, radiusWu: 60 },
+      powderKeg: { damage: 20, fuseMs: 1500, radiusWu: 60 },
       spellCritBurn: { pctPerSec: 20 },
     });
     expect(() => noteTalentCrit("e1", "spell", 10, 50, 100)).not.toThrow();
@@ -387,18 +390,37 @@ describe("Kairos rolls", () => {
     expect(calls.reflect).toEqual([["e1", 12, 400]]);
   });
 
-  it("stuns a line behind the target on a landed roll", () => {
+  it("stuns a line behind the target when a Long Second proc spreads", () => {
     const calls = hooks();
-    noteTalentWeaponHitTalent("e1");
     install({
-      lineStun: { chancePct: 25, stunMs: 600, widthWu: 20, lengthWu: 80 },
+      lineStun: { chancePct: 25, widthWu: 20, lengthWu: 80 },
     });
     vi.spyOn(Math, "random").mockReturnValue(0.5);
-    noteTalentWeaponHitTalent("e1");
+    talentApplyStunFromProc("e1", 1200, "node:long_second:0", () => undefined);
     expect(calls.line).toEqual([]);
     vi.spyOn(Math, "random").mockReturnValue(0.1);
-    noteTalentWeaponHitTalent("e2");
-    expect(calls.line).toEqual([["e2", 600, 20, 80]]);
+    talentApplyStunFromProc("e2", 1200, "node:long_second:0", () => undefined);
+    expect(calls.line).toEqual([["e2", 1200, 20, 80]]);
+  });
+
+  it("forwards spell-direct procs to the scene", () => {
+    const applySpellDirectHitProcs = vi.fn();
+    hooks();
+    setTalentSceneHooks({
+      controlStatus: () => FREE,
+      spawnKeg: () => undefined,
+      applyBurn: () => undefined,
+      applyBleed: () => undefined,
+      isBurning: () => false,
+      inMeleeRange: () => false,
+      reflectHit: () => undefined,
+      stunLine: () => undefined,
+      coinFlip: () => undefined,
+      applySpellDirectHitProcs,
+    });
+    setTalentAbilities(emptyAbilities());
+    noteSpellDirectHitProcs("e3");
+    expect(applySpellDirectHitProcs).toHaveBeenCalledWith("e3");
   });
 
   it("leaves a control's own crit roll alone at zero crit chance", () => {
@@ -435,6 +457,18 @@ describe("Burning Effigy", () => {
     explodePct: 50,
     radiusWu: 30,
     ...patch,
+  });
+
+  it("applies brittle on a frost spell hit when learned", () => {
+    install({ frostBrittle: { pct: 10, ms: 3000 } });
+    const calls = hooks();
+    noteTalentSpellHit("e1", 8, "frost");
+    expect(calls.brittle).toEqual([["e1", 10, 3000]]);
+    noteTalentSpellHit("e1", 8, "fire");
+    expect(calls.brittle).toHaveLength(1);
+    install({ frostBrittle: { pct: 10, ms: 3000 } });
+    noteTalentSpellHit("e2", 0, "frost");
+    expect(calls.brittle).toHaveLength(1);
   });
 
   it("lights no burn for a spell outside fire and shadow", () => {

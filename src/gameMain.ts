@@ -1,6 +1,8 @@
 import type Phaser from "phaser";
 import { GAME } from "./config";
 import { markBoot, measureBoot } from "./core/bootPerf";
+import { dismissBootScreen } from "./core/loading/bootScreen";
+import { installRuntimeErrorWatch } from "./core/loading/runtimeErrorWatch";
 import { e2eManualReturnFromQuery, isE2EEnabled } from "./e2e/e2eMode";
 import { publishE2E, seedE2EWindowStub } from "./e2e/e2eGlobal";
 import { setE2EStorageIsolation } from "./core/save/storageKeys";
@@ -20,8 +22,10 @@ import {
   WORLD_PIXEL_SCALE_REGISTRY_KEY,
 } from "./config/worldScale";
 import { bindViewportToScale } from "./ui/layout/screenLayout";
+import { installPhaserLoaderHttpRetry } from "./core/loading/phaserLoaderHttpRetry";
 import { BootScene } from "./scenes/BootScene";
 import { TownScene } from "./scenes/TownScene";
+import { reportFatal } from "./ui/panels/FatalErrorPanel";
 
 const parent = "game";
 const e2eBuild = import.meta.env.VITE_E2E === "true";
@@ -30,7 +34,20 @@ setE2EStorageIsolation(isE2EEnabled);
 seedE2EWindowStub();
 
 function hideLoadingSplash(): void {
-  document.getElementById("loading-splash")?.remove();
+  dismissBootScreen();
+}
+
+/** Show the blocking Reload panel on the active scene after a runtime error. */
+function reportRuntimeError(game: Phaser.Game, error: unknown): boolean {
+  const scene = game.scene.getScenes(true)[0];
+  if (!scene) return false;
+  reportFatal(scene, {
+    title: "Unexpected error",
+    message: "Reload to continue. Your saved progress is kept.",
+    error,
+    onRetry: () => window.location.reload(),
+  });
+  return true;
 }
 
 async function start(): Promise<void> {
@@ -41,6 +58,7 @@ async function start(): Promise<void> {
   const { default: PhaserRuntime } = await import("phaser");
   const e2e = e2eInstaller ? await e2eInstaller : null;
   markBoot("defensegame:phaser-import-end");
+  installPhaserLoaderHttpRetry(PhaserRuntime);
   installPhaser3VertexRounding(PhaserRuntime);
   installRoundedTextureUnitSelect(PhaserRuntime);
   installGraphicsReplayCache(PhaserRuntime);
@@ -106,6 +124,7 @@ async function start(): Promise<void> {
     "defensegame:phaser-game-end",
   );
   hideLoadingSplash();
+  installRuntimeErrorWatch((error) => reportRuntimeError(game, error));
 
   game.registry.set("renderResolution", clampRenderResolution());
   installHiDpiCanvas(game);

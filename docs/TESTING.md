@@ -6,11 +6,11 @@ Agents and low-resource VMs: run **`npm run setup -- --with-tsc-biome --with-cov
 
 ## Layers
 
-**CI's gate is `npm run test:coverage`, not `npm test`.** The `verify` job runs `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity`, `check:data`, `check:artifacts`, `check:shared-state`, `test:coverage`, `test:isolation -- --seed 4242` and the build; `npm run verify` runs everything except `knip`, coverage and isolation. A local `npm test` can therefore be green while CI fails on a coverage floor: new `src/**` modules count toward the thresholds in `vitest.config.ts` even when no test imports them. Run `npm run test:coverage` before pushing anything that adds or changes `src/**` (lean tree: `npm run setup -- --with-tsc-biome --with-coverage`).
+**CI's gate is `npm run test:coverage`, not `npm test`.** The `verify` job runs `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity`, `check:data`, `check:artifacts`, `check:shared-state`, `check:coverage-ignores`, `test:coverage`, `test:isolation -- --seed 4242` and the build; `npm run verify` runs everything except `knip`, coverage and isolation. A local `npm test` can therefore be green while CI fails on a coverage floor: new `src/**` modules count toward the thresholds in `vitest.config.ts` even when no test imports them. Run `npm run test:coverage` before pushing anything that adds or changes `src/**` (lean tree: `npm run setup -- --with-tsc-biome --with-coverage`).
 
 | Command | What it runs |
 |---------|----------------|
-| `npm run verify` | Local inner loop: `typecheck` (src + configs on the lean tree, src + e2e + configs in CI) → `lint` → `check:arch` → `check:complexity` → `check:data` → `check:artifacts` → `check:shared-state` → Vitest |
+| `npm run verify` | Local inner loop: `typecheck` (src + configs on the lean tree, src + e2e + configs in CI) → `lint` → `check:arch` → `check:complexity` → `check:data` → `check:artifacts` → `check:shared-state` → `check:coverage-ignores` → Vitest |
 | `npm run lint` | `biome check`: lint + formatting; warnings fail too (`--error-on-warnings`) |
 | `npm run knip` | Unused files / exports / deps (config: `knip.json`). **CI only** — the `verify` job runs it; don't run it in agent sessions and it is not part of `npm run verify`. |
 | `npm run check:arch` | Runtime import cycles + folder layer rules in `src/` (`scripts/check-architecture.mjs`). Fails on new debt and on fixed debt still listed in `scripts/data/architecture-baseline.json`; refresh with `node scripts/check-architecture.mjs --update-baseline` after removing debt. The baseline has been **empty** since refactor phase P1 and `--update-baseline` can only remove entries, so any new cycle or layer violation fails the gate. |
@@ -18,6 +18,7 @@ Agents and low-resource VMs: run **`npm run setup -- --with-tsc-biome --with-cov
 | `npm run check:data` | `public/data/*.json` through the Config Studio validator (`scripts/check-config-data.mjs` → `tools/config-editor/public/validate.js`): every reference between files, a shop's `levels` against `buildings.costByLevel`, the boot checks for enemies/structures/buildings, and a file that will not parse. Rules only — no game boot — so it runs before `npm ci`. Part of `verify` and CI |
 | `npm run check:artifacts` | Actions artifact policy on `.github/workflows/*`: every upload declares a numeric `retention-days`, its name or `${{ ... }}` template is in the explicit allowlist in `scripts/check-artifact-retention.mjs` and stays within that type's retention ceiling, no workflow repeats a name or template (a second upload fails with 409 Conflict), and `cleanup-artifacts.yml`'s PRUNE list matches every 3-day artifact with no stale entry. Static file read, no network. Part of `verify` and CI |
 | `npm run check:shared-state` | Module-level state audit: every `src/**` module with top-level mutable state (`let`/`var`, empty maps/sets/objects/arrays) must be imported and used in `src/test/bootPublicConfig.ts` (directly or through a `reset*`/`clear*` helper it calls) or listed with a reason in `scripts/data/shared-state-allowlist.json` (stale entries fail). Part of `verify` and CI |
+| `npm run check:coverage-ignores` | Inline `v8 ignore` audit: every coverage pragma in scanned `src/**` must be listed with a reason in `scripts/data/coverage-ignores.json` (stale rows fail). Prefer tests over new pragmas. Part of `verify` and CI |
 | `npm run check:coverage` | New-module floor: every `src/**` module must be listed in `scripts/data/coverage-baseline.json`, and a module that is not listed (i.e. new) must reach **100%** lines. Needs a `coverage/` report first, so it runs right after `test:coverage` in CI |
 | `npm run coverage:gaps` | Ranks uncovered branches by how many modules import the file that contains them (needs `coverage-final.json` from `test:coverage`). Pick the next test by weight instead of by whichever file a report lists first; `--limit N`, `--json` |
 | `npm run coverage:gaps:extra` | The same ranking for **partly** covered branches: an `if` whose `else` never runs has hits `[1, 0]`, which `coverage:gaps` skips, so this report counts each un-hit path instead. Same weight (paths × (1 + importers)), `--limit N`, `--json`. It also prints a table of each area's branch total (global, save, combat rules, gear, talents, defense scenes, ui, DataStore, economy policy) against its floor from `vitest.config.ts`, and the number of points above or below it. Needs the same `coverage-final.json` |
@@ -29,6 +30,8 @@ Agents and low-resource VMs: run **`npm run setup -- --with-tsc-biome --with-cov
 | `npm run test` | Vitest unit + integration (`src/**/*.test.ts`, excluding the advisory economy-sim suite), plus real-Phaser scene tests (`src/**/*.scene.test.ts`, project `scenes`) |
 | `npm run test:sim` | The economy simulator's own suite (`src/sim/**/*.test.ts`, config `vitest.sim.config.ts`). **Advisory, never part of `verify`** — see below |
 | `npm run test:coverage` | Vitest with `@vitest/coverage-v8` (HTML under `coverage/`). **This is CI's gate** — `npm test` and `npm run verify` do not run it |
+| `npm run test:coverage:shard` | One Vitest shard with blob reporter + coverage (CI `verify-vitest` jobs; pass `-- --shard=i/N`) |
+| `npm run test:coverage:merge` | Merge CI blob reports from `.vitest/blob/` and enforce coverage thresholds (CI `verify` job) |
 | `npm run build:e2e` | Production bundle with `VITE_E2E=true` (test hooks enabled) |
 | `npm run test:e2e` | Playwright browser suites (`e2e/`) |
 
@@ -40,7 +43,7 @@ The **`e2e`** shards **do not wait for `verify`**: they need `changes` plus the 
 |-----|--------|
 | `changes` | Path filter + (on `main` only) conflict-merge detection → `run_e2e` |
 | `static` | `typecheck` + `lint` only. The gate the e2e shards wait on |
-| `verify` | Always: `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity` (PR: changed files only), `check:data`, `check:artifacts`, `check:shared-state`, `test:coverage`, `check:coverage`, `test:isolation -- --seed 4242`, `perf:menus:check` (headless menu build counters against `scripts/data/menu-build-baseline.json`; see `docs/MENU_PERF.md`), then the production `build:app` (Vite build without a second `tsc`, `VITE_BUILD_ID=<sha>`) |
+| `verify` | Aggregator (required check name): merges three parallel `verify-vitest` shards (`test:coverage:shard` + blob reports), then `check:coverage`, `perf:menus:check`, and `build:app`. Parallel siblings: `verify-preflight` (`check:data`, `check:artifacts`), `verify-checks` (typecheck, lint, knip, atlas, arch/complexity gates), `verify-isolation` (`test:isolation -- --seed 4242`), and `verify-vitest` (matrix `1/3`–`3/3`) |
 | `e2e` | Starts after `static`, in parallel with `verify`. When `run_e2e`: each shard runs `build:app` with `VITE_E2E=true` for its own `dist`, then Playwright (Chromium). Otherwise one skip step (job still green). |
 
 **When Playwright runs**
@@ -115,7 +118,9 @@ Save in e2e mode uses `localStorage` key **`defensegame-e2e-save`** (cleared in 
 ### API (`__DEFENSEGAME_E2E__.api`)
 
 - `startNight()`, `setStick(dx, dy, ms?)`, `clearStick()`
-- `tapMelee()`, `tapRanged()`, `castSpell(slot)`
+- `tapMelee()`, `tapRanged()`, `castSpell(slot)` — `tapMelee()` keeps the
+  facing that movement left on the hero (it never turns the hero east); with no
+  enemy on the field it spawns one 48 units in front along that facing
 - `getSave()` / `setSave(partial)`
 - `setDefenseWallHp(hp)` / `clearDefenseWallHpOverride()` — wall HP pin that
   survives the night start (the frame tick keeps it from dropping), for
@@ -186,10 +191,21 @@ afterEach(resetGearPanelMemory); // optional belt-and-suspenders for the next fi
 | `src/e2e/e2eMode.ts` | Cached `location.href` / query params | E2E and scene tests only |
 | `src/e2e/enemyTally.ts`, `src/e2e/combatTally.ts` | E2E enemy and combat/cast tallies | Cleared each test **file** via `bootPublicConfig.ts` |
 | `src/debug/networkDebug.ts` | One-shot `installed` flag; fetch/XHR patch and overlay mount | Cleared each test **file** via `bootPublicConfig.ts` |
+| `src/debug/errorPanel.ts` | One-shot installed handle; console patch, listeners and heartbeat timer | Cleared each test **file** via `bootPublicConfig.ts` |
 | `src/ui/gearPanel/labelAtlas/labelPaint.ts` | Per-`Text` style cache (`rememberFreshPaint`) | Per object, not cross-file |
 | `src/test/bootPublicConfig.ts` | Gear/talent/combat runtimes (`resetGearRuntime`, `resetTalentCombat`), catalogs, E2E tallies, `forgetTabChoices` | Cleared each test **file** |
 
 When adding new module-level UI or tuning memory, either reset it in `bootPublicConfig.ts` (if it should not survive across files) or add it to `scripts/data/shared-state-allowlist.json` with a reason and reset it in the suites that touch it. `npm run check:shared-state` fails until one of those is done.
+
+**Coverage-ignore audit (`npm run check:coverage-ignores`).** `scripts/check-coverage-ignores.mjs` scans `src/**` (excluding `*.test.ts`, `src/test/**` and the production entries) for `v8 ignore` pragmas in `//` and `/* */` comments. Each hit must have a matching `path:line` row with a non-empty reason in `scripts/data/coverage-ignores.json`; stale rows fail. Whole modules excluded in `vitest.config.ts` (`src/sim/**`, E2E adapters, and so on) are a separate knob — this audit is only for inline ignores that would otherwise hide gaps inside measured code. The table below is generated from that JSON and checked by `src/build/coverageIgnoresDoc.test.ts`.
+
+<!-- coverage-ignores:start -->
+| Location | Reason |
+|:--|:--|
+| `src/sim/economy/simulate.ts:1502` | buyWall already returned false when upgradeWall cannot upgrade: wallCost checked max level, cost and gold |
+| `src/sim/economy/simulate.ts:1517` | wallOption already returned null when upgradeWall cannot upgrade: wallCost checked max level and cost |
+| `src/ui/gearPanel/dgKit/tile.ts:220` | lock icon kit.icon can be null until the icon atlas loads; paintLock no-ops until the strip exists |
+<!-- coverage-ignores:end -->
 
 ## Vitest suites (representative)
 
@@ -295,6 +311,115 @@ CI runs **Chromium only** (`npm run test:e2e -- --project=chromium --shard=n/4` 
 
 - **CI:** No `toHaveScreenshot` and **no committed snapshot PNGs** under `e2e/`. UI correctness is covered by tap targets, layout probes, texture audits, and related specs.
 - **Human review:** After intentional UI changes, run `scripts/capture/capture-ui-visual.mjs` (or `capture-defense-hud.mjs`). See **[MANUAL_UI_CAPTURE.md](./MANUAL_UI_CAPTURE.md)** for paths, md5 checks, and stale-hash policy.
+
+## Hero clip playtest
+
+The hero must keep one body height for every clip and facing. The measured
+sheet for the last playtest is [screenshots/hero-clip-playtest.png](./screenshots/hero-clip-playtest.png)
+(walk during a moving Shadow Bolt, rooted cast windup, and the dash glide).
+
+To check the clip tables against the packed PNGs:
+
+```bash
+npm run check:hero-clips      # or: node scripts/assets/validate-hero-clip-metrics.mjs
+npm run hero:clip-review      # or: node scripts/assets/render-hero-clip-review.mjs
+```
+
+`check:hero-clips` parses the fraction tables in `src/content/playerSpriteSheets.ts`,
+measures each sheet row (alpha > 128, median over frames), prints the table and
+exits 1 on any mismatch. It also checks every per-frame foot entry in
+`PLAYER_CLIP_FRAME_FOOT_PX` for the moving clips (`walk`, `run`, `runAttack`,
+`dash`, `castInstant`). The last run printed
+`All 64 clip/facing entries match the sheets.` and
+`All 256 per-frame foot entries match the sheets.`
+
+`hero:clip-review` writes [screenshots/hero-clip-review.png](./screenshots/hero-clip-review.png),
+one sheet covering every clip and direction. It marks the row-median foot line
+(cyan), each frame's measured solid-body box (green), the melee contact frame
+(gold `C`) and frames whose foot or body height differs from the row median by
+more than 2 px (red `!`). It uses the same measurements as the validator.
+
+The hero sheet build and fix scripts are versioned under `scripts/assets/hero/`
+(see [README](../scripts/assets/hero/README.md)). Raw exports and archived
+frames stay outside git under `artifacts/hero-8dir/`; set `HERO_ARTIFACT_ROOT`
+to use another source tree.
+
+For motion review, open the app with `?e2e=1&heroAnim=1` (or call
+`window.__DEFENSEGAME_E2E__.api.setHeroAnimationOverlay(true)`). The overlay
+sits on the hero and shows the clip, facing, 0-based frame and frame count,
+contact frame (`-` for clips with no strike), the shared foot line, and the
+body-height box. The live review strips from the last pass are
+[screenshots/hero-dash-motion.png](./screenshots/hero-dash-motion.png),
+[screenshots/hero-run-attack-motion.png](./screenshots/hero-run-attack-motion.png)
+and [screenshots/hero-transition-motion.png](./screenshots/hero-transition-motion.png).
+
+To repeat the playtest in the running game:
+
+1. Run `npm run dev` and open the app with `?e2e=1`.
+2. Start a Defense night and set god mode (`api.setGodMode(true)`), turn off
+   auto attack (`api.setAutoAttackEnabled(false)`) and set zero cooldown
+   (`api.setZeroSpellCooldown(true)`). A fixed step
+   (`api.startFixedStep(1000/60, 11, 1)`) makes frames repeatable;
+   `api.stepGame(n)` advances them.
+3. For each of the 8 facings, hold the stick (`api.setStick(dx, dy)`) and:
+   - let `run` play, then release the stick and let `idle` play;
+   - tap the real ATK button (or `api.tapMelee()`) while moving (`runAttack`)
+     and while standing (`attack`); with no enemy alive, `tapMelee()` spawns a
+     grunt 48 units ahead along the hero's facing and keeps that facing;
+   - cast a windup spell while standing (`cast`, e.g. `ice_bolt` or
+     `shadow_bolt`), and a ranged strike (`api.tapRanged()`, also `cast`);
+   - cast `shadow_bolt` while holding the stick (`walk`): the windup is not
+     cancelled, the hero walks at 55% speed and the bolt still fires;
+   - cast `dash` standing (`dash`): the hero glides 200 units along its facing
+     in 200 ms (12 fixed-step frames), then returns to `idle`;
+   - cast an instant spell while moving and while standing (`castInstant`).
+4. Read the live hero sprite: `anims.currentAnim.key` shows the clip and
+   facing, and `displayHeight * (body height fraction for that clip and facing)`
+   gives the drawn body height. It must match the facing target
+   (`PLAYER_BODY_HEIGHT_DISPLAY_BY_DIRECTION`, 58.2–60.1 px) for every clip.
+   The foot offset `(frameFootFraction - originY) * displayHeight` stays 30
+   world units below the sprite anchor for every clip; moving clips use
+   `playerClipFootFractionAtFrame` so each frame's measured foot stays on the
+   shared line.
+5. Snap the stick to the opposite facing while running, and while a melee swing
+   is active, to check the height and facing across a switch: a melee swing
+   keeps its `attack` / `runAttack` row until the swing ends, then takes the
+   new facing.
+6. Check the melee contact frames: the swing's `attackPhase` becomes `active`
+   on the row's contact frame. `PLAYER_MELEE_CONTACT_FRAME_BY_CLIP` is 0-based:
+   attack s4, se3, e4, ne3, n4, nw2, w2, sw4; runAttack s/se/e/ne/w/sw 7, n 5,
+   nw 3. The per-frame overlay shows the same frame index and contact value.
+
+Baseline playtest (fixed step): all 64 clip/facing samples showed the expected
+anim key with 0 px body-height and foot-line error; melee contact frames
+matched on all 8 facings; moving Shadow Bolt walked at 55% of the 100 wu/s run
+speed for every facing and fired the bolt; standing casts and ranged strikes
+held `cast` with 0 movement; `castInstant` held for 48 frames while the hero
+kept running; dash moved exactly 200 units along each facing in 12 frames and
+landed with the body center on the sprite anchor. Validator rows show per-frame
+stride spread up to 8 px (walk/run/runAttack/dash/castInstant). The row-median
+fraction places the clip, while `PLAYER_CLIP_FRAME_FOOT_PX` records each frame
+so the hero can shift its origin per frame and keep the shared foot line fixed
+in motion; idle, attack and cast keep the row median.
+
+Hero motion review (fixed step, 60 Hz, live with `?e2e=1&heroAnim=1`): all 8
+dash facings played frames 0-3 and returned to idle facing the travel direction.
+All 8 run-attack facings first entered `active` on their contact frame and
+returned to `run` then `idle`; rows with contact on frame 7 started on frame 3,
+north started on frame 1 and north-west on frame 0, so at most four windup
+frames play before contact. Over 344 sampled dash/run-attack frames the foot
+line and body height stayed at 0 px error. Snapping the stick west during an
+east swing kept the east `runAttack` row through contact and recovery, then
+switched to `run` west and `idle` west. The south dash row was reviewed again
+at high zoom; frame 1 had no seam, lighting jump or scale pop, so the shipped
+sheet was not changed. `walk` was never played before the moving Shadow Bolt
+change; it now runs at its 130 ms frame rate. Real-Phaser scene tests
+`src/scenes/defense/heroClipMetrics.scene.test.ts` and
+`src/scenes/defense/heroClipPlayback.scene.test.ts` check placement, full frame
+order, contact alignment and foot lock for all facings with the shipped sheets.
+The Playwright spec `e2e/tap-melee.spec.ts` covers `api.tapMelee()` (facing
+kept, grunt 48 units ahead, one swing, no extra spawn when an enemy is already
+alive).
 
 ## Adding a Playwright spec
 

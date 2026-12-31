@@ -16,7 +16,7 @@ is caught in CI (`npm test -- --project config-editor`).
 
 ## Known intentional UI choices
 
-- **Structure ladder “− Level”** stops at **1 rung** (matches boot). Shipped content uses longer ladders; the editor extrapolates hp/cost on “+ Level”.
+- **Structure ladder “− Level”** stops at **1 rung** (matches boot). Shipped content uses longer ladders; the editor extrapolates hp/cost on “+ Level”. **L2+** rungs expose optional **`levels[].yardLevel`** (blank = global `tierByYardLevel`).
 - **Yard cap/tier arrays** still require **≥ 3 rows** in validation (boot `yardLevels()`), separate from per-type ladder length.
 - **`attackMovement`** is validated when present but edited as nested JSON fields only where the kit block already authors the object (no separate sub-UI yet).
 

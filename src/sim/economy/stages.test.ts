@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createRng } from "../../core/rng";
 import { createEmptyGear } from "../../gear/saveGear";
 import {
+  calibrationOffset,
   DEFAULT_POWER_MODEL,
   nightPressure,
   playerPower,
@@ -127,16 +128,43 @@ describe("staged night resolution", () => {
   });
 
   it("weights failure toward the later, riskier group", () => {
-    // A long fight: the defence budget is spent by the second group.
-    const pressure = nightPressure(power, night, 100);
+    // A long fight: the defence budget is spent by the second group. Scale
+    // the wave up so an empty-gear night 5 is a real fight under the tuned
+    // model, where the unscaled wave is almost a certain win and never fails.
+    const scale = 4;
+    const tough: NightDifficulty = {
+      ...night,
+      totalHp: night.totalHp * scale,
+      totalDamage: night.totalDamage * scale,
+      totalWallDamage: night.totalWallDamage * scale,
+      stages: night.stages!.map((s) => ({
+        ...s,
+        totalHp: s.totalHp * scale,
+        totalDamage: s.totalDamage * scale,
+        totalWallDamage: s.totalWallDamage * scale,
+      })),
+    };
+    const pressure = nightPressure(power, tough, 100);
     expect(pressure.winChance).toBeLessThan(1);
+    // The later group carries more risk, so its survival chance is lower.
+    const stages = resolveNightStages(
+      power,
+      tough,
+      100,
+      DEFAULT_POWER_MODEL,
+      { healHp: 0, bombDamage: 0 },
+      () => 0,
+      pressure,
+    ).stages;
+    expect(stages).toHaveLength(2);
+    expect(stages[1]!.chance).toBeLessThan(stages[0]!.chance);
     let late = 0;
     let early = 0;
     for (let i = 1; i <= 400; i++) {
       const rng = createRng(i);
       const out = resolveNightStages(
         power,
-        night,
+        tough,
         100,
         DEFAULT_POWER_MODEL,
         { healHp: 0, bombDamage: 0 },
@@ -149,6 +177,8 @@ describe("staged night resolution", () => {
     }
     expect(late + early).toBeGreaterThan(0);
     expect(late).toBeGreaterThan(0);
+    // Failures concentrate on the later group, not the opening one.
+    expect(late).toBeGreaterThan(early);
     // Chance is a property of the model, not the seed: the loss rate matches it.
     const wins = 400 - late - early;
     expect(wins / 400).toBeCloseTo(pressure.winChance, 0);
@@ -222,8 +252,49 @@ describe("staged night resolution", () => {
       hard,
     );
     expect(lost.won).toBe(false);
-    expect(winChance(hard.powerRatio, DEFAULT_POWER_MODEL.steepness)).toBe(
-      hard.winChance,
+    expect(
+      winChance(
+        hard.powerRatio,
+        DEFAULT_POWER_MODEL.steepness,
+        calibrationOffset(DEFAULT_POWER_MODEL, night.night),
+      ),
+    ).toBe(hard.winChance);
+  });
+
+  it("carries wall-defense power across stages by HP share", () => {
+    const wallDefense = {
+      damage: 300,
+      wallHp: 50,
+      wallDamageCut: 0.2,
+      control: 0.4,
+    };
+    const plain = resolveNightStages(
+      power,
+      night,
+      100,
+      DEFAULT_POWER_MODEL,
+      { healHp: 0, bombDamage: 0 },
+      () => 0,
+      nightPressure(power, night, 100),
+    );
+    const boost = { healHp: 0, bombDamage: 0, wallDefense };
+    const defended = resolveNightStages(
+      power,
+      night,
+      100,
+      DEFAULT_POWER_MODEL,
+      boost,
+      () => 0,
+      nightPressure(power, night, 100, DEFAULT_POWER_MODEL, boost),
+    );
+    expect(defended.stages[0]!.wallRatio).toBeGreaterThan(
+      plain.stages[0]!.wallRatio,
+    );
+    expect(defended.stages[1]!.wallRatio).toBeGreaterThan(
+      plain.stages[1]!.wallRatio,
+    );
+    expect(defended.stages[0]!.offenceRatio).toBeGreaterThan(
+      plain.stages[0]!.offenceRatio,
     );
   });
 });

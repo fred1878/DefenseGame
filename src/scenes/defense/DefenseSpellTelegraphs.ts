@@ -20,6 +20,7 @@ import {
 } from "../../combat/rules/spellRadius";
 import { GroundTargetReticle } from "../../ui/hud/GroundTargetReticle";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 /** Tear down the windup/channel ground telegraph, blizzard FX and heal channel FX. */
 export function clearDefenseGroundCastTelegraphs(
@@ -163,6 +164,13 @@ export function syncDefenseCastWindupFx(
 ): void {
   const art = spellCastWindupArt(def);
   if (!art || phase !== "windup") {
+    host.castWindupFx?.stop();
+    host.castWindupFx = null;
+    return;
+  }
+  // Deferred FX may not be loaded yet (or may have failed): skip the caster
+  // flare instead of throwing and crashing the run.
+  if (!fxTextureGuard(host.scene, [art.texture], "DefenseSpellTelegraphs")) {
     host.castWindupFx?.stop();
     host.castWindupFx = null;
     return;

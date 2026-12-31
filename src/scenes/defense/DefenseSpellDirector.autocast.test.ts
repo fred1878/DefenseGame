@@ -84,10 +84,12 @@ function spellDirectorTestHost(
 ): DefenseSpellDirectorHost {
   const player = {
     canAttack: () => true,
+    isDashing: () => false,
     mode: "auto" as const,
     sprite: { x: 0, y: 0, setVelocity: vi.fn() },
     getFacingAngle: () => 0,
     faceToward: vi.fn(),
+    showInstantCast: vi.fn(),
   };
   const save = {
     buildings: {},
@@ -132,6 +134,7 @@ function spellDirectorTestHost(
     enemyIceRootFx: { tick: vi.fn(), reset: vi.fn() },
     enemyIceStunFx: { tick: vi.fn(), reset: vi.fn() },
     enemyBurnFx: { tick: vi.fn(), reset: vi.fn() },
+    enemyBrittleFx: { tick: vi.fn(), reset: vi.fn() },
     enemyCurseFx: { tick: vi.fn(), reset: vi.fn() },
     channelAreaStarted: false,
     shadowformEndsAt: 0,
@@ -362,6 +365,7 @@ describe("DefenseSpellDirector auto-cast target guard", () => {
         sprite: { x: 0, y: 0, setVelocity: vi.fn() },
         getFacingAngle: () => 0,
         faceToward,
+        showInstantCast: vi.fn(),
       } as unknown as DefenseSpellDirectorHost["player"],
       targeting: {
         focusEnemyId: null,
@@ -432,6 +436,7 @@ describe("DefenseSpellDirector auto-cast target guard", () => {
           sprite: { x: 0, y: 0, setVelocity: vi.fn() },
           getFacingAngle: () => 0,
           faceToward,
+          showInstantCast: vi.fn(),
         } as unknown as DefenseSpellDirectorHost["player"],
       }),
     );

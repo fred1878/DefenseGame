@@ -12,8 +12,8 @@ import { registerDefenseSceneE2eHostFactory } from "./defenseSceneE2eHook";
 
 /** Drift learned: enemies are scenery, so the hero walks through them. */
 function driftSave(base: SaveGame): SaveGame {
-  // Station III opens at ten vigils spent: the Kairos early rows pay it, then
-  // Drift is the one pick-one node off that row.
+  // Station III opens at twelve vigils spent globally: the Kairos early rows pay
+  // it, then Drift is the one pick-one node off that row.
   return {
     ...base,
     talents: {
@@ -22,7 +22,8 @@ function driftSave(base: SaveGame): SaveGame {
         echo_step: 2,
         sand: 2,
         sandglass: 2,
-        de_sync: 2,
+        de_sync: 3,
+        borrowed_hour: 1,
         drift: 1,
       },
       earned: 99,

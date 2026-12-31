@@ -16,16 +16,14 @@ import {
   type GearPanelContext,
   type GearPanelState,
 } from "./gearPanelLogic";
+import { bagPurseLine } from "./shopPanelActions";
 import {
   filterChips,
   lockedCards,
-  sellVerdict,
   shopActions,
   shopCards,
   shopDetail,
-  shopFootnote,
   shopHeader,
-  shopSections,
 } from "./shopPanelView";
 import { createUniqueItem } from "../../gear/itemGen";
 import { resolveItem } from "../../gear/itemStats";
@@ -98,10 +96,12 @@ describe("shopPanelView", () => {
 
   it("shows every category chip, whatever the list holds", () => {
     const all = ["all", "weapons", "armour", "jewellery", "consumables"];
+    const gear = ["all", "weapons", "armour", "jewellery"];
     // The row is the mockup's fixed one: empty categories stay as slots, so the
-    // row does not reshuffle from one open to the next.
+    // row does not reshuffle from one open to the next. The Sell tab lists
+    // gear only, so it has no consumables chip.
     expect(filterChips(buy()).map((c) => c.id)).toEqual(all);
-    expect(filterChips(sell()).map((c) => c.id)).toEqual(all);
+    expect(filterChips(sell()).map((c) => c.id)).toEqual(gear);
     // The chosen filter is the lit one, even when its list is empty.
     expect(
       filterChips(sell({ filter: "weapons" })).find((c) => c.active)?.id,
@@ -195,30 +195,6 @@ describe("shopPanelView", () => {
     expect(lockedCards(smith, s, sell())).toEqual([]);
     expect(lockedCards(trader, s, buy())).toEqual([]);
     expect(lockedCards(smith, panelSave(99), buy())).toEqual([]);
-  });
-
-  it("labels sections", () => {
-    const s = panelSave(1);
-    expect(shopSections(smith, s, buy(), 1).stock).toEqual({
-      left: "Forge stock",
-      right: "1 item",
-    });
-    expect(shopSections(smith, s, buy(), 3).soon.right).toMatch(
-      /^More stock at night \d+$/,
-    );
-    expect(shopSections(smith, panelSave(99), buy(), 3).soon.right).toBe("");
-    expect(shopSections(trader, s, buy(), 2).stock.left).toBe("Today's stock");
-    // A unique in the list is named: it is what a reroll is worth chasing.
-    expect(shopSections(trader, s, buy(), 2, 1).stock.right).toBe(
-      "2 items · 1 unique",
-    );
-    expect(shopSections(trader, s, buy(), 2, 2).stock.right).toBe(
-      "2 items · 2 uniques",
-    );
-    expect(shopSections(trader, s, sell(), 2).stock).toEqual({
-      left: "Your bag",
-      right: `2 items · sell for ${panelLoot.sellBackPct}%`,
-    });
   });
 
   it("details items, consumables and idle shop info", () => {
@@ -421,6 +397,11 @@ describe("shopPanelView", () => {
       reroll: 0,
       canReroll: false,
     });
+    const rushed = panelSave(1, 10);
+    rushed.flags = ["blacksmith_masterwork_reroll"];
+    expect(shopHeader(smith, rushed, buy()).level.canReroll).toBe(false);
+    rushed.buildings.blacksmith = 1;
+    expect(shopHeader(smith, rushed, buy()).level.canReroll).toBe(true);
     const t = panelSave(1, 10);
     t.buildings.trader = 1;
     expect(shopActions(trader, t, buy())).toEqual([]);
@@ -529,7 +510,7 @@ describe("shopPanelView", () => {
     });
   });
 
-  it("greys Buy when the bag has no room, and says why", () => {
+  it("greys Buy when the bag has no room", () => {
     // The fixture bag holds 12, so 12 free items fill it.
     const items = Array.from({ length: panelLoot.inventoryCapacity }, (_, i) =>
       owned(i + 1, "leather_cap"),
@@ -540,16 +521,6 @@ describe("shopPanelView", () => {
     expect(item).toBeDefined();
     const actions = shopActions(smith, full, buy({ selectedOffer: item!.key }));
     expect(actions[0]).toMatchObject({ id: "buy", enabled: false });
-    // The line is about the chosen item, so it waits for one to be picked.
-    expect(shopFootnote(smith, full, buy()).text).toBe("");
-    expect(
-      shopFootnote(smith, full, buy({ selectedOffer: item!.key })).text,
-    ).toBe("Bag is full — sell something first");
-    // Locked pieces hold a cell they cannot be sold out of: the line counts them.
-    const held = { ...full, gear: { ...full.gear, lockedUids: [1, 2] } };
-    expect(
-      shopFootnote(smith, held, buy({ selectedOffer: item!.key })).text,
-    ).toBe("Bag is full — sell something first (2 locked)");
     // A potion still stacks in the satchel, so Buy stays live for it.
     const pot = cards.find((c) => c.band?.lead?.includes("in your bag"));
     if (pot) {
@@ -562,7 +533,6 @@ describe("shopPanelView", () => {
     expect(
       shopActions(smith, roomy, buy({ selectedOffer: item!.key }))[0]!.enabled,
     ).toBe(true);
-    expect(shopFootnote(smith, roomy, buy()).text).toBe("");
   });
 
   it("treats shop offers as affordable when debug infinite gold is on", () => {
@@ -576,24 +546,6 @@ describe("shopPanelView", () => {
     expect(actions[0]!.enabled).toBe(true);
   });
 
-  it("shows the status or a hint under the bar", () => {
-    // The mockup ends on the action bar: the buy tab has no helper sentence.
-    expect(shopFootnote(smith, panelSave(1), buy()).text).toBe("");
-    // The Sell tab spends the line on the money side of the whole bag: what it
-    // holds and what it is worth at the shop's sell-back rate.
-    const bag = panelSave(1, 0, [owned(2, "iron_sword")]);
-    expect(shopFootnote(smith, bag, sell()).text).toMatch(
-      /^1 item · worth \d+g$/,
-    );
-    expect(shopFootnote(smith, panelSave(1, 0), sell()).text).toBe(
-      "0 items · worth 0g",
-    );
-    expect(shopFootnote(smith, bag, buy({ status: "Bought X" }))).toEqual({
-      text: "Bought X",
-      color: DG_THEME.accentGoldBright,
-    });
-  });
-
   it("names what a stall asks for out of the bag in the purse line", () => {
     const s = panelSave(
       2,
@@ -604,11 +556,10 @@ describe("shopPanelView", () => {
     s.shops.requests = [{ kind: "base", baseId: "rusty_sword" }];
     // The worn sword is not in the bag; the rusty one is worth 10g here, and
     // the request pays 140% of its 25g value for it.
-    expect(shopFootnote(trader, s, sell()).text).toBe(
+    expect(bagPurseLine(trader, s)).toBe(
       "1 item · worth 10g · 1 request · 35g",
     );
-    // A smith posts no requests, so its line never names one.
-    expect(shopFootnote(smith, s, sell()).text).not.toMatch(/request/);
+    expect(bagPurseLine(smith, s)).not.toMatch(/request/);
   });
 
   it("tells each bag slip to keep or sell", () => {
@@ -656,34 +607,6 @@ describe("shopPanelView", () => {
     expect(
       shopCards(smith, unique, sell(), { visible: new Set([2]) })[0]!.band!
         .verdict,
-    ).toEqual({ action: "keep" });
-
-    // The piece that would finish a family keeps a slot the worn piece has.
-    const family = {
-      ...panelCatalog,
-      affixes: {
-        ...panelCatalog.affixes,
-        vital: { ...panelCatalog.affixes.vital!, family: "light" },
-      },
-      families: {
-        light: { id: "light", label: "Light", bonuses: [{ pieces: 2 }] },
-      },
-    };
-    const wornCap = owned(1, "leather_cap", {
-      affixes: [{ id: "vital", value: 4 }],
-    });
-    const bagCap = owned(2, "leather_cap", {
-      affixes: [{ id: "vital", value: 4 }],
-    });
-    const cap = resolveItem(family, bagCap)!;
-    const light = panelSave(1, 0, [wornCap, bagCap], { helm: 1 });
-    expect(
-      sellVerdict({ catalog: family, loot: panelLoot }, light, cap, 2, {
-        title: "",
-        against: "Leather Cap (Common)",
-        againstColor: panelCatalog.rarities.common.color,
-        rows: [],
-      }),
     ).toEqual({ action: "keep" });
 
     // The trader's request beats the worn piece, so the slip says to sell it.

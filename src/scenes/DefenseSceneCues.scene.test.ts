@@ -24,6 +24,9 @@ import {
   type TownBoot,
 } from "../test/scene/townBoot";
 import { startNightFromTown } from "../test/scene/sceneFlow";
+import * as SpellEffects from "../combat/rules/SpellEffects";
+import type { DefenseConsumables } from "./defense/DefenseConsumables";
+import { buildNavGrid } from "../pathfinding/grid";
 
 /**
  * The talent cue surfaces and their guards: the coin label, the powder keg,
@@ -139,6 +142,50 @@ describe("DefenseScene talent cues and guards (real Phaser)", () => {
     expect(enemy.damageable.hp).toBe(100_000);
   });
 
+  it("a talent keg still detonates when consumables are not wired", () => {
+    quietField();
+    install({ powderKeg: { damage: 50, fuseMs: 100, radiusWu: 40 } });
+    const enemy = spawnTank(60, 0);
+    h().step(1);
+    const scene = defense as unknown as {
+      consumables: DefenseConsumables | null;
+    };
+    const savedConsumables = scene.consumables;
+    scene.consumables = null;
+    const blast = vi.spyOn(SpellEffects, "applySpellBlastAt");
+    defense.spawnPowderKeg(enemy.id);
+    h().step(20);
+    scene.consumables = savedConsumables;
+    expect(blast).toHaveBeenCalled();
+    expect(enemy.damageable.hp).toBeLessThan(100_000);
+  });
+
+  it("a talent keg spends Detonate through the consumables HUD", () => {
+    quietField();
+    install({
+      powderKeg: { damage: 50, fuseMs: 100, radiusWu: 40 },
+      empoweredBomb: { cooldownMs: 1000, multiplier: 4 },
+    });
+    const consumables = (
+      defense as unknown as { consumables: DefenseConsumables | null }
+    ).consumables;
+    expect(consumables).toBeTruthy();
+    consumables!.update(0);
+    consumables!.update(1000);
+    const enemy = spawnTank(60, 0);
+    h().step(1);
+    const blast = vi.spyOn(SpellEffects, "applySpellBlastAt");
+    defense.spawnPowderKeg(enemy.id);
+    h().step(20);
+    expect(blast).toHaveBeenCalled();
+    const empoweredMult = blast.mock.calls[0]![5] as number;
+    blast.mockClear();
+    defense.spawnPowderKeg(enemy.id);
+    h().step(20);
+    const plainMult = blast.mock.calls[0]![5] as number;
+    expect(empoweredMult).toBeCloseTo(plainMult * 4);
+  });
+
   it("free casts refuse an unknown spell and a settled night", () => {
     quietField();
     expect(defense.castTalentFreeSpell("not_a_spell")).toBe(false);
@@ -194,6 +241,34 @@ describe("DefenseScene talent cues and guards (real Phaser)", () => {
     defense.detonateBurn(enemy.id, 40, 40);
     expect(circle).toHaveBeenCalledTimes(2);
     expect(enemy.damageable.hp).toBeLessThan(100_000);
+  });
+
+  it("a burn blast behind a wall spares the enemy on the far side", () => {
+    quietField();
+    const victim = spawnTank(60, 0);
+    const blocked = spawnTank(60, 80);
+    h().step(1);
+    const px = defense.run.player.sprite.x;
+    const py = defense.run.player.sprite.y;
+    const grid = buildNavGrid(
+      [
+        {
+          x: victim.sprite.x,
+          y: (victim.sprite.y + blocked.sprite.y) / 2,
+          w: 60,
+          h: 20,
+        },
+      ],
+      16,
+      0,
+      undefined,
+      undefined,
+      { minX: px - 200, minY: py - 200, maxX: px + 300, maxY: py + 300 },
+    );
+    vi.spyOn(defense, "getNavGrid").mockReturnValue(grid);
+    const hp = blocked.damageable.hp;
+    defense.detonateBurn(victim.id, 40, 200);
+    expect(blocked.damageable.hp).toBe(hp);
   });
 
   it("an active ability and a spell request need a player who can act", () => {

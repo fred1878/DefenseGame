@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterAll, vi } from "vitest";
+import { stopMusic } from "../audio/music";
+import { setMusicVolumePercent } from "../audio/musicVolume";
 import { resetShadowformRuntimeMults } from "../combat/rules/shadowformRuntime";
 import { resetFrostArmorRuntime } from "../combat/rules/frostArmorRuntime";
 import { setVertexSnapScale } from "../core/render/phaser3PixelParity";
@@ -12,6 +14,20 @@ import { setConsumablesConfig } from "../gear/consumables";
 import { setShopsConfig } from "../gear/shops";
 import { setStructuresConfig } from "../structures/structuresConfig";
 import { normalizeStructures } from "../core/data/normalizeStructures";
+import { setDayActivitiesConfig } from "../content/dayActivitiesConfig";
+import { setQuestsConfig } from "../content/questsConfig";
+import { normalizeQuests } from "../core/data/normalizeQuests";
+import { setDayRewardProfilesConfig } from "../content/dayRewardProfilesConfig";
+import { normalizeDayRewardProfiles } from "../core/data/normalizeDayRewardProfiles";
+import { setNightBuffsConfig } from "../content/nightBuffsConfig";
+import { setPermanentsConfig } from "../content/permanentsConfig";
+import { setDayShopsConfig } from "../content/dayShopsConfig";
+import { normalizeDayShops } from "../core/data/normalizeDayShops";
+import { normalizeNightBuffs } from "../core/data/normalizeNightBuffs";
+import { normalizePermanents } from "../core/data/normalizePermanents";
+import { normalizeDayActivities } from "../core/data/normalizeDayActivities";
+import { normalizeWallDefenses } from "../core/data/normalizeWallDefenses";
+import { setWallDefensesConfig } from "../wallDefenses/wallDefensesConfig";
 import { setTalentCatalog } from "../talents/talentCatalog";
 import { resetTalentCombat } from "../talents/talentCombat";
 import { emptyAbilities } from "../talents/talentAbilities";
@@ -21,6 +37,9 @@ import {
 } from "../talents/talentCombatState";
 import { setE2EStorageIsolation } from "../core/save/storageKeys";
 import { resetNetworkDebugForTests } from "../debug/networkDebug";
+import { resetErrorPanelForTests } from "../debug/errorPanel";
+import { resetBootScreenForTests } from "../core/loading/bootScreen";
+import { resetSaveRecoveryForTests } from "../core/save/saveRecovery";
 import { forgetTabChoices } from "../ui/gearPanel/gearPanelState";
 import { normalizeItems } from "../core/data/normalizeItems";
 import { normalizeLoot } from "../core/data/normalizeLoot";
@@ -112,6 +131,11 @@ function resetSharedModuleState(): void {
   resetCombatTally();
   resetEnemyTally();
   resetNetworkDebugForTests();
+  resetErrorPanelForTests();
+  resetBootScreenForTests();
+  resetSaveRecoveryForTests();
+  stopMusic();
+  setMusicVolumePercent(100);
   setVertexSnapScale(1);
   setE2EStorageIsolation(() => false);
   // A panel writes the chip and sort its tab was left on; the next file must
@@ -125,6 +149,19 @@ function resetSharedModuleState(): void {
   );
   setShopsConfig(normalizeShops(readPublicJson("shops.json")));
   setStructuresConfig(normalizeStructures(readPublicJson("structures.json")));
+  setDayActivitiesConfig(
+    normalizeDayActivities(readPublicJson("day_activities.json")),
+  );
+  setQuestsConfig(normalizeQuests(readPublicJson("quests.json")));
+  setDayRewardProfilesConfig(
+    normalizeDayRewardProfiles(readPublicJson("day_reward_profiles.json")),
+  );
+  setNightBuffsConfig(normalizeNightBuffs(readPublicJson("night_buffs.json")));
+  setPermanentsConfig(normalizePermanents(readPublicJson("permanents.json")));
+  setDayShopsConfig(normalizeDayShops(readPublicJson("day_shops.json")));
+  setWallDefensesConfig(
+    normalizeWallDefenses(readPublicJson("wall_defenses.json")),
+  );
   setTalentCatalog(normalizeTalents(readPublicJson("talents.json")));
   // Talent runtimes (crit, defence, movement, spells, winds, armour, coin,
   // HUD callouts) start each file at night start.

@@ -4,11 +4,13 @@ import {
   setShowEnemyPaths,
   setShowFpsCounter,
   setShowHitboxes,
+  setShowMinimap,
   setShowTouchInput,
   showCombatRanges,
   showEnemyPaths,
   showFpsCounter,
   showHitboxes,
+  showMinimap,
   showTouchInput,
 } from "../debug/DebugState";
 import { configureSceneInput } from "../input/inputTuning";
@@ -50,6 +52,12 @@ import {
   setDebugInfiniteGold,
   setDebugInfiniteTalentPoints,
 } from "../debug/debugEconomy";
+import { refreshMusicVolume } from "../audio/music";
+import {
+  getMusicVolumePercent,
+  MUSIC_VOLUME_STEPS,
+  setMusicVolumePercent,
+} from "../audio/musicVolume";
 import {
   getSfxVolumePercent,
   SFX_VOLUME_STEPS,
@@ -216,6 +224,14 @@ export class DebugMenuScene extends Phaser.Scene {
       () => showFpsCounter(this.registry),
       (on) => setShowFpsCounter(this.registry, on),
     );
+    toggleRow(
+      ctx,
+      "minimap",
+      rowY("minimap"),
+      "Minimap",
+      () => showMinimap(this.registry),
+      (on) => setShowMinimap(this.registry, on),
+    );
     segmentedRow(
       ctx,
       "filter",
@@ -280,7 +296,22 @@ export class DebugMenuScene extends Phaser.Scene {
       "SFX volume",
       SFX_VOLUME_STEPS.map((n) => ({ label: String(n), value: String(n) })),
       () => String(getSfxVolumePercent()),
-      (v) => setSfxVolumePercent(Number(v)),
+      (v) => {
+        setSfxVolumePercent(Number(v));
+      },
+      34,
+    );
+    segmentedRow(
+      ctx,
+      "music",
+      rowY("music"),
+      "Music volume",
+      MUSIC_VOLUME_STEPS.map((n) => ({ label: String(n), value: String(n) })),
+      () => String(getMusicVolumePercent()),
+      (v) => {
+        setMusicVolumePercent(Number(v));
+        refreshMusicVolume();
+      },
       34,
     );
     // Read-only: the seed this run's gameplay rolls come from (`?seed=` replays it).

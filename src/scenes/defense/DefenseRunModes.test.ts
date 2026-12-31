@@ -4,10 +4,12 @@ const nightEnd = vi.hoisted(() => ({
   runDefenseCampaignNightEnd: vi.fn(),
   runDefenseEndlessNightEnd: vi.fn(),
   runDefenseSimulatedNightEnd: vi.fn(),
+  runDefenseReverseSiegeEnd: vi.fn(),
 }));
 vi.mock("./DefenseNightEnd", () => nightEnd);
 
 import type { DataStore } from "../../core/data/DataStore";
+import { NEUTRAL_NIGHT_MODS } from "../../systems/applyNightBuffMods";
 import {
   type DefenseRunModeContext,
   defenseRunModeStrategy,
@@ -24,12 +26,14 @@ function ctx(): DefenseRunModeContext {
     mitigation: { incoming: 0, landed: 0, dodged: 0, healed: 0, lifesteal: 0 },
   };
   const run = {
-    save: { night: 4 },
+    save: { night: 4, townWallHpMax: 100 },
+    nightMods: { ...NEUTRAL_NIGHT_MODS, wallHpMaxMul: 1.1 },
     wallHp: 30,
     wallHpStart: 50,
     rewardGold: 70,
     jackpotGold: 3,
     endlessSelections: [{ enemyId: "grunt" }],
+    reverseSiegeActivityId: "reverse_siege",
     telemetry: { snapshot: () => telemetry, end: vi.fn() },
   } as unknown as DefenseRunState;
   const store = {
@@ -56,6 +60,30 @@ describe("defenseRunModeStrategy", () => {
     expect(defenseRunModeStrategy("wavePlanner").hudHeader(c)).toBe(
       "Wave planner",
     );
+    expect(defenseRunModeStrategy("reverseSiege").hudHeader(c)).toBe(
+      "Reverse siege",
+    );
+    expect(defenseRunModeStrategy("reverseSiege").hudSubtitle).toBe(
+      "Market street",
+    );
+    (
+      c.run as { reverseSiegeActivityId: string | null }
+    ).reverseSiegeActivityId = "reverse_siege_press";
+    expect(defenseRunModeStrategy("reverseSiege").hudHeader(c)).toBe(
+      "Street press",
+    );
+    (
+      c.run as { reverseSiegeActivityId: string | null }
+    ).reverseSiegeActivityId = null;
+    expect(defenseRunModeStrategy("reverseSiege").hudHeader(c)).toBe(
+      "Reverse siege",
+    );
+    (
+      c.run as { reverseSiegeActivityId: string | null }
+    ).reverseSiegeActivityId = "missing_raid";
+    expect(defenseRunModeStrategy("reverseSiege").hudHeader(c)).toBe(
+      "Reverse siege",
+    );
   });
 
   it("campaign night end passes run totals and loss reason only on a loss", () => {
@@ -68,6 +96,7 @@ describe("defenseRunModeStrategy", () => {
         lossReason: "wall",
         wallHp: 30,
         wallHpStart: 50,
+        wallHpMax: 110,
         rewardGold: 70,
         jackpotGold: 3,
         save: c.run.save,
@@ -110,6 +139,43 @@ describe("defenseRunModeStrategy", () => {
       { tag: "shared" },
       { won: false, quit: true },
     );
+  });
+
+  it("reverse siege ends and leaves through the day-activity payout", () => {
+    const c = ctx();
+    const rs = defenseRunModeStrategy("reverseSiege");
+    rs.endNight(c, false, "player");
+    rs.leave(c);
+    expect(nightEnd.runDefenseReverseSiegeEnd).toHaveBeenNthCalledWith(
+      1,
+      { tag: "shared" },
+      {
+        won: false,
+        lossReason: "player",
+        activityId: "reverse_siege",
+        progress: { slain: 2, spawned: 3 },
+      },
+    );
+    expect(nightEnd.runDefenseReverseSiegeEnd).toHaveBeenNthCalledWith(
+      2,
+      { tag: "shared" },
+      {
+        won: false,
+        quit: true,
+        activityId: "reverse_siege",
+        progress: { slain: 2, spawned: 3 },
+      },
+    );
+  });
+
+  it("refuses a reverse siege end with no activity id", () => {
+    const c = ctx();
+    (
+      c.run as { reverseSiegeActivityId: string | null }
+    ).reverseSiegeActivityId = null;
+    expect(() =>
+      defenseRunModeStrategy("reverseSiege").endNight(c, true),
+    ).toThrow(/activity id/);
   });
 
   it("campaign and endless leave as an endless quit", () => {

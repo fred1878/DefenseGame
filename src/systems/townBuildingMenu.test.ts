@@ -4,9 +4,11 @@ import { DataStore } from "../core/data/DataStore";
 import type { TownBuildingDef } from "../core/data/townBuildingTypes";
 import { createNewSave } from "../core/save/GameState";
 import {
+  buildingUpgradeCost,
   handleTownBuildingTap,
   townBuildingPlateInfo,
   upgradeShop,
+  upgradeWall,
   upgradeYard,
 } from "./townBuildingMenu";
 import { getStructuresConfig } from "../structures/structuresConfig";
@@ -89,7 +91,7 @@ describe("townBuildingMenu", () => {
     expect(result.kind).toBe("noop");
   });
 
-  it("applies upgrade when upgradeId is set", () => {
+  it("opens the wall upgrade panel on tap and buys only through upgradeWall", () => {
     const def: TownBuildingDef = {
       label: "Town Wall",
       width: 128,
@@ -98,7 +100,11 @@ describe("townBuildingMenu", () => {
     };
     const save = createNewSave();
     save.gold = 200;
-    const { save: next, result } = handleTownBuildingTap(store, save, def);
+    const tapped = handleTownBuildingTap(store, save, def);
+    expect(tapped.result).toEqual({ kind: "openWallUpgrade", message: "" });
+    expect(tapped.save.gold).toBe(200);
+    expect(tapped.save.buildings.wall ?? 0).toBe(0);
+    const { save: next, result } = upgradeWall(store.buildings, save);
     expect(result.kind).toBe("upgraded");
     expect(next.buildings.wall).toBe(1);
     expect(next.gold).toBe(150);
@@ -107,17 +113,11 @@ describe("townBuildingMenu", () => {
   });
 
   it("raises current wall HP by the same delta as max on upgrade", () => {
-    const def: TownBuildingDef = {
-      label: "Town Wall",
-      width: 128,
-      height: 56,
-      upgradeId: "wall",
-    };
     const save = createNewSave();
     save.gold = 500;
     save.townWallHp = 70;
     save.townWallHpMax = 100;
-    const { save: next } = handleTownBuildingTap(store, save, def);
+    const { save: next } = upgradeWall(store.buildings, save);
     expect(next.townWallHpMax).toBe(150);
     expect(next.townWallHp).toBe(120);
   });
@@ -170,6 +170,24 @@ describe("townBuildingMenu", () => {
     expect(result.kind).toBe("openSpellBar");
   });
 
+  it("Gallows opens the day planner on a calendar day and starts night on night 1", () => {
+    const def: TownBuildingDef = {
+      label: "Gallows Square",
+      width: 96,
+      height: 56,
+      opensDayPlanner: true,
+    };
+    const fresh = createNewSave();
+    expect("day" in fresh).toBe(false);
+    expect(townBuildingPlateInfo(store, fresh, def).action).toBe("Plan day");
+    expect(handleTownBuildingTap(store, fresh, def).result.kind).toBe(
+      "startNight",
+    );
+    const day = { ...fresh, day: { segment: "morning" as const, spent: [] } };
+    const { result } = handleTownBuildingTap(store, day, def);
+    expect(result.kind).toBe("openDayPlanner");
+  });
+
   it("start night building returns startNight tap result", () => {
     const def: TownBuildingDef = {
       label: "Gallows Square",
@@ -184,6 +202,50 @@ describe("townBuildingMenu", () => {
     expect(result.kind).toBe("startNight");
   });
 
+  it("spends heartwood to raise the wall cap once the wall is at its cap", () => {
+    const def: TownBuildingDef = {
+      label: "Witchlight Beacon",
+      width: 80,
+      height: 112,
+      upgradeId: "wall",
+    };
+    const save = {
+      ...createNewSave(),
+      gold: 200,
+      buildings: { ...createNewSave().buildings, wall: 5 },
+      materials: { heartwood: 1 },
+    };
+    const plate = townBuildingPlateInfo(store, save, def);
+    expect(plate.action).toBe("Raise cap");
+    expect(plate.maxLevel).toBe(5);
+    expect(plate.upgradeReady).toBe(true);
+    const opened = handleTownBuildingTap(store, save, def);
+    expect(opened.result.kind).toBe("openWallUpgrade");
+    const { save: next, result } = upgradeWall(store.buildings, save);
+    expect(result.kind).toBe("capRaised");
+    expect(result.message).toContain("heartwood");
+    expect(next.materials?.heartwood).toBe(0);
+    expect(next.gold).toBe(200);
+    expect(townBuildingPlateInfo(store, next, def).maxLevel).toBe(6);
+    expect(townBuildingPlateInfo(store, next, def).action).toBe("Wall");
+    // The raised cap is usable: the next wall level costs above the table.
+    expect(townBuildingPlateInfo(store, next, def).upgradeReady).toBe(true);
+    const bought = upgradeWall(store.buildings, next);
+    expect(bought.result.kind).toBe("upgraded");
+    expect(bought.save.buildings.wall).toBe(6);
+    expect(bought.save.gold).toBe(0);
+  });
+
+  it("prices levels above the authored cost table", () => {
+    expect(buildingUpgradeCost([50, 80], 0)).toBe(50);
+    expect(buildingUpgradeCost([50, 80], 2)).toBe(110);
+    expect(buildingUpgradeCost([50], 1)).toBe(51);
+    expect(buildingUpgradeCost([], 0)).toBeUndefined();
+    const sparse = [50, 80];
+    sparse.length = 3;
+    expect(buildingUpgradeCost(sparse, 2)).toBeUndefined();
+  });
+
   it("blocks upgrade when gold is insufficient", () => {
     const def: TownBuildingDef = {
       label: "Witchlight Beacon",
@@ -193,18 +255,15 @@ describe("townBuildingMenu", () => {
     };
     const save = createNewSave();
     save.gold = 10;
-    const { result } = handleTownBuildingTap(store, save, def);
+    expect(handleTownBuildingTap(store, save, def).result.kind).toBe(
+      "openWallUpgrade",
+    );
+    const { result } = upgradeWall(store.buildings, save);
     expect(result.kind).toBe("blocked");
     expect(result.message).toContain("Need 50g");
   });
 
   it("allows upgrade when debug infinite gold is on", () => {
-    const def: TownBuildingDef = {
-      label: "Witchlight Beacon",
-      width: 80,
-      height: 112,
-      upgradeId: "wall",
-    };
     const save = createNewSave();
     save.gold = 10;
     const storeReg: Record<string, unknown> = { debugInfiniteGold: true };
@@ -214,10 +273,9 @@ describe("townBuildingMenu", () => {
         storeReg[k] = v;
       },
     } as Phaser.Data.DataManager;
-    const { result, save: next } = handleTownBuildingTap(
-      store,
+    const { result, save: next } = upgradeWall(
+      store.buildings,
       save,
-      def,
       debugEconomyPolicy(registry),
     );
     expect(result.kind).toBe("upgraded");
@@ -306,8 +364,17 @@ describe("townBuildingMenu", () => {
     expect(upgraded.result.kind).toBe("upgraded");
     expect(upgraded.result.message).toBe("Upgraded to L2");
 
-    const wallMaxTap = handleTownBuildingTap(store, save, wallDef);
-    expect(wallMaxTap.result.kind).toBe("blocked");
+    expect(handleTownBuildingTap(store, save, wallDef).result.kind).toBe(
+      "openWallUpgrade",
+    );
+    expect(upgradeWall(store.buildings, save).result.kind).toBe("blocked");
+  });
+
+  it("refuses a wall purchase without wall building data", () => {
+    expect(upgradeWall({}, createNewSave()).result).toEqual({
+      kind: "blocked",
+      message: "Upgrade unavailable",
+    });
   });
 
   it("treats missing upgrade levels as zero", () => {

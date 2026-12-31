@@ -92,12 +92,9 @@ const MEASURES: Measure[] = [
   },
   { label: "Ranged range", value: ({ t }) => t.rangedMaxRangeWu },
   { label: "Projectile speed", value: ({ t }) => t.projectileSpeedWu },
-  {
-    label: "Knockback",
-    value: ({ s }) => s.flat.knockbackPct,
-    digits: 2,
-    suffix: "%",
-  },
+  // Effective melee knockback, base weapon included for information. `gearValue`
+  // prices only the flat knockback percent affix, not base weapon knockback.
+  { label: "Knockback", value: ({ t }) => t.meleeKnockbackWu },
   {
     label: "Attack speed",
     value: ({ s }) => s.flat.attackSpeedPct,

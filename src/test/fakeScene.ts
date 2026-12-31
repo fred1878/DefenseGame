@@ -31,6 +31,7 @@ export type FakeGameObject = {
   /** Arguments of the latest call to `method`, or undefined. */
   last(method: string): unknown[] | undefined;
   setPosition(x: number, y?: number): FakeGameObject;
+  setScale(x: number, y?: number): FakeGameObject;
   setVelocity(vx: number, vy?: number): FakeGameObject;
   setAlpha(alpha: number): FakeGameObject;
   setVisible(visible: boolean): FakeGameObject;
@@ -171,6 +172,12 @@ export function fakeGameObject(
       calls.push(["setPosition", [x, y]]);
       target.x = x as number;
       if (y !== undefined) target.y = y as number;
+      return proxy;
+    },
+    setScale: (x, y) => {
+      calls.push(["setScale", y === undefined ? [x] : [x, y]]);
+      target.scaleX = x as number;
+      target.scaleY = (y ?? x) as number;
       return proxy;
     },
     setInteractive: (hitArea, hitAreaCallback) => {
@@ -388,6 +395,7 @@ export function fakeScene(
         delayed.push({ delay, fn, args });
         return fakeGameObject("timer");
       }),
+      addEvent: vi.fn(() => fakeGameObject("timer")),
       now: 0,
     },
     textures: {

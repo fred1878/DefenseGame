@@ -1,0 +1,477 @@
+{
+  "generatedBy": "tools/wall-defense-art/beacon-flare/build.mjs",
+  "method": "drawn locally (no image API); deterministic pixel shapes",
+  "size": 32,
+  "palette": {
+    "body": "#211810",
+    "deep": "#14100c",
+    "iron": "#a77a3f",
+    "ironDark": "#6e4d22",
+    "glass": "#ffd45a",
+    "bright": "#ffe27a",
+    "core": "#fff2b8",
+    "stone": "#4a483d",
+    "stoneLit": "#777365"
+  },
+  "directions": {
+    "south": "faces down into the field (north-wall view)",
+    "north": "faces up into the field (south-wall view)"
+  },
+  "clips": {
+    "idle": {
+      "frames": 6,
+      "fps": 5,
+      "loop": true
+    },
+    "flare": {
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    "cooldown": {
+      "frames": 4,
+      "fps": 6,
+      "loop": false
+    }
+  },
+  "strips": {
+    "south_idle": {
+      "file": "south_idle.png",
+      "width": 192,
+      "height": 32,
+      "frames": [
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        }
+      ]
+    },
+    "south_flare": {
+      "file": "south_flare.png",
+      "width": 256,
+      "height": 32,
+      "frames": [
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 23,
+            "maxY": 27,
+            "width": 15,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 7,
+            "minY": 4,
+            "maxX": 25,
+            "maxY": 27,
+            "width": 19,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        }
+      ]
+    },
+    "south_cooldown": {
+      "file": "south_cooldown.png",
+      "width": 128,
+      "height": 32,
+      "frames": [
+        {
+          "colors": 8,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 8,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 8,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 8,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        }
+      ]
+    },
+    "north_idle": {
+      "file": "north_idle.png",
+      "width": 192,
+      "height": 32,
+      "frames": [
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        }
+      ]
+    },
+    "north_flare": {
+      "file": "north_flare.png",
+      "width": 256,
+      "height": 32,
+      "frames": [
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 23,
+            "maxY": 27,
+            "width": 15,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 7,
+            "minY": 4,
+            "maxX": 25,
+            "maxY": 27,
+            "width": 19,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        }
+      ]
+    },
+    "north_cooldown": {
+      "file": "north_cooldown.png",
+      "width": 128,
+      "height": 32,
+      "frames": [
+        {
+          "colors": 8,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 8,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 8,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 8,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        }
+      ]
+    }
+  }
+}

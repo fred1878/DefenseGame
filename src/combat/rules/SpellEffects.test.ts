@@ -828,6 +828,24 @@ describe("spawnSpellProjectile", () => {
     expect(p.pvfxFlightFx).toBeDefined();
   });
 
+  it("skips the PVFX flight overlay when its texture is missing", () => {
+    const scene = fakeScene();
+    const p = spawnSpellProjectile(
+      asScene(scene),
+      0,
+      0,
+      0,
+      bolt({
+        id: "fire_bolt" as SpellDefinition["id"],
+        projectileTextureKey: PVFX_TEXTURE.fireballFlight,
+      }),
+      1,
+      "f",
+    );
+    expect(p.pvfxFlightFx).toBeUndefined();
+    expect((p.sprite as unknown as { alpha: number }).alpha).toBe(1);
+  });
+
   it("falls back to MRPG fire_bolt when the PVFX pack is incomplete", () => {
     const textures = PVFX_FX_ASSETS.map((a) => a.key).filter(
       (k) => k !== PVFX_TEXTURE.fireballImpact,
@@ -936,6 +954,42 @@ describe("SpellEffects fallbacks", () => {
       status,
     );
     expect(hp(dead)).toBe(0);
+  });
+
+  it("blast and splash skip a body the origin blocker covers", () => {
+    const scene = asScene(fakeScene());
+    const covered = target("covered", 8, 0, 80);
+    const open = target("open", 40, 0, 80);
+    applySpellBlastAt(
+      scene,
+      0,
+      0,
+      def({ blastRadiusWu: 60 }),
+      [covered, open],
+      1,
+      undefined,
+      undefined,
+      (_x0, _y0, x1, y1) => x1 === 8 && y1 === 0,
+    );
+    expect(hp(covered)).toBe(80);
+    expect(hp(open)).toBeLessThan(80);
+
+    const hit = target("hit", 20, 0, 80);
+    const splash = target("splash", 28, 0, 80);
+    applyInstantTargeted(
+      scene,
+      def({ blastRadiusWu: 60, damageType: "fire" }),
+      [hit, splash],
+      "hit",
+      0,
+      0,
+      1,
+      undefined,
+      undefined,
+      (_x0, _y0, x1, y1) => x1 === 28 && y1 === 0,
+    );
+    expect(hp(hit)).toBeLessThan(80);
+    expect(hp(splash)).toBe(80);
   });
 
   it("instant targeted uses the range default and can splash", () => {

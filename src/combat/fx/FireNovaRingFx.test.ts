@@ -118,8 +118,6 @@ describe("showFireNovaRingFx", () => {
         (k) => k !== PVFX_TEXTURE.flameRing,
       ),
     });
-    expect(() => showFireNovaRingFx(asScene(scene), 0, 0, 60)).toThrow(
-      /PVFX texture missing.*fire_nova/,
-    );
+    expect(() => showFireNovaRingFx(asScene(scene), 0, 0, 60)).not.toThrow();
   });
 });

@@ -20,9 +20,17 @@ import {
   resolveRunExitSave,
   survivedPlayerHp,
 } from "../../systems/nightEndRules";
+import { resolveReverseSiegeEndSave } from "../../systems/reverseSiegeEndRules";
+import { EMPTY_QUESTS } from "../../systems/questRules";
 import { getGearCatalog } from "../../gear/gearCatalog";
+import { nightRepairDiscountPct } from "../../systems/applyNightBuffMods";
+import { trapChargeRepairDiscountPct } from "../../systems/materialCaps";
 import { destroyFragileOnDeath } from "../../gear/deathEffects";
 import { ownedUniqueIds } from "../../gear/inventory";
+import {
+  codexDiscoverNotice,
+  newlyDiscoveredUniqueIds,
+} from "../../gear/uniqueCodex";
 import { rollNightDrops } from "../../gear/loot";
 import { createRng, randomSeed } from "../../core/rng";
 import { NightLootSummaryPanel } from "../../ui/panels/NightLootSummaryPanel";
@@ -100,22 +108,17 @@ export type DefenseNightEndShared = DefenseNightEndUi & {
   registry: Phaser.Data.DataManager;
   save: SaveGame;
   player: Player;
-  wallHp: number;
   markNightEnded: () => void;
   setEndlessSelectionsNull: () => void;
   hideLeaveEndlessBtn: () => void;
 };
 
-/** Endless / wave-planner exit: wall + HP carry over, no gold or night advance. */
+/** Endless / wave-planner exit: the wall resets full, player HP carries over. */
 function persistRunExit(ctx: DefenseNightEndShared): SaveGame {
   ctx.markNightEnded();
   ctx.hideLeaveEndlessBtn();
 
-  const next = resolveRunExitSave(
-    ctx.save,
-    ctx.wallHp,
-    ctx.player.damageable.hp,
-  );
+  const next = resolveRunExitSave(ctx.save, ctx.player.damageable.hp);
   ctx.save.player.hp = next.player.hp;
   saveProgress(next);
   setSave(ctx.registry, next);
@@ -138,13 +141,10 @@ function showRunExitBanner(
   headline: string,
   [scopeLine, economyLine]: readonly [string, string],
   color: string,
+  statusLine = `Wall ${next.townWallHp} HP · HP ${next.player.hp}/${next.player.hpMax}`,
 ): void {
   ctx.hudText.setText(
-    [
-      headline,
-      `${scopeLine} · ${economyLine}`,
-      `Wall ${next.townWallHp} HP · HP ${next.player.hp}/${next.player.hpMax}`,
-    ].join("\n"),
+    [headline, `${scopeLine} · ${economyLine}`, statusLine].join("\n"),
   );
   ctx.hudText.setColor(color);
 
@@ -170,6 +170,61 @@ function showRunExitBanner(
 }
 
 /** Simulated / custom wave — wall rules, no gold or night advance. */
+export type DefenseReverseSiegeEndInput = {
+  won: boolean;
+  quit?: boolean;
+  lossReason?: CampaignNightLossReason;
+  activityId: string;
+  progress: { slain: number; spawned: number };
+};
+
+export function runDefenseReverseSiegeEnd(
+  ctx: DefenseNightEndShared,
+  input: DefenseReverseSiegeEndInput,
+): void {
+  ctx.markNightEnded();
+  clearDefenseRunMode(ctx.registry);
+  const paidWin = input.won && input.quit !== true;
+  const resolved = resolveReverseSiegeEndSave({
+    save: ctx.save,
+    activityId: input.activityId,
+    won: paidWin,
+    playerHp: ctx.player.damageable.hp,
+    ...(input.quit === true ? { quit: true } : {}),
+    ...(input.lossReason !== undefined ? { lossReason: input.lossReason } : {}),
+    quests: peekDataStore(ctx.registry)?.quests ?? EMPTY_QUESTS,
+  });
+  const goldBefore = ctx.save.gold;
+  if (resolved.save.gold !== goldBefore || resolved.soldGold > 0) {
+    playCoinDeltaSfx(ctx.scene, goldBefore, resolved.save.gold);
+  }
+  ctx.save = resolved.save;
+  ctx.save.player.hp = survivedPlayerHp(ctx.player.damageable.hp);
+  saveProgress(ctx.save);
+  setSave(ctx.registry, ctx.save);
+  ctx.hideLeaveEndlessBtn();
+  if (e2eAutoReturnToTown(ctx)) return;
+  const slain = input.progress.slain;
+  const scopeLine =
+    slain === 1 ? "1 raider stopped" : `${slain} raiders stopped`;
+  const economyLine = paidWin
+    ? resolved.unlockedLine || "Activity rewards granted."
+    : "No payout — try again another day.";
+  const color = input.quit
+    ? PALETTE_CSS.zinc50
+    : paidWin
+      ? PALETTE_CSS.amber200
+      : PALETTE_CSS.red300;
+  showRunExitBanner(
+    ctx,
+    ctx.save,
+    resolved.headline,
+    [scopeLine, economyLine],
+    color,
+    `HP ${ctx.save.player.hp}/${ctx.save.player.hpMax}`,
+  );
+}
+
 export function runDefenseSimulatedNightEnd(
   ctx: DefenseNightEndShared,
   input: { won: boolean; quit?: boolean },
@@ -206,6 +261,8 @@ export type DefenseCampaignNightEndInput = {
   lossReason?: CampaignNightLossReason;
   wallHp: number;
   wallHpStart: number;
+  /** Wall HP max for the night after night buffs (the night-end card shows it). */
+  wallHpMax: number;
   rewardGold: number;
   /** Jackpot gold banked by won coin flips; paid only on a won night. */
   jackpotGold: number;
@@ -221,6 +278,8 @@ export type DefenseCampaignNightEndInput = {
 /** Wear and ruins for the base layout (null: nothing to persist). */
 function settleCampaignStructures(
   input: DefenseCampaignNightEndInput,
+  discountPct: number,
+  trapChargeDiscountPct: number,
 ): { settled: PlacedStructure[]; note: string | null } | null {
   if (!input.structureEnds) return null;
   const cfg = getStructuresConfig();
@@ -229,6 +288,8 @@ function settleCampaignStructures(
     input.save.defense.structures,
     input.structureEnds,
     input.won,
+    discountPct,
+    trapChargeDiscountPct,
   );
   return { settled: structures, note: structureSummaryText(cfg, summary) };
 }
@@ -242,13 +303,21 @@ export function runDefenseCampaignNightEnd(
 
   const catalog = getGearCatalog();
   const playerHp = ctx.player.damageable.hp;
-  const structures = settleCampaignStructures(input);
+  const repairDiscountPct = nightRepairDiscountPct(input.save);
+  const trapChargeDiscountPct = trapChargeRepairDiscountPct(input.save);
+  const structures = settleCampaignStructures(
+    input,
+    repairDiscountPct,
+    trapChargeDiscountPct,
+  );
   const resolved = resolveCampaignNightEndSave({
     playerHp,
+    quests: peekDataStore(ctx.registry)?.quests,
     won: input.won,
     ...(input.lossReason !== undefined ? { lossReason: input.lossReason } : {}),
     wallHp: input.wallHp,
     wallHpStart: input.wallHpStart,
+    wallHpMax: input.wallHpMax,
     rewardGold: input.rewardGold,
     jackpotGold: input.jackpotGold,
     save: input.save,
@@ -271,6 +340,10 @@ export function runDefenseCampaignNightEnd(
       : { save: resolved.save, destroyed: [] };
   const goldBefore = input.save.gold;
   const next = fallen.save;
+  const codexNotice = codexDiscoverNotice(
+    catalog,
+    newlyDiscoveredUniqueIds(input.save, next),
+  );
   if (resolved.result.goldEarned > 0 || resolved.soldGold > 0) {
     playCoinDeltaSfx(ctx.scene, goldBefore, next.gold);
   }
@@ -288,10 +361,20 @@ export function runDefenseCampaignNightEnd(
   const cfg = getStructuresConfig();
   const repair = structures
     ? {
-        cost: repairAllFullCost(cfg, current.defense.structures),
+        cost: repairAllFullCost(
+          cfg,
+          current.defense.structures,
+          repairDiscountPct,
+          trapChargeDiscountPct,
+        ),
         run: () => {
           const before = current.gold;
-          const result = repairAllStructures(cfg, current);
+          const result = repairAllStructures(
+            cfg,
+            current,
+            undefined,
+            repairDiscountPct,
+          );
           if (!result.ok) return 0;
           current = result.save;
           saveProgress(current);
@@ -309,9 +392,9 @@ export function runDefenseCampaignNightEnd(
         catalog,
         uids: keptDropUids(input.save.gear, next.gear),
         getSave: () => current,
-        equip: (uid) => {
+        equip: (uid, slot) => {
           // A swap: the worn item goes back to the bag, so a full bag is fine.
-          current = equipNightDrop(catalog, current, uid);
+          current = equipNightDrop(catalog, current, uid, slot);
           saveProgress(current);
           setSave(ctx.registry, current);
           return current;
@@ -323,6 +406,7 @@ export function runDefenseCampaignNightEnd(
             ...lossTips(ctx.registry, next, catalog),
             ...shatteredGearTips(catalog, fallen.destroyed),
           ],
+      ...(codexNotice ? { codexNotice } : {}),
       report: {
         slain: input.progress.slain,
         spawned: input.progress.spawned,
@@ -347,6 +431,7 @@ export function runDefenseCampaignNightEnd(
 
 export type DefenseRunEndCheck = {
   endless: boolean;
+  ignoreWallLoss: boolean;
   nightEnded: boolean;
   wallHp: number;
   playerHp: number;
@@ -385,6 +470,7 @@ export function checkDefenseRunEnd(input: DefenseRunEndCheck): void {
           playerHp: input.playerHp,
           spawnPlanComplete: input.spawnPlanComplete,
           livingEnemies: input.livingEnemies,
+          ignoreWallLoss: input.ignoreWallLoss,
         });
   if (!nightEnd) {
     input.nightEndHold.reset();

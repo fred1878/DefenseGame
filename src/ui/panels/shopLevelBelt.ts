@@ -162,14 +162,27 @@ export class ShopLevelBelt {
       label: lv.cost !== null ? `UPGRADE · ${lv.cost}g` : "MAX LEVEL",
       enabled: lv.maxLevel > 0,
     });
-    const showsReroll = lv.reroll > 0;
+    const showsReroll = lv.reroll > 0 || lv.canReroll;
     this.rerollBtn.set({
-      label: `REROLL · ${lv.reroll}g`,
+      label: lv.reroll > 0 ? `REROLL · ${lv.reroll}g` : "REROLL · free",
       visible: showsReroll,
       enabled: showsReroll,
     });
     // Widths come from the labels just written, so fit before the faces paint.
     this.fitButtons();
+    // Keep the drawn buttons at 22px, but give their tap zones a little more
+    // room above and below (and a touch to each side) for easier tapping.
+    const tapPadX = 6;
+    const tapPadTop = 8;
+    const tapPadBottom = 8;
+    for (const btn of [this.upgradeBtn, this.rerollBtn]) {
+      btn.tap.move(
+        btn.box.x - tapPadX,
+        btn.box.y - tapPadTop,
+        btn.box.w + tapPadX * 2,
+        btn.box.h + tapPadTop + tapPadBottom,
+      );
+    }
     this.paintPlate(this.upgradeBtn);
     this.paintRerollChip(lv.canReroll);
   }

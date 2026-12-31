@@ -1,0 +1,17 @@
+{
+  "direction": "south",
+  "prompt": "Top-down three-quarter pixel-art wall defense: a single upright carved slate ward stone, a tall blocky dark blue-grey standing slab on a squat stone base, facing south (turned down toward the bottom edge, into the field). The slab has straight chipped edges, a flat top, and a bright pale cyan carved rune in the center of the face turned toward the field: a bold angular diamond rune with two short bars. It is a carved standing stone monument, not a person: no head, no body, no limbs, no face, no figure, no animal. Simple blocky shapes, few details. Center the stone on a 32x32 canvas with an empty transparent border; keep the silhouette about 24x24. Use only dark slate, blue-grey slate, pale stone, and pale cyan glyph highlights. Crisp hard pixels, flat lighting, transparent background. Isolated wall-top object only: no wall, no ground, no platform, no shadow, no outer glow halo, no rays, no text, no UI.",
+  "response": {
+    "usage": {
+      "type": "generations",
+      "generations": 1
+    },
+    "image": {
+      "type": "base64",
+      "base64": "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADSUlEQVR4nOVWz08TQRT+ZlstMWpiKQk/KtHEYkQkUYmeTIx68eKFqIlnBQmGg0H/B/FGQlBj4k0EQuJB40HFGG/a4oGaKKAGaShSQCkSS9vdZ2amu90trcwm5cRLtvvmzdf3vvfezM4AW12YKrAm0EigInDGACJLZ4xhNjGu7JcpBa9sovbua9A0Tclpf899xBejSr69KiCeJJfw2BTmljOOOU2Tk4ZBQl+Jf7fwZSPAhWdvBrcqDoKuwyFizgUDryrwQ2TKCmwJ77ltqOs6GAzl4MoEzLg8YznOhSUSOmOEWPidq8xdEWAlqiqDSz3YcgqrP6eF/mvmhzIBTQVE5MxcBPV6Qb4KkMdrUsSumv0OfNkIsFya4sUYiDF46g7h8tAdsOoDMLZXWDvBji8bASL7liPQ7gC2+XwY7uzHxb4OeKtDuUq4F00VaJGob4avsg5/p6OguSmMdD1Ea+9VQYBXZpMIkCi/TsClvjboWR1MzwKGDn0miqc3H+HKyF1A80h4uVvAbA4ft94SJPga4AF5O0w7JyT5lnkRmj4ZEVhmDUOdDywSvB1rsc/CbuLciKYcXKw/AgwSZTcrIdqRWZPk+ONyGXhVgbYTF2TISgxc6JJGvv1EYOKT5SfAzKzs2XES6+xSoc2oQOTNS/FuPNqMpOaXFcmdBXmSfKyp33LggsCx0+cwn8wgmT9z5VlgHlAkb0ObtgYKxQzsOB2t07IMBGqrGsyVJTzyzzAvsAye1+VY/ohDiAxRidqqgzkAYTYxUbIurJixOhAifzAkAQxYKjxeZQecb9ti5UP/3nqpE7AUm8TcwmTRWKyY8XzrDfLYLqA8o/DrVzh+5mzxLGyN51WYiI6joemIA/NsuJcptaA20EQnW2T25l1wcOA52rvbHDZTDMOwxv0999Bx+zpOtISEbv6Hz0dGD1N88RPbeA0wA+Gxr1hYld/16fdv4Q8GhW1+JVNQe5NQTmeEwScvpMqDfvyGxJ+suCkrf4qJgNTyfJ6P9OYEiJ6T9fAq8KdQUum0FbzUJUUrZownktiRnkd69XcuqHS+M7sgVr99B0hOhFhkFHuC+3IfKIlPpdIOTDFhpbfg/+Ab7fT1bmcTX9zfVrAV5B9dLGGCCeA+bAAAAABJRU5ErkJggg==",
+      "format": "png"
+    },
+    "enhanced_prompt": null,
+    "enhance_usage": null
+  }
+}

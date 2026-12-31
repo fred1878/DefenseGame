@@ -10,7 +10,11 @@ import type { SpellId } from "../../content/spells";
 import type { SaveSpellBar } from "../../core/save/saveTypes";
 import { canLearn, learnTalent } from "../../talents/talentLearning";
 import { clampTalentRanks, talentsLegal } from "../../talents/talentNormalize";
-import { pointsSpent, rowUnlocked } from "../../talents/talentRanks";
+import {
+  findTalent,
+  pointsSpent,
+  rowUnlocked,
+} from "../../talents/talentRanks";
 import type { TalentCatalog, SaveTalents } from "../../talents/talentTypes";
 import { type ElementBar, elementBar } from "./spellBars";
 import { withSpellBarSlots } from "./perturb";
@@ -223,47 +227,41 @@ function greedLearnList(
   return out;
 }
 
-/** Spend the preset's overflow until `station`'s row gate opens. */
-function openRowFor(
+/** Learn legal fillers until `done` is true or the budget is spent. */
+function learnUntil(
   catalog: TalentCatalog,
   talents: SaveTalents,
-  station: number,
   budget: number,
-  filler: readonly string[],
+  fillers: readonly string[],
+  done: (talents: SaveTalents) => boolean,
 ): SaveTalents {
   let out = talents;
-  for (const spare of filler) {
-    if (rowUnlocked(catalog, out, station)) break;
-    if (pointsSpent(out) >= budget) break;
-    const step = learnTalent(catalog, out, spare);
-    if (step !== out) out = step;
+  while (pointsSpent(out) < budget && !done(out)) {
+    let next: SaveTalents | null = null;
+    for (const id of fillers) {
+      const learned = learnTalent(catalog, out, id);
+      if (learned !== out) {
+        next = learned;
+        break;
+      }
+    }
+    if (!next) break;
+    out = next;
   }
   return out;
 }
 
-/**
- * Spend the preset's overflow until the station-III pick is legal. The row
- * gates are global, so the fixed opener can leave the pick's row closed (7
- * vigils against a gate of 10); open it from the preset's own overflow before
- * the rest of that list takes the budget.
- */
+/** Spend the pick's tree until its station-III node is legal. */
 function openGateFor(
   catalog: TalentCatalog,
   talents: SaveTalents,
   id: string,
   budget: number,
-  ids: readonly string[],
 ): SaveTalents {
-  let out = talents;
-  for (const next of ids) {
-    while (pointsSpent(out) < budget && !canLearn(catalog, out, id)) {
-      const learned = learnTalent(catalog, out, next);
-      if (learned === out) break;
-      out = learned;
-    }
-    if (canLearn(catalog, out, id) || pointsSpent(out) >= budget) break;
-  }
-  return out;
+  const treeIds = findTalent(catalog, id)?.tree.nodes.map((n) => n.id) ?? [];
+  return learnUntil(catalog, talents, budget, treeIds, (out) =>
+    canLearn(catalog, out, id),
+  );
 }
 
 function spillFromSaveRanks(
@@ -296,10 +294,11 @@ function spillFromSaveRanks(
   for (const { id, station } of picks) {
     if (pointsSpent(out) >= budget) break;
     if (!rowUnlocked(catalog, out, station)) {
-      out = openRowFor(catalog, out, station, budget, filler);
+      out = learnUntil(catalog, out, budget, filler, (next) =>
+        rowUnlocked(catalog, next, station),
+      );
     }
-    const next = learnTalent(catalog, out, id);
-    if (next !== out) out = next;
+    out = learnTalent(catalog, out, id);
   }
   return out;
 }
@@ -352,7 +351,7 @@ export function schoolTalents(
   }
   out = learnUpTo(catalog, out, preset.tier3, 1);
   if (!out.ranks[preset.tier3]) {
-    out = openGateFor(catalog, out, preset.tier3, budget, preset.overflow);
+    out = openGateFor(catalog, out, preset.tier3, budget);
     out = learnUpTo(catalog, out, preset.tier3, 1);
   }
   if (preset.spillFromSave) {

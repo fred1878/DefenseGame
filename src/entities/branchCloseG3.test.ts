@@ -115,12 +115,14 @@ function mockPlayer(): Player {
     y: 0,
     body,
     anims: { timeScale: 1 },
+    on: vi.fn(),
     play: vi.fn(),
     setVelocity: vi.fn((x: number, y: number) => {
       body.velocity.x = x;
       body.velocity.y = y;
     }),
     setDisplaySize: vi.fn(),
+    setOrigin: vi.fn(),
     setDepth: vi.fn(),
     setCircle: vi.fn(),
     setBounce: vi.fn(),

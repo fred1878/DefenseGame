@@ -17,8 +17,8 @@ import {
 import {
   aoeRadiusMult,
   controlDurationMult,
-  lineStunOnHit,
   slowStrength,
+  stunProcFromTalent,
   stunAfterRoll,
   talentDamageMult,
 } from "./talentCombatDamage";
@@ -49,7 +49,7 @@ import {
   refuseLethal,
   resetRefusal,
 } from "./talentCombatRefusal";
-import { maxHpShare } from "./talentCombatScene";
+import { maxHpShare, talentSceneHooks } from "./talentCombatScene";
 import {
   meleeElementalRiderPct,
   noteTalentEnemyDied,
@@ -115,7 +115,11 @@ export function setTalentAbilities(next: TalentAbilities): void {
     stunDurationMs: stunAfterRoll,
     dodgePlayerHit,
     onPlayerHitIgnored: reflectIgnoredHit,
-    onWeaponHitTalent: lineStunOnHit,
+    applyStunFromProc: stunProcFromTalent,
+    onSpellDirectHitProcs: (targetId) =>
+      talentSceneHooks()?.applySpellDirectHitProcs?.(targetId),
+    brittleDamageTakenMult: (enemyId, type) =>
+      talentSceneHooks()?.brittleDamageTakenMult?.(enemyId, type) ?? 1,
     incomingDamageMult: damageTakenMult,
     flatReductionBonus,
     healingReceivedMult,

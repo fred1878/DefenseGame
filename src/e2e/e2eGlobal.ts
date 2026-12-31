@@ -82,10 +82,29 @@ export type DefenseGameE2EApi = {
   setFocusEnemyId(enemyId: string | null): void;
   /** Deathless Shadowform + talent bolt procs for the rest of the defense run. */
   primeDeathlessShadowform(): void;
+  /** Frost Brittle talent ability for the rest of the defense run (E2E). */
+  primeBrittleTalent(): void;
+  /** Focus-target affliction strip tile ids (`enemy_afflict_*`). */
+  getFocusAfflictionIds(): string[];
+  /** Sprite `tintTopLeft` for a living enemy; null when missing. */
+  getEnemyTintTopLeft(enemyId: string): number | null;
   /** "melee" | "ranged" | "auto" in Defense; null outside Defense. */
   getAttackMode(): string | null;
   /** HP of each living enemy in the active Defense scene. */
   getLivingEnemyHps(): number[];
+  /** HP of each living contract ally in the active Adventure scene. */
+  getAdventureAllyHps(): number[];
+  /** Display names of each living contract ally in the active Adventure scene. */
+  getAdventureAllyNames(): string[];
+  /** Living contract allies in Defense or Adventure, with world positions. */
+  getContractAllyPositions(): Array<{
+    allyId: string;
+    role: string;
+    x: number;
+    y: number;
+  }>;
+  /** Current contract-ally squad order in Defense or Adventure. */
+  getAllySquadOrder(): string | null;
   /** Set melee / ranged / auto without attacking (validation bot). */
   setAttackMode(mode: import("../config").AttackMode): void;
   /** Living enemies' world positions and HP (win-model validation bot). */
@@ -197,6 +216,8 @@ export type DefenseGameE2EApi = {
   >;
   setShowEnemyPaths(on: boolean): void;
   setShowHitboxes(on: boolean): void;
+  /** E2E-only hero animation readout (clip, frame, contact, foot line, body box). */
+  setHeroAnimationOverlay(on: boolean): void;
   /** E2E A/B for fire nova plume Y scale; omit arg to clear override. */
   setFlameRingVerticalStretch(stretch: number | null): void;
   setShowTouchInput(on: boolean): void;

@@ -29,6 +29,8 @@ export type DetailBox = {
    * codex) owns the body, so the card's area does not swallow those taps.
    */
   readonly blockTap: Tap;
+  /** Hide the idle plate so an interior counter can show through. */
+  setShown(on: boolean): void;
   /** Expanded-info button for the shown item; null when the panel has none. */
   readonly infoTap: Tap | null;
   /**
@@ -53,6 +55,7 @@ export function createDetailBox(
   onInfo: ((view: ItemInfoView) => void) | null = null,
   skin?: ShopSkin,
   onCompareSlot: ((slot: EquipSlot) => void) | null = null,
+  grow = true,
 ): DetailBox {
   const panel = kit.box(16, top, DETAIL_RIGHT, bottom - top, detailPlate(skin));
   // The card may grow over the panel's grid, so its own area swallows taps: a
@@ -197,7 +200,7 @@ export function createDetailBox(
           lineCount: d.lines.length,
           rowCount: d.rows.length,
           hasTable: !!d.compareTitle,
-          grow: !atBaseTop,
+          grow: grow && !atBaseTop,
         })
       : null;
   /** Corner buttons: built on first need, then kept in sync with the card. */
@@ -253,12 +256,33 @@ export function createDetailBox(
     infoTap,
     blockTap,
     under: panel.g,
+    setShown: (on) => applyDetailShown(card, shown, on),
     show: (d, hint) => {
       shown = d;
       shownHint = hint;
       repaint();
     },
   };
+}
+
+/** Show or hide every piece of the detail plate, including its tap blocker. */
+function applyDetailShown(
+  card: DetailParts,
+  shown: DetailView | null,
+  on: boolean,
+): void {
+  card.panel.g.setVisible(on);
+  card.blockTap.setEnabled(on);
+  card.tile.setVisible(on && !!shown?.tile);
+  card.name.setVisible(on);
+  card.subline.setVisible(on);
+  if (on) return;
+  card.infoBox?.g.setVisible(false);
+  card.infoGlyph?.setVisible(false);
+  card.shrinkBox?.g.setVisible(false);
+  card.shrinkGlyph?.setVisible(false);
+  card.infoTap?.setEnabled(false);
+  card.shrinkTap?.setEnabled(false);
 }
 
 function setCardTop(card: DetailParts, top: number): void {

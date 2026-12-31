@@ -20,6 +20,8 @@ export type DamageNumberSource = {
   blocked?: boolean;
   /** Damage dealt to the player: shown red, with a leading minus. */
   incoming?: boolean;
+  /** Hit on an enemy amplified by a curse or Brittle. */
+  weak?: boolean;
 };
 
 /** Map a combat event onto a presentation kind. */
@@ -101,12 +103,16 @@ export type ActiveDamageNumber = {
   isCrit: boolean;
   /** Damage dealt to the player rather than to an enemy. */
   incoming?: boolean;
+  weak?: boolean;
   amount: number;
   startX: number;
   startY: number;
   spawnedAtMs: number;
   lastHitAtMs: number;
   seed: number;
+  /** Layout offset so this label misses other live damage numbers. */
+  layoutDx?: number;
+  layoutDy?: number;
 };
 
 export type DamageNumberState = {
@@ -126,6 +132,7 @@ export type DamageNumberSpawnRequest = {
   kind: DamageNumberKind;
   isCrit?: boolean;
   incoming?: boolean;
+  weak?: boolean;
 };
 
 export type DamageNumberSpawnResult = {
@@ -148,8 +155,10 @@ export function aggregationKey(
   kind: DamageNumberKind,
   isCrit: boolean,
   incoming = false,
+  weak = false,
 ): string {
-  return `${targetId}|${kind}|${isCrit ? "c" : "n"}|${incoming ? "in" : "out"}`;
+  const key = `${targetId}|${kind}|${isCrit ? "c" : "n"}|${incoming ? "in" : "out"}`;
+  return weak ? `${key}|w` : key;
 }
 
 function findAggregate(
@@ -160,7 +169,13 @@ function findAggregate(
 ): ActiveDamageNumber | undefined {
   const isCrit = req.isCrit === true;
   const incoming = req.incoming === true;
-  const key = aggregationKey(req.targetId, req.kind, isCrit, incoming);
+  const key = aggregationKey(
+    req.targetId,
+    req.kind,
+    isCrit,
+    incoming,
+    req.weak === true,
+  );
   let latest: ActiveDamageNumber | undefined;
   for (const entry of state.active) {
     if (
@@ -169,6 +184,7 @@ function findAggregate(
         entry.kind,
         entry.isCrit,
         entry.incoming === true,
+        entry.weak === true,
       ) !== key
     ) {
       continue;
@@ -227,7 +243,7 @@ export function spawnOrAggregateDamageNumber(
   }
   const id = next.nextId;
   next.nextId += 1;
-  next.active.push({
+  const entry: ActiveDamageNumber = {
     id,
     targetId: req.targetId,
     kind: req.kind,
@@ -239,7 +255,9 @@ export function spawnOrAggregateDamageNumber(
     spawnedAtMs: nowMs,
     lastHitAtMs: nowMs,
     seed: id * 17 + Math.floor(nowMs) * 13,
-  });
+  };
+  if (req.weak === true) entry.weak = true;
+  next.active.push(entry);
   const capped = evictForCap(next.active, cfg.maxActive);
   next.active = capped.kept;
   return {
@@ -277,14 +295,81 @@ function hashedUnit(seed: number, bucket: number): number {
   return x - Math.floor(x);
 }
 
+/** Hits amplified by a curse or Brittle: lime, between normal and crit size. */
+export const WEAK_SPOT_FILL = "#c6ff4d";
+export const WEAK_SPOT_STROKE = "#182000";
+/** Dark blue outline separates golden-orange crits from fire damage. */
+export const CRIT_STROKE = "#101a4d";
+
+export type DamageNumberAppearance = {
+  variant: "normal" | "crit" | "weak" | "incoming";
+  fontSize: number;
+  fill: string;
+  stroke: string;
+};
+
+/** Size, colour and outline; incoming damage keeps red, and a crit takes precedence. */
+export function damageNumberAppearance(
+  kind: DamageNumberKind,
+  isCrit: boolean,
+  incoming = false,
+  weak = false,
+  cfg: Readonly<DamageNumbersConfig> = damageNumbersConfig(),
+): DamageNumberAppearance {
+  const style = cfg.styles[kind];
+  if (incoming) {
+    return {
+      variant: "incoming",
+      fontSize: isCrit ? style.critFontSize : style.fontSize,
+      fill: cfg.incomingFill,
+      stroke: style.stroke,
+    };
+  }
+  if (isCrit) {
+    return {
+      variant: "crit",
+      fontSize: style.critFontSize,
+      fill: cfg.critFill,
+      stroke: CRIT_STROKE,
+    };
+  }
+  if (weak && kind !== "heal" && kind !== "blocked") {
+    return {
+      variant: "weak",
+      fontSize: Math.round((style.fontSize + style.critFontSize) / 2),
+      fill: WEAK_SPOT_FILL,
+      stroke: WEAK_SPOT_STROKE,
+    };
+  }
+  return {
+    variant: "normal",
+    fontSize: style.fontSize,
+    fill: style.fill,
+    stroke: style.stroke,
+  };
+}
+
 function popScaleAt(
   elapsed: number,
   motion: DamageNumberMotion,
-  isCrit: boolean,
+  entry: ActiveDamageNumber,
 ): number {
-  const peak = isCrit ? motion.critPopScale : motion.popScale;
-  if (motion.popMs <= 0) return 1;
-  const t = Math.min(1, Math.max(0, elapsed / motion.popMs));
+  let peak = motion.popScale;
+  let popMs = motion.popMs;
+  if (entry.isCrit) {
+    peak = motion.critPopScale;
+    // Give the stronger crit punch a little longer to read on a phone.
+    if (motion.popMs > 0) popMs = Math.max(motion.popMs, 180);
+  } else if (
+    entry.weak === true &&
+    entry.incoming !== true &&
+    entry.kind !== "heal" &&
+    entry.kind !== "blocked"
+  ) {
+    peak = (motion.popScale + motion.critPopScale) / 2;
+  }
+  if (popMs <= 0) return 1;
+  const t = Math.min(1, Math.max(0, elapsed / popMs));
   // Ease out: start at `peak`, settle to 1.
   const eased = 1 - (1 - t) * (1 - t);
   return peak + (1 - peak) * eased;
@@ -301,14 +386,15 @@ export function damageNumberPose(
   entry: ActiveDamageNumber,
   nowMs: number,
   cfg: Readonly<DamageNumbersConfig> = damageNumbersConfig(),
+  reducedMotion = false,
 ): DamageNumberPose {
   const motion = cfg.styles[entry.kind].motion;
   const elapsed = Math.max(0, nowMs - entry.spawnedAtMs);
   const t =
     motion.durationMs <= 0 ? 1 : Math.min(1, elapsed / motion.durationMs);
   const rise = t * (2 - t); // ease-out quad
-  let x = entry.startX + motion.driftX * rise;
-  let y = entry.startY + motion.driftY * rise;
+  let x = entry.startX + (entry.layoutDx ?? 0) + motion.driftX * rise;
+  let y = entry.startY + (entry.layoutDy ?? 0) + motion.driftY * rise;
   if (motion.waveAmp && motion.waveHz) {
     x +=
       motion.waveAmp * Math.sin((elapsed / 1000) * motion.waveHz * Math.PI * 2);
@@ -328,7 +414,10 @@ export function damageNumberPose(
     x,
     y,
     alpha,
-    scale: popScaleAt(elapsed, motion, entry.isCrit),
+    scale:
+      reducedMotion && (entry.isCrit || entry.weak === true)
+        ? 1
+        : popScaleAt(elapsed, motion, entry),
   };
 }
 

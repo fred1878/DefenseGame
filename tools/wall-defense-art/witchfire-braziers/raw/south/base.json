@@ -1,0 +1,17 @@
+{
+  "direction": "south",
+  "prompt": "Top-down three-quarter pixel-art wall defense: a single squat dark iron witchfire brazier, a round shallow iron fire bowl with a notched rim on a short dark iron tripod stand, facing south (turned down toward the bottom edge, into the field). A green witchfire flame burns in the bowl with a bright pale yellow-green core, and two small glowing green embers sit in the flame. It is an iron fire bowl on a stand, not a person: no head, no body, no limbs, no face, no figure, no animal. Simple blocky shapes, few details. Center the brazier on a 32x32 canvas with an empty transparent border; keep the silhouette about 24x24. Use only a dark outline, dark iron, warm brass rim, deep green, green flame, and bright pale green core. Crisp hard pixels, flat lighting, transparent background. Isolated wall-top object only: no wall, no ground, no platform, no shadow, no outer glow halo, no smoke, no text, no UI.",
+  "response": {
+    "usage": {
+      "type": "generations",
+      "generations": 1
+    },
+    "image": {
+      "type": "base64",
+      "base64": "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAD3ElEQVR4nNVWS2wTRxj+drx2vMR2bJoEr/MgDYkJhEfEQxEIWgxBlEoIhAqXqAcEhyJVcO0FqVy45ABCoPZIe4IbVxAPRXCgl4KJkkChARpikzjBj8Rxgr071cxmYzvrZwxCfNJ6vPPP/3/fPzP/zAJfPLxN9LNxk47VFZOTjyPlcwjwNlF1Z0vFS0Aqcba7qitxL01A92lP3gytdiuwq/XTCeg+7aFXf/0xr72+3aX9ybMMhcTrEAsZL5/rhaKo2NnbSc23Bhf7+1c2LWbeua8NCxbqi4wujpn7vh2Xzh1B9299yxPgqwdX7115ABf7gJ+iZsyE5zVjdRUn1lHX/BVCu4C3z2383eaqwu8X9nPfvwKgv3T14f4EhFw8Qq7OVjOhX3/zHf6be2WwvQjN8OyZgJ+7HLjyJMb7B+++BB6OoL1OE5GJ3R17cPvPa3ibTAhF94BsddK1PYfwfOQxEoEIf5aSCyaC3R4LttdacKjFqmViItz279RsVjzmf/veTew4cpTHLirAa0sTMkgeJyR7FexuW5oIwKn1Dt7+0JbOWLexscynoipoaVhnHEy04Y/Ob+Ptmpr9/PmjpxYnj63NS+KyybxtWxEpTcD09DTOnj2D7q17sEnuQvKNsZoYsQ5WKQx0oWWIDEdgjUmc3Le3B8+eDUPMseWFpR3f1oIqHXshyzJUqoIIBMePH8P1Gze4fWhwCMUgiiZOev/encW+VEpBfciP/slsTiFXAF0Egy5k/N04f1/lXsVFMQSDwSw/VdVmihABU1NTWYI88Se4NaIKZR1EDIxcJ17an9kXDLxDPrDsw5Pp5SkqQFXTGUXCUThdNQZyHWxm9Mx1ZGZfDEI+Q+YyMOjZzsa1Oo9GY3yqdaE6wuH3hljiKz8G5so4CTOP4/k2H4ohF6kO5eUA/kka174kAQwHWglNpSgC1ZtQDprnBzAXUw27vqzruNEs0WGlGS+E1TxgKZBe+/lY5lcKxELGNTUJzNY1YDw0hlBQhdvux6R298C5AnifAAgF4oqWh1NUMZa0YGLUBOJB5QImYgLYSV8dfIMkQdaV6lUIjbsbsME8lq7vJPv5gC0SqKmuAYi/LiqAFDK6Fy4vyUQNu9gmaqU4GzHW90yKYPTpAOp9vXBbHHRZAtwWB5V7TiDo/xvJHCHsBb5H2a73mLS1EimflvIF6OXlMiVy1jC7GJXxKArhwcN+tLsSKBuy1UlZ+bnlRrrOIizru5/NYKcEevDgYap/3pU8Ax2OCJ4GHNgsBSCybb4MWIUkGmWCocfpj9mysK9ZoBut+ZWXAubPzpJKYnxy/A94RWgfm44F3AAAAABJRU5ErkJggg==",
+      "format": "png"
+    },
+    "enhanced_prompt": null,
+    "enhance_usage": null
+  }
+}

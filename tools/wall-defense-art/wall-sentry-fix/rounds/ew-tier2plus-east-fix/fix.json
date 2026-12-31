@@ -1,0 +1,206 @@
+{
+  "tier": "tier2plus",
+  "direction": "east",
+  "sourceDir": "outputs/wall-sentry-8dir-raw/tier2plus/east/fire",
+  "restStill": "outputs/wall-sentry-final/tier2plus/rotations/02_east.png",
+  "rules": {
+    "align": "upper body rows 0..23 shifted by measured offset; feet rows 24..31 stay raw",
+    "weaponZone": "(x) => x >= 18",
+    "flashAnchor": [
+      24,
+      19
+    ],
+    "flash": {
+      "1": [
+        [
+          25,
+          19
+        ]
+      ],
+      "2": [
+        [
+          25,
+          19
+        ],
+        [
+          26,
+          18
+        ],
+        [
+          26,
+          19
+        ],
+        [
+          26,
+          20
+        ],
+        [
+          25,
+          18
+        ],
+        [
+          25,
+          20
+        ]
+      ],
+      "3": [
+        [
+          25,
+          19
+        ],
+        [
+          26,
+          18
+        ],
+        [
+          26,
+          19
+        ],
+        [
+          26,
+          20
+        ],
+        [
+          27,
+          17
+        ],
+        [
+          27,
+          18
+        ],
+        [
+          27,
+          19
+        ],
+        [
+          27,
+          20
+        ],
+        [
+          27,
+          21
+        ],
+        [
+          28,
+          19
+        ]
+      ],
+      "4": [
+        [
+          25,
+          19
+        ],
+        [
+          26,
+          18
+        ],
+        [
+          26,
+          19
+        ],
+        [
+          26,
+          20
+        ],
+        [
+          27,
+          19
+        ]
+      ],
+      "5": [
+        [
+          25,
+          19
+        ],
+        [
+          26,
+          18
+        ],
+        [
+          26,
+          19
+        ]
+      ],
+      "6": [
+        [
+          25,
+          19
+        ]
+      ]
+    }
+  },
+  "frames": [
+    {
+      "k": 1,
+      "offset": {
+        "ox": 0,
+        "oy": 0,
+        "score": 0.972
+      },
+      "cleansed": 0
+    },
+    {
+      "k": 2,
+      "offset": {
+        "ox": 0,
+        "oy": 0,
+        "score": 0.958
+      },
+      "cleansed": 2
+    },
+    {
+      "k": 3,
+      "offset": {
+        "ox": 1,
+        "oy": 1,
+        "score": 0.951
+      },
+      "cleansed": 3
+    },
+    {
+      "k": 4,
+      "offset": {
+        "ox": 1,
+        "oy": 0,
+        "score": 0.993
+      },
+      "cleansed": 10
+    },
+    {
+      "k": 5,
+      "offset": {
+        "ox": 2,
+        "oy": 0,
+        "score": 0.965
+      },
+      "cleansed": 7
+    },
+    {
+      "k": 6,
+      "offset": {
+        "ox": 2,
+        "oy": 0,
+        "score": 0.946
+      },
+      "cleansed": 7
+    },
+    {
+      "k": 7,
+      "offset": {
+        "ox": 2,
+        "oy": 0,
+        "score": 0.953
+      },
+      "cleansed": 17
+    },
+    {
+      "k": 8,
+      "offset": {
+        "ox": 0,
+        "oy": 0,
+        "score": 0.966
+      },
+      "cleansed": 5
+    }
+  ]
+}

@@ -7,6 +7,7 @@ import {
   registerCombatPvfxAnimations,
 } from "../../content/combatPvfxAssets";
 import type { EnemySpellStatusMap } from "../rules/enemySpellStatus";
+import { worldDisplayPx } from "../../config/worldScale";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.enemyCombatFx - 0.25;
 
@@ -90,8 +91,9 @@ export class EnemyCurseFxController {
 
     for (const [id, entry] of this.entries) {
       const pos = posById.get(id)!;
-      entry.shadowLoop.setPosition(pos.x, pos.y + 4);
-      entry.shadowBurst.setPosition(pos.x, pos.y - 6);
+      const actor = worldDisplayPx(1, this.scene.registry);
+      entry.shadowLoop.setPosition(pos.x, pos.y + 4 * actor);
+      entry.shadowBurst.setPosition(pos.x, pos.y - 6 * actor);
     }
   }
 
@@ -125,23 +127,37 @@ export class EnemyCurseFxController {
     registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
   ): void {
     const shadowLoop = this.scene.add
-      .sprite(pos.x, pos.y + 4, PVFX_TEXTURE.shadowCast)
+      .sprite(
+        pos.x,
+        pos.y + 4 * worldDisplayPx(1, this.scene.registry),
+        PVFX_TEXTURE.shadowCast,
+      )
       .setDepth(DEPTH)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAlpha(SHADOW_LOOP_ALPHA)
       .setOrigin(0.5, 0.55)
-      .setDisplaySize(SHADOW_LOOP_DISPLAY, SHADOW_LOOP_DISPLAY)
+      .setDisplaySize(
+        worldDisplayPx(SHADOW_LOOP_DISPLAY, this.scene.registry),
+        worldDisplayPx(SHADOW_LOOP_DISPLAY, this.scene.registry),
+      )
       .play(PVFX_ANIM.shadowCastLoop);
     registerWorldDraw?.(shadowLoop);
 
     const shadowBurst = this.scene.add
-      .sprite(pos.x, pos.y - 6, PVFX_TEXTURE.shadowBoltImpact)
+      .sprite(
+        pos.x,
+        pos.y - 6 * worldDisplayPx(1, this.scene.registry),
+        PVFX_TEXTURE.shadowBoltImpact,
+      )
       .setDepth(DEPTH + 0.1)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setTint(IMPACT_TINT)
       .setAlpha(IMPACT_ALPHA)
       .setOrigin(0.5, 0.5)
-      .setDisplaySize(IMPACT_DISPLAY_W, IMPACT_DISPLAY_H)
+      .setDisplaySize(
+        worldDisplayPx(IMPACT_DISPLAY_W, this.scene.registry),
+        worldDisplayPx(IMPACT_DISPLAY_H, this.scene.registry),
+      )
       .play(PVFX_ANIM.shadowBoltImpactLoop);
     registerWorldDraw?.(shadowBurst);
 

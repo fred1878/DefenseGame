@@ -22,7 +22,7 @@ import { forgetTabChoices } from "../ui/gearPanel/gearPanelState";
 import { shopConsumablesRaw, shopLootRaw } from "./shopConfigFixture";
 
 /** Small `items.json` with one base per panel-relevant type. */
-function panelItemsRaw(): Record<string, unknown> {
+export function panelItemsRaw(): Record<string, unknown> {
   return {
     armour: { halfReductionAt: 40, maxReductionPct: 50 },
     itemLevelPriceStepPct: 10,

@@ -1,3 +1,4 @@
+import type { QuestsConfig } from "../core/data/normalizeQuests";
 import { applyEndlessRunExit } from "../core/save/GameState";
 import type { SaveGame } from "../core/save/saveTypes";
 import {
@@ -6,6 +7,7 @@ import {
   resolveCampaignNightEnd,
 } from "../gear/nightLootSummary";
 import type { CampaignNightLossReason } from "./nightEndMessaging";
+import { applyWonNightQuestHooks } from "./questRules";
 
 export type NightEndOutcome =
   | { won: true }
@@ -36,9 +38,12 @@ export function evaluateNightEnd(input: {
   playerHp: number;
   spawnPlanComplete: boolean;
   livingEnemies: number;
+  ignoreWallLoss?: boolean;
 }): NightEndEvaluation {
   if (input.nightEnded) return false;
-  if (input.wallHp <= 0) return { won: false, lossReason: "wall" };
+  if (!input.ignoreWallLoss && input.wallHp <= 0) {
+    return { won: false, lossReason: "wall" };
+  }
   // A clear wave settles the night: a hit that lands on the same frame as the
   // last kill must not turn the win into a loss.
   if (input.spawnPlanComplete && input.livingEnemies === 0)
@@ -53,19 +58,11 @@ export function survivedPlayerHp(playerHp: number): number {
 }
 
 /**
- * Endless / wave-planner exit: wall + HP carry over, no gold or night
- * advance. Pure: returns the save to persist.
+ * Endless / wave-planner exit: the wall resets full and player HP carries
+ * over, with no gold or night advance. Pure: returns the save to persist.
  */
-export function resolveRunExitSave(
-  save: SaveGame,
-  wallHp: number,
-  playerHp: number,
-): SaveGame {
-  return applyEndlessRunExit(
-    save,
-    Math.max(0, wallHp),
-    survivedPlayerHp(playerHp),
-  );
+export function resolveRunExitSave(save: SaveGame, playerHp: number): SaveGame {
+  return applyEndlessRunExit(save, survivedPlayerHp(playerHp));
 }
 
 /**
@@ -74,19 +71,24 @@ export function resolveRunExitSave(
  * persists `resolution.save` and shows `resolution.summary`.
  */
 export function resolveCampaignNightEndSave(
-  input: ResolveCampaignNightEndInput & { playerHp: number },
+  input: ResolveCampaignNightEndInput & {
+    playerHp: number;
+    quests?: QuestsConfig | undefined;
+  },
 ): CampaignNightEndResolution {
-  const { playerHp, ...rest } = input;
+  const { playerHp, quests, ...rest } = input;
   const resolved = resolveCampaignNightEnd(rest);
   const hp = survivedPlayerHp(playerHp);
   const next = resolved.save;
+  const quested =
+    input.won && quests ? applyWonNightQuestHooks(next, quests) : next;
   return {
     ...resolved,
     save: {
-      ...next,
+      ...quested,
       player: {
-        ...next.player,
-        hp: Math.min(next.player.hpMax, Math.max(1, hp)),
+        ...quested.player,
+        hp: Math.min(quested.player.hpMax, Math.max(1, hp)),
       },
     },
   };

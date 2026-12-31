@@ -795,6 +795,7 @@ const MECHANIC_LABEL: Record<string, string> = {
   buff: "Buff",
   instant_targeted: "Targeted",
   blink: "Movement",
+  dash: "Movement",
 };
 
 export function mechanicLabel(mechanic: string): string {

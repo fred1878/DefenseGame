@@ -19,6 +19,10 @@ describe("enemySpellStatusBuffEntries", () => {
       "enemy_afflict_stunned",
       "enemy_afflict_cursed",
     ]);
+    for (const entry of entries) {
+      expect(entry.category).toBe("affliction");
+      expect(entry.priority).toBe(10);
+    }
     const cursed = entries.find((e) => e.id === "enemy_afflict_cursed")!;
     expect(cursed.detail).toContain("30%");
     expect(
@@ -26,6 +30,20 @@ describe("enemySpellStatusBuffEntries", () => {
     ).toBe(true);
     expect(cursed.detailValueColor).toBe(PLAYER_DEBUFF_TOOLTIP_VALUE_COLOR);
     expect(cursed.remainingMs).toBe(4000);
+  });
+
+  it("lists brittle after a frost spell marks the target", () => {
+    const status = new EnemySpellStatusMap();
+    status.applyBrittle("e1", 10, 2500);
+    const entries = enemySpellStatusBuffEntries("e1", status);
+    expect(entries.map((e) => e.id)).toEqual(["enemy_afflict_brittled"]);
+    expect(entries[0]?.detail).toContain("non-frost");
+    expect(entries[0]?.pulse).toBe(true);
+    expect(entries[0]?.icon).toEqual({
+      sheet: "talent",
+      name: "snowflake-2",
+      tint: 0x5eb0f0,
+    });
   });
 
   it("lists a bleed on its own channel", () => {

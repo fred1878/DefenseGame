@@ -29,6 +29,11 @@ export type StructureLevelStats = {
   hp: number;
   /** Gold: level 1 = build price, level 2/3 = upgrade increment. */
   cost: number;
+  /**
+   * Yard level required for this tier (level row index + 1). When absent, the
+   * global `tierByYardLevel` table applies.
+   */
+  yardLevel?: number | undefined;
   /** Damage per trigger / shot / blast. */
   damage?: number | undefined;
   /** Per-target (trap) or per-shot (turret) cooldown. */
@@ -117,7 +122,7 @@ export type StructuresConfig = {
   heroClearingRowMax: number;
   refundPct: number;
   ruinRebuildPct: number;
-  repairGoldPerHp: number;
+  repairHpPct: number;
   repairChargePct: number;
   structureWinWearPct: number;
   /** Night the Yard becomes buildable. */
@@ -149,6 +154,12 @@ export type PlacedStructure = {
   charges?: number | undefined;
   /** Destroyed last night: shown as a ruin, rebuildable for `ruinRebuildPct` (kegs: `rebuyPct`) of the gold invested. */
   ruined?: boolean | undefined;
+  /**
+   * Spike traps only: uid of the solid structure this spike is mounted on.
+   * When that structure is destroyed, sold or moved, the spike follows it
+   * (destroyed with it, sold with it, moved with it).
+   */
+  anchorUid?: string | undefined;
 };
 
 export type LayoutStructure = {

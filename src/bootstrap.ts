@@ -1,7 +1,9 @@
 import { markBoot, measureBoot } from "./core/bootPerf";
+import { installBootWatch } from "./core/loading/bootScreen";
 import { cleanupLegacyPwa } from "./cleanupLegacyPwa";
 import { ensureFreshBuild } from "./ensureFreshBuild";
 import { networkDebugEnabledFromSearch } from "./debug/networkDebugFlag";
+import { errorPanelEnabledFromSearch } from "./debug/errorPanelFlag";
 
 /**
  * Thin entry: version check, then dynamically import the Phaser app chunk.
@@ -25,6 +27,22 @@ function checkFreshBuild(): void {
 }
 
 /**
+ * The on-screen error panel is on by default: load it before anything else,
+ * so errors from the first fetches and the boot path are captured too.
+ * `?errpanel=0` (or `false` / `off`) turns it off and the panel chunk is never
+ * requested.
+ */
+async function installErrorPanelIfRequested(): Promise<void> {
+  if (!errorPanelEnabledFromSearch(window.location.search)) return;
+  try {
+    const { installErrorPanel } = await import("./debug/errorPanel");
+    installErrorPanel(window);
+  } catch {
+    // Debug aid only: a failed load must not stop the game booting.
+  }
+}
+
+/**
  * `?netdebug=1`: load the network overlay before anything fetches, so the
  * version check and the app chunks are listed too. Without the flag the
  * overlay chunk is never requested.
@@ -41,12 +59,15 @@ async function installNetworkDebugIfRequested(): Promise<void> {
 
 async function boot(): Promise<void> {
   markBoot("defensegame:bootstrap-start");
+  await installErrorPanelIfRequested();
   await installNetworkDebugIfRequested();
   // Before anything else: a player still running the deleted PWA's worker
   // reloads onto this build instead of its stale precache.
   await cleanupLegacyPwa();
   checkFreshBuild();
-  void import("phaser");
+  // Warm the vendor chunk beside the app chunk. A failed preload is not fatal:
+  // gameMain imports Phaser too, and its failure reaches the boot watch.
+  void import("phaser").catch(() => undefined);
 
   markBoot("defensegame:gamemain-import-start");
   await import("./gameMain");
@@ -58,4 +79,9 @@ async function boot(): Promise<void> {
   );
 }
 
-void boot();
+// Catch a failed boot attempt, and the floating `start()` promise inside
+// gameMain, while the HTML splash is still on screen.
+const bootWatch = installBootWatch(() => window.location.reload());
+void boot().catch((err: unknown) => {
+  bootWatch.fail(err);
+});

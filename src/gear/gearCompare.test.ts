@@ -12,11 +12,13 @@ import type {
 
 const catalog = gearFixture();
 
-// Pin the player knobs the crit and melee arc rows read, not shipped values.
+// Pin the player knobs the crit, reach, arc and knockback rows read.
 useTuning("player", {
   critChancePct: 10,
   critDamagePct: 50,
+  meleeStrikeRangeWu: 100,
   meleeArcDeg: 120,
+  meleeKnockbackWu: 250,
 });
 
 const item = (
@@ -283,7 +285,7 @@ describe("compareGear", () => {
     });
   });
 
-  it("shows a knockback row for impact gear", () => {
+  it("shows a knockback row in world units for knockback gear", () => {
     const impact: GearCatalog = {
       ...catalog,
       uniques: {
@@ -301,7 +303,52 @@ describe("compareGear", () => {
       compareGear(impact, g, equipItem(impact, g, 1)).find(
         (r) => r.label === "Knockback",
       ),
-    ).toMatchObject({ from: "0%", to: "10%", delta: "▲10%", better: true });
+    ).toMatchObject({ from: "250", to: "275", delta: "▲25", better: true });
+  });
+
+  it("shows weapon base reach, arc and knockback on a weapon swap", () => {
+    const base = catalog.bases.blade!;
+    const variant = (
+      id: string,
+      rangeWu: number,
+      arcDeg: number,
+      knockbackWu: number,
+    ) => ({
+      ...base,
+      id,
+      name: id,
+      melee: { ...base.melee!, rangeWu, arcDeg, knockbackWu },
+    });
+    const cat: GearCatalog = {
+      ...catalog,
+      bases: {
+        ...catalog.bases,
+        long_blade: variant("long_blade", 110, 100, 240),
+        short_blade: variant("short_blade", 90, 80, 160),
+      },
+    };
+    const worn = gear([item(1, "long_blade"), item(2, "short_blade")], {
+      meleeWeapon: 1,
+    });
+    const rows = compareGear(cat, worn, equipItem(cat, worn, 2));
+    expect(rows.find((r) => r.label === "Melee reach")).toMatchObject({
+      from: "110",
+      to: "90",
+      delta: "▼20",
+      better: false,
+    });
+    expect(rows.find((r) => r.label === "Melee arc")).toMatchObject({
+      from: "100°",
+      to: "80°",
+      delta: "▼20°",
+      better: false,
+    });
+    expect(rows.find((r) => r.label === "Knockback")).toMatchObject({
+      from: "240",
+      to: "160",
+      delta: "▼80",
+      better: false,
+    });
   });
 
   it("shows projectile speed when equipping a ranged weapon", () => {

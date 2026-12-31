@@ -5416,7 +5416,7 @@ window.CONFIG_MOCK = {
     "gameplay": {
       "wall": {
         "baseHp": 100,
-        "hpPerLevel": 50,
+        "hpPerLevel": 50
       },
       "nightEnd": {
         "winHealHp": 10
@@ -5434,7 +5434,6 @@ window.CONFIG_MOCK = {
         "minSlowSpeedMul": 0.1,
         "enemyKnockbackDecayMs": 260,
         "knockbackWeightBaseline": 100,
-        "enemyProjectileKnockbackMul": 0.65,
         "enemyProjectileHitSlackPx": 6,
         "playerProjectileHitSlackPx": 6,
         "lobOvershootPx": 14,
@@ -5552,7 +5551,8 @@ window.CONFIG_MOCK = {
           "learnable": false,
           "pricePoints": 15,
           "effects": {
-            "affixValueMulPct": 30
+            "affixValueMulPct": 30,
+            "cannotUnequip": true
           }
         },
         "keen": {
@@ -18029,7 +18029,7 @@ window.CONFIG_MOCK = {
       "heroClearingRowMax": 11,
       "refundPct": 70,
       "ruinRebuildPct": 50,
-      "repairGoldPerHp": 0.12,
+      "repairHpPct": 50,
       "repairChargePct": 30,
       "structureWinWearPct": 8,
       "yardUnlockNight": 3,
@@ -18287,12 +18287,12 @@ window.CONFIG_MOCK = {
         "startingPoints": 2,
         "rowGates": [
           0,
-          5,
-          10,
-          15,
-          20
+          6,
+          12,
+          18,
+          24
         ],
-        "capstoneAttunement": 2,
+        "capstoneAttunement": 3,
         "pactGates": [
           4,
           8,
@@ -18520,13 +18520,13 @@ window.CONFIG_MOCK = {
               "name": "Weapon Mastery",
               "icon": "crossed-swords",
               "station": 3,
-              "maxRank": 5,
+              "maxRank": 2,
               "description": "Your swings reach further.",
               "perRank": {
                 "modifiers": [
                   {
                     "stat": "meleeRangePct",
-                    "value": 2
+                    "value": 5
                   }
                 ]
               }
@@ -18947,7 +18947,7 @@ window.CONFIG_MOCK = {
               "requires": [
                 {
                   "node": "short_fuse",
-                  "minRank": 1
+                  "minRank": 2
                 }
               ],
               "perRank": {
@@ -19116,6 +19116,7 @@ window.CONFIG_MOCK = {
               "name": "Master Artificer",
               "icon": "gear-hammer",
               "station": 5,
+              "attunement": 0,
               "maxRank": 3,
               "description": "The work is never finished.",
               "perRank": {
@@ -19292,28 +19293,7 @@ window.CONFIG_MOCK = {
                 "modifiers": [
                   {
                     "stat": "spellVampPct",
-                    "value": 3
-                  }
-                ]
-              },
-              "requires": []
-            },
-            {
-              "id": "bone_armour",
-              "name": "Bone Armour",
-              "icon": "skull-shield",
-              "station": 2,
-              "maxRank": 2,
-              "description": "Ribs over ribs.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "armour",
-                    "value": 4
-                  },
-                  {
-                    "stat": "allyFlatReduction",
-                    "value": 0.5
+                    "value": 1
                   }
                 ]
               },
@@ -19345,12 +19325,7 @@ window.CONFIG_MOCK = {
               "maxRank": 1,
               "description": "The ground answers when you call.",
               "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "armour",
-                    "value": 6
-                  }
-                ],
+                "modifiers": [],
                 "abilities": [
                   {
                     "kind": "risenZombie",
@@ -19470,20 +19445,17 @@ window.CONFIG_MOCK = {
               "icon": "ribcage",
               "station": 4,
               "maxRank": 3,
-              "description": "A rampart of the fallen.",
+              "description": "The fallen rise once more, as a rampart of bones.",
               "perRank": {
-                "modifiers": [
+                "abilities": [
                   {
-                    "stat": "allyFlatReduction",
-                    "value": 0.5
-                  },
-                  {
-                    "stat": "allyArmour",
-                    "value": 5
-                  },
-                  {
-                    "stat": "allyMaxHpPct",
-                    "value": 5
+                    "kind": "boneWall",
+                    "hp": 60,
+                    "ms": 4000,
+                    "damage": 2,
+                    "slowPct": 10,
+                    "cursePct": 5,
+                    "debuffMs": 2000
                   }
                 ]
               },
@@ -19818,6 +19790,23 @@ window.CONFIG_MOCK = {
               ]
             },
             {
+              "id": "winds_of_change",
+              "name": "Winds of Change",
+              "icon": "windy-stripes",
+              "station": 2,
+              "maxRank": 3,
+              "description": "Everything that slows now slows a little more.",
+              "perRank": {
+                "abilities": [
+                  {
+                    "kind": "slowStrength",
+                    "pctPerRank": 3,
+                    "aoeRadiusPct": 30
+                  }
+                ]
+              }
+            },
+            {
               "id": "stutter",
               "name": "Stutter",
               "icon": "time-trap",
@@ -19874,23 +19863,6 @@ window.CONFIG_MOCK = {
               }
             },
             {
-              "id": "winds_of_change",
-              "name": "Winds of Change",
-              "icon": "windy-stripes",
-              "station": 2,
-              "maxRank": 3,
-              "description": "Everything that slows now slows a little more.",
-              "perRank": {
-                "abilities": [
-                  {
-                    "kind": "slowStrength",
-                    "pctPerRank": 3,
-                    "aoeRadiusPct": 30
-                  }
-                ]
-              }
-            },
-            {
               "id": "second_chance",
               "name": "Second Chance",
               "icon": "extra-time",
@@ -19930,8 +19902,7 @@ window.CONFIG_MOCK = {
                 "abilities": [
                   {
                     "kind": "lineStun",
-                    "chancePct": 10,
-                    "stunMs": 500,
+                    "chancePct": 50,
                     "widthWu": 35,
                     "lengthWu": 200
                   }
@@ -19990,6 +19961,7 @@ window.CONFIG_MOCK = {
               "station": 5,
               "group": "kairos_5",
               "maxRank": 1,
+              "attunement": 3,
               "description": "The night gives the last three seconds back.",
               "perRank": {
                 "modifiers": [
@@ -20049,6 +20021,7 @@ window.CONFIG_MOCK = {
               "icon": "duration",
               "station": 5,
               "maxRank": 3,
+              "attunement": 0,
               "description": "Everything you owe comes due at once.",
               "perRank": {
                 "modifiers": [
@@ -20070,6 +20043,7 @@ window.CONFIG_MOCK = {
               "name": "Still Field",
               "icon": "temporary-shield",
               "station": 5,
+              "attunement": 0,
               "maxRank": 2,
               "description": "The field takes the edge off every blow.",
               "perRank": {
@@ -20193,24 +20167,6 @@ window.CONFIG_MOCK = {
               "requires": []
             },
             {
-              "id": "sharp_edge",
-              "name": "Sharp Edge",
-              "icon": "bowie-knife",
-              "station": 4,
-              "maxRank": 3,
-              "description": "Every ten percent of crit chance sharpens the blade.",
-              "perRank": {
-                "abilities": [
-                  {
-                    "kind": "critWeaponDamage",
-                    "damage": 1,
-                    "perCritPct": 8
-                  }
-                ]
-              },
-              "requires": []
-            },
-            {
               "id": "double_or_nothing",
               "name": "Double or Nothing",
               "icon": "dice-target",
@@ -20290,6 +20246,44 @@ window.CONFIG_MOCK = {
               ]
             },
             {
+              "id": "roulette",
+              "name": "Roulette",
+              "icon": "bullseye",
+              "station": 2,
+              "maxRank": 2,
+              "description": "Every hit spins the wheel.",
+              "perRank": {
+                "modifiers": [
+                  {
+                    "stat": "critChancePct",
+                    "value": 3
+                  }
+                ]
+              },
+              "requires": []
+            },
+            {
+              "id": "card_sharp",
+              "name": "Card Sharp",
+              "icon": "card-play",
+              "station": 2,
+              "maxRank": 2,
+              "description": "Fast hands, faster feet.",
+              "perRank": {
+                "modifiers": [
+                  {
+                    "stat": "attackSpeedPct",
+                    "value": 4
+                  },
+                  {
+                    "stat": "moveSpeedPct",
+                    "value": 4
+                  }
+                ]
+              },
+              "requires": []
+            },
+            {
               "id": "snake_eyes",
               "name": "Snake Eyes",
               "icon": "inverted-dice-1",
@@ -20359,38 +20353,18 @@ window.CONFIG_MOCK = {
               "requires": []
             },
             {
-              "id": "roulette",
-              "name": "Roulette",
-              "icon": "bullseye",
-              "station": 2,
-              "maxRank": 2,
-              "description": "Every hit spins the wheel.",
+              "id": "sharp_edge",
+              "name": "Sharp Edge",
+              "icon": "bowie-knife",
+              "station": 4,
+              "maxRank": 3,
+              "description": "Every ten percent of crit chance sharpens the blade.",
               "perRank": {
-                "modifiers": [
+                "abilities": [
                   {
-                    "stat": "critChancePct",
-                    "value": 3
-                  }
-                ]
-              },
-              "requires": []
-            },
-            {
-              "id": "card_sharp",
-              "name": "Card Sharp",
-              "icon": "card-play",
-              "station": 2,
-              "maxRank": 2,
-              "description": "Fast hands, faster feet.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "attackSpeedPct",
-                    "value": 4
-                  },
-                  {
-                    "stat": "moveSpeedPct",
-                    "value": 4
+                    "kind": "critWeaponDamage",
+                    "damage": 1,
+                    "perCritPct": 8
                   }
                 ]
               },
@@ -20469,7 +20443,7 @@ window.CONFIG_MOCK = {
               "icon": "card-draw",
               "station": 4,
               "maxRank": 5,
-              "description": "Every card a winner.",
+              "description": "Every card a winner, until the deck takes a hit.",
               "perRank": {
                 "modifiers": [
                   {
@@ -20652,22 +20626,6 @@ window.CONFIG_MOCK = {
             },
             {
               "station": 2,
-              "id": "tough",
-              "name": "Tough",
-              "icon": "bracers",
-              "maxRank": 1,
-              "description": "Stubborn flesh.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "maxHpPct",
-                    "value": 6
-                  }
-                ]
-              }
-            },
-            {
-              "station": 2,
               "id": "iron_stomach",
               "name": "Iron Stomach",
               "icon": "meat",
@@ -20678,22 +20636,6 @@ window.CONFIG_MOCK = {
                   {
                     "kind": "healingReceived",
                     "pct": 10
-                  }
-                ]
-              }
-            },
-            {
-              "station": 2,
-              "id": "steady",
-              "name": "Steady",
-              "icon": "steeltoe-boots",
-              "maxRank": 2,
-              "description": "Wounded feet still move.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "moveSpeedPct",
-                    "value": 5
                   }
                 ]
               }
@@ -20763,7 +20705,8 @@ window.CONFIG_MOCK = {
                   }
                 ]
               },
-              "group": "survivor_3"
+              "group": "survivor_3",
+              "attunement": 2
             },
             {
               "station": 3,
@@ -20786,8 +20729,7 @@ window.CONFIG_MOCK = {
                     "fromHpPct": 50
                   }
                 ]
-              },
-              "group": "survivor_3"
+              }
             },
             {
               "station": 3,
@@ -20803,23 +20745,9 @@ window.CONFIG_MOCK = {
                     "armour": 7
                   }
                 ]
-              }
-            },
-            {
-              "station": 3,
-              "id": "stubborn",
-              "name": "Stubborn",
-              "icon": "rock",
-              "maxRank": 1,
-              "description": "Still here.",
-              "perRank": {
-                "abilities": [
-                  {
-                    "kind": "critIgnore",
-                    "chancePct": 25
-                  }
-                ]
-              }
+              },
+              "group": "survivor_3",
+              "attunement": 2
             },
             {
               "station": 3,
@@ -21019,6 +20947,7 @@ window.CONFIG_MOCK = {
               "id": "sixth_wind",
               "name": "Sixth Wind",
               "icon": "life-in-the-balance",
+              "attunement": 0,
               "maxRank": 1,
               "description": "Still here. Still standing.",
               "perRank": {
@@ -21043,6 +20972,7 @@ window.CONFIG_MOCK = {
               "id": "nine_lives",
               "name": "Nine Lives",
               "icon": "life-support",
+              "attunement": 0,
               "maxRank": 1,
               "description": "Nine times the night tries.",
               "perRank": {

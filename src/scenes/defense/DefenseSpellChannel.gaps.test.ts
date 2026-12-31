@@ -35,7 +35,7 @@ function channelHost(): DefenseSpellDirectorHost {
     targeting: {
       facingTarget: vi.fn(() => ({ x: 40, y: 50 })),
     },
-    spellCaster: { isChanneling: () => false },
+    spellCaster: { isChanneling: () => false, castAllowsMovement: () => false },
     enemySpellStatus: { applyDot: vi.fn() },
     castBar: {
       setVisible: vi.fn(),
@@ -146,6 +146,7 @@ describe("updateDefenseSpellChanneling guards", () => {
     }));
     host.spellCaster = {
       isChanneling: () => true,
+      castAllowsMovement: () => false,
       getActiveSpellId: () => null,
       getCastPhase: () => "windup",
       updateChannel,

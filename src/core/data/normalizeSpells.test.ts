@@ -30,7 +30,9 @@ function requiredAmounts(
   const m = partial.mechanicType;
   const out: Partial<SpellDefinition> = {};
   if (m === "heal") out.healAmount = 10;
-  else if (!["ice_wall", "buff", "blink", "channeled_area"].includes(m)) {
+  else if (
+    !["ice_wall", "buff", "blink", "dash", "channeled_area"].includes(m)
+  ) {
     out.baseDamage = 10;
     out.damageType = "fire";
   }
@@ -94,6 +96,22 @@ const KNOCKBACK_FIXTURE_CATALOG = {
       blinkPartialMoveEpsilonWu: 0.5,
     }),
     spellRow({
+      id: "test_dash",
+      mechanicType: "dash",
+      dashDistanceWu: 200,
+      dashDurationMs: 200,
+      dashResolveBinarySearchIterations: 24,
+      dashPartialMoveEpsilonWu: 0.5,
+      dashEdgeInsetWu: 24,
+    }),
+    spellRow({
+      id: "shadow_bolt",
+      mechanicType: "tracking_projectile",
+      knockbackWu: 50,
+      castWhileMoving: true,
+      castMoveSpeedPct: 55,
+    }),
+    spellRow({
       id: "test_swing",
       mechanicType: "swing",
       swingRangeWu: 48,
@@ -144,6 +162,15 @@ describe("normalizeSpellCatalog", () => {
     expect(blink?.blinkDistanceWu).toBe(120);
     expect(blink?.blinkResolveBinarySearchIterations).toBe(24);
     expect(blink?.blinkPartialMoveEpsilonWu).toBe(0.5);
+
+    const dash = rows.find((s) => s.id === "test_dash");
+    expect(dash?.dashDistanceWu).toBe(200);
+    expect(dash?.dashDurationMs).toBe(200);
+    expect(dash?.dashEdgeInsetWu).toBe(24);
+
+    const moving = rows.find((s) => s.id === "shadow_bolt");
+    expect(moving?.castWhileMoving).toBe(true);
+    expect(moving?.castMoveSpeedPct).toBe(55);
 
     const swing = rows.find((s) => s.id === "test_swing");
     expect(swing?.swingRangeWu).toBe(48);
@@ -290,6 +317,82 @@ describe("normalizeSpellCatalog", () => {
     expect(() => normalizeSpellCatalog({ spells: [noInterval] })).toThrow(
       /totemFireIntervalMs/,
     );
+  });
+
+  it("requires a dash distance, duration and landing fields", () => {
+    const valid = () =>
+      spellRow({
+        id: "dash",
+        mechanicType: "dash",
+        dashDistanceWu: 200,
+        dashDurationMs: 200,
+        dashResolveBinarySearchIterations: 24,
+        dashPartialMoveEpsilonWu: 0.5,
+        dashEdgeInsetWu: 24,
+      });
+    expect(() => normalizeSpellCatalog({ spells: [valid()] })).not.toThrow();
+    for (const field of [
+      "dashDistanceWu",
+      "dashDurationMs",
+      "dashResolveBinarySearchIterations",
+      "dashPartialMoveEpsilonWu",
+    ] as const) {
+      const row = valid();
+      delete row[field];
+      expect(() => normalizeSpellCatalog({ spells: [row] })).toThrow(
+        new RegExp(`dash\\.${field}`),
+      );
+    }
+    const noInset = valid();
+    delete noInset.dashEdgeInsetWu;
+    expect(() => normalizeSpellCatalog({ spells: [noInset] })).not.toThrow();
+    expect(() =>
+      normalizeSpellCatalog({ spells: [{ ...valid(), dashDistanceWu: 0 }] }),
+    ).toThrow(/dashDistanceWu must be > 0/);
+    expect(() =>
+      normalizeSpellCatalog({ spells: [{ ...valid(), dashDurationMs: 0 }] }),
+    ).toThrow(/dashDurationMs must be > 0/);
+  });
+
+  it("requires a walk speed percent when a windup is cast while moving", () => {
+    const valid = () =>
+      spellRow({
+        id: "shadow_bolt",
+        mechanicType: "tracking_projectile",
+        knockbackWu: 50,
+        castWhileMoving: true,
+        castMoveSpeedPct: 55,
+      });
+    expect(() => normalizeSpellCatalog({ spells: [valid()] })).not.toThrow();
+
+    const noPct = valid();
+    delete noPct.castMoveSpeedPct;
+    expect(() => normalizeSpellCatalog({ spells: [noPct] })).toThrow(
+      /castMoveSpeedPct/,
+    );
+    expect(() =>
+      normalizeSpellCatalog({ spells: [{ ...valid(), castMoveSpeedPct: 0 }] }),
+    ).toThrow(/castMoveSpeedPct must be in/);
+    expect(() =>
+      normalizeSpellCatalog({
+        spells: [{ ...valid(), castMoveSpeedPct: 101 }],
+      }),
+    ).toThrow(/castMoveSpeedPct must be in/);
+    expect(() =>
+      normalizeSpellCatalog({
+        spells: [{ ...valid(), castMoveSpeedPct: 100 }],
+      }),
+    ).not.toThrow();
+    expect(() =>
+      normalizeSpellCatalog({
+        spells: [
+          {
+            ...valid(),
+            castWhileMoving: "yes" as unknown as boolean,
+          },
+        ],
+      }),
+    ).toThrow(/castWhileMoving must be a boolean/);
   });
 
   it("validates shadowform bounds and catalog helpers", () => {

@@ -61,10 +61,12 @@ function makeHost(
     save: { buildings: {} } as DefenseSpellDirectorHost["save"],
     player: {
       canAttack: () => true,
+      isDashing: () => false,
       sprite: { x: 0, y: 0, setVelocity: vi.fn() },
       getFacingAngle: () => 0,
       faceToward: vi.fn(),
       showSpellCast: vi.fn(),
+      showInstantCast: vi.fn(),
     } as unknown as DefenseSpellDirectorHost["player"],
     projectiles: [],
     targeting: {
@@ -125,6 +127,7 @@ function makeHost(
     enemyIceRootFx: { tick: vi.fn(), reset: vi.fn() },
     enemyIceStunFx: { tick: vi.fn(), reset: vi.fn() },
     enemyBurnFx: { tick: vi.fn(), reset: vi.fn() },
+    enemyBrittleFx: { tick: vi.fn(), reset: vi.fn() },
     enemyCurseFx: { tick: vi.fn(), reset: vi.fn() },
     spellInputQueue: new SpellInputQueue(),
     spellCaster: new SpellCastController(),

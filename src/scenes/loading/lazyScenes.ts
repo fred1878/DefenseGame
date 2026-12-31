@@ -1,10 +1,12 @@
 import type Phaser from "phaser";
 
 let defenseScenePromise: Promise<void> | null = null;
+let adventureScenePromise: Promise<void> | null = null;
 let debugMenuScenePromise: Promise<void> | null = null;
 let endlessSetupScenePromise: Promise<void> | null = null;
 let wavePlannerSetupScenePromise: Promise<void> | null = null;
 let fortifyScenePromise: Promise<void> | null = null;
+let townShopInteriorScenePromise: Promise<void> | null = null;
 
 /**
  * How long a scene chunk may stay unsettled before the attempt is abandoned.
@@ -75,6 +77,23 @@ export async function ensureDefenseScene(game: Phaser.Game): Promise<void> {
   await defenseScenePromise;
 }
 
+export async function ensureAdventureScene(game: Phaser.Game): Promise<void> {
+  const key = "Adventure";
+  if (game.scene.getScene(key)) return;
+  if (!adventureScenePromise) {
+    adventureScenePromise = settleOrForget(
+      import("../AdventureScene").then(({ AdventureScene }) => {
+        if (game.scene.getScene(key)) return;
+        game.scene.add(key, AdventureScene, false);
+      }),
+      () => {
+        adventureScenePromise = null;
+      },
+    );
+  }
+  await adventureScenePromise;
+}
+
 export async function ensureDebugMenuScene(game: Phaser.Game): Promise<void> {
   const key = "DebugMenu";
   if (game.scene.getScene(key)) return;
@@ -130,6 +149,25 @@ export async function ensureWavePlannerSetupScene(
   await wavePlannerSetupScenePromise;
 }
 
+export async function ensureTownShopInteriorScene(
+  game: Phaser.Game,
+): Promise<void> {
+  const key = "TownShopInterior";
+  if (game.scene.getScene(key)) return;
+  if (!townShopInteriorScenePromise) {
+    townShopInteriorScenePromise = settleOrForget(
+      import("../TownShopInteriorScene").then(({ TownShopInteriorScene }) => {
+        if (game.scene.getScene(key)) return;
+        game.scene.add(key, TownShopInteriorScene, false);
+      }),
+      () => {
+        townShopInteriorScenePromise = null;
+      },
+    );
+  }
+  await townShopInteriorScenePromise;
+}
+
 export async function ensureFortifyScene(game: Phaser.Game): Promise<void> {
   const key = "TownFortify";
   if (game.scene.getScene(key)) return;
@@ -149,8 +187,10 @@ export async function ensureFortifyScene(game: Phaser.Game): Promise<void> {
 
 export function resetLazyScenesForTests(): void {
   defenseScenePromise = null;
+  adventureScenePromise = null;
   debugMenuScenePromise = null;
   endlessSetupScenePromise = null;
   wavePlannerSetupScenePromise = null;
   fortifyScenePromise = null;
+  townShopInteriorScenePromise = null;
 }

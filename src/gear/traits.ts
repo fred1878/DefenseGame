@@ -11,12 +11,33 @@ import { pickWeighted, randInt } from "../core/rng";
 import type {
   GearCatalog,
   ItemBase,
+  ItemInstance,
   ItemTraitDef,
   RarityId,
   TraitEffects,
   UniqueDef,
 } from "./gearTypes";
 import { RARITY_IDS } from "./gearTypes";
+
+/** True when the item may not leave its equip slot (swap or unequip). */
+export function itemCannotUnequip(
+  catalog: GearCatalog,
+  item: ItemInstance,
+): boolean {
+  return unequipLockTrait(catalog, item) !== undefined;
+}
+
+/** First carried trait that locks the item in its slot, if any. */
+export function unequipLockTrait(
+  catalog: GearCatalog,
+  item: ItemInstance,
+): ItemTraitDef | undefined {
+  for (const id of item.traits ?? []) {
+    const trait = catalog.traits[id];
+    if (trait?.effects.cannotUnequip === true) return trait;
+  }
+  return undefined;
+}
 
 /** Chance (0..100) that a roll of `rarity` carries a trait. */
 export function traitChance(catalog: GearCatalog, rarity: RarityId): number {

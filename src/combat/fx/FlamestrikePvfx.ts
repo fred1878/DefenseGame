@@ -1,11 +1,9 @@
 import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
-import {
-  assertPvfxClipReady,
-  PVFX_ANIM,
-  PVFX_TEXTURE,
-} from "../../content/combatPvfxAssets";
+import { PVFX_ANIM, PVFX_TEXTURE } from "../../content/combatPvfxAssets";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
+import { fxTextureGuard } from "../../content/fxGuard";
+import { worldDisplayPx } from "../../config/worldScale";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
 
@@ -46,20 +44,33 @@ export function scatterPointsInDisk(
   return points;
 }
 
-function firePillarDisplaySize(blastRadiusPx: number): {
+function firePillarDisplaySize(
+  blastRadiusPx: number,
+  registry: Phaser.Data.DataManager,
+): {
   width: number;
   height: number;
 } {
-  const height = Math.max(blastRadiusPx * 1.05, FIRE_PILLAR_SOURCE_H);
+  // The floor is a source-pixel minimum, scaled with the map like the radius.
+  const height = Math.max(
+    blastRadiusPx * 1.05,
+    FIRE_PILLAR_SOURCE_H * worldDisplayPx(1, registry),
+  );
   const width = height * (FIRE_PILLAR_SOURCE_W / FIRE_PILLAR_SOURCE_H);
   return { width, height };
 }
 
-function groundFlamesDisplaySize(blastRadiusPx: number): {
+function groundFlamesDisplaySize(
+  blastRadiusPx: number,
+  registry: Phaser.Data.DataManager,
+): {
   width: number;
   height: number;
 } {
-  const width = Math.max(blastRadiusPx * 0.55, GROUND_FLAMES_SOURCE_W);
+  const width = Math.max(
+    blastRadiusPx * 0.55,
+    GROUND_FLAMES_SOURCE_W * worldDisplayPx(1, registry),
+  );
   const height = width * (GROUND_FLAMES_SOURCE_H / GROUND_FLAMES_SOURCE_W);
   return { width, height };
 }
@@ -72,13 +83,9 @@ export function playFlamestrikeFirePillarBurst(
   blastRadiusPx: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  assertPvfxClipReady(
-    scene,
-    PVFX_TEXTURE.firePillar,
-    PVFX_ANIM.firePillar,
-    "flamestrike_impact",
-  );
-  const display = firePillarDisplaySize(blastRadiusPx);
+  if (!fxTextureGuard(scene, [PVFX_TEXTURE.firePillar], "FlamestrikePvfx"))
+    return;
+  const display = firePillarDisplaySize(blastRadiusPx, scene.registry);
   for (const pt of scatterPointsInDisk(
     centerX,
     centerY,
@@ -115,13 +122,9 @@ export function spawnFlamestrikeGroundFlamesLinger(
   blastRadiusPx: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): FlamestrikeLingerFxHandle {
-  assertPvfxClipReady(
-    scene,
-    PVFX_TEXTURE.groundFlames,
-    PVFX_ANIM.groundFlamesLoop,
-    "flamestrike_linger",
-  );
-  const display = groundFlamesDisplaySize(blastRadiusPx);
+  if (!fxTextureGuard(scene, [PVFX_TEXTURE.groundFlames], "FlamestrikePvfx"))
+    return { destroy: () => {} };
+  const display = groundFlamesDisplaySize(blastRadiusPx, scene.registry);
   const sprites: Phaser.GameObjects.Sprite[] = [];
   for (const pt of scatterPointsInDisk(
     centerX,

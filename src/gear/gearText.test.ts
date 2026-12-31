@@ -197,6 +197,15 @@ describe("gearText labels", () => {
     expect(procLabel({ kind: "stun", chancePct: 10, ms: 400 })).toBe(
       "10% on hit: Stun 0.4s",
     );
+    expect(
+      procLabel({
+        kind: "slow",
+        chancePct: 30,
+        slowPct: 20,
+        ms: 800,
+        hitScope: "weaponAndSpellDirect",
+      }),
+    ).toBe("30% on weapon or spell hit: Slow 20% for 0.8s");
     // Cards use the compact wording so the rolled number stays visible.
     expect(
       procCardParts({
@@ -656,6 +665,16 @@ describe("gear diffs", () => {
     );
   });
 
+  it("uses the unlocked relic slot for a third trinket diff", () => {
+    const gear: SaveGear = {
+      items: [inst(1, "idol"), inst(2, "idol"), inst(3, "idol")],
+      equipped: { trinket1: 1, trinket2: 2 },
+      nextUid: 4,
+    };
+    expect(equipDiff(catalog, gear, 3)).toEqual([]);
+    expect(equipDiff(catalog, gear, 3, true).length).toBeGreaterThan(0);
+  });
+
   it("formats ranged shot time in whole tenths", () => {
     const gear: SaveGear = {
       items: [inst(1, "bow", { itemLevel: 2 })],
@@ -823,5 +842,21 @@ describe("traitEffectSummary", () => {
     expect(traitEffectSummary(traitWith({ onDeath: "destroy" }))).toBe(
       "shatters on death",
     );
+  });
+
+  it("says when a trait binds the item to its slot", () => {
+    expect(
+      traitEffectSummary(
+        traitWith({ affixCountBonus: 1, cannotUnequip: true }),
+      ),
+    ).toBe("+1 affix · cannot be unequipped");
+  });
+
+  it("lists bound generation rules together", () => {
+    expect(
+      traitEffectSummary(
+        traitWith({ affixValueMulPct: 30, cannotUnequip: true }),
+      ),
+    ).toBe("affix values +30% · cannot be unequipped");
   });
 });

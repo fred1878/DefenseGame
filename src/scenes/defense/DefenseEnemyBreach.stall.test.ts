@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createEnemyNav } from "../../ai/brainShared";
 import type { EnemyInstance } from "../../entities/Enemy";
+import { shippedEnemyCombat } from "../../test/shippedEnemyCombat";
 import {
   type BreachStructuresView,
   createEnemyBreachInfoLookup,
@@ -70,5 +71,22 @@ describe("resolveBreachAttack stall fallback", () => {
     const store = { enemies: {} } as never;
     const lookup = createEnemyBreachInfoLookup(store);
     expect(() => lookup("zombie")).toThrow(/No enemies.json row for "zombie"/);
+  });
+
+  it("records the catalog wall damage used for structure hits", () => {
+    const combat = shippedEnemyCombat("fast_sapper");
+    const store = {
+      enemies: {
+        sapper: {
+          behavior: "wallSiege",
+          combat,
+          breachDetourCells: 4,
+          structureDamageMul: 6,
+        },
+      },
+    } as never;
+    const info = createEnemyBreachInfoLookup(store)("sapper");
+    expect(info.wallDamage).toBe(combat.wall?.damage);
+    expect(info.hitDamage).toBe((combat.wall?.damage ?? 0) * 6);
   });
 });

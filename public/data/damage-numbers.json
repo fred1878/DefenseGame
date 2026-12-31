@@ -4,7 +4,7 @@
   "aggregateWindowMs": 120,
   "offsetY": -6,
   "anchorHeightFrac": 0.4,
-  "critFill": "#ff7a00",
+  "critFill": "#ffc02e",
   "incomingFill": "#ff3b30",
   "styles": {
     "physical": {
@@ -20,7 +20,7 @@
         "driftX": 0,
         "popScale": 1.35,
         "popMs": 120,
-        "critPopScale": 1.7
+        "critPopScale": 1.9
       }
     },
     "fire": {
@@ -36,7 +36,7 @@
         "driftX": 0,
         "popScale": 1.4,
         "popMs": 120,
-        "critPopScale": 1.7,
+        "critPopScale": 1.9,
         "flickerHz": 14
       }
     },
@@ -53,7 +53,7 @@
         "driftX": 0,
         "popScale": 1.2,
         "popMs": 120,
-        "critPopScale": 1.7
+        "critPopScale": 1.9
       }
     },
     "lightning": {
@@ -69,7 +69,7 @@
         "driftX": 0,
         "popScale": 1.45,
         "popMs": 120,
-        "critPopScale": 1.7,
+        "critPopScale": 1.9,
         "jitterPx": 3
       }
     },
@@ -86,7 +86,7 @@
         "driftX": 0,
         "popScale": 1.35,
         "popMs": 120,
-        "critPopScale": 1.7,
+        "critPopScale": 1.9,
         "waveAmp": 8,
         "waveHz": 2.2
       }
@@ -104,7 +104,7 @@
         "driftX": 0,
         "popScale": 1.2,
         "popMs": 120,
-        "critPopScale": 1.7,
+        "critPopScale": 1.9,
         "waveAmp": 4,
         "waveHz": 1.6
       }
@@ -122,7 +122,7 @@
         "driftX": 0,
         "popScale": 1.3,
         "popMs": 120,
-        "critPopScale": 1.7,
+        "critPopScale": 1.9,
         "waveAmp": 3,
         "waveHz": 3.2
       }

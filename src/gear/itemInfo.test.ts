@@ -54,7 +54,8 @@ describe("itemInfoView", () => {
     expect(field(view, "Rarity data", "unique chance").value).toBe("0%");
     expect(field(view, "Base data", "base.price").value).toBe("10g");
     expect(field(view, "Base data", "base.minItemLevel").value).toBe("1");
-    expect(field(view, "Value", "sell (30%)").value).toBe("3g");
+    // One 25% roll prices the item at 9g (10 × 0.92 quality), sell 30% = 2g.
+    expect(field(view, "Value", "sell (30%)").value).toBe("2g");
   });
 
   it("shows a resolved split in the gameplay numbers", () => {

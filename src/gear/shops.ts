@@ -5,7 +5,11 @@ import {
 } from "../core/economyPolicy";
 import bundledShops from "../../public/data/shops.json";
 import { normalizeShops } from "../core/data/normalizeShops";
-import type { SaveGame } from "../core/save/saveTypes";
+import {
+  BLACKSMITH_REROLL_FLAG,
+  saveHasFlag,
+} from "../core/save/dayTonightFlags";
+import type { DaySegment, SaveGame } from "../core/save/saveTypes";
 import { addConsumable, getConsumablesConfig } from "./consumables";
 import type { ConsumablesConfig } from "./consumableTypes";
 import {
@@ -34,6 +38,10 @@ import {
   ITEM_TYPES_BY_SHOP_CATEGORY,
 } from "./itemCategories";
 import { pickWeighted, randInt, type Rng } from "../core/rng";
+import {
+  bagCapacityWithPermanents,
+  traderRequestCount,
+} from "../systems/permanents";
 
 export const SHOP_IDS = ["trader", "blacksmith"] as const;
 export type ShopId = (typeof SHOP_IDS)[number];
@@ -111,10 +119,21 @@ export type ShopOffer =
  * trader stock, the blacksmith's masterwork stock and the trader's buy
  * requests (missing / null = roll on next visit).
  */
+export type SaveDayShopSession = {
+  shopId: string;
+  /** Segment the session was rolled in; it ends when the day leaves it. */
+  segment: DaySegment;
+  stock: ShopOffer[];
+};
+
 export type SaveShops = {
   trader: ShopOffer[] | null;
   blacksmith: ShopOffer[] | null;
   requests?: BuyRequest[] | null;
+  /** Day vendors unlocked via `unlockShop` rewards (`day_shops.json`); kept across night restock. */
+  unlockedShopIds?: string[];
+  /** Today's rolled segment vendor sessions; cleared on night restock and next commit. */
+  segmentShops?: SaveDayShopSession[];
 };
 
 let active: ShopsConfig | null = null;
@@ -165,6 +184,11 @@ export function traderAt(ctx: ShopContext, level: number): TraderConfig {
   let t = ctx.shops.trader;
   for (const row of t.levels.slice(0, level)) t = { ...t, ...row };
   return t;
+}
+
+/** Masterwork stock the blacksmith offers at the save's current level. */
+export function blacksmithStockCount(save: SaveGame, ctx: ShopContext): number {
+  return blacksmithAt(ctx, shopLevel(save, ctx, "blacksmith")).stockCount;
 }
 
 /** Blacksmith settings at an upgrade level (level rows stack in order). */
@@ -533,7 +557,10 @@ export function ensureShopStock(
               rollBuyRequests(
                 ctx.catalog,
                 ctx.shops.trader.requests,
-                traderAt(ctx, traderLevel).requestCount,
+                traderRequestCount(
+                  traderAt(ctx, traderLevel).requestCount,
+                  save,
+                ),
                 rng,
                 {
                   itemLevel: save.night,
@@ -600,6 +627,34 @@ export function rerollTrader(
     save: refillHiddenStock(rerolled, ctx, rng, "trader"),
     ok: true,
     message: `New stock for ${cost}g`,
+  };
+}
+
+/** Spend the blacksmith rush flag on one free masterwork restock. */
+export function rerollBlacksmith(
+  save: SaveGame,
+  ctx: ShopContext,
+  rng: Rng,
+): BuyResult {
+  if (!saveHasFlag(save, BLACKSMITH_REROLL_FLAG)) {
+    return { save, ok: false, message: "No rush order to spend" };
+  }
+  const level = shopLevel(save, ctx, "blacksmith");
+  if (blacksmithAt(ctx, level).stockCount <= 0) {
+    return { save, ok: false, message: "Upgrade the blacksmith first" };
+  }
+  const rerolled: SaveGame = {
+    ...save,
+    flags: save.flags.filter((flag) => flag !== BLACKSMITH_REROLL_FLAG),
+    shops: {
+      ...save.shops,
+      blacksmith: rollBlacksmithStock(ctx, save.night, rng, level),
+    },
+  };
+  return {
+    save: refillHiddenStock(rerolled, ctx, rng, "blacksmith"),
+    ok: true,
+    message: "Rush order: new masterworks",
   };
 }
 
@@ -702,7 +757,10 @@ function takeItemOffer(
       fail: { save, ok: false, message: "You already own that unique" },
     };
   }
-  if (bagItems(save.gear).length >= ctx.loot.inventoryCapacity) {
+  if (
+    bagItems(save.gear).length >=
+    bagCapacityWithPermanents(ctx.loot.inventoryCapacity, save)
+  ) {
     return {
       fail: { save, ok: false, message: "Bag is full — sell something first" },
     };
@@ -779,10 +837,14 @@ export function buyOffer(
 /** Saved shop block with bad rows dropped (missing → restock on next visit). */
 export function normalizeSaveShops(raw: unknown): SaveShops {
   const block = raw && typeof raw === "object" ? (raw as SaveShopsRaw) : {};
+  const unlockedShopIds = normalizeUnlockedShopIds(block.unlockedShopIds);
+  const segmentShops = normalizeSegmentShops(block.segmentShops);
   return {
     trader: normalizeStock(block.trader),
     blacksmith: normalizeStock(block.blacksmith),
     requests: normalizeSaveRequests(block.requests),
+    ...(unlockedShopIds ? { unlockedShopIds } : {}),
+    ...(segmentShops ? { segmentShops } : {}),
   };
 }
 
@@ -790,7 +852,40 @@ type SaveShopsRaw = {
   trader?: unknown;
   blacksmith?: unknown;
   requests?: unknown;
+  unlockedShopIds?: unknown;
+  segmentShops?: unknown;
 };
+
+const DAY_SEGMENTS: readonly DaySegment[] = ["morning", "afternoon", "evening"];
+
+function normalizeSegmentShops(raw: unknown): SaveDayShopSession[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: SaveDayShopSession[] = [];
+  for (const row of raw) {
+    if (!row || typeof row !== "object") continue;
+    const session = row as Partial<SaveDayShopSession>;
+    if (typeof session.shopId !== "string" || session.shopId.length === 0) {
+      continue;
+    }
+    if (!DAY_SEGMENTS.includes(session.segment as DaySegment)) continue;
+    out.push({
+      shopId: session.shopId,
+      segment: session.segment as DaySegment,
+      stock: normalizeStock(session.stock) ?? [],
+    });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+/** Non-empty vendor ids, deduped; absent when no usable id remains. */
+function normalizeUnlockedShopIds(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out = new Set<string>();
+  for (const id of raw) {
+    if (typeof id === "string" && id.length > 0) out.add(id);
+  }
+  return out.size > 0 ? [...out] : undefined;
+}
 
 function normalizeStock(list: unknown): ShopOffer[] | null {
   if (!Array.isArray(list)) return null;

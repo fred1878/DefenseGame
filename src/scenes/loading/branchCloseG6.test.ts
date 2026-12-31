@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Phaser from "phaser";
 import { SPELL_FX_ASSETS } from "../../content/assets";
 import { BURN_STATUS_FX_ASSETS } from "../../content/burnStatusFxAssets";
+import { TOWN_PANEL_IMAGE_ASSETS } from "../../content/townIsoAssets";
 import {
   ensureTownPanelArt,
   ensureTownSfxLoaded,
@@ -10,6 +11,7 @@ import {
   queueMinimalTownBootAssets,
   resetGameAssetLoaderForTests,
   runQueuedLoader,
+  SCENE_STATUS_RUNNING,
   WAKE_STALL_GRACE_MS,
 } from "./GameAssetLoader";
 import {
@@ -54,7 +56,7 @@ function fakeLoader(listSize = 0) {
     audio: vi.fn(),
     font: vi.fn(),
     spritesheet: vi.fn(),
-    multiatlas: vi.fn(),
+    atlas: vi.fn(),
     once: vi.fn((event: string, fn: (...args: unknown[]) => void) => {
       const list = listeners.get(event) ?? [];
       list.push(fn);
@@ -102,10 +104,23 @@ function fakeScene(
     },
     textures: { exists: () => true },
   };
+  const toast = {
+    setOrigin: vi.fn(() => toast),
+    setScrollFactor: vi.fn(() => toast),
+    setDepth: vi.fn(() => toast),
+    destroy: vi.fn(),
+  };
   const scene = {
     load: loader,
     game,
-    sys: { settings: { status: 5 } },
+    add: { text: vi.fn(() => toast) },
+    time: {
+      delayedCall: vi.fn((_ms: number, fn: () => void) => {
+        fn();
+        return {};
+      }),
+    },
+    sys: { settings: { status: SCENE_STATUS_RUNNING } },
     events: { once: vi.fn() },
     cache: { audio: { exists: () => false } },
     textures: {
@@ -195,6 +210,22 @@ describe("GameAssetLoader branch closure", () => {
     await expect(ensureTownPanelArt(scene)).resolves.toBeUndefined();
 
     expect(loader.image).not.toHaveBeenCalled();
+  });
+
+  it("adds the build revision to the town panel art URL", async () => {
+    vi.stubEnv("VITE_BUILD_ID", "rev-panel");
+    const loader = fakeLoader(0);
+    const scene = fakeScene(loader);
+    const asset = TOWN_PANEL_IMAGE_ASSETS[0]!;
+
+    const pending = ensureTownPanelArt(scene);
+    loader.emit(Phaser.Loader.Events.COMPLETE);
+    await expect(pending).resolves.toBeUndefined();
+
+    expect(loader.image).toHaveBeenCalledWith(
+      asset.key,
+      `${asset.path}?v=rev-panel`,
+    );
   });
 
   it("ignores a visibility wake while the page is hidden", async () => {

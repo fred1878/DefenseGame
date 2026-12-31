@@ -131,6 +131,8 @@ function makeRun(over: Run = {}): Run {
       },
       showSpellCast: vi.fn(),
       syncAnimation: vi.fn(),
+      tickDash: vi.fn(() => false),
+      isDashing: vi.fn(() => false),
       setVelocityFromStick: vi.fn(),
       updateAttack: vi.fn(),
       damageEnemiesInArc: vi.fn(),
@@ -149,6 +151,8 @@ function makeRun(over: Run = {}): Run {
       isChanneling: vi.fn(() => false),
       getCastPhase: vi.fn(() => "idle"),
       getCastPhaseMs: vi.fn(() => 0),
+      castAllowsMovement: vi.fn(() => false),
+      castMoveSpeedPct: vi.fn(() => 100),
       cancelChannel: vi.fn(),
     },
     stick: { getDirection: () => ({ x: 1, y: 0 }) },
@@ -261,6 +265,12 @@ describe("tickDefensePlayer", () => {
     expect(castBar.setVisible).toHaveBeenCalledWith(false);
     const sprite = (run.player as { sprite: { setVelocity: Mock } }).sprite;
     expect(sprite.setVelocity).toHaveBeenCalledWith(0, 0);
+    // The settled-night status step stops the rest of the player frame.
+    expect(host.combat.tryAutoAttack).not.toHaveBeenCalled();
+    expect(
+      (run.player as { setVelocityFromStick: Mock }).setVelocityFromStick,
+    ).not.toHaveBeenCalled();
+    expect(host.spellDirector.tryFlushQueuedSpellCast).not.toHaveBeenCalled();
   });
 
   it("drops a finished channel FX and skips movement", () => {
@@ -283,7 +293,7 @@ describe("tickDefensePlayer", () => {
     tickDefensePlayer(host, 16);
 
     const player = run.player as { showSpellCast: Mock };
-    expect(player.showSpellCast).toHaveBeenCalledWith("idle", 0);
+    expect(player.showSpellCast).toHaveBeenCalledWith("idle", 0, false);
     expect(host.spellDirector.updateChanneling).toHaveBeenCalledTimes(1);
     const [, , aimLock] = callOf<[number, { x: number }, () => boolean]>(
       host.spellDirector.updateChanneling,
@@ -341,6 +351,92 @@ describe("tickDefensePlayer", () => {
       expect.closeTo(100 * 0.6 * 1.2 * 1.1, 4),
       expect.anything(),
     );
+  });
+
+  it("walks at the moving-cast speed and shows the walk clip during Shadow Bolt", () => {
+    const run = makeRun();
+    const caster = run.spellCaster as {
+      isChanneling: Mock;
+      getCastPhase: Mock;
+      getCastPhaseMs: Mock;
+      castAllowsMovement: Mock;
+      castMoveSpeedPct: Mock;
+    };
+    caster.isChanneling.mockReturnValue(true);
+    caster.getCastPhase.mockReturnValue("windup");
+    caster.getCastPhaseMs.mockReturnValue(380);
+    caster.castAllowsMovement.mockReturnValue(true);
+    caster.castMoveSpeedPct.mockReturnValue(55);
+    const host = makeHost(run);
+
+    tickDefensePlayer(host, 16);
+
+    const player = run.player as {
+      showSpellCast: Mock;
+      setVelocityFromStick: Mock;
+    };
+    expect(player.showSpellCast).toHaveBeenCalledWith("windup", 380, true);
+    expect(player.setVelocityFromStick).toHaveBeenCalledWith(
+      1,
+      0,
+      expect.closeTo(55, 4),
+      { lockMeleeAim: false },
+    );
+    expect(host.spellDirector.updateChanneling).toHaveBeenCalledTimes(1);
+    expect(host.combat.tryAutoAttack).not.toHaveBeenCalled();
+  });
+
+  it("skips stick movement, attacks and casts while a dash is active", () => {
+    const run = makeRun();
+    const player = run.player as { tickDash: Mock; isDashing: Mock };
+    player.tickDash.mockReturnValue(true);
+    player.isDashing.mockReturnValue(true);
+    const host = makeHost(run);
+
+    tickDefensePlayer(host, 16);
+
+    const playerMock = run.player as {
+      setVelocityFromStick: Mock;
+      showSpellCast: Mock;
+    };
+    expect(playerMock.setVelocityFromStick).not.toHaveBeenCalled();
+    expect(playerMock.showSpellCast).toHaveBeenCalledWith(null);
+    expect(host.combat.tryAutoAttack).not.toHaveBeenCalled();
+    expect(host.spellDirector.tryFlushQueuedSpellCast).not.toHaveBeenCalled();
+    expect(host.spellDirector.tryAutoCastSpells).not.toHaveBeenCalled();
+    const castBar = run.castBar as { setVisible: Mock };
+    expect(castBar.setVisible).toHaveBeenCalledWith(false);
+  });
+
+  it("runs status, move, attack and spell through the shared tick order", () => {
+    const run = makeRun();
+    const order: string[] = [];
+    mocks.gearNotePlayerMotion.mockImplementationOnce(() => {
+      order.push("status");
+    });
+    const player = run.player as {
+      setVelocityFromStick: Mock;
+      tickDash: Mock;
+      isDashing: Mock;
+    };
+    player.tickDash.mockReturnValueOnce(false);
+    player.isDashing.mockReturnValueOnce(false);
+    player.setVelocityFromStick.mockImplementationOnce(() => {
+      order.push("move");
+    });
+    const host = makeHost(run);
+    (host.combat.tryAutoAttack as Mock).mockImplementationOnce(() => {
+      order.push("attack");
+    });
+    (host.spellDirector.tryFlushQueuedSpellCast as Mock).mockImplementationOnce(
+      () => {
+        order.push("spell");
+      },
+    );
+
+    tickDefensePlayer(host, 16);
+
+    expect(order).toEqual(["status", "move", "attack", "spell"]);
   });
 });
 
@@ -421,6 +517,11 @@ describe("tickDefenseWorld", () => {
     };
     const allies = {
       tick: vi.fn(),
+      boneWalls: {
+        living: () => [],
+        hurtById: () => 0,
+        flushRetaliation: () => {},
+      },
       livingAllies: vi.fn(() => [ally]),
       targetableAllies: vi.fn(() => []),
       hurtAllyById: vi.fn(() => 4),
@@ -502,6 +603,68 @@ describe("tickDefenseWorld", () => {
     expect(run.wallHp).toBe(10);
   });
 
+  it("includes bone walls as bodies and routes enemy swings to them", () => {
+    const wall = {
+      id: "bone_wall_0",
+      x: 30,
+      y: 40,
+      radius: 24,
+      damageable: {
+        id: "bone_wall_0",
+        hp: 60,
+        maxHp: 60,
+        alive: true,
+        team: "ally",
+      },
+      sprite: { x: 30, y: 40, setDepth: vi.fn() },
+    };
+    const boneWalls = {
+      living: () => [wall],
+      hurtById: vi.fn(() => 3),
+      flushRetaliation: vi.fn(),
+    };
+    const allies = {
+      tick: vi.fn(),
+      boneWalls,
+      livingAllies: vi.fn(() => []),
+      targetableAllies: vi.fn(() => []),
+      hurtAllyById: vi.fn(() => 0),
+      aliveCount: vi.fn(() => 0),
+    };
+    const run = makeRun({ allies });
+    tickDefenseWorld(makeHost(run), 16, 10, 20);
+    const enemyHost = callOf<
+      [
+        {
+          allies: Array<{ id: string }>;
+          swingAllies: Array<{ id: string }>;
+          damageAlly: (
+            id: string,
+            amount: number,
+            type: string,
+            attackerId?: string,
+          ) => void;
+        },
+      ]
+    >(mocks.tickEnemies)[0];
+    expect(boneWalls.flushRetaliation).toHaveBeenCalledOnce();
+    expect(enemyHost.allies.map((a) => a.id)).toContain("bone_wall_0");
+    expect(enemyHost.swingAllies.map((a) => a.id)).toContain("bone_wall_0");
+    const projHost = callOf<
+      [{ allyBodies: () => Array<{ damageable: { id: string } }> }]
+    >(mocks.tickProjectiles)[0];
+    expect(projHost.allyBodies().map((b) => b.damageable.id)).toContain(
+      "bone_wall_0",
+    );
+    enemyHost.damageAlly("bone_wall_0", 3, "impact", "e1");
+    expect(boneWalls.hurtById).toHaveBeenCalledWith(
+      "bone_wall_0",
+      3,
+      "impact",
+      "e1",
+    );
+  });
+
   it("applies enemy debuffs and reports rescued bodies through the callbacks", () => {
     const status = {
       isSilenced: vi.fn(() => false),
@@ -533,6 +696,37 @@ describe("tickDefenseWorld", () => {
     expect(telemetry.recordBodyRescue).toHaveBeenCalledTimes(1);
   });
 
+  it("damages the structure an enemy shot stops on", () => {
+    const damageSolidInCell = vi.fn(() => true);
+    const run = makeRun({
+      structures: { tickEffects: vi.fn(), damageSolidInCell },
+    });
+    tickDefenseWorld(makeHost(run), 16, 10, 20);
+    const projHost = callOf<
+      [
+        {
+          onEnemyShotStructureHit: (
+            hit: { col: number; row: number; x: number; y: number },
+            shot: { damage: number },
+          ) => void;
+        },
+      ]
+    >(mocks.tickProjectiles)[0];
+
+    projHost.onEnemyShotStructureHit(
+      { col: 2, row: 3, x: 40, y: 8 },
+      { damage: 9 },
+    );
+    expect(damageSolidInCell).toHaveBeenCalledWith({}, 2, 3, 40, 8, 9);
+
+    // A run with no structures ignores the hit without throwing.
+    tickDefenseWorld(makeHost(makeRun()), 16, 10, 20);
+    projHost.onEnemyShotStructureHit(
+      { col: 0, row: 0, x: 0, y: 0 },
+      { damage: 1 },
+    );
+  });
+
   it("counts a missing ally roster as no damage", () => {
     const run = makeRun();
     const host = makeHost(run);
@@ -543,5 +737,63 @@ describe("tickDefenseWorld", () => {
     enemyHost.damageAlly("a1", 4, "melee");
     const telemetry = run.telemetry as { recordLanded: Mock };
     expect(telemetry.recordLanded).toHaveBeenCalledWith("allies", 0);
+  });
+
+  it("routes contract allies through bodies, aggro, depth and damage", () => {
+    const hurt = vi.fn(() => 3);
+    const ally = {
+      id: "c1",
+      sprite: { x: 30, y: 40, setDepth: vi.fn(() => 1) },
+      damageable: {
+        id: "c1",
+        hp: 10,
+        maxHp: 10,
+        alive: true,
+        team: "ally",
+      },
+      spec: { bodyRadiusWu: 12 },
+    };
+    const contractAllies = {
+      tick: vi.fn(),
+      livingAllies: () => [ally],
+      targetableAllies: () => [ally],
+      hurtAllyById: hurt,
+    };
+    const run = makeRun({ contractAllies });
+    const host = makeHost(run);
+    tickDefenseWorld(host, 16, 10, 20);
+
+    expect(contractAllies.tick).toHaveBeenCalledWith(16);
+    expect(ally.sprite.setDepth).toHaveBeenCalled();
+    const enemyHost = callOf<
+      [
+        {
+          allies: Array<{ id: string }>;
+          swingAllies: Array<{ id: string }>;
+          damageAlly: (id: string, amount: number, type: string) => void;
+        },
+      ]
+    >(mocks.tickEnemies)[0];
+    expect(enemyHost.allies.map((a) => a.id)).toContain("c1");
+    expect(enemyHost.swingAllies.map((a) => a.id)).toContain("c1");
+    enemyHost.damageAlly("c1", 4, "slashing");
+    expect(hurt).toHaveBeenCalledWith("c1", 4, "slashing");
+    const telemetry = run.telemetry as { recordLanded: Mock };
+    expect(telemetry.recordLanded).toHaveBeenCalledWith("allies", 3);
+  });
+
+  it("freezes the street once the run has ended", () => {
+    const enemySprite = { setVelocity: vi.fn() };
+    const run = makeRun({
+      nightEnded: true,
+      enemies: [{ sprite: enemySprite }],
+    });
+    const host = makeHost(run);
+    tickDefenseWorld(host, 16, 10, 20);
+    expect(mocks.tickEnemies).not.toHaveBeenCalled();
+    expect(mocks.tickProjectiles).not.toHaveBeenCalled();
+    const player = run.player as { sprite: { setVelocity: Mock } };
+    expect(player.sprite.setVelocity).toHaveBeenCalledWith(0, 0);
+    expect(enemySprite.setVelocity).toHaveBeenCalledWith(0, 0);
   });
 });

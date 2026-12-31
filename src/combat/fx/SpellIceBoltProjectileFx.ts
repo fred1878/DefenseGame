@@ -6,10 +6,11 @@ import {
   ICE_FX_BOLT_DISPLAY_H_PX,
   ICE_FX_BOLT_DISPLAY_W_PX,
   ICE_FX_TEXTURE,
-  assertIceCombatFxReady,
 } from "../../content/iceFxAssets";
 import type { PlayerProjectile } from "../../entities/Projectile";
+import { worldDisplayPx } from "../../config/worldScale";
 import { projectileTravelAngle } from "./impactRotation";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.projectile;
 
@@ -29,14 +30,25 @@ export function attachIceBoltProjectileFx(
   projectile: PlayerProjectile,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  assertIceCombatFxReady(scene, "ice_bolt travel");
+  if (
+    !fxTextureGuard(
+      scene,
+      [ICE_FX_TEXTURE.boltStart, ICE_FX_TEXTURE.boltRepeat],
+      "SpellIceBoltProjectileFx",
+    )
+  ) {
+    return;
+  }
   const { sprite: body } = projectile;
   const overlay = scene.add
     .sprite(body.x, body.y, ICE_FX_TEXTURE.boltStart)
     .setDepth(DEPTH + 0.2)
     .setBlendMode(Phaser.BlendModes.ADD)
     .setAlpha(ICE_FX_BOLT_ALPHA)
-    .setDisplaySize(ICE_FX_BOLT_DISPLAY_W_PX, ICE_FX_BOLT_DISPLAY_H_PX)
+    .setDisplaySize(
+      worldDisplayPx(ICE_FX_BOLT_DISPLAY_W_PX, scene.registry),
+      worldDisplayPx(ICE_FX_BOLT_DISPLAY_H_PX, scene.registry),
+    )
     .setRotation(travelAngleRad(projectile));
   registerWorldDraw?.(overlay);
   const state: IceBoltProjectileFxState = { sprite: overlay, phase: "start" };
@@ -71,13 +83,19 @@ export function playIceBoltHitFx(
   angleRad: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  assertIceCombatFxReady(scene, "ice_bolt impact");
+  if (
+    !fxTextureGuard(scene, [ICE_FX_TEXTURE.boltHit], "SpellIceBoltProjectileFx")
+  )
+    return;
   const hit = scene.add
     .sprite(x, y, ICE_FX_TEXTURE.boltHit)
     .setDepth(DEPTH + 0.3)
     .setBlendMode(Phaser.BlendModes.ADD)
     .setAlpha(ICE_FX_BOLT_ALPHA)
-    .setDisplaySize(ICE_FX_BOLT_DISPLAY_W_PX, ICE_FX_BOLT_DISPLAY_H_PX)
+    .setDisplaySize(
+      worldDisplayPx(ICE_FX_BOLT_DISPLAY_W_PX, scene.registry),
+      worldDisplayPx(ICE_FX_BOLT_DISPLAY_H_PX, scene.registry),
+    )
     .setRotation(angleRad)
     .play(ICE_FX_ANIM.boltHit);
   registerWorldDraw?.(hit);

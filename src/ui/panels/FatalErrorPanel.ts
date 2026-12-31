@@ -1,6 +1,14 @@
 import type Phaser from "phaser";
 import { GAME } from "../../config";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
+import { formatErrorReport } from "../../core/loading/errorReport";
+import { loadFailureDetails, sceneKeyOf } from "../../core/loading/loadFailure";
+import { peekSave } from "../../core/registryKeys";
+import {
+  clearDeferredAssetFailures,
+  failedDeferredAssetKeys,
+} from "../../scenes/loading/GameAssetLoader";
+import { copyTextToClipboard } from "../clipboard";
 import { INPUT_MODALITY } from "../../input/inputModality";
 import { openModalPanel, type ModalPanel } from "../../input/modalBackdrop";
 import { uiTextStyle } from "../layout/uiTextStyle";
@@ -27,6 +35,9 @@ export type FatalErrorOptions = {
 /** Above every other overlay, including the loading gates (900). */
 const FATAL_ERROR_DEPTH = 950;
 
+/** One error panel at a time per scene: a second failure replaces the first. */
+const openFatalPanels = new WeakMap<Phaser.Scene, FatalErrorPanel>();
+
 /**
  * Blocking error panel with Retry (and optionally Close). Use for load and
  * readiness failures the player can recover from by trying again.
@@ -34,9 +45,14 @@ const FATAL_ERROR_DEPTH = 950;
 export class FatalErrorPanel {
   private readonly modal: ModalPanel;
   private readonly buttons: TouchButtonHandle[] = [];
+  private readonly report: string;
+  private readonly copyFeedback: Phaser.GameObjects.Text;
   private closed = false;
 
-  constructor(scene: Phaser.Scene, opts: FatalErrorOptions) {
+  constructor(
+    private readonly scene: Phaser.Scene,
+    opts: FatalErrorOptions,
+  ) {
     this.modal = openModalPanel(scene, {
       token: INPUT_MODALITY.fatalError,
       depth: FATAL_ERROR_DEPTH,
@@ -79,6 +95,17 @@ export class FatalErrorPanel {
       );
     }
 
+    const save = peekSave(scene.registry);
+    this.report = formatErrorReport({
+      title: opts.title,
+      message: opts.message,
+      error: opts.error,
+      scene: sceneKeyOf(scene),
+      buildId: import.meta.env.VITE_BUILD_ID || "unknown",
+      runSeed: save?.runSeed ?? null,
+      failedOptionalAssets: failedDeferredAssetKeys(),
+    });
+
     const btn = {
       width: scaleUiX(200),
       height: scaleUiY(52),
@@ -99,12 +126,41 @@ export class FatalErrorPanel {
     );
     retry.container.setData("testid", "fatal-error-retry");
     this.buttons.push(retry);
+    const copy = createTouchButton(
+      scene,
+      cx,
+      cy + scaleUiY(106),
+      "Copy report",
+      () => this.copyReport(),
+      {
+        ...btn,
+        fontSize: `${scaleUiX(16)}px`,
+        fillColor: PALETTE.zinc700,
+        strokeColor: PALETTE.zinc400,
+      },
+    );
+    copy.container.setData("testid", "fatal-error-copy");
+    this.buttons.push(copy);
+    this.copyFeedback = scene.add
+      .text(
+        cx,
+        cy + scaleUiY(232),
+        "",
+        uiTextStyle(scene, {
+          fontSize: `${scaleUiX(13)}px`,
+          color: PALETTE_CSS.zinc400,
+          align: "center",
+        }),
+      )
+      .setOrigin(0.5)
+      .setVisible(false);
+    this.modal.root.add(this.copyFeedback);
     const onClose = opts.onClose;
     if (onClose) {
       const close = createTouchButton(
         scene,
         cx,
-        cy + scaleUiY(110),
+        cy + scaleUiY(172),
         opts.closeLabel ?? "Close",
         () => this.finish(onClose),
         {
@@ -120,6 +176,15 @@ export class FatalErrorPanel {
     scene.events.once("shutdown", () => this.destroy());
   }
 
+  private copyReport(): void {
+    void copyTextToClipboard(this.report).then((ok) => {
+      if (this.closed) return;
+      this.copyFeedback
+        .setText(ok ? "Report copied." : "Could not copy the report.")
+        .setVisible(true);
+    });
+  }
+
   get isOpen(): boolean {
     return !this.closed;
   }
@@ -127,12 +192,17 @@ export class FatalErrorPanel {
   private finish(then: () => void): void {
     if (this.closed) return;
     this.destroy();
+    // An explicit Retry (or Close) clears the session's failed optional keys.
+    clearDeferredAssetFailures();
     then();
   }
 
   destroy(): void {
     if (this.closed) return;
     this.closed = true;
+    if (openFatalPanels.get(this.scene) === this) {
+      openFatalPanels.delete(this.scene);
+    }
     for (const b of this.buttons) {
       if (b.container.active !== false) b.container.destroy();
     }
@@ -140,11 +210,22 @@ export class FatalErrorPanel {
   }
 }
 
-/** Log a recoverable load failure and show the Retry panel. */
+/**
+ * Log a recoverable load failure and show the Retry panel. An already-open
+ * panel on the same scene is closed first, so two failures (for example the
+ * Town prefetch and the night gate failing on the same file) never stack.
+ */
 export function reportFatal(
   scene: Phaser.Scene,
   opts: FatalErrorOptions,
 ): FatalErrorPanel {
   console.error(opts.title, opts.error);
-  return new FatalErrorPanel(scene, opts);
+  console.error("Load failure", {
+    title: opts.title,
+    ...loadFailureDetails(opts.error, sceneKeyOf(scene)),
+  });
+  openFatalPanels.get(scene)?.destroy();
+  const panel = new FatalErrorPanel(scene, opts);
+  openFatalPanels.set(scene, panel);
+  return panel;
 }

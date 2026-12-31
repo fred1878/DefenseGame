@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { asScene, fakeScene } from "../../test/fakeScene";
+import { normalizeQuests } from "../../core/data/normalizeQuests";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { TownOverlays, type TownOverlaysHost } from "./TownOverlays";
 
@@ -27,6 +28,8 @@ const state = vi.hoisted(() => ({
     fatal: 0,
   },
   lifecycle: [] as string[],
+  quests: { quests: [] as unknown[] },
+  dayShops: { shops: [] as unknown[] },
 }));
 
 type Panel = {
@@ -85,6 +88,10 @@ vi.mock("./townSetupSceneLifecycle", () => ({
     state.open.endless = true;
     (state as unknown as Record<string, unknown>).endlessOpts = opts;
   },
+  openTownShopInteriorScene: (_scene: unknown, opts: unknown) => {
+    state.lifecycle.push("shopInterior");
+    (state as unknown as Record<string, unknown>).shopInteriorOpts = opts;
+  },
 }));
 
 vi.mock("../loading/GameAssetLoader", () => ({
@@ -98,7 +105,8 @@ vi.mock("../loading/GameAssetLoader", () => ({
       state.reachable.push(() => resolve());
       state.reachableFails.push((err) => reject(err));
     }),
-  ensureNightReady: () =>
+  isNightLaunchReady: () => state.ready,
+  ensureNightLaunchReady: () =>
     new Promise<void>((resolve, reject) => {
       state.night = { resolve, reject };
     }),
@@ -118,7 +126,12 @@ vi.mock("../../ui/panels/FatalErrorPanel", () => ({
 }));
 
 vi.mock("../../core/registryKeys", () => ({
-  getDataStore: () => ({ buildings: { wall: 1 }, enemies: {} }),
+  getDataStore: () => ({
+    buildings: { wall: 1 },
+    enemies: {},
+    quests: state.quests,
+    dayShops: state.dayShops,
+  }),
 }));
 
 vi.mock("../../gear/gearCatalog", () => ({
@@ -149,8 +162,20 @@ vi.mock("../../ui/panels/TalentPanel", () => ({
 vi.mock("../../ui/panels/TraitwrightPanel", () => ({
   TraitwrightPanel: panelClass("traitwright"),
 }));
+vi.mock("../../ui/panels/DayPlannerOverlay", () => ({
+  DayPlannerOverlay: panelClass("dayPlanner"),
+}));
+vi.mock("../../ui/panels/DayShopPanel", () => ({
+  DayShopPanel: panelClass("dayShop"),
+}));
 vi.mock("../../ui/panels/TownDefenseLoadingOverlay", () => ({
   TownDefenseLoadingOverlay: panelClass("loadingOverlay"),
+}));
+vi.mock("../../ui/panels/WallUpgradePanel", () => ({
+  WallUpgradePanel: panelClass("wallUpgrade"),
+}));
+vi.mock("../../ui/panels/SettingsOverlay", () => ({
+  SettingsOverlay: panelClass("settings"),
 }));
 
 const lastPanel = (kind: string): Panel => {
@@ -187,6 +212,10 @@ function makeHost(save: SaveGame) {
     onShopStockChanged: vi.fn(),
     onFortifyChanged: vi.fn(),
     onFortifyClosed: vi.fn(),
+    onDayChanged: vi.fn(),
+    onStartNight: vi.fn(),
+    onStartAdventure: vi.fn(),
+    onStartDefense: vi.fn(),
   };
   return { host: host as unknown as TownOverlaysHost, spies: host };
 }
@@ -212,6 +241,8 @@ beforeEach(() => {
   state.open.debugLaunches = 0;
   state.open.fatal = 0;
   state.lifecycle.length = 0;
+  state.quests = { quests: [] };
+  state.dayShops = { shops: [] };
 });
 
 function setUp() {
@@ -340,6 +371,32 @@ describe("TownOverlays panels", () => {
     expect(again).not.toBe(panel);
   });
 
+  it("skips shop interior when the gear panel is already open", () => {
+    const { overlays } = setUp();
+    overlays.openGearPanel();
+    state.lifecycle.length = 0;
+    overlays.openShopInterior("trader");
+    expect(state.lifecycle).not.toContain("shopInterior");
+  });
+
+  it("opens the shop interior scene with stock and gear callbacks", () => {
+    const { overlays, spies } = setUp();
+    overlays.openShopInterior("blacksmith");
+    const opts = (
+      state as unknown as {
+        shopInteriorOpts: {
+          onGearChanged: (save: SaveGame) => void;
+          onShopStockChanged: (save: SaveGame) => void;
+        };
+      }
+    ).shopInteriorOpts;
+    opts.onGearChanged(SAVE);
+    opts.onShopStockChanged(SAVE);
+    expect(spies.onGearChanged).toHaveBeenCalledWith(SAVE);
+    expect(spies.onShopStockChanged).toHaveBeenCalledWith(SAVE);
+    expect(state.lifecycle).toContain("shopInterior");
+  });
+
   it("builds the inventory, and closing it clears the reference", () => {
     const { overlays, spies } = setUp();
     overlays.openGearPanel();
@@ -419,6 +476,117 @@ describe("TownOverlays panels", () => {
     expect(state.created).toHaveLength(1);
     expect(panel.reopened).toBe(1);
     expect(overlays.gearPanel).toBe(panel as never);
+  });
+
+  it("opens the day planner once, wires its callbacks and merges its targets", () => {
+    const { overlays, spies } = setUp();
+    overlays.openDayPlannerPanel();
+    overlays.openDayPlannerPanel();
+    expect(state.created.map((c) => c.kind)).toEqual(["dayPlanner"]);
+    const panel = lastPanel("dayPlanner");
+    const [
+      ,
+      getSave,
+      onSaveChange,
+      onDismiss,
+      onStartNight,
+      onResume,
+      onStartAdventure,
+      plannerOpts,
+    ] = panel.args as unknown as [
+      unknown,
+      () => SaveGame,
+      (save: SaveGame) => void,
+      () => void,
+      () => void,
+      (id: string) => void,
+      (id: string) => void,
+      { quests?: unknown; onTalentLecture?: () => void },
+    ];
+    expect(getSave()).toBe(SAVE);
+    onSaveChange(SAVE);
+    expect(spies.onDayChanged).toHaveBeenCalledWith(SAVE);
+    onStartNight();
+    expect(spies.onStartNight).toHaveBeenCalledTimes(1);
+    onResume("hunt");
+    onStartAdventure("hunt");
+    expect(spies.onStartAdventure).toHaveBeenCalledTimes(2);
+    onResume("reverse_siege");
+    expect(spies.onStartDefense).toHaveBeenCalledTimes(1);
+    expect(plannerOpts.quests).toEqual({ quests: [] });
+    plannerOpts.onTalentLecture?.();
+    expect(state.created.map((c) => c.kind)).toContain("talent");
+    expect(overlays.dayPlanner).toBe(panel as never);
+
+    const out: Record<string, { x: number; y: number }> = {};
+    overlays.collectE2eTapTargets(out);
+    expect(out["dayPlanner-close"]).toEqual({ x: 1, y: 2 });
+
+    onDismiss();
+    expect(overlays.dayPlanner).toBeNull();
+    overlays.openDayPlannerPanel();
+    expect(state.created.filter((c) => c.kind === "dayPlanner")).toHaveLength(
+      2,
+    );
+  });
+
+  it("turns in an evening quest through the planner callback", () => {
+    state.quests = normalizeQuests({
+      quests: [
+        {
+          id: "q_turnin",
+          label: "Turn In",
+          giver: "giver",
+          nightMin: 1,
+          expiresAtNight: 10,
+          prerequisiteQuestIds: [],
+          requiresFlags: [],
+          activate: "side",
+          steps: [
+            {
+              id: "s1",
+              kind: "eveningTurnIn",
+              segments: ["evening"],
+              rewards: [{ kind: "gold", amount: 10 }],
+            },
+          ],
+        },
+      ],
+    });
+    const save = {
+      ...SAVE,
+      night: 2,
+      gold: 100,
+      flags: [],
+      day: { segment: "evening", spent: [] },
+      quests: {
+        progress: {
+          q_turnin: { status: "active", stepIndex: 0, startedNight: 2 },
+        },
+      },
+    } as unknown as SaveGame;
+    const { host, spies } = makeHost(save);
+    const scene = fakeScene();
+    const overlays = new TownOverlays(asScene(scene), host);
+    overlays.openDayPlannerPanel();
+    const plannerOpts = lastPanel("dayPlanner").args[7] as {
+      onQuestTurnIn?: (questId: string) => void;
+    };
+    plannerOpts.onQuestTurnIn?.("q_turnin");
+    expect(spies.onDayChanged).toHaveBeenCalledWith(
+      expect.objectContaining({
+        gold: 110,
+        quests: {
+          progress: {
+            q_turnin: {
+              status: "completed",
+              stepIndex: 1,
+              startedNight: 2,
+            },
+          },
+        },
+      }),
+    );
   });
 
   it("builds the talent tree and the Traitwright's Hall once each", () => {
@@ -592,6 +760,7 @@ describe("TownOverlays teardown and e2e targets", () => {
     overlays.openGearPanel("blacksmith");
     overlays.openTalentPanel();
     overlays.openTraitwrightPanel();
+    overlays.openDayPlannerPanel();
 
     overlays.teardown();
 
@@ -604,14 +773,55 @@ describe("TownOverlays teardown and e2e targets", () => {
       "shop",
       "talent",
       "traitwright",
+      "dayPlanner",
     ]) {
       expect(state.destroyed).toContain(kind);
     }
     expect(overlays.gearPanel).toBeNull();
     expect(overlays.talentPanel).toBeNull();
     expect(overlays.traitwrightPanel).toBeNull();
+    expect(overlays.dayPlanner).toBeNull();
     expect(overlays.saveMenuPanel).toBeNull();
     expect(overlays.spellSortPanel).toBeNull();
+  });
+
+  it("opens one day shop panel from the planner, wires it and tears it down", () => {
+    state.dayShops = { shops: [{ id: "shop-itinerant" }] };
+    const { overlays, spies } = setUp();
+    overlays.openDayPlannerPanel();
+    const planner = lastPanel("dayPlanner");
+    const extra = planner.args[7] as {
+      onOpenShopSession: (shopId: string) => void;
+    };
+    extra.onOpenShopSession("shop-itinerant");
+    expect(state.created.filter((c) => c.kind === "dayShop")).toHaveLength(1);
+
+    // A second tap while open builds nothing new.
+    overlays.openDayShopPanel("shop-itinerant");
+    expect(state.created.filter((c) => c.kind === "dayShop")).toHaveLength(1);
+    const panel = lastPanel("dayShop");
+    const hooks = panel.args[1] as {
+      getSave: () => SaveGame;
+      onSaveChange: (save: SaveGame) => void;
+      onDismiss: () => void;
+    };
+    expect(hooks.getSave()).toBe(SAVE);
+    hooks.onSaveChange(SAVE);
+    expect(spies.onGearChanged).toHaveBeenCalledWith(SAVE);
+
+    const out: Record<string, { x: number; y: number }> = {};
+    overlays.collectE2eTapTargets(out);
+    expect(out["dayShop-close"]).toEqual({ x: 1, y: 2 });
+
+    hooks.onDismiss();
+    expect(overlays.dayShopPanel).toBeNull();
+    overlays.openDayShopPanel("missing");
+    expect(state.created.filter((c) => c.kind === "dayShop")).toHaveLength(1);
+
+    overlays.openDayShopPanel("shop-itinerant");
+    expect(overlays.dayShopPanel).not.toBeNull();
+    overlays.teardown();
+    expect(state.destroyed).toContain("dayShop");
   });
 
   it("merges each open panel's tap targets", () => {
@@ -632,6 +842,42 @@ describe("TownOverlays teardown and e2e targets", () => {
     overlays.openTraitwrightPanel();
     overlays.collectE2eTapTargets(out);
     expect(out["traitwright-close"]).toEqual({ x: 1, y: 2 });
+  });
+
+  it("opens the settings overlay once, wires dismiss and tears it down", () => {
+    const { overlays } = setUp();
+    overlays.openSettingsPanel();
+    overlays.openSettingsPanel();
+    expect(state.created.filter((c) => c.kind === "settings")).toHaveLength(1);
+    const panel = lastPanel("settings");
+    const out: Record<string, { x: number; y: number }> = {};
+    overlays.collectE2eTapTargets(out);
+    expect(out["settings-close"]).toEqual({ x: 1, y: 2 });
+    (panel.args[1] as () => void)();
+    expect(overlays.settingsPanel).toBeNull();
+    overlays.openSettingsPanel();
+    expect(state.created.filter((c) => c.kind === "settings")).toHaveLength(2);
+    overlays.teardown();
+    expect(state.destroyed).toContain("settings");
+    expect(overlays.settingsPanel).toBeNull();
+  });
+
+  it("opens only one wall upgrade sheet at a time", () => {
+    const { overlays } = setUp();
+    overlays.openWallUpgrade();
+    overlays.openWallUpgrade();
+    const built = state.created.filter((c) => c.kind === "wallUpgrade");
+    expect(built).toHaveLength(1);
+    const panel = lastPanel("wallUpgrade");
+    const out: Record<string, { x: number; y: number }> = {};
+    overlays.collectE2eTapTargets(out);
+    expect(out["wallUpgrade-close"]).toEqual({ x: 1, y: 2 });
+    // A dismissed sheet clears itself, so the next tap builds a fresh one.
+    (panel.args[1] as { onDismiss: () => void }).onDismiss();
+    overlays.openWallUpgrade();
+    expect(state.created.filter((c) => c.kind === "wallUpgrade")).toHaveLength(
+      2,
+    );
   });
 
   it("has no touch-debug rects of its own", () => {

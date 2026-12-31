@@ -102,6 +102,7 @@ export class DefenseMinimap {
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly registry: Phaser.Data.DataManager;
   private frame: Phaser.GameObjects.NineSlice | null = null;
+  private visible = true;
   private lastDrawMs = Number.NEGATIVE_INFINITY;
 
   constructor(
@@ -125,6 +126,7 @@ export class DefenseMinimap {
   }
 
   setVisible(visible: boolean): void {
+    this.visible = visible;
     this.g.setVisible(visible);
     this.frame?.setVisible(visible);
   }
@@ -160,6 +162,7 @@ export class DefenseMinimap {
     nowMs: number,
     structures: readonly MinimapStructure[] = [],
   ): void {
+    if (!this.visible) return;
     if (nowMs - this.lastDrawMs < MINIMAP_REDRAW_MS) return;
     this.lastDrawMs = nowMs;
     this.g.clear();

@@ -63,6 +63,25 @@ describe("normalizeItems guard rails", () => {
     expect(c.affixes.tough!.requires).toBeUndefined();
   });
 
+  it("accepts cannotUnequip and rejects other values", () => {
+    const bound = (cannotUnequip: unknown) =>
+      withPatch((raw) => {
+        raw.traits = {
+          probe: {
+            label: "Probe",
+            weight: 5,
+            effects: { cannotUnequip },
+          },
+        };
+      });
+    expect(
+      normalizeItems(bound(true)).traits.probe!.effects.cannotUnequip,
+    ).toBe(true);
+    expect(() => normalizeItems(bound(false))).toThrow(
+      /cannotUnequip must be true/,
+    );
+  });
+
   it("accepts destroy onDeath and rejects explode", () => {
     const death = (onDeath: string) =>
       withPatch((raw) => {

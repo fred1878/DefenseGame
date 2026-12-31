@@ -17,7 +17,7 @@ import {
 /**
  * Connected palisade art, baked at runtime from the tier's own sprite.
  *
- * The base sprites (`palisade_l2` castle wall, `wall_low` stone fence) are one
+ * The base sprites (`palisade_l2` / `wall` L2 castle wall, `wall_low` stone fence) are one
  * horizontal segment per tile with a margin of transparent ground at both ends,
  * so two of them side by side do not touch. A linked tile is composited
  * from up to two orientations of that same sprite (see

@@ -36,6 +36,28 @@ describe("EnemySpellStatusMap", () => {
     expect(m.curseDamageTakenMult("e1")).toBe(1);
   });
 
+  it("keeps the strongest brittle and the longest timer", () => {
+    const m = new EnemySpellStatusMap();
+    m.applyBrittle("e1", 10, 1000);
+    m.applyBrittle("e1", 5, 5000);
+    expect(m.brittleDamageTakenMult("e1", "fire")).toBeCloseTo(1.1);
+    m.tick(2000);
+    expect(m.brittleDamageTakenMult("e1", "fire")).toBeCloseTo(1.1);
+    m.tick(3000);
+    expect(m.brittleDamageTakenMult("e1", "fire")).toBe(1);
+  });
+
+  it("raises non-frost damage while brittle holds and ignores frost hits", () => {
+    const m = new EnemySpellStatusMap();
+    expect(m.brittleDamageTakenMult("e1", "fire")).toBe(1);
+    m.applyBrittle("e1", 10, 1000);
+    expect(m.isBrittle("e1")).toBe(true);
+    expect(m.brittleDamageTakenMult("e1", "frost")).toBe(1);
+    expect(m.brittleDamageTakenMult("e1", "fire")).toBeCloseTo(1.1);
+    m.tick(1000);
+    expect(m.brittleDamageTakenMult("e1", "fire")).toBe(1);
+  });
+
   it("tracks stun duration independently from root", () => {
     const m = new EnemySpellStatusMap();
     m.applyStun("e1", 800);

@@ -58,6 +58,7 @@ function minimalHost(
       sprite: { x: 0, y: 0, setVelocity: vi.fn() },
       setVelocityFromStick: vi.fn(),
       showSpellCast: vi.fn(),
+      showInstantCast: vi.fn(),
     } as unknown as DefenseSpellDirectorHost["player"],
     enemies: [],
     projectiles: [],

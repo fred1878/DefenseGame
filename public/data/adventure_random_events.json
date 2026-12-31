@@ -1,0 +1,19 @@
+{
+  "events": [
+    { "id": "ambush", "activityId": "mist_hunt", "kind": "ambush", "enemyId": "skirmisher", "count": 2 },
+    { "id": "shrine_choice", "activityId": "mist_hunt", "kind": "shrine", "buffId": "wall_repair_boost" },
+    { "id": "pine_ambush", "activityId": "heartwood_cutting", "kind": "ambush", "enemyId": "grunt", "count": 2 },
+    { "id": "grave_shrine", "activityId": "grave_plot_survey", "kind": "shrine", "buffId": "morale_break" },
+    { "id": "refugee_ambush", "activityId": "refugee_column", "kind": "ambush", "enemyId": "skirmisher", "count": 2 },
+    { "id": "caravan_ambush", "activityId": "caravan_escort", "kind": "ambush", "enemyId": "skirmisher", "count": 3 },
+    { "id": "smuggler_shrine", "activityId": "smugglers_crawl", "kind": "shrine", "buffId": "spell_power" },
+    { "id": "quarry_ambush", "activityId": "quarry_run", "kind": "ambush", "enemyId": "grunt", "count": 2 },
+    { "id": "pit_ambush", "activityId": "duelling_pit", "kind": "ambush", "enemyId": "skirmisher", "count": 2 },
+    { "id": "crypt_shrine", "activityId": "witching_hour_delve", "kind": "shrine", "buffId": "spell_power" },
+    { "id": "barrow_shrine", "activityId": "barrow_descent", "kind": "shrine", "buffId": "rehearsal_focus" },
+    { "id": "hive_ambush", "activityId": "burn_the_hive", "kind": "ambush", "enemyId": "skirmisher", "count": 3 },
+    { "id": "cinderford_shrine", "activityId": "lost_settlement", "kind": "cache", "tableId": "adventure-hunt-t2", "rolls": 1 },
+    { "id": "pilgrimage_shrine", "activityId": "pilgrimage_loop", "kind": "shrine", "buffId": "well_ward" },
+    { "id": "mustermead_ambush", "activityId": "siege_rehearsal", "kind": "ambush", "enemyId": "grunt", "count": 3 }
+  ]
+}

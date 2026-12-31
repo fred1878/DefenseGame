@@ -18,6 +18,9 @@ describe("enemyAfflictionTooltipDetail", () => {
 
     const curse = enemyAfflictionTooltipDetail("cursed", "e1", status);
     expect(curse.segments.find((s) => s.value)?.text).toBe("25%");
+    status.applyBrittle("e1", 10, 2000);
+    const brittle = enemyAfflictionTooltipDetail("brittled", "e1", status);
+    expect(brittle.segments.find((s) => s.value)?.text).toBe("10%");
   });
 
   it("reports burn and bleed dps from the status map", () => {

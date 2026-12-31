@@ -1,0 +1,92 @@
+{
+  "generatedBy": "outputs/scorched-ground/gen.mjs",
+  "processedBy": "outputs/scorched-ground/build.mjs",
+  "direction": "Tile texture; same art on north and south walls",
+  "tiles": {
+    "size": 64,
+    "count": 4,
+    "roles": {
+      "floor": 2,
+      "road": 2
+    }
+  },
+  "ember": {
+    "frames": 4,
+    "fps": 4,
+    "loop": true,
+    "size": 64,
+    "method": "drawn locally in build.mjs (sparse 1-2 px embers)",
+    "pixels": [
+      75,
+      77,
+      63,
+      55
+    ],
+    "colors": [
+      3,
+      3,
+      3,
+      3
+    ],
+    "runtimeFile": "public/assets/sprites/scorched_ground/ember.png"
+  },
+  "maxOpaqueColors": 12,
+  "palette": [
+    "#080605",
+    "#0f0b09",
+    "#17120e",
+    "#211a14",
+    "#2c251e",
+    "#3a332b",
+    "#4f463b",
+    "#7a421f",
+    "#a65a22",
+    "#d97a2b"
+  ],
+  "tilesData": {
+    "tile_00": {
+      "role": "floor",
+      "rawSeed": 11,
+      "colors": 10,
+      "emberPx": 40,
+      "hotPx": 196,
+      "runtimeFile": "public/assets/sprites/scorched_ground/tile_00.png",
+      "edgeRuntimeFile": "public/assets/sprites/scorched_ground/tile_00_edge.png",
+      "edgeOpaquePx": 3026,
+      "edgeColors": 10
+    },
+    "tile_01": {
+      "role": "floor",
+      "rawSeed": 17,
+      "colors": 10,
+      "emberPx": 40,
+      "hotPx": 103,
+      "runtimeFile": "public/assets/sprites/scorched_ground/tile_01.png",
+      "edgeRuntimeFile": "public/assets/sprites/scorched_ground/tile_01_edge.png",
+      "edgeOpaquePx": 2948,
+      "edgeColors": 10
+    },
+    "tile_02": {
+      "role": "road",
+      "rawSeed": 3,
+      "colors": 9,
+      "emberPx": 40,
+      "hotPx": 207,
+      "runtimeFile": "public/assets/sprites/scorched_ground/tile_02.png",
+      "edgeRuntimeFile": "public/assets/sprites/scorched_ground/tile_02_edge.png",
+      "edgeOpaquePx": 2968,
+      "edgeColors": 9
+    },
+    "tile_03": {
+      "role": "road",
+      "rawSeed": 31,
+      "colors": 10,
+      "emberPx": 40,
+      "hotPx": 669,
+      "runtimeFile": "public/assets/sprites/scorched_ground/tile_03.png",
+      "edgeRuntimeFile": "public/assets/sprites/scorched_ground/tile_03_edge.png",
+      "edgeOpaquePx": 2954,
+      "edgeColors": 10
+    }
+  }
+}

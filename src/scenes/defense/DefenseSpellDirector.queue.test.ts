@@ -81,9 +81,11 @@ function spellDirectorTestHost(
 ): DefenseSpellDirectorHost {
   const player = {
     canAttack: () => true,
+    isDashing: () => false,
     sprite: { x: 0, y: 0, setVelocity: vi.fn() },
     getFacingAngle: () => 0,
     faceToward: vi.fn(),
+    showInstantCast: vi.fn(),
   };
   return {
     scene: {} as Phaser.Scene,
@@ -175,6 +177,21 @@ describe("DefenseSpellDirector spell queue", () => {
     expect(peekSpellId(spellInputQueue)).toBe("fire_nova");
   });
 
+  it("enqueues a tap while a dash is active", () => {
+    const spellInputQueue = new SpellInputQueue();
+    const spellCaster = new SpellCastController();
+    const host = spellDirectorTestHost({ spellInputQueue, spellCaster });
+    (host.player as unknown as { isDashing: () => boolean }).isDashing = () =>
+      true;
+    const director = new DefenseSpellDirector(host);
+    const beginSpy = vi.spyOn(director, "beginSpellCast");
+
+    director.onSpellCastRequest("fire_nova");
+
+    expect(peekSpellId(spellInputQueue)).toBe("fire_nova");
+    expect(beginSpy).not.toHaveBeenCalled();
+  });
+
   it("flushes a queued spell once channeling and attacks are idle", () => {
     const spellInputQueue = new SpellInputQueue();
     const spellCaster = new SpellCastController();
@@ -218,6 +235,7 @@ describe("DefenseSpellDirector spell queue", () => {
         getFacingAngle: () => 0,
         faceToward,
         tryStartAttack,
+        showInstantCast: vi.fn(),
       } as unknown as DefenseSpellDirectorHost["player"],
       targeting: {
         focusEnemyId: null,

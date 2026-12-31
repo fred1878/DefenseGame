@@ -36,6 +36,8 @@ type Snapshot = {
   save: SaveGame;
   mode: "melee" | "ranged";
   strategy?: string;
+  /** Per-snapshot data overrides folder; falls back to WIN_MODEL_DATA_DIR. */
+  dataDir?: string;
 };
 
 const root = process.cwd();
@@ -82,12 +84,12 @@ function fightSeed(snap: Snapshot, rep: number): number {
   return h >>> 0;
 }
 
-/** Serve override data files (e.g. candidate waves.json) from `dataDir`. */
-async function routeDataOverrides(page: Page): Promise<void> {
-  if (!dataDir || !fs.existsSync(dataDir)) return;
-  for (const file of fs.readdirSync(dataDir)) {
+/** Serve override data files (e.g. candidate waves.json) from a data dir. */
+async function routeDataOverrides(page: Page, dir = dataDir): Promise<void> {
+  if (!dir || !fs.existsSync(dir)) return;
+  for (const file of fs.readdirSync(dir)) {
     if (!file.endsWith(".json")) continue;
-    const body = fs.readFileSync(path.join(dataDir, file), "utf8");
+    const body = fs.readFileSync(path.join(dir, file), "utf8");
     await page.route(`**/data/${file}*`, (route) =>
       route.fulfill({ body, contentType: "application/json" }),
     );
@@ -115,8 +117,9 @@ async function bootCampaignNight(
   page: Page,
   save: SaveGame,
   seed: number | null,
+  overridesDir = dataDir,
 ): Promise<void> {
-  await routeDataOverrides(page);
+  await routeDataOverrides(page, overridesDir);
   await page.goto("/?e2e=1&campaignWaves=1", { waitUntil: "networkidle" });
   await waitForTown(page);
   // Town keeps its own save copy, so persist the snapshot and reload.
@@ -476,7 +479,7 @@ async function readFightTallies(page: Page) {
 async function runFight(page: Page, snap: Snapshot, rep: number) {
   const start = Date.now();
   const seed = fixedStep ? fightSeed(snap, rep) : null;
-  await bootCampaignNight(page, snap.save, seed);
+  await bootCampaignNight(page, snap.save, seed, snap.dataDir);
   await startBot(page, snap.mode, !fixedStep);
   const outcome = fixedStep
     ? await runFixedStepNight(page)

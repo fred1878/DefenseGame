@@ -1,0 +1,597 @@
+{
+  "activities": [
+    {
+      "id": "well_blessing",
+      "kind": "menu",
+      "label": "Well Blessing",
+      "segments": ["morning"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 2,
+      "cooldownNights": 2,
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "nightBuff", "buffId": "wall_repair_boost", "durationNights": 1 },
+        { "kind": "nightBuff", "buffId": "well_ward", "durationNights": 1, "requiresPermanent": "well_blessing_both" },
+        { "kind": "permanentUpgrade", "upgradeId": "well_blessing_both" }
+      ]
+    },
+    {
+      "id": "scout_report",
+      "kind": "meta",
+      "label": "Scout Report",
+      "segments": ["morning"],
+      "exclusive": true,
+      "durationSegments": 0,
+      "nightMin": 6,
+      "cooldownNights": 1,
+      "mapSize": "none",
+      "setsFlagOnComplete": "scout_intel"
+    },
+    {
+      "id": "mist_hunt",
+      "kind": "adventure",
+      "label": "Mist hunt",
+      "segments": ["morning"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 4,
+      "nightMax": 10,
+      "mapSize": "small",
+      "adventureMapId": "adv-mist-grove",
+      "rewardsProfile": "morning_hunt_standard",
+      "rewards": [
+        { "kind": "gold", "amountNightScale": 25 },
+        { "kind": "loot", "tableId": "adventure-hunt-t1", "level": 6, "rolls": 1 }
+      ]
+    },
+    {
+      "id": "debt_road_patrol",
+      "kind": "menu",
+      "label": "Debt road patrol",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 5,
+      "nightMax": 15,
+      "requiresAreaId": "west_debt_road",
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "gold", "amountNightScale": 20 },
+        { "kind": "unlockShop", "shopId": "shop-smuggler" },
+        { "kind": "permanentUpgrade", "upgradeId": "trader_request_slot" }
+      ]
+    },
+    {
+      "id": "talent_lecture",
+      "kind": "town",
+      "label": "Talent lecture",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 6,
+      "nightMax": 22,
+      "cooldownNights": 2,
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "talentPoint", "amount": 1 }
+      ]
+    },
+    {
+      "id": "evening_vigil",
+      "kind": "menu",
+      "label": "Evening vigil",
+      "segments": ["evening"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 7,
+      "nightMax": 22,
+      "cooldownNights": 2,
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "talentPoint", "amount": 1 }
+      ]
+    },
+    {
+      "id": "memorial_rite",
+      "kind": "menu",
+      "label": "Memorial rite",
+      "segments": ["evening"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 3,
+      "cooldownNights": 2,
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "nightBuff", "buffId": "morale_break", "durationNights": 1 },
+        { "kind": "unlockShop", "shopId": "shop-twilight" }
+      ]
+    },
+    {
+      "id": "rumour_at_stall",
+      "kind": "meta",
+      "label": "Rumour at the stall",
+      "segments": ["evening"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 5,
+      "cooldownNights": 1,
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "flag", "flagId": "activity_smuggler_cache_unlocked" }
+      ]
+    },
+    {
+      "id": "refugee_column",
+      "kind": "adventure",
+      "label": "Refugee column",
+      "segments": ["morning"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 5,
+      "nightMax": 15,
+      "mapSize": "medium",
+      "routeId": "route_refugee_column",
+      "rewards": [
+        { "kind": "allyContract", "allyId": "militia-captain", "nights": 1 },
+        { "kind": "flag", "flagId": "activity_refugees_admitted" },
+        { "kind": "unlockArea", "areaId": "west_debt_road" },
+        { "kind": "unlockShop", "shopId": "shop-caravan" }
+      ]
+    },
+    {
+      "id": "itinerant_stall",
+      "kind": "shopSession",
+      "label": "Itinerant stall",
+      "segments": ["morning"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 4,
+      "mapSize": "none",
+      "shopId": "shop-itinerant"
+    },
+    {
+      "id": "caravan_factor",
+      "kind": "shopSession",
+      "label": "Caravan factor",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 6,
+      "mapSize": "none",
+      "shopId": "shop-caravan"
+    },
+    {
+      "id": "twilight_peddler",
+      "kind": "shopSession",
+      "label": "Twilight peddler",
+      "segments": ["evening"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 9,
+      "cooldownNights": 2,
+      "mapSize": "none",
+      "shopId": "shop-twilight"
+    },
+    {
+      "id": "smuggler_cache",
+      "kind": "shopSession",
+      "label": "Smuggler's cache",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 12,
+      "cooldownNights": 2,
+      "mapSize": "none",
+      "shopId": "shop-smuggler",
+      "flags": { "requiresAll": ["activity_smuggler_cache_unlocked"] }
+    },
+    {
+      "id": "ruin_merchant",
+      "kind": "shopSession",
+      "label": "Ruin merchant",
+      "segments": ["morning", "afternoon", "evening"],
+      "exclusive": false,
+      "durationSegments": 1,
+      "nightMin": 16,
+      "mapSize": "none",
+      "shopId": "shop-ruin-merchant"
+    },
+    {
+      "id": "barrow_descent",
+      "kind": "adventure",
+      "label": "Barrow descent",
+      "segments": ["morning"],
+      "exclusive": false,
+      "durationSegments": 3,
+      "nightMin": 12,
+      "nightMax": 20,
+      "mapSize": "large",
+      "routeId": "route_barrow_descent",
+      "rewardsProfile": "whole_day_delve",
+      "rewards": [
+        { "kind": "loot", "tableId": "adventure-delve-t3", "level": 16, "rolls": 1 },
+        { "kind": "loot", "tableId": "adventure-delve-t3", "level": 18, "rolls": 1 },
+        { "kind": "permanentUpgrade", "upgradeId": "relic_slot" },
+        { "kind": "permanentUpgrade", "upgradeId": "bag_row_5" },
+        { "kind": "permanentUpgrade", "upgradeId": "fortify_cap_+1" },
+        { "kind": "unlockShop", "shopId": "shop-ruin-merchant" }
+      ]
+    },
+    {
+      "id": "caravan_escort",
+      "kind": "adventure",
+      "label": "Caravan escort",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 2,
+      "nightMin": 6,
+      "nightMax": 16,
+      "mapSize": "medium",
+      "routeId": "route_caravan_escort",
+      "rewardsProfile": "afternoon_escort_standard",
+      "rewards": [
+        { "kind": "gold", "amountNightScale": 40 },
+        { "kind": "unlockShop", "shopId": "shop-caravan" }
+      ]
+    },
+    {
+      "id": "smugglers_crawl",
+      "kind": "adventure",
+      "label": "Smugglers crawl",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 2,
+      "nightMin": 12,
+      "nightMax": 22,
+      "mapSize": "medium",
+      "routeId": "route_smuggler_crawl",
+      "rewards": [
+        { "kind": "unlockShop", "shopId": "shop-smuggler" },
+        { "kind": "loot", "tableId": "adventure-hunt-t2", "level": 12, "rolls": 1 },
+        { "kind": "allyContract", "allyId": "snare-setter", "nights": 2 }
+      ]
+    },
+    {
+      "id": "burn_the_hive",
+      "kind": "adventure",
+      "label": "Burn the hive",
+      "segments": ["morning"],
+      "exclusive": false,
+      "durationSegments": 3,
+      "nightMin": 14,
+      "nightMax": 22,
+      "mapSize": "large",
+      "routeId": "route_hive_burn",
+      "rewards": [
+        { "kind": "townMaterial", "materialId": "resin", "qty": 8 },
+        { "kind": "flag", "flagId": "activity_hive_burned" }
+      ]
+    },
+    {
+      "id": "lost_settlement",
+      "kind": "adventure",
+      "label": "Lost settlement",
+      "segments": ["morning"],
+      "exclusive": false,
+      "durationSegments": 3,
+      "nightMin": 16,
+      "nightMax": 25,
+      "mapSize": "large",
+      "routeId": "route_cinderford",
+      "rewards": [
+        { "kind": "unlockShop", "shopId": "shop-ruin-merchant" },
+        { "kind": "permanentUpgrade", "upgradeId": "trader_request_slot" }
+      ]
+    },
+    {
+      "id": "pilgrimage_loop",
+      "kind": "adventure",
+      "label": "Pilgrimage loop",
+      "segments": ["morning"],
+      "exclusive": false,
+      "durationSegments": 3,
+      "nightMin": 8,
+      "nightMax": 16,
+      "mapSize": "large",
+      "routeId": "route_pilgrimage",
+      "rewards": [
+        { "kind": "gold", "amountNightScale": 30 },
+        { "kind": "townMaterial", "materialId": "mortar", "qty": 2 },
+        { "kind": "loot", "tableId": "adventure-hunt-t2", "level": 10, "rolls": 1 },
+        { "kind": "talentPoint", "amount": 1 },
+        { "kind": "allyContract", "allyId": "chapel-medic", "nights": 2 }
+      ]
+    },
+    {
+      "id": "heartwood_cutting",
+      "kind": "adventure",
+      "label": "Heartwood cutting",
+      "segments": ["morning"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 3,
+      "nightMax": 14,
+      "mapSize": "small",
+      "adventureMapId": "adv-pine-edge",
+      "rewards": [
+        { "kind": "townMaterial", "materialId": "heartwood", "qty": 3 }
+      ]
+    },
+    {
+      "id": "grave_plot_survey",
+      "kind": "adventure",
+      "label": "Grave plot survey",
+      "segments": ["morning"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 8,
+      "nightMax": 18,
+      "mapSize": "tiny",
+      "adventureMapId": "adv-churchyard",
+      "rewards": [
+        { "kind": "townMaterial", "materialId": "mortar", "qty": 1 }
+      ]
+    },
+    {
+      "id": "quarry_run",
+      "kind": "adventure",
+      "label": "Quarry run",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 2,
+      "nightMin": 5,
+      "nightMax": 16,
+      "mapSize": "medium",
+      "adventureMapId": "adv-quarry-pit",
+      "rewards": [
+        { "kind": "townMaterial", "materialId": "stone", "qty": 5 }
+      ]
+    },
+    {
+      "id": "duelling_pit",
+      "kind": "adventure",
+      "label": "Duelling pit",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 10,
+      "nightMax": 22,
+      "mapSize": "tiny",
+      "adventureMapId": "adv-pit-circle",
+      "rewards": [
+        { "kind": "loot", "tableId": "adventure-weapons-bias", "level": 14, "rolls": 1 }
+      ]
+    },
+    {
+      "id": "witching_hour_delve",
+      "kind": "adventure",
+      "label": "Witching hour delve",
+      "segments": ["evening"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 10,
+      "nightMax": 18,
+      "mapSize": "small",
+      "adventureMapId": "adv-witching-crypt",
+      "rewardsProfile": "evening_witching",
+      "rewards": [
+        { "kind": "loot", "tableId": "adventure-spell-risk", "level": 12, "rolls": 1 },
+        { "kind": "nightBuff", "buffId": "spell_power", "durationNights": 1 }
+      ]
+    },
+    {
+      "id": "reverse_siege",
+      "kind": "defense",
+      "label": "Reverse siege (L)",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 2,
+      "nightMin": 5,
+      "nightMax": 22,
+      "cooldownNights": 2,
+      "mapSize": "medium",
+      "defenseMapId": "town-market-street",
+      "defenseEncounterId": "reverse_siege_raid",
+      "rewards": [
+        { "kind": "gold", "amountNightScale": 35 },
+        { "kind": "townMaterial", "materialId": "stone", "qty": 3 },
+        { "kind": "nightBuff", "buffId": "wall_repair_boost", "durationNights": 1 }
+      ]
+    },
+    {
+      "id": "reverse_siege_press",
+      "kind": "defense",
+      "label": "Street press (XL)",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 2,
+      "nightMin": 10,
+      "nightMax": 22,
+      "cooldownNights": 2,
+      "mapSize": "large",
+      "defenseMapId": "town-market-street",
+      "defenseEncounterId": "reverse_siege_press",
+      "rewards": [
+        { "kind": "gold", "amountNightScale": 55 },
+        { "kind": "townMaterial", "materialId": "stone", "qty": 5 },
+        { "kind": "loot", "tableId": "adventure-hunt-t2", "level": 12, "rolls": 1 },
+        { "kind": "nightBuff", "buffId": "wall_repair_boost", "durationNights": 1 }
+      ]
+    },
+    {
+      "id": "siege_rehearsal",
+      "kind": "adventure",
+      "label": "Siege rehearsal",
+      "segments": ["morning"],
+      "exclusive": false,
+      "durationSegments": 3,
+      "nightMin": 10,
+      "nightMax": 18,
+      "mapSize": "xlarge",
+      "adventureMapId": "adv-rehearsal-field",
+      "rewards": [
+        { "kind": "townMaterial", "materialId": "stone", "qty": 4 },
+        { "kind": "townMaterial", "materialId": "heartwood", "qty": 4 },
+        { "kind": "nightBuff", "buffId": "rehearsal_focus", "durationNights": 1 },
+        { "kind": "allyContract", "allyId": "squire", "nights": 2 }
+      ]
+    },
+    {
+      "id": "fortify_inspector",
+      "kind": "meta",
+      "label": "Fortify inspector",
+      "segments": ["morning", "afternoon", "evening"],
+      "exclusive": false,
+      "durationSegments": 0,
+      "nightMin": 4,
+      "mapSize": "none",
+      "cooldownNights": 1,
+      "setsFlagOnComplete": "activity_fortify_inspected",
+      "rewards": []
+    },
+    {
+      "id": "yard_rush",
+      "kind": "town",
+      "label": "Yard rush",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 4,
+      "nightMax": 16,
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "flag", "flagId": "fortify_repair_discount_50" },
+        { "kind": "nightBuff", "buffId": "wall_repair_boost", "durationNights": 1 }
+      ]
+    },
+    {
+      "id": "town_council",
+      "kind": "menu",
+      "label": "Town council",
+      "segments": ["evening"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 8,
+      "nightMax": 18,
+      "mapSize": "none",
+      "cooldownNights": 2,
+      "rewards": [
+        { "kind": "gold", "amount": 25 },
+        { "kind": "townMaterial", "materialId": "mortar", "qty": 1 }
+      ]
+    },
+    {
+      "id": "gallows_oath",
+      "kind": "menu",
+      "label": "Gallows oath",
+      "segments": ["evening"],
+      "exclusive": false,
+      "durationSegments": 0,
+      "nightMin": 5,
+      "mapSize": "none",
+      "cooldownNights": 2,
+      "rewards": [
+        { "kind": "nightBuff", "buffId": "wall_hp_cap_-5pct", "durationNights": 1 },
+        { "kind": "gold", "amountNightScale": 15 }
+      ]
+    },
+    {
+      "id": "night_watch_briefing",
+      "kind": "menu",
+      "label": "Night watch briefing",
+      "segments": ["evening"],
+      "exclusive": true,
+      "durationSegments": 0,
+      "nightMin": 8,
+      "nightMax": 20,
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "allySpawnLane", "lane": "north" }
+      ]
+    },
+    {
+      "id": "wall_mourning",
+      "kind": "menu",
+      "label": "Wall mourning",
+      "segments": ["evening"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 2,
+      "mapSize": "none",
+      "flags": { "requiresAll": ["night_lost"] },
+      "rewards": [
+        { "kind": "nightBuff", "buffId": "morale_break", "durationNights": 1 }
+      ]
+    },
+    {
+      "id": "blacksmith_rush_order",
+      "kind": "town",
+      "label": "Blacksmith rush order",
+      "segments": ["morning"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 8,
+      "mapSize": "none",
+      "cooldownNights": 3,
+      "rewards": [
+        { "kind": "flag", "flagId": "blacksmith_masterwork_reroll" }
+      ]
+    },
+    {
+      "id": "buy_request_deadline",
+      "kind": "meta",
+      "label": "Buy-request deadline",
+      "segments": ["evening"],
+      "exclusive": false,
+      "durationSegments": 0,
+      "nightMin": 6,
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "flag", "flagId": "buy_request_deadline" }
+      ]
+    },
+    {
+      "id": "dawn_auction",
+      "kind": "menu",
+      "label": "Dawn auction",
+      "segments": ["morning"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 8,
+      "nightMax": 18,
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "loot", "tableId": "adventure-hunt-t1", "rolls": 1 }
+      ]
+    },
+    {
+      "id": "bandit_toll",
+      "kind": "menu",
+      "label": "Bandit toll",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 4,
+      "nightMax": 12,
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "loot", "tableId": "adventure-hunt-t1", "rolls": 1 }
+      ]
+    },
+    {
+      "id": "plague_clinic_trial",
+      "kind": "menu",
+      "label": "Plague clinic trial",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 7,
+      "nightMax": 20,
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "nightBuff", "buffId": "well_ward", "durationNights": 1 }
+      ]
+    }
+  ]
+}

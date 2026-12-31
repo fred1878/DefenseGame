@@ -30,9 +30,12 @@ import { applyEffectivePlayerTuning, basePlayerTuning } from "../config/player";
 import { getGearCatalog } from "./gearCatalog";
 import {
   applyThorns,
+  type GearHudWindows,
   type RallyResult,
   SPELL_ECHO_CHANCE_CAP,
 } from "./gearMechanics";
+
+export type { GearHudWindows } from "./gearMechanics";
 import {
   emptyRuntime,
   gearRuntime,
@@ -355,6 +358,11 @@ export function liveGearStackBuffs(now: number): LiveStackBuff[] {
 /** Configured stack-buff defs, so the HUD can draw and warm them from data. */
 export function gearStackBuffDefs(): StackBuffDef[] {
   return gearRuntime.mechanics.stackBuffDefs();
+}
+
+/** Live aegis, riposte and thermal-shock state for the HUD strip. */
+export function liveGearHudWindows(now: number): GearHudWindows {
+  return gearRuntime.mechanics.hudWindows(now);
 }
 
 /** Frame tick: advance stack / aegis / ability timers and re-apply attack speed. */

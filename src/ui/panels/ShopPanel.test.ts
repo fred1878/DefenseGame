@@ -60,7 +60,7 @@ describe("ShopPanel", () => {
     );
     expect(ids).not.toContain("shop-buy");
     const t = h.texts().join("\n");
-    expect(t).toMatch(/FORGE STOCK/);
+    expect(t).not.toMatch(/FORGE STOCK/);
     expect(t).toMatch(/Unlocks night \d+/);
     expect(t).toContain(
       `UPGRADE · ${panelBuildings.blacksmith.costByLevel[0]}g`,
@@ -127,6 +127,17 @@ describe("ShopPanel", () => {
     const h = open("trader", worn);
     expect(cardIds(h)).toEqual([]);
     expect(h.texts()).not.toContain("Unique");
+    h.panel.destroy();
+  });
+
+  it("shows a codex toast when a purchase records a new unique", () => {
+    const s = panelSave(1, 5000);
+    s.shops.trader = [emberbrand];
+    const h = open("trader", s);
+    h.tap("shop-card-0");
+    h.tap("shop-buy");
+    expect(h.save().discoveredUniques.emberbrand).toBe(1);
+    expect(h.texts()).toContain("New codex entry: Emberbrand");
     h.panel.destroy();
   });
 
@@ -202,9 +213,10 @@ describe("ShopPanel", () => {
     expect(h.texts().join("\n")).not.toMatch(/Sword/);
     h.tap("shop-chip-all");
     h.tap("shop-sort");
-    expect(h.texts().join("\n")).toMatch(/by rarity/);
+    expect(h.ids()).toContain("shop-sort");
     h.tap("shop-tab-sell");
-    expect(h.texts().join("\n")).toMatch(/YOUR BAG/);
+    expect(h.ids()).toContain("shop-card-0");
+    expect(h.texts().join("\n")).not.toMatch(/YOUR BAG/);
     h.tap("shop-card-0");
     h.tap("shop-sell");
     expect(h.save().gear.items).toHaveLength(1);
@@ -285,9 +297,8 @@ describe("ShopPanel", () => {
     const h = open("blacksmith", panelSave(1, 0, items));
     h.tap("shop-tab-sell");
     expect(h.ids()).toContain("shop-next");
-    expect(h.texts().join("\n")).toMatch(/1\/2/);
+    expect(h.texts().join("\n")).not.toMatch(/\b1\/2\b/);
     h.tap("shop-next");
-    expect(h.texts().join("\n")).toMatch(/2\/2/);
     expect(h.ids()).not.toContain("shop-next");
     h.tap("shop-prev");
     h.tap("shop-card-0");
@@ -298,10 +309,10 @@ describe("ShopPanel", () => {
     // The first press marks the pieces and asks; the second sells them.
     h.tap("shop-sellAll");
     expect(h.save().gear.items).toHaveLength(14);
-    expect(h.texts().join("\n")).toMatch(/Press again/);
+    expect(h.texts().join("\n")).toMatch(/Confirm · \d+g/);
     h.tap("shop-sellAll");
     expect(h.save().gear.items).toHaveLength(1);
-    expect(h.texts().join("\n")).toMatch(/Sold 13 items for \d+g/);
+    expect(h.texts().join("\n")).not.toMatch(/Sold 13 items for \d+g/);
   });
 
   it("sells only the filtered bag items from the sell tab", () => {
@@ -316,7 +327,7 @@ describe("ShopPanel", () => {
     h.tap("shop-sellAll");
     // The sword stays: the "armour" chip was active.
     expect(h.save().gear.items.map((i) => i.baseId)).toEqual(["iron_sword"]);
-    expect(h.texts().join("\n")).toMatch(/Sold 1 item for \d+g/);
+    expect(h.texts().join("\n")).not.toMatch(/Sold 1 item for \d+g/);
   });
 
   it("locks a held bag slip on the Sell tab", () => {
@@ -328,12 +339,10 @@ describe("ShopPanel", () => {
     // The first slip is the sword: a weapon sorts before a cap.
     h.hold("shop-card-0");
     expect(h.save().gear.lockedUids).toEqual([2]);
-    expect(h.texts().join("\n")).toMatch(/Locked Iron Sword/);
     // The hold does not select, so the bar has no Sell for it.
     expect(h.ids()).not.toContain("shop-sell");
     h.hold("shop-card-0");
     expect(h.save().gear.lockedUids).toEqual([]);
-    expect(h.texts().join("\n")).toMatch(/Unlocked/);
   });
 
   it("drops the Sell all confirm when the shop closes", () => {
@@ -343,7 +352,7 @@ describe("ShopPanel", () => {
     );
     h.tap("shop-tab-sell");
     h.tap("shop-sellAll");
-    expect(h.texts().join("\n")).toMatch(/Press again/);
+    expect(h.texts().join("\n")).toMatch(/Confirm · \d+g/);
     // A confirm must not outlive the visit: reopening needs both presses.
     h.panel.close();
     h.panel.reopen();
@@ -379,7 +388,7 @@ describe("ShopPanel", () => {
     s.buildings.trader = 1;
     s.shops.trader = [{ kind: "consumable", id: "fire_bomb", qty: 1 }];
     const h = open("trader", s, []);
-    expect(h.texts().join("\n")).toMatch(/TODAY'S STOCK/);
+    expect(h.texts().join("\n")).not.toMatch(/TODAY'S STOCK/);
     // The stall's reroll lives in the header's level belt now.
     expect(h.ids()).toContain("shop-level-reroll");
     h.tap("shop-card-0");
@@ -405,8 +414,8 @@ describe("ShopPanel", () => {
     const h = open("trader", s);
     expect(h.ids()).toContain("shop-tab-wants");
     h.tap("shop-tab-wants");
-    let t = h.texts().join("\n");
-    expect(t).toMatch(/TRADER WANTS/i);
+    const t = h.texts().join("\n");
+    expect(t).not.toMatch(/TRADER WANTS/i);
     expect(t).not.toMatch(/Requests pay \d+%/);
     expect(h.ids()).not.toContain("shop-chip-all");
     expect(h.ids()).not.toContain("shop-sort");
@@ -420,8 +429,6 @@ describe("ShopPanel", () => {
     expect(h.save().gold).toBeGreaterThan(0);
     expect(h.save().gear.items).toHaveLength(0);
     expect(h.save().shops.requests).toHaveLength(1);
-    t = h.texts().join("\n");
-    expect(t).toMatch(/Trader paid \d+g/);
     const none = panelSave(2, 0);
     none.shops.trader = [];
     none.shops.requests = [];
@@ -460,7 +467,7 @@ describe("ShopPanel", () => {
     // the slip answers it with the single word.
     expect(t).toContain("KEEP");
     expect(t).not.toContain("fills your empty helm");
-    expect(t).toMatch(/1 item · worth \d+g/);
+    expect(t).not.toMatch(/worth \d+g/);
     h.tap("shop-tab-buy");
     expect(h.texts().join("\n")).not.toContain("KEEP");
   });
@@ -555,6 +562,23 @@ describe("ShopPanel", () => {
       `UPGRADE · ${panelBuildings.blacksmith.costByLevel[0]}g`,
     );
     expect(h.ids()).not.toContain("shop-level-reroll");
+
+    const unstocked = panelSave(1, 5000);
+    unstocked.flags = ["blacksmith_masterwork_reroll"];
+    expect(open("blacksmith", unstocked).ids()).not.toContain(
+      "shop-level-reroll",
+    );
+
+    const rushed = panelSave(1, 5000);
+    rushed.flags = ["blacksmith_masterwork_reroll"];
+    rushed.buildings.blacksmith = 1;
+    const rushPanel = open("blacksmith", rushed);
+    expect(rushPanel.ids()).toContain("shop-level-reroll");
+    expect(rushPanel.texts().join("\n")).toContain("REROLL · free");
+    rushPanel.tap("shop-level-reroll");
+    expect(rushPanel.save().flags).not.toContain(
+      "blacksmith_masterwork_reroll",
+    );
 
     const capped = panelSave(1, 5000);
     capped.buildings.blacksmith = panelBuildings.blacksmith.maxLevel;
@@ -697,6 +721,35 @@ describe("ShopPanel", () => {
     const beforeLate = refresh.mock.calls.length;
     await settle();
     expect(refresh.mock.calls.length).toBe(beforeLate);
+  });
+
+  it("keeps an interior shop buyable and hides the idle detail plate", () => {
+    const h = openPanel(
+      panelSave(3, 5000),
+      (scene, get, change, dismiss) =>
+        new ShopPanel(scene, get, change, dismiss, {
+          ...shopPanelCtx("blacksmith", true),
+          shopInterior: true,
+        }),
+      ["ui_icons_24", "ui_icons_48", "ui_atk_circle"],
+    );
+    expect(h.ids()).toEqual(
+      expect.arrayContaining(["shop-close", "shop-card-0", "shop-tab-sell"]),
+    );
+    expect(h.ids()).not.toContain("shop-buy");
+    h.tap("shop-card-0");
+    expect(h.ids()).toEqual(
+      expect.arrayContaining([
+        "shop-buy",
+        "shop-buyEquip",
+        "shop-card-1",
+        "shop-card-4",
+        "shop-close",
+      ]),
+    );
+    h.tap("shop-buy");
+    expect(h.save().gear.items).toHaveLength(1);
+    h.panel.destroy();
   });
 
   it("refuses to reopen after destroy", () => {

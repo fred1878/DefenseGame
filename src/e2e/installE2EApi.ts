@@ -11,6 +11,7 @@ import {
 } from "../debug/debugCombat";
 import { E2E_FLAME_RING_VERTICAL_STRETCH_KEY } from "../combat/fx/FireNovaRingFx";
 import { setShowHitboxes, setShowTouchInput } from "../debug/DebugState";
+import { setHeroAnimationOverlay as setHeroAnimationOverlayFlag } from "../debug/heroAnimationOverlayState";
 import { commitLiveDebugSettings } from "../debug/saveDebugSettings";
 import {
   mergePlayerWithoutLegacyMoveSpeed,
@@ -26,6 +27,7 @@ import {
   TOWN_FORTIFY_SCENE_KEY,
   TOWN_WAVE_PLANNER_SETUP_SCENE_KEY,
 } from "../scenes/town/townSetupSceneLifecycle";
+import type { AdventureScene } from "../scenes/AdventureScene";
 import type { FortifyScene } from "../scenes/FortifyScene";
 import type { StructureTypeId } from "../structures/structureTypes";
 import { activeTownUiHost, activeEndlessSetupScene } from "./townUiHost";
@@ -219,11 +221,44 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     primeDeathlessShadowform() {
       activeDefenseE2e(game)?.primeDeathlessShadowform();
     },
+    primeBrittleTalent() {
+      activeDefenseE2e(game)?.primeBrittleTalent();
+    },
+    getFocusAfflictionIds() {
+      return activeDefenseE2e(game)?.focusAfflictionIds() ?? [];
+    },
+    getEnemyTintTopLeft(enemyId: string) {
+      return activeDefenseE2e(game)?.enemyTintTopLeft(enemyId) ?? null;
+    },
     getAttackMode() {
       return activeDefenseE2e(game)?.attackMode() ?? null;
     },
     getLivingEnemyHps() {
-      return activeDefenseE2e(game)?.livingEnemyHps() ?? [];
+      return (
+        activeDefenseE2e(game)?.livingEnemyHps() ??
+        activeAdventure(game)?.e2eLivingEnemyHps() ??
+        []
+      );
+    },
+    getAdventureAllyHps() {
+      return activeAdventure(game)?.e2eLivingAllyHps() ?? [];
+    },
+    getAdventureAllyNames() {
+      return activeAdventure(game)?.e2eLivingAllyNames() ?? [];
+    },
+    getContractAllyPositions() {
+      return (
+        activeDefenseE2e(game)?.contractAllyPositions() ??
+        activeAdventure(game)?.e2eContractAllyPositions() ??
+        []
+      );
+    },
+    getAllySquadOrder() {
+      return (
+        activeDefenseE2e(game)?.allySquadOrder() ??
+        activeAdventure(game)?.e2eAllySquadOrder() ??
+        null
+      );
     },
     setAttackMode(mode: AttackMode) {
       activeDefenseE2e(game)?.setAttackMode(mode);
@@ -277,6 +312,8 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     getUiTapTargets() {
       const defense = activeDefense(game);
       if (defense) return e2eOf(defense).getUiTapTargets();
+      const adventure = activeAdventure(game);
+      if (adventure) return adventure.e2eGetUiTapTargets();
       const town = activeTownUiHost(game);
       return town?.e2eGetUiTapTargets() ?? {};
     },
@@ -291,10 +328,16 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
       return false;
     },
     getAutoAttackEnabled() {
-      return activeDefenseE2e(game)?.autoAttackEnabled() ?? false;
+      return (
+        activeDefenseE2e(game)?.autoAttackEnabled() ??
+        activeAdventure(game)?.e2eAutoAttackEnabled() ??
+        false
+      );
     },
     setAutoAttackEnabled(on: boolean) {
-      activeDefenseE2e(game)?.setAutoAttackEnabled(on);
+      const defense = activeDefenseE2e(game);
+      if (defense) defense.setAutoAttackEnabled(on);
+      else activeAdventure(game)?.e2eSetAutoAttackEnabled(on);
     },
     useReadyGearActives() {
       return activeDefenseE2e(game)?.useReadyGearActives() ?? [];
@@ -419,6 +462,11 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
       if (!scene) return;
       setShowHitboxes(scene.registry, on);
     },
+    setHeroAnimationOverlay(on: boolean) {
+      const scene = activeDefense(game);
+      if (!scene) return;
+      setHeroAnimationOverlayFlag(scene.registry, on);
+    },
     setFlameRingVerticalStretch(stretch: number | null) {
       const scene = activeDefense(game);
       if (!scene) return;
@@ -540,6 +588,8 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     getPlayerHp() {
       const defense = activeDefense(game);
       if (defense) return e2eOf(defense).playerHp();
+      const adventure = activeAdventure(game);
+      if (adventure) return adventure.e2ePlayerHp();
       const town = game.scene.getScene("Town") as TownScene | null;
       if (!town?.scene.isActive()) return 0;
       const save = peekSave(game.registry);
@@ -660,6 +710,11 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
 function activeDefense(game: Phaser.Game): DefenseScene | null {
   const defense = game.scene.getScene("Defense") as DefenseScene | null;
   return defense?.scene.isActive() ? defense : null;
+}
+
+function activeAdventure(game: Phaser.Game): AdventureScene | null {
+  const adventure = game.scene.getScene("Adventure") as AdventureScene | null;
+  return adventure?.scene.isActive() ? adventure : null;
 }
 
 /** Town scene instance for e2e hooks (present under setup overlays; may be paused). */

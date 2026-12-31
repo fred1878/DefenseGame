@@ -1,0 +1,173 @@
+{
+  "sourceRound": "ne-test",
+  "sourceDir": "outputs/wall-sentry-8dir-raw/rounds/ne-test/tier2plus/north-east/fire",
+  "restStill": "outputs/wall-sentry-final/tier2plus/rotations/03_north-east.png",
+  "rules": {
+    "bodyKeep": "x <= 18 from PixelLab raw frames",
+    "rightZone": "x >= 19 replaced with rest-pose crossbow pixels",
+    "leftStray": "warm pixels (R > B+12) at x <= 9, y <= 18 removed",
+    "plume": "rest plume reattached for frames 1..8 at helmet left edge",
+    "flash": {
+      "1": [
+        [
+          24,
+          12
+        ]
+      ],
+      "2": [
+        [
+          23,
+          11
+        ],
+        [
+          25,
+          11
+        ],
+        [
+          24,
+          12
+        ],
+        [
+          25,
+          13
+        ]
+      ],
+      "3": [
+        [
+          24,
+          9
+        ],
+        [
+          26,
+          9
+        ],
+        [
+          23,
+          10
+        ],
+        [
+          25,
+          10
+        ],
+        [
+          22,
+          11
+        ],
+        [
+          24,
+          11
+        ],
+        [
+          26,
+          11
+        ],
+        [
+          23,
+          12
+        ],
+        [
+          25,
+          12
+        ],
+        [
+          22,
+          13
+        ],
+        [
+          24,
+          13
+        ]
+      ],
+      "4": [
+        [
+          22,
+          10
+        ],
+        [
+          24,
+          10
+        ],
+        [
+          21,
+          11
+        ],
+        [
+          23,
+          11
+        ],
+        [
+          22,
+          12
+        ],
+        [
+          24,
+          12
+        ],
+        [
+          21,
+          13
+        ],
+        [
+          23,
+          13
+        ]
+      ],
+      "5": [
+        [
+          21,
+          11
+        ],
+        [
+          23,
+          11
+        ],
+        [
+          22,
+          12
+        ],
+        [
+          21,
+          13
+        ],
+        [
+          23,
+          13
+        ]
+      ],
+      "6": [
+        [
+          23,
+          12
+        ]
+      ]
+    }
+  },
+  "removedLeftPixels": {
+    "1": [],
+    "2": [],
+    "3": [],
+    "4": [
+      "7,10",
+      "7,11",
+      "7,12",
+      "7,13",
+      "8,13"
+    ],
+    "5": [
+      "7,14",
+      "7,15",
+      "8,16"
+    ],
+    "6": [
+      "8,13",
+      "8,14",
+      "7,15",
+      "8,17"
+    ],
+    "7": [
+      "7,15",
+      "8,16"
+    ],
+    "8": []
+  }
+}

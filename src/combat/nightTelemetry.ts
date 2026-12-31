@@ -128,6 +128,23 @@ export type NightStructureRow = {
   label: string;
 };
 
+/** One buff's night: time live, stack-seconds and the highest stack count. */
+export type NightBuffTally = {
+  id: string;
+  label: string;
+  liveMs: number;
+  /** Sum of live stacks over time, so average stacks = stackMs / liveMs. */
+  stackMs: number;
+  peakStacks: number;
+};
+
+/** A live tile the HUD sampled this frame. */
+export type NightBuffSample = {
+  id: string;
+  label: string;
+  stacks?: number;
+};
+
 /** Totals for one night, sparse so an unused source costs nothing. */
 export type NightTelemetrySnapshot = {
   dealt: Partial<Record<NightDamageSource, number>>;
@@ -162,6 +179,8 @@ export type NightTelemetrySnapshot = {
   wallLowAtMs?: number | null;
   /** Run length, from the first spawn to the night-end card. */
   elapsedMs?: number;
+  /** Per-buff uptime and stacks (the Buffs tab). */
+  buffs?: Partial<Record<string, NightBuffTally>>;
 };
 
 /**
@@ -237,16 +256,70 @@ export class NightTelemetry {
   private wallHalfNoted = false;
   private startedAtMs = 0;
   private endedAtMs: number | null = null;
+  private buffs: Record<string, NightBuffTally> = {};
+  private liveBuffSample = new Map<string, NightBuffSample>();
+  private buffSampleAt: number | null = null;
 
   /** Start the night's clock; every other counter starts at zero too. */
   begin(nowMs: number): void {
     this.reset();
     this.startedAtMs = Math.max(0, nowMs);
+    this.buffSampleAt = this.startedAtMs;
   }
 
   /** Stop the clock; a snapshot after this reports the run's length. */
   end(nowMs: number): void {
     this.endedAtMs = Math.max(this.startedAtMs, nowMs);
+    if (this.buffSampleAt !== null) {
+      this.accrueBuffs(this.endedAtMs);
+      this.liveBuffSample.clear();
+      this.buffSampleAt = null;
+    }
+  }
+
+  /**
+   * Record the buffs live this frame. The previous sample's interval is added
+   * to every buff that was live in it, so lapses and re-applies never count
+   * the time between samples.
+   */
+  sampleBuffs(nowMs: number, entries: readonly NightBuffSample[]): void {
+    const now = clockMs(nowMs);
+    this.accrueBuffs(now);
+    this.liveBuffSample.clear();
+    for (const entry of entries) {
+      this.liveBuffSample.set(entry.id, entry);
+      const tally = this.buffTally(entry.id, entry.label);
+      tally.label = entry.label;
+      if (entry.stacks !== undefined && entry.stacks > tally.peakStacks) {
+        tally.peakStacks = entry.stacks;
+      }
+    }
+  }
+
+  private accrueBuffs(nowMs: number): void {
+    if (this.buffSampleAt === null) {
+      this.buffSampleAt = nowMs;
+      return;
+    }
+    const delta = Math.max(0, nowMs - this.buffSampleAt);
+    this.buffSampleAt = nowMs;
+    if (!(delta > 0)) return;
+    for (const [id, sample] of this.liveBuffSample) {
+      const tally = this.buffTally(id, sample.label);
+      tally.liveMs += delta;
+      if (sample.stacks !== undefined) {
+        tally.stackMs += sample.stacks * delta;
+      }
+    }
+  }
+
+  private buffTally(id: string, label: string): NightBuffTally {
+    let tally = this.buffs[id];
+    if (!tally) {
+      tally = { id, label, liveMs: 0, stackMs: 0, peakStacks: 0 };
+      this.buffs[id] = tally;
+    }
+    return tally;
   }
 
   /** The night's structures, so a hit's source uid can name its kind. */
@@ -446,6 +519,9 @@ export class NightTelemetry {
       wallLow: this.wallLow,
       wallLowAtMs: this.wallLowAtMs,
       elapsedMs,
+      buffs: Object.fromEntries(
+        Object.entries(this.buffs).map(([id, tally]) => [id, { ...tally }]),
+      ),
     };
   }
 
@@ -486,6 +562,9 @@ export class NightTelemetry {
     this.wallHalfNoted = false;
     this.startedAtMs = 0;
     this.endedAtMs = null;
+    this.buffs = {};
+    this.liveBuffSample.clear();
+    this.buffSampleAt = null;
   }
 
   private enemyTally(id: string, name: string): NightEnemyTally {

@@ -5,14 +5,18 @@ import { publishE2E } from "../../e2e/e2eGlobal";
 import { isE2EEnabled } from "../../e2e/e2eMode";
 import type { DefenseTopHud } from "../../ui/hud/defenseTopHud";
 import type { TouchButtonHandle } from "../../ui/touch/touchButton";
-import type { DamageNumberFx } from "./DamageNumberFx";
+import type { DamageNumberFx } from "../../combat/fx/DamageNumberFx";
 import type { DefenseEnemySpawnerHost } from "./DefenseEnemySpawner";
 import type { DefenseNightEndShared } from "./DefenseNightEnd";
 import type { DefenseRunState } from "./DefenseRunState";
 import type { DefenseSceneE2eHost } from "./DefenseSceneE2EHost";
 import { applyKitDamage } from "../../combat/rules/DamageSystem";
 import { showArcBombDetonationFx } from "../../combat/fx/ArcBombDetonationFx";
+import { isDirectDamage } from "../../combat/fx/hitFeel";
+import type { DamageNumberSource } from "../../combat/fx/damageNumbers";
+import type { DefenseHitFeel } from "./DefenseHitFeel";
 import { eliteModifierDef } from "../../core/eliteModifiers";
+import { scaleNightEnemyDef } from "../../systems/nightEnemyScale";
 import { worldUnit } from "../../config/worldScale";
 import { playerBodyRadiusPx } from "../../entities/entityPhysics";
 
@@ -26,6 +30,7 @@ export type DefenseNightEndHost = {
   run: DefenseRunState;
   hudText: Phaser.GameObjects.Text;
   topHud: DefenseTopHud;
+  debugBtn?: { container: { setVisible: (visible: boolean) => void } };
   registerUiDraw: (go: Phaser.GameObjects.GameObject) => void;
   onReturnToTown: () => void;
 };
@@ -40,14 +45,16 @@ export function defenseNightEndContext(
     registry: h.scene.registry,
     save: run.save,
     player: run.player,
-    wallHp: run.wallHp,
     hudText: h.hudText,
     safe: run.safe,
     markNightEnded: () => {
       run.nightEnded = true;
       // The risen dead fall with the night: no more swings, shots or ally kills.
       run.allies?.killAll();
+      run.contractAllies?.clear();
       h.topHud.setVisible(false);
+      h.debugBtn?.container.setVisible(false);
+      h.scene.physics?.pause();
     },
     setEndlessSelectionsNull: () => {
       run.endlessSelections = null;
@@ -78,6 +85,8 @@ export type DefenseSpawnerHostInput = {
   run: DefenseRunState;
   enemyGroup: Phaser.Physics.Arcade.Group;
   damageNumbers: DamageNumberFx;
+  /** Hit feedback, including the melee-crit freeze; absent in hosts that only route damage numbers. */
+  hitFeel?: () => DefenseHitFeel;
   registerWorldDraw: (go: Phaser.GameObjects.GameObject) => void;
   onRemovedFromPlay: () => void;
 };
@@ -130,6 +139,8 @@ export function defenseEnemySpawnerHost(
         h.registerWorldDraw,
       );
     },
+    scaleSpawnDef: (def, defId) =>
+      scaleNightEnemyDef(def, defId, run.save, run.nightMods),
     notifyDamaged: (enemy, amount, hit, crit) => {
       run.telemetry.recordDealt(hit, amount, crit, enemy.displayName);
       // The E2E tally groups by the spell that dealt it, or by what kind of hit
@@ -137,11 +148,25 @@ export function defenseEnemySpawnerHost(
       if (isE2EEnabled()) {
         recordCombatDamage(hit.type, amount, hit.sourceId ?? hit.cause);
       }
+      const source: DamageNumberSource = { damageType: hit.type };
+      if (h.hitFeel) {
+        const status = run.enemySpellStatus;
+        if (
+          isDirectDamage(hit) &&
+          // The multipliers applyDamage used: a curse is synced onto the enemy
+          // each world tick, and Brittle is read directly.
+          ((enemy.damageable.damageTakenMult ?? 1) > 1 ||
+            status.brittleDamageTakenMult(enemy.id, hit.type) > 1)
+        ) {
+          source.weak = true;
+        }
+        h.hitFeel().onEnemyHit(enemy, amount, hit, crit === true);
+      }
       h.damageNumbers.floatFromSource(
         enemy.damageable.id,
         enemy.sprite,
         amount,
-        { damageType: hit.type },
+        source,
         crit,
       );
     },

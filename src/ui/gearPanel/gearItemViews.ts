@@ -3,7 +3,7 @@ import { consumableCount, consumableEffectLine } from "../../gear/consumables";
 import type { ConsumableDef } from "../../gear/consumableTypes";
 import { compareGear, type CompareRow } from "../../gear/gearCompare";
 import { displayItemLevel, SLOT_LABELS } from "../../gear/gearText";
-import { equipSlotsForType } from "../../gear/itemGen";
+import { fittingEquipSlots } from "../../gear/itemGen";
 import {
   addItem,
   equipItem,
@@ -47,6 +47,7 @@ export type CompareView = {
 };
 
 function compareSlotLabel(slot: EquipSlot): string {
+  if (slot === "relic") return SLOT_LABELS[slot];
   return `${SLOT_LABELS[slot]} ${slot.slice(-1)}`;
 }
 
@@ -61,10 +62,11 @@ function compareSlotChoice(
   gear: SaveGear,
   item: ItemInstance,
   preferred?: EquipSlot | null,
+  relicUnlocked = false,
 ): CompareSlotChoice {
   const base = catalog.bases[item.baseId];
-  const slots = base ? equipSlotsForType(base.type) : [];
-  const target = equipTargetSlot(catalog, gear, item, preferred);
+  const slots = base ? fittingEquipSlots(base.type, relicUnlocked) : [];
+  const target = equipTargetSlot(catalog, gear, item, preferred, relicUnlocked);
   return {
     target,
     ...(slots.length > 1
@@ -99,6 +101,7 @@ export function ownedItemCompare(
   uid: number,
   armourNight = 1,
   compareSlot?: EquipSlot | null,
+  relicUnlocked = false,
 ): CompareView {
   const slot = equippedSlotOf(gear, uid);
   if (slot) {
@@ -117,7 +120,7 @@ export function ownedItemCompare(
   }
   const item = gear.items.find((i) => i.uid === uid);
   const choice: CompareSlotChoice = item
-    ? compareSlotChoice(catalog, gear, item, compareSlot)
+    ? compareSlotChoice(catalog, gear, item, compareSlot, relicUnlocked)
     : { target: undefined };
   const target = choice.target ?? null;
   return {
@@ -126,7 +129,7 @@ export function ownedItemCompare(
     rows: compareGear(
       catalog,
       gear,
-      equipItem(catalog, gear, uid, target ?? undefined),
+      equipItem(catalog, gear, uid, target ?? undefined, relicUnlocked),
       undefined,
       armourNight,
     ),
@@ -141,11 +144,18 @@ export function draftItemCompare(
   r: ResolvedItem,
   armourNight = 1,
   compareSlot?: EquipSlot | null,
+  relicUnlocked = false,
 ): CompareView {
   const { uid: _uid, ...rest } = r.item;
   const added = addItem(gear, rest);
   const draft = { ...rest, uid: added.uid };
-  const choice = compareSlotChoice(catalog, added.gear, draft, compareSlot);
+  const choice = compareSlotChoice(
+    catalog,
+    added.gear,
+    draft,
+    compareSlot,
+    relicUnlocked,
+  );
   const target = choice.target ?? null;
   return {
     title: "Compared with equipped",
@@ -153,7 +163,13 @@ export function draftItemCompare(
     rows: compareGear(
       catalog,
       gear,
-      equipItem(catalog, added.gear, added.uid, target ?? undefined),
+      equipItem(
+        catalog,
+        added.gear,
+        added.uid,
+        target ?? undefined,
+        relicUnlocked,
+      ),
       undefined,
       armourNight,
     ),

@@ -5,6 +5,7 @@
 import {
   NIGHT_DAMAGE_SOURCES,
   NIGHT_DAMAGE_TAKEN_SOURCES,
+  type NightBuffTally,
   type NightDamageSource,
   type NightDamageTakenSource,
   type NightTelemetrySnapshot,
@@ -144,6 +145,26 @@ export type NightReportSpells = {
   upkeep: NightReportMeter;
 };
 
+/** One row of the Buffs tab: a buff's uptime and average stacks. */
+export type NightReportBuffRow = {
+  label: string;
+  /** Whole-percent uptime, e.g. "42%". */
+  uptime: string;
+  /** Average live stacks, or "—" for a buff with no stack count. */
+  average: string;
+  /** Uptime share of the night, for the bar width. */
+  pct: number;
+};
+
+/** The Buffs tab: the night's buff uptime and stack averages. */
+export type NightReportBuffs = {
+  title: string;
+  sub: string;
+  kpis: readonly NightReportKpi[];
+  rows: readonly NightReportBuffRow[];
+  moreNote: string | null;
+};
+
 /** The Field tab: structures, kills by kind, the wall and the breach log. */
 export type NightReportField = {
   title: string;
@@ -174,6 +195,7 @@ export type NightReport = {
   damage: NightReportDamage | null;
   moments: readonly NightReportMoment[];
   spells: NightReportSpells | null;
+  buffs: NightReportBuffs | null;
   field: NightReportField | null;
 };
 
@@ -682,6 +704,97 @@ function buildNightSpells(
   };
 }
 
+/** Rows the Buffs tab shows before folding the rest into a foot. */
+const BUFF_TABLE_ROWS = 10;
+
+/** Uptime share of the night, clamped to 0..1; 0 without a clock. */
+function uptimeShare(liveMs: number, elapsedMs: number): number {
+  if (!(elapsedMs > 0)) return 0;
+  return Math.max(0, Math.min(1, liveMs / elapsedMs));
+}
+
+/** Average live stacks over the buff's live time, null when it has none. */
+function averageStacks(tally: NightBuffTally): number | null {
+  // Callers only pass tallies with live time, so only stack time can be zero.
+  if (!(tally.stackMs > 0)) return null;
+  return Math.round((tally.stackMs / tally.liveMs) * 10) / 10;
+}
+
+/** The Buffs tab for a night's telemetry. */
+function buildNightBuffs(
+  night: number,
+  telemetry: NightTelemetrySnapshot,
+): NightReportBuffs {
+  const elapsedMs = Math.max(0, telemetry.elapsedMs ?? 0);
+  const buffs = present(telemetry.buffs)
+    .filter((tally) => tally.liveMs > 0)
+    .sort(
+      (a, b) =>
+        b.liveMs - a.liveMs ||
+        b.peakStacks - a.peakStacks ||
+        a.label.localeCompare(b.label),
+    );
+  const rows: NightReportBuffRow[] = buffs
+    .slice(0, BUFF_TABLE_ROWS)
+    .map((tally) => {
+      const avg = averageStacks(tally);
+      const pct = uptimeShare(tally.liveMs, elapsedMs);
+      return {
+        label: tally.label,
+        uptime: `${Math.round(pct * 100)}%`,
+        average: avg === null ? "—" : avg.toFixed(1),
+        pct,
+      };
+    });
+  const totalLiveMs = buffs.reduce((sum, tally) => sum + tally.liveMs, 0);
+  const hidden = buffs.length - rows.length;
+  const top = buffs[0];
+  const peak = buffs.reduce<NightBuffTally | null>(
+    (best, tally) =>
+      tally.peakStacks > (best?.peakStacks ?? 0) ? tally : best,
+    null,
+  );
+  const peakStacks = peak?.peakStacks ?? 0;
+  const tracked = `${buffs.length} ${buffs.length === 1 ? "buff" : "buffs"} tracked`;
+  return {
+    title: "Buffs",
+    sub: `Night ${night} · ${tracked} · ${clock(totalLiveMs)} live`,
+    kpis: [
+      {
+        key: "Top uptime",
+        value: top
+          ? `${Math.round(uptimeShare(top.liveMs, elapsedMs) * 100)}%`
+          : "—",
+        sub: top ? top.label : "no buffs recorded",
+        tone: "gold",
+      },
+      {
+        key: "Buff time",
+        value: clock(totalLiveMs),
+        sub: "sum across buffs",
+        tone: "cold",
+      },
+      {
+        key: "Buffs tracked",
+        value: reportCount(buffs.length),
+        sub: "live this night",
+        tone: "plain",
+      },
+      {
+        key: "Peak stacks",
+        value: peakStacks > 0 ? reportCount(peakStacks) : "—",
+        sub: peakStacks > 0 && peak ? peak.label : "no stack buffs",
+        tone: "good",
+      },
+    ],
+    rows,
+    moreNote:
+      hidden > 0
+        ? `${hidden} more buff${hidden === 1 ? "" : "s"} tracked this night.`
+        : null,
+  };
+}
+
 /** The Field tab for a night's telemetry and the summary's wall. */
 function buildNightField(
   night: number,
@@ -811,6 +924,9 @@ export function buildNightReport(
     moments: counters.telemetry ? buildMoments(counters.telemetry) : [],
     spells: counters.telemetry
       ? buildNightSpells(summary.night, counters.telemetry)
+      : null,
+    buffs: counters.telemetry
+      ? buildNightBuffs(summary.night, counters.telemetry)
       : null,
     field: counters.telemetry
       ? buildNightField(summary.night, counters.telemetry, summary)

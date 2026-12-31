@@ -35,27 +35,20 @@ import { showPlayerMeleeSwipe } from "../fx/MeleeSwipeFx";
 import { showSpellConeFx } from "../fx/SpellConeFx";
 import { showChainLightningFx } from "../fx/ChainLightningFx";
 import { ICE_BOLT_SPELL_ID } from "../../content/iceFxSpells";
-import {
-  ICE_FX_TEXTURE,
-  assertIceCombatFxReady,
-} from "../../content/iceFxAssets";
+import { ICE_FX_TEXTURE } from "../../content/iceFxAssets";
 import { attachIceBoltProjectileFx } from "../fx/SpellIceBoltProjectileFx";
 import { attachPvfxProjectileFx } from "../fx/SpellPvfxProjectileFx";
-import { FIRE_BOLT_SPELL_ID } from "../fx/SpellFireBoltImpactFx";
-import { SHADOW_BOLT_SPELL_ID } from "../fx/SpellShadowBoltImpactFx";
 import {
   CHAIN_LIGHTNING_SPELL_ID,
-  LIGHTNING_BOLT_SPELL_ID,
   playLightningBoltImpactFx,
 } from "../fx/SpellLightningBoltImpactFx";
 import {
-  assertPvfxClipReady,
-  PVFX_ANIM,
   PVFX_TEXTURE,
   pvfxPackLoaded,
   spellProjectileTextureKey,
 } from "../../content/combatPvfxAssets";
 import { spellBlastRadiusWu, spellConeRangeWu } from "./spellRadius";
+import { fxTextureGuard } from "../../content/fxGuard";
 
 export function applyNova(
   scene: Phaser.Scene,
@@ -113,7 +106,6 @@ function attachSpellProjectileVisuals(
   textureKey: string,
 ): void {
   if (def.id === ICE_BOLT_SPELL_ID) {
-    projectile.sprite.setAlpha(0);
     attachIceBoltProjectileFx(scene, projectile);
     return;
   }
@@ -124,39 +116,7 @@ function attachSpellProjectileVisuals(
   ) {
     return;
   }
-  if (
-    textureKey === PVFX_TEXTURE.fireballFlight &&
-    def.id === FIRE_BOLT_SPELL_ID
-  ) {
-    assertPvfxClipReady(
-      scene,
-      PVFX_TEXTURE.fireballImpact,
-      PVFX_ANIM.fireballImpact,
-      "fire_bolt impact",
-    );
-  }
-  if (
-    textureKey === PVFX_TEXTURE.lightningFlight &&
-    (def.id === LIGHTNING_BOLT_SPELL_ID || def.id === CHAIN_LIGHTNING_SPELL_ID)
-  ) {
-    assertPvfxClipReady(
-      scene,
-      PVFX_TEXTURE.lightningImpact,
-      PVFX_ANIM.lightningImpact,
-      `${def.id} impact`,
-    );
-  }
-  if (
-    textureKey === PVFX_TEXTURE.shadowBoltFlight &&
-    def.id === SHADOW_BOLT_SPELL_ID
-  ) {
-    assertPvfxClipReady(
-      scene,
-      PVFX_TEXTURE.shadowBoltImpact,
-      PVFX_ANIM.shadowBoltImpact,
-      "shadow_bolt impact",
-    );
-  }
+  if (!fxTextureGuard(scene, [textureKey], "SpellEffects")) return;
   attachPvfxProjectileFx(scene, projectile, textureKey);
 }
 
@@ -178,11 +138,9 @@ export function spawnSpellProjectile(
   if (!fallbackKey) {
     throw new Error(`spell ${def.id} has no MobileRPG projectileTextureKey`);
   }
-  if (def.id === ICE_BOLT_SPELL_ID) {
-    assertIceCombatFxReady(scene, "ice_bolt spawn");
-  }
   const textureKey =
-    def.id === ICE_BOLT_SPELL_ID
+    def.id === ICE_BOLT_SPELL_ID &&
+    scene.textures.exists(ICE_FX_TEXTURE.boltRepeat)
       ? ICE_FX_TEXTURE.boltRepeat
       : spellProjectileTextureKey(scene, def.id, fallbackKey);
   const speedWu = requireSpellNumber(def, "projectileSpeedWu");
@@ -243,6 +201,8 @@ export function applySpellBlastAt(
   damageMult: number,
   status?: EnemySpellStatusMap,
   knockbackExcludeIds?: ReadonlySet<string>,
+  /** True when a solid rock or structure blocks the line from one point to another. */
+  blockedBySolid?: (x0: number, y0: number, x1: number, y1: number) => boolean,
 ): void {
   if (def.blastRadiusWu === undefined) {
     throw new Error(`Spell ${def.id} missing blastRadiusWu`);
@@ -260,6 +220,8 @@ export function applySpellBlastAt(
   for (const e of enemiesInDisk(centerX, centerY, r, enemies)) {
     const full = enemies.find((x) => x.id === e.id);
     if (!full?.damageable.alive) continue;
+    // A solid structure between the blast center and the body gives cover.
+    if (blockedBySolid?.(centerX, centerY, full.x, full.y)) continue;
     applyDamage(
       full.damageable,
       playerSpellHit(damage, damageType, "blast", { sourceId: def.id }),
@@ -474,6 +436,7 @@ function applyBurstAndSplash(
   status: EnemySpellStatusMap | undefined,
   knockbackExcludeIds: ReadonlySet<string>,
   onSplash: ((x: number, y: number) => void) | undefined,
+  blockedBySolid?: (x0: number, y0: number, x1: number, y1: number) => boolean,
 ): void {
   const burst = def.burstDamage ?? 0;
   if (burst > 0) {
@@ -497,6 +460,7 @@ function applyBurstAndSplash(
     damageMult,
     status,
     knockbackExcludeIds,
+    blockedBySolid,
   );
   onSplash?.(full.x, full.y);
 }
@@ -512,6 +476,10 @@ export function applyInstantTargeted(
   status?: EnemySpellStatusMap,
   /** A splash landed at this point, so the caller can draw its own art. */
   onSplash?: (x: number, y: number) => void,
+  /** Covers the splash around the struck body; checked from the hit body. */
+  blockedBySolid?: (x0: number, y0: number, x1: number, y1: number) => boolean,
+  /** Bodies the splash can reach; defaults to `enemies` (the pick list). */
+  splashTargets?: SpellEnemyTarget[],
 ): string | null {
   const maxR = worldUnit(
     requireSpellNumber(def, "groundTargetMaxRangeWu"),
@@ -548,12 +516,13 @@ export function applyInstantTargeted(
     applyBurstAndSplash(
       scene,
       def,
-      enemies,
+      splashTargets ?? enemies,
       full,
       damageMult,
       status,
       blastKnockbackExclude,
       onSplash,
+      blockedBySolid,
     );
   }
   if (status && def.onHit) {

@@ -6,9 +6,13 @@ import { addItem } from "./inventory";
 import { createUniqueItem } from "./itemGen";
 import { createEmptyGear } from "./saveGear";
 import {
+  codexDiscoverNotice,
+  codexGroupEntries,
+  newlyDiscoveredUniqueIds,
   recordUniqueDiscovery,
   uniqueCodexEntries,
   uniqueCodexSummary,
+  uniqueOwnership,
 } from "./uniqueCodex";
 
 describe("recordUniqueDiscovery", () => {
@@ -190,5 +194,79 @@ describe("uniqueCodexSummary", () => {
     expect(summary.found).toBe(6);
     expect(summary.total).toBe(6);
     expect(summary.nextUnfound).toBeNull();
+  });
+});
+
+describe("uniqueOwnership", () => {
+  it("reports worn, bag and gone uniques, and ignores plain gear", () => {
+    let gear = createEmptyGear();
+    gear = addItem(gear, createUniqueItem(catalog, "spark_band")).gear;
+    gear = addItem(gear, createUniqueItem(catalog, "warden_idol")).gear;
+    gear = addItem(gear, {
+      baseId: "cap",
+      rarity: "common",
+      itemLevel: 1,
+      affixes: [],
+    }).gear;
+    const save = {
+      ...createNewSave(),
+      gear: { ...gear, equipped: { ring1: gear.items[0]!.uid } },
+      discoveredUniques: { spark_band: 1, warden_idol: 2, flamebrand: 3 },
+    };
+    const ownership = uniqueOwnership(save);
+    expect(ownership.get("spark_band")).toBe("worn");
+    expect(ownership.get("warden_idol")).toBe("bag");
+    expect(ownership.get("flamebrand")).toBe("gone");
+    expect(ownership.size).toBe(3);
+  });
+});
+
+describe("newlyDiscoveredUniqueIds", () => {
+  it("lists only the ids the later save added", () => {
+    const before = {
+      ...createNewSave(),
+      discoveredUniques: { spark_band: 1 },
+    };
+    const after = {
+      ...before,
+      discoveredUniques: { spark_band: 1, warden_idol: 3 },
+    };
+    expect(newlyDiscoveredUniqueIds(before, after)).toEqual(["warden_idol"]);
+    expect(newlyDiscoveredUniqueIds(before, before)).toEqual([]);
+  });
+});
+
+describe("codexDiscoverNotice", () => {
+  it("names one or more finds and falls back to the raw id", () => {
+    expect(codexDiscoverNotice(catalog, [])).toBe("");
+    expect(codexDiscoverNotice(catalog, ["spark_band"])).toBe(
+      "New codex entry: Spark Band",
+    );
+    expect(codexDiscoverNotice(catalog, ["spark_band", "ghost"])).toBe(
+      "New codex entries: Spark Band, ghost",
+    );
+  });
+});
+
+describe("codexGroupEntries missing order", () => {
+  it("sorts missing rows by gate level and keeps codex order on ties", () => {
+    const entries = uniqueCodexEntries(catalog, createNewSave());
+    expect(codexGroupEntries(entries, "missing").map((e) => e.id)).toEqual([
+      "spark_band",
+      "warden_idol",
+      "prism_cap",
+      "rally_ring",
+      "rally_ring_b",
+      "flamebrand",
+    ]);
+    const tied = entries.map((entry) => ({ ...entry, itemLevel: 2 }));
+    expect(codexGroupEntries(tied, "missing").map((e) => e.id)).toEqual([
+      "flamebrand",
+      "prism_cap",
+      "rally_ring",
+      "rally_ring_b",
+      "warden_idol",
+      "spark_band",
+    ]);
   });
 });

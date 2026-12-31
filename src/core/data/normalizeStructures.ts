@@ -30,7 +30,7 @@ export const STRUCTURES_ROOT_BOOT_KEYS = [
   "heroClearingRowMax",
   "refundPct",
   "ruinRebuildPct",
-  "repairGoldPerHp",
+  "repairHpPct",
   "repairChargePct",
   "structureWinWearPct",
   "yardUnlockNight",
@@ -82,6 +82,7 @@ export const STRUCTURES_LEVEL_OPTIONAL_KEYS = [
   "slowMs",
   "radiusWu",
   "triggerWu",
+  "yardLevel",
 ] as const;
 
 /**
@@ -155,9 +156,12 @@ function normalizeLevel(
     cost: requireWholeNumber(r.cost, `${path}.cost`),
   };
   for (const key of STRUCTURES_LEVEL_OPTIONAL_KEYS) {
-    if (r[key] !== undefined) {
-      level[key] = requireNonNegative(r[key], `${path}.${key}`);
+    if (r[key] === undefined) continue;
+    if (key === "yardLevel") {
+      level.yardLevel = requirePositive(r.yardLevel, `${path}.yardLevel`);
+      continue;
     }
+    level[key] = requireNonNegative(r[key], `${path}.${key}`);
   }
   if (level.slowPct !== undefined && level.slowPct > 100) {
     throw new ConfigLoadError(`Expected a percent 0..100 at ${path}.slowPct`);
@@ -229,7 +233,7 @@ export function normalizeStructures(raw: unknown): StructuresConfig {
     heroClearingRowMax: whole("heroClearingRowMax"),
     refundPct: nn("refundPct"),
     ruinRebuildPct: nn("ruinRebuildPct"),
-    repairGoldPerHp: nn("repairGoldPerHp"),
+    repairHpPct: nn("repairHpPct"),
     repairChargePct: nn("repairChargePct"),
     structureWinWearPct: nn("structureWinWearPct"),
     yardUnlockNight: whole("yardUnlockNight"),

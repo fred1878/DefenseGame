@@ -2,16 +2,26 @@ import type Phaser from "phaser";
 import {
   ensureEndlessModeSetupScene,
   ensureFortifyScene,
+  ensureTownShopInteriorScene,
   ensureWavePlannerSetupScene,
 } from "../loading/lazyScenes";
 import { reportFatal } from "../../ui/panels/FatalErrorPanel";
 import type { SaveGame } from "../../core/save/saveTypes";
 import type { WaveGroup } from "../../core/data/DataStore";
 import type { EndlessRunSelection } from "../../core/defenseRunMode";
+import type { ShopId } from "../../gear/shops";
 
 export const TOWN_ENDLESS_SETUP_SCENE_KEY = "TownEndlessSetup";
 export const TOWN_WAVE_PLANNER_SETUP_SCENE_KEY = "TownWavePlannerSetup";
 export const TOWN_FORTIFY_SCENE_KEY = "TownFortify";
+export const TOWN_SHOP_INTERIOR_SCENE_KEY = "TownShopInterior";
+
+export type TownShopInteriorLaunchData = {
+  shop: ShopId;
+  getSave: () => SaveGame;
+  onGearChanged: (save: SaveGame) => void;
+  onShopStockChanged: (save: SaveGame) => void;
+};
 
 export type EndlessModeSetupLaunchData = {
   onStart: (selections: EndlessRunSelection[], infiniteHp: boolean) => void;
@@ -163,6 +173,23 @@ export function openFortifyScene(
   );
 }
 
+export function openTownShopInteriorScene(
+  host: Phaser.Scene,
+  data: TownShopInteriorLaunchData,
+): void {
+  const title =
+    data.shop === "blacksmith"
+      ? "Could not enter the forge"
+      : "Could not enter the stall";
+  openSceneWithRecovery(
+    host,
+    TOWN_SHOP_INTERIOR_SCENE_KEY,
+    title,
+    data,
+    ensureTownShopInteriorScene,
+  );
+}
+
 export function isFortifyActive(game: Phaser.Game): boolean {
   return game.scene.getScene(TOWN_FORTIFY_SCENE_KEY)?.scene.isActive() === true;
 }
@@ -199,11 +226,18 @@ export function sleepTownSetupScene(
   afterTownResume?.();
 }
 
+export function isTownShopInteriorActive(game: Phaser.Game): boolean {
+  return (
+    game.scene.getScene(TOWN_SHOP_INTERIOR_SCENE_KEY)?.scene.isActive() === true
+  );
+}
+
 export function isAnyTownSetupSceneActive(game: Phaser.Game): boolean {
   return (
     isEndlessModeSetupActive(game) ||
     isWavePlannerSetupActive(game) ||
-    isFortifyActive(game)
+    isFortifyActive(game) ||
+    isTownShopInteriorActive(game)
   );
 }
 
@@ -213,6 +247,7 @@ export function dismissTownSetupScenes(game: Phaser.Game): void {
     TOWN_ENDLESS_SETUP_SCENE_KEY,
     TOWN_WAVE_PLANNER_SETUP_SCENE_KEY,
     TOWN_FORTIFY_SCENE_KEY,
+    TOWN_SHOP_INTERIOR_SCENE_KEY,
   ]) {
     const scene = game.scene.getScene(key);
     // Sleeping scenes still hold a built panel: stop those too, so a night or a

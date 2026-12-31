@@ -116,6 +116,7 @@ export const SLOT_LABELS: Record<EquipSlot, string> = {
   ring2: "Ring",
   trinket1: "Trinket",
   trinket2: "Trinket",
+  relic: "Relic",
 };
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -263,29 +264,34 @@ const seconds = (ms: number) => `${round2(ms / 1000)}s`;
  * A proc line split around the rolled number, so the number can take its roll
  * quality colour while the rest of the line stays plain.
  */
+function procHitScopePrefix(p: OnHitProc): string {
+  return p.hitScope === "weaponAndSpellDirect" ? "weapon or spell hit" : "hit";
+}
+
 export function procLabelParts(p: OnHitProc): {
   before: string;
   value: string;
   after: string;
 } {
+  const on = procHitScopePrefix(p);
   if (p.kind === "dot") {
     const verb =
       p.damageType === "fire" ? "Burn" : `${damageTypeLabel(p.damageType)} DoT`;
     return {
-      before: `${p.chancePct}% on hit: ${verb} `,
+      before: `${p.chancePct}% on ${on}: ${verb} `,
       value: `${round2(p.dps)}`,
       after: `/s for ${seconds(p.ms)}`,
     };
   }
   if (p.kind === "slow") {
     return {
-      before: `${p.chancePct}% on hit: Slow `,
+      before: `${p.chancePct}% on ${on}: Slow `,
       value: `${round2(p.slowPct)}%`,
       after: ` for ${seconds(p.ms)}`,
     };
   }
   return {
-    before: `${p.chancePct}% on hit: Stun `,
+    before: `${p.chancePct}% on ${on}: Stun `,
     value: seconds(p.ms),
     after: "",
   };
@@ -478,7 +484,26 @@ export function traitEffectSummary(trait: ItemTraitDef): string {
         ]
       : []),
     ...(e.onDeath ? ["shatters on death"] : []),
+    ...(e.cannotUnequip ? ["cannot be unequipped"] : []),
   ].join(" · ");
+}
+
+export function itemUnequipBlockedMessage(
+  itemName: string,
+  traitLabel: string,
+): string {
+  return `${itemName} is ${traitLabel} — cannot be unequipped`;
+}
+
+export function slotEquipBlockedMessage(
+  pieceName: string,
+  traitLabel: string,
+): string {
+  return `${pieceName} is ${traitLabel} — slot locked`;
+}
+
+export function buyEquipSlotBlockedSuffix(traitLabel: string): string {
+  return `${traitLabel} piece blocks that slot`;
 }
 
 /** How a condition reads on an item line ("while below 30% HP"). */
@@ -785,8 +810,13 @@ export function equipDiff(
   catalog: GearCatalog,
   gear: SaveGear,
   uid: number,
+  relicUnlocked = false,
 ): StatDiff[] {
-  return diffGear(catalog, gear, equipItem(catalog, gear, uid));
+  return diffGear(
+    catalog,
+    gear,
+    equipItem(catalog, gear, uid, undefined, relicUnlocked),
+  );
 }
 
 /** Lines appended to the night-end summary for gear drops. */

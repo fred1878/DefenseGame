@@ -104,7 +104,7 @@
     buildRowMaxYard3: "Build row max (yard 3)", heroClearingColMin: "Hero clearing col min",
     heroClearingColMax: "Hero clearing col max", heroClearingRowMin: "Hero clearing row min",
     heroClearingRowMax: "Hero clearing row max", refundPct: "Refund", ruinRebuildPct: "Ruin rebuild",
-    repairGoldPerHp: "Repair gold per HP", repairChargePct: "Repair charge", structureWinWearPct: "Win wear",
+    repairHpPct: "Repair HP % of invested", repairChargePct: "Repair charge", structureWinWearPct: "Win wear",
     yardUnlockNight: "Yard unlock night", maxStructuresByYardLevel: "Max structures by yard level",
     tierByYardLevel: "Tier by yard level", maxSavedLayouts: "Saved layouts", layoutNameMaxLen: "Layout name length",
     sandboxMaxStructures: "Sandbox max structures", turretBoltSpeedWu: "Turret bolt speed",

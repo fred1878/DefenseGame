@@ -26,19 +26,36 @@ describe("spell blast radius", () => {
     expect(spellBlastRadiusWu(spell({ blastRadiusWu: 80 }))).toBe(80);
   });
 
-  it("widens every area, whether or not it applies a slow", () => {
+  it("widens frost blasts only, not other elements", () => {
     setTalentHooks({ aoeRadiusMult: () => 1.3 });
-    expect(spellBlastRadiusWu(spell({ blastRadiusWu: 80 }))).toBeCloseTo(104);
-    const slowBlast = spell({
-      blastRadiusWu: 100,
-      onHit: { slowPct: 0.7, slowMs: 2000 },
-    });
-    expect(spellBlastRadiusWu(slowBlast)).toBeCloseTo(130);
+    expect(spellBlastRadiusWu(spell({ blastRadiusWu: 80 }))).toBe(80);
+    expect(
+      spellBlastRadiusWu(
+        spell({
+          blastRadiusWu: 80,
+          damageType: "fire",
+          onHit: { slowMs: 2000 },
+        }),
+      ),
+    ).toBe(80);
+    expect(
+      spellBlastRadiusWu(spell({ blastRadiusWu: 100, damageType: "frost" })),
+    ).toBeCloseTo(130);
   });
 
-  it("widens a cone's reach too, so Cone of Cold is covered", () => {
+  it("widens a frost cone's reach (Cone of Cold), not other cones", () => {
     setTalentHooks({ aoeRadiusMult: () => 1.3 });
-    const cone = spell({ coneRangeWu: 190, coneArcDeg: 60 });
-    expect(spellConeRangeWu(cone)).toBeCloseTo(247);
+    const fireCone = spell({
+      coneRangeWu: 190,
+      coneArcDeg: 60,
+      damageType: "fire",
+    });
+    expect(spellConeRangeWu(fireCone)).toBe(190);
+    const frostCone = spell({
+      coneRangeWu: 190,
+      coneArcDeg: 60,
+      damageType: "frost",
+    });
+    expect(spellConeRangeWu(frostCone)).toBeCloseTo(247);
   });
 });

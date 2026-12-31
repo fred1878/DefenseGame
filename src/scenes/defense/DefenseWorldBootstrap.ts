@@ -2,6 +2,7 @@ import {
   defenseFieldTiles,
   defenseMapArt,
   defenseObstaclePlacements,
+  defenseMapNoWall,
   defenseWallBandLayout,
   defenseWallFieldSign,
   REGISTRY_WALL_FACE_KEY,
@@ -22,7 +23,7 @@ import type { DamageHit } from "../../combat/rules/DamageSystem";
 import { flashSpriteTint } from "../../combat/fx/HitFlash";
 import { playBlockedHitSfx } from "../../audio/blockedHitSfx";
 import { Player } from "../../entities/Player";
-import { DamageNumberFx } from "./DamageNumberFx";
+import { DamageNumberFx } from "../../combat/fx/DamageNumberFx";
 import {
   correctPlayerObstacleBlockerOverlap,
   createDefenseObstacleCollider,
@@ -73,6 +74,8 @@ export type DefenseWorldBootstrapInput = {
   night: number;
   playerHpMax: number;
   endless: boolean;
+  /** Open-field defense (reverse siege): no wall band and no wall face. */
+  noWall?: boolean;
   /** Damage the hero took, for the night report's telemetry. */
   onPlayerHit?: (amount: number, hit: DamageHit) => void;
   /** HP the hero actually regained, for the night report's telemetry. */
@@ -84,6 +87,7 @@ export function bootstrapDefenseWorld(
   input: DefenseWorldBootstrapInput,
 ): DefenseWorldBootstrapResult {
   const { scene, night, playerHpMax, endless } = input;
+  const noWall = input.noWall === true || defenseMapNoWall();
   const reg = scene.registry;
   const halfW = defenseHalfWidth(reg);
   const halfH = defenseHalfHeight(reg);
@@ -156,10 +160,10 @@ export function bootstrapDefenseWorld(
   registerWorld(decorLayer);
   registerWorld(artFeatures);
   // Endless draws no band, so nothing stops a body at an invisible line.
-  reg.set(REGISTRY_WALL_FACE_KEY, !endless);
+  reg.set(REGISTRY_WALL_FACE_KEY, !endless && !noWall);
 
   let wallBand: WallBand | null = null;
-  if (!endless) {
+  if (!endless && !noWall) {
     // Runs from the field edge to the old 40 px face: the extra 20 px of
     // backdrop near doubles the masonry scale, so cracks read at gameplay zoom.
     // The band and the gate damage span read the same layout.

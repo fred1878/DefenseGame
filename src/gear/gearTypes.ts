@@ -2,7 +2,10 @@ import type { DamageType } from "../combat/rules/DamageSystem";
 import type { DamageClass } from "../combat/rules/damageTypes";
 import type { SpellPoolSchool } from "../content/spellPoolSchools";
 
-/** Player equipment slots (11). Rings and trinkets have two slots each. */
+/**
+ * Player equipment slots (12). Rings and trinkets have two slots each; the
+ * Relic slot takes a trinket only when the `relic_slot` permanent unlocks it.
+ */
 export const EQUIP_SLOTS = [
   "meleeWeapon",
   "rangedWeapon",
@@ -15,6 +18,7 @@ export const EQUIP_SLOTS = [
   "ring2",
   "trinket1",
   "trinket2",
+  "relic",
 ] as const;
 export type EquipSlot = (typeof EQUIP_SLOTS)[number];
 
@@ -204,8 +208,18 @@ export type StatModifier =
       value: number;
     };
 
+/** Optional scope beyond the default weapon hit (Kairos slow/stun talents). */
+export type OnHitProcHitScope = "weaponAndSpellDirect";
+
 /** On-hit effect from weapon hits (melee swing or ranged shot). */
-export type OnHitProc =
+export type OnHitProc = {
+  /**
+   * Weapon hits by default. Kairos slow/stun talents set `weaponAndSpellDirect`
+   * so the proc also rolls on a spell's direct damage hit, not on DoT or
+   * channel ticks.
+   */
+  hitScope?: OnHitProcHitScope;
+} & (
   | {
       kind: "dot";
       damageType: DamageType;
@@ -219,8 +233,20 @@ export type OnHitProc =
        */
       source?: string;
     }
-  | { kind: "slow"; chancePct: number; slowPct: number; ms: number }
-  | { kind: "stun"; chancePct: number; ms: number };
+  | {
+      kind: "slow";
+      chancePct: number;
+      slowPct: number;
+      ms: number;
+    }
+  | {
+      kind: "stun";
+      chancePct: number;
+      ms: number;
+      /** Talent node id when the proc comes from a node (e.g. Long Second). */
+      source?: string;
+    }
+);
 
 /**
  * Tag a gear or talent DoT with its own channel id, so two sources' burns tick
@@ -516,6 +542,12 @@ export type AffixDef = {
   /** Extra subtype gate: when set, the affix only rolls on these subtypes. */
   requires?: { subtypes?: SubtypeId[] };
   weight: number;
+  /**
+   * Relative price value of the affix's effect (1 = baseline). The item price
+   * compares the mean of its rolled affixes against the eligible pool average
+   * (see `itemPrice` in `itemStats.ts`). Defaults to 1 when omitted.
+   */
+  priceWeight?: number;
   /** Roll pool; defaults to `stat` when omitted. */
   pool: AffixPool;
   /** What fires the effect; defaults to `hit` when omitted. */
@@ -606,6 +638,8 @@ export type TraitEffects = {
   requiresSubtypeTags?: string[];
   /** What happens to the item when the player dies (`destroy`). */
   onDeath?: "destroy";
+  /** While equipped, the player cannot unequip this item or swap it out. */
+  cannotUnequip?: true;
 };
 
 export type ItemTraitDef = {

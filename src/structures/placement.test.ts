@@ -7,6 +7,7 @@ import {
   placementErrorText,
   footprintTiles,
   isTypeUnlocked,
+  maxAllowedLevelForType,
   maxTier,
   placementMap,
   rockReservedTiles,
@@ -148,6 +149,9 @@ describe("placement rules", () => {
     expect(isTypeUnlocked(c, "ballista", yard(1))).toBe(false);
     expect(isTypeUnlocked(c, "ballista", yard(2))).toBe(true);
     expect(isTypeUnlocked(c, "ballista", SANDBOX)).toBe(true);
+    expect(maxAllowedLevelForType(c, "ballista", yard(2))).toBe(1);
+    expect(maxAllowedLevelForType(c, "ballista", yard(3))).toBe(2);
+    expect(maxAllowedLevelForType(c, "ballista", yard(1))).toBe(0);
     expect(
       validatePlacement(c, yard(1), [], {
         typeId: "ballista",

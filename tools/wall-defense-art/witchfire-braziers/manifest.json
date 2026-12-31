@@ -1,0 +1,311 @@
+{
+  "generatedBy": "outputs/witchfire-braziers/gen.mjs",
+  "processedBy": "outputs/witchfire-braziers/build.mjs",
+  "directions": [
+    "south",
+    "north"
+  ],
+  "wings": "Shared clips for both wall wings",
+  "clips": {
+    "idle": {
+      "frames": 6,
+      "fps": 8,
+      "loop": true
+    },
+    "burst": {
+      "frames": 6,
+      "fps": 12,
+      "loop": false
+    }
+  },
+  "frameSize": 32,
+  "maxOpaqueColors": 12,
+  "maxSilhouette": 24,
+  "palette": [
+    "#0c0907",
+    "#14100c",
+    "#2a1a12",
+    "#4a483d",
+    "#777365",
+    "#a39c86",
+    "#cdb27a",
+    "#1e4a30",
+    "#6fe08a",
+    "#62e07b",
+    "#d8ff9a"
+  ],
+  "directionsData": {
+    "south": {
+      "label": "South (faces down into the field)",
+      "rawJobIds": {
+        "idle": "c2583e3f-65f3-4dcd-b65c-1c2d0c7f3366",
+        "burst": "1f6939c0-571d-4ab5-b85a-5b0a84abede4"
+      },
+      "rawFrameCounts": {
+        "idle": 7,
+        "burst": 7
+      },
+      "idleSelection": [
+        "frame_01.png",
+        "frame_02.png",
+        "frame_03.png",
+        "frame_04.png",
+        "frame_05.png",
+        "frame_06.png"
+      ],
+      "burstSelection": [
+        "frame_01.png",
+        "frame_02.png",
+        "frame_03.png",
+        "frame_04.png",
+        "frame_05.png",
+        "base.png"
+      ],
+      "alignmentShifts": {
+        "idle": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        "burst": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      "unionBBox": {
+        "w": 24,
+        "h": 30
+      },
+      "scale": 0.8,
+      "placedSize": {
+        "w": 19,
+        "h": 24
+      },
+      "maxColors": 10,
+      "maxSilhouette": {
+        "w": 19,
+        "h": 24
+      },
+      "idle": {
+        "frames": 6,
+        "stepsPx": [
+          31,
+          28,
+          21,
+          13,
+          8,
+          33
+        ],
+        "colors": [
+          8,
+          8,
+          8,
+          8,
+          8,
+          8
+        ]
+      },
+      "burst": {
+        "frames": 6,
+        "stepsPx": [
+          78,
+          63,
+          95,
+          38,
+          46
+        ],
+        "colors": [
+          9,
+          9,
+          10,
+          9,
+          9,
+          9
+        ]
+      },
+      "runtimeStrips": {
+        "idle": "public/assets/sprites/witchfire_braziers/south_idle.png",
+        "burst": "public/assets/sprites/witchfire_braziers/south_burst.png"
+      }
+    },
+    "north": {
+      "label": "North (faces up into the field)",
+      "rawJobIds": {
+        "idle": "ce5c7215-3d05-4aaa-a07d-9ed29abed776",
+        "burst": "676a116c-bb5e-418a-9db5-83b2402cc24d"
+      },
+      "rawFrameCounts": {
+        "idle": 7,
+        "burst": 7
+      },
+      "idleSelection": [
+        "frame_01.png",
+        "frame_02.png",
+        "frame_03.png",
+        "frame_04.png",
+        "frame_05.png",
+        "frame_06.png"
+      ],
+      "burstSelection": [
+        "frame_01.png",
+        "frame_02.png",
+        "frame_03.png",
+        "frame_04.png",
+        "frame_05.png",
+        "base.png"
+      ],
+      "alignmentShifts": {
+        "idle": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        "burst": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      "unionBBox": {
+        "w": 24,
+        "h": 30
+      },
+      "scale": 0.8,
+      "placedSize": {
+        "w": 19,
+        "h": 24
+      },
+      "maxColors": 10,
+      "maxSilhouette": {
+        "w": 19,
+        "h": 24
+      },
+      "idle": {
+        "frames": 6,
+        "stepsPx": [
+          13,
+          19,
+          16,
+          10,
+          5,
+          22
+        ],
+        "colors": [
+          9,
+          9,
+          10,
+          9,
+          9,
+          9
+        ]
+      },
+      "burst": {
+        "frames": 6,
+        "stepsPx": [
+          32,
+          24,
+          38,
+          18,
+          23
+        ],
+        "colors": [
+          10,
+          9,
+          9,
+          9,
+          9,
+          9
+        ]
+      },
+      "runtimeStrips": {
+        "idle": "public/assets/sprites/witchfire_braziers/north_idle.png",
+        "burst": "public/assets/sprites/witchfire_braziers/north_burst.png"
+      }
+    }
+  }
+}

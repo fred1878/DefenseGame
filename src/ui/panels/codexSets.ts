@@ -7,9 +7,10 @@
  * A piece stays "???" until it is found, like a locked codex card: a set names
  * a missing piece's rarity and slot, never its name.
  */
+import type { ItemInfoView } from "../../gear/itemInfo";
 import type { CardLabel } from "../gearPanel/cardLabelAtlas";
-import type { CodexSetRow } from "../gearPanel/codexView";
-import type { Box, DgKit } from "../gearPanel/dgPanelKit";
+import { OWNERSHIP_LABELS, type CodexSetRow } from "../gearPanel/codexView";
+import type { Box, DgKit, Tap } from "../gearPanel/dgPanelKit";
 import { DG_THEME } from "../theme/dgTheme";
 
 const X = 16;
@@ -29,6 +30,14 @@ const PIECES_Y = 76;
 const PIECE_PITCH = 15;
 const BAR_H = 6;
 
+type Piece = {
+  label: CardLabel;
+  /** Tap zone; enabled only for a found piece with an info card. */
+  tap: Tap;
+  info: ItemInfoView | null;
+  id: string;
+};
+
 type Row = {
   box: Box;
   name: CardLabel;
@@ -36,7 +45,10 @@ type Row = {
   reward: CardLabel;
   track: Box;
   fill: Box;
-  pieces: CardLabel[];
+  pieces: Piece[];
+  setId: string;
+  pieceCount: number;
+  visible: boolean;
 };
 
 export class CodexSets {
@@ -46,7 +58,10 @@ export class CodexSets {
   private paintKey = "";
   private hidden = true;
 
-  constructor(private readonly kit: DgKit) {}
+  constructor(
+    private readonly kit: DgKit,
+    private readonly handlers: { info: (view: ItemInfoView) => void },
+  ) {}
 
   /** Show the set rows (the codex chrome is the grid's). */
   show(sets: readonly CodexSetRow[]): void {
@@ -72,7 +87,7 @@ export class CodexSets {
       .map(
         (set) =>
           `${set.id}:${set.found}/${set.total}:${set.claimed ? 1 : 0}:${set.pieces
-            .map((piece) => (piece.found ? 1 : 0))
+            .map((piece) => `${piece.found ? 1 : 0}:${piece.ownership ?? ""}`)
             .join("")}`,
       )
       .join(",");
@@ -146,10 +161,17 @@ export class CodexSets {
       });
       row.fill.g.setVisible(true);
     }
+    row.setId = set.id;
+    row.pieceCount = set.pieces.length;
     set.pieces.forEach((piece, j) => {
-      const label = this.piece(row, j);
-      const text = piece.label;
-      label
+      const slot = this.piece(row, j);
+      slot.info = piece.info;
+      slot.id = piece.id;
+      // A found piece names where it is now (worn, in the bag, or gone).
+      const text = piece.ownership
+        ? `${piece.label} · ${OWNERSHIP_LABELS[piece.ownership]}`
+        : piece.label;
+      slot.label
         .setPosition(X + PAD, top + PIECES_Y + j * PIECE_PITCH)
         .setText(text)
         .setColor(
@@ -158,20 +180,34 @@ export class CodexSets {
             : DG_THEME.textMuted,
         )
         .fit(text, W - PAD * 2);
+      slot.tap.move(
+        X + PAD - 4,
+        top + PIECES_Y + j * PIECE_PITCH - 2,
+        W - PAD * 2 + 8,
+        PIECE_PITCH,
+      );
+      slot.tap.setEnabled(piece.found && !!piece.info);
     });
     for (let j = set.pieces.length; j < row.pieces.length; j++) {
-      row.pieces[j]!.obj.setVisible(false);
+      const slot = row.pieces[j]!;
+      slot.label.obj.setVisible(false);
+      slot.info = null;
+      slot.tap.setEnabled(false);
     }
   }
 
   private showRow(row: Row, on: boolean): void {
+    row.visible = on;
     row.box.g.setVisible(on);
     row.name.obj.setVisible(on);
     row.progress.obj.setVisible(on);
     row.reward.obj.setVisible(on);
     row.track.g.setVisible(on);
     row.fill.g.setVisible(on && row.fill.w > 0);
-    for (const piece of row.pieces) piece.obj.setVisible(on);
+    for (const piece of row.pieces) {
+      piece.label.obj.setVisible(on);
+      if (!on) piece.tap.setEnabled(false);
+    }
   }
 
   /** The row at `i`, built once (a set's row keeps its own labels). */
@@ -208,20 +244,43 @@ export class CodexSets {
         radius: 3,
       }),
       pieces: [],
+      setId: "",
+      pieceCount: 0,
+      visible: false,
     };
     this.rows[i] = row;
     return row;
   }
 
-  /** The piece label at `j` of a row, created on demand. */
-  private piece(row: Row, j: number): CardLabel {
+  /** The found pieces' taps on the shown sets, each with its set and piece id. */
+  pieceTaps(): Array<{ setId: string; id: string; tap: Tap }> {
+    const out: Array<{ setId: string; id: string; tap: Tap }> = [];
+    for (const row of this.rows) {
+      if (!row.visible) continue;
+      for (let j = 0; j < row.pieceCount; j++) {
+        const piece = row.pieces[j]!;
+        if (piece.info) {
+          out.push({ setId: row.setId, id: piece.id, tap: piece.tap });
+        }
+      }
+    }
+    return out;
+  }
+
+  /** The piece slot at `j` of a row, created on demand. */
+  private piece(row: Row, j: number): Piece {
     const built = row.pieces[j];
     if (built) return built;
-    const label = this.kit.label(X + PAD, TOP + PIECES_Y, "", {
-      size: 10,
-      color: DG_THEME.textMuted,
-    });
-    row.pieces[j] = label;
-    return label;
+    const piece: Piece = {
+      label: this.kit.label(X + PAD, TOP + PIECES_Y, "", {
+        size: 10,
+        color: DG_THEME.textMuted,
+      }),
+      tap: this.kit.tap(X, TOP, 10, 10, () => this.handlers.info(piece.info!)),
+      info: null,
+      id: "",
+    };
+    row.pieces[j] = piece;
+    return piece;
   }
 }

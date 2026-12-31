@@ -2,6 +2,9 @@
 
 export type PlayerCardinal = "s" | "e" | "n" | "w";
 
+/** 8-direction facing for the hero sheets (diagonals included). */
+export type PlayerDirection = "s" | "se" | "e" | "ne" | "n" | "nw" | "w" | "sw";
+
 export const PLAYER_TEXTURE: Record<PlayerCardinal, string> = {
   s: "player_s",
   e: "player_e",
@@ -119,6 +122,21 @@ export const GROUND_NIGHT_ROAD_CORNER_TEXTURE = "ground_night_road_corner";
 /** Second corner bay, with a wider sweep and its own rim, so turns differ. */
 export const GROUND_NIGHT_ROAD_CORNER_B_TEXTURE = "ground_night_road_corner_b";
 
+/** Daytime town market street (reverse siege). ArtGenerationPipeline + build.mjs. */
+export const GROUND_TOWN_STREET_TEXTURE = "ground_town_street";
+export const GROUND_TOWN_STREET_B_TEXTURE = "ground_town_street_b";
+export const GROUND_TOWN_STREET_C_TEXTURE = "ground_town_street_c";
+export const GROUND_TOWN_STREET_D_TEXTURE = "ground_town_street_d";
+export const GROUND_TOWN_STREET_EDGE_TEXTURE = "ground_town_street_edge";
+export const GROUND_TOWN_STREET_EDGE_B_TEXTURE = "ground_town_street_edge_b";
+export const GROUND_TOWN_STREET_EDGE_C_TEXTURE = "ground_town_street_edge_c";
+export const GROUND_TOWN_STREET_EDGE_D_TEXTURE = "ground_town_street_edge_d";
+export const GROUND_TOWN_PLAZA_TEXTURE = "ground_town_plaza";
+export const GROUND_TOWN_PLAZA_B_TEXTURE = "ground_town_plaza_b";
+export const GROUND_TOWN_PLAZA_C_TEXTURE = "ground_town_plaza_c";
+export const GROUND_TOWN_PLAZA_D_TEXTURE = "ground_town_plaza_d";
+export const GROUND_TOWN_STREET_AWNING_TEXTURE = "ground_town_street_awning";
+
 export const GROUND_TILE_SIZE = 64;
 
 /** Ground tiles loaded in Boot; `GROUND_TILE_TEXTURE` is the fallback floor. */
@@ -169,6 +187,22 @@ export const GROUND_TILE_ASSETS = [
     key: GROUND_NIGHT_CORNER_TRACKS_B_TEXTURE,
     file: "night_corner_tracks_b_320.png",
   },
+  { key: GROUND_TOWN_STREET_TEXTURE, file: "town_street_64.png" },
+  { key: GROUND_TOWN_STREET_B_TEXTURE, file: "town_street_b_64.png" },
+  { key: GROUND_TOWN_STREET_C_TEXTURE, file: "town_street_c_64.png" },
+  { key: GROUND_TOWN_STREET_D_TEXTURE, file: "town_street_d_64.png" },
+  { key: GROUND_TOWN_STREET_EDGE_TEXTURE, file: "town_street_edge_64.png" },
+  { key: GROUND_TOWN_STREET_EDGE_B_TEXTURE, file: "town_street_edge_b_64.png" },
+  { key: GROUND_TOWN_STREET_EDGE_C_TEXTURE, file: "town_street_edge_c_64.png" },
+  { key: GROUND_TOWN_STREET_EDGE_D_TEXTURE, file: "town_street_edge_d_64.png" },
+  { key: GROUND_TOWN_PLAZA_TEXTURE, file: "town_plaza_64.png" },
+  { key: GROUND_TOWN_PLAZA_B_TEXTURE, file: "town_plaza_b_64.png" },
+  { key: GROUND_TOWN_PLAZA_C_TEXTURE, file: "town_plaza_c_64.png" },
+  { key: GROUND_TOWN_PLAZA_D_TEXTURE, file: "town_plaza_d_64.png" },
+  {
+    key: GROUND_TOWN_STREET_AWNING_TEXTURE,
+    file: "town_street_awning_128.png",
+  },
 ] as const;
 
 /** Expected image size for ground keys that are ruts or decals, not 64 px tiles. */
@@ -183,6 +217,7 @@ export const GROUND_TILE_KEY_SIZES: Partial<
   [GROUND_NIGHT_ROAD_CORNER_TEXTURE]: [128, 128],
   [GROUND_NIGHT_ROAD_CORNER_B_TEXTURE]: [128, 128],
   [GROUND_NIGHT_CORNER_TRACKS_B_TEXTURE]: [320, 320],
+  [GROUND_TOWN_STREET_AWNING_TEXTURE]: [128, 128],
 };
 
 export type GroundTextureKey = (typeof GROUND_TILE_ASSETS)[number]["key"];
@@ -335,6 +370,7 @@ export const SPELL_ICON_ASSETS = [
   { key: "spell_icon_deep_freeze", file: "deep_freeze.png" },
   { key: "spell_icon_chain_lightning", file: "chain_lightning.png" },
   { key: "spell_icon_blink", file: "blink.png" },
+  { key: "spell_icon_dash", file: "dash.png" },
   { key: "spell_icon_combustion", file: "combustion.png" },
   { key: "spell_icon_heal", file: "heal.png" },
   { key: "spell_icon_flash_heal", file: "flash_heal.png" },
@@ -369,6 +405,10 @@ export const UI_ASSETS = [
   {
     key: "ui_atk_circle",
     file: "buttons/action-attack-circle-v01-64x64.png",
+  },
+  {
+    key: "ui_flee_plaque",
+    file: "buttons/action-flee-plaque-v01-92x40.png",
   },
   {
     key: "ui_mode_rect_v01",
@@ -406,6 +446,7 @@ export const UI_ASSETS = [
 
 export const UI_TEXTURE = {
   atkCircle: "ui_atk_circle",
+  fleePlaque: "ui_flee_plaque",
   /** Ashlar slab — no baked labels (v01 pill had sample text). */
   modeRect: "ui_mode_rect_v02",
   autoRect: "ui_mode_rect_v02",

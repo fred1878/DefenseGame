@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import Phaser from "phaser";
 import type { DataStore } from "../core/data/DataStore";
 import type { TownBuildingDef } from "../core/data/townBuildingTypes";
-import { getDataStore, getSave } from "../core/registryKeys";
+import { getDataStore, getSave, setSave } from "../core/registryKeys";
 import { isTownReachableReady } from "./loading/GameAssetLoader";
 import type { DebugMenuScene } from "./DebugMenuScene";
 import type { TownScene } from "./TownScene";
@@ -35,6 +35,7 @@ type TownPrivate = {
   overlays: { traitwrightPanel: unknown };
   buildingControls: Map<string, unknown>;
   statusFlashEvent: unknown;
+  hud: { statusText: { text: string } };
 };
 
 type DebugPrivate = {
@@ -115,6 +116,15 @@ describe("G2 TownScene and DebugMenuScene branches (real Phaser)", () => {
     await restartTown();
 
     expect((town as unknown as TownPrivate).statusFlashEvent).toBeNull();
+  });
+
+  it("shows a status line handed over when Town starts", async () => {
+    town.scene.restart({ statusMessage: "Permanent unlocked: +5 bag slots" });
+    h().step(2);
+    town = await waitForScene<TownScene>(h(), "Town");
+    expect((town as unknown as TownPrivate).hud.statusText.text).toBe(
+      "Permanent unlocked: +5 bag slots",
+    );
   });
 
   it("skips the prefetch completion when the scene manager is gone", async () => {
@@ -299,5 +309,42 @@ describe("G2 TownScene and DebugMenuScene branches (real Phaser)", () => {
 
     tapText(h(), menu, "Close");
     await h().stepUntil(() => !h().game.scene.isActive("DebugMenu"));
+  });
+
+  it("opens the day planner from Gallows, persists a commit and starts night from it", async () => {
+    const base = getSave(town.registry);
+    setSave(town.registry, {
+      ...base,
+      night: 2,
+      gold: 10,
+      day: { segment: "morning", spent: [] },
+    });
+
+    tapTown(h(), town, "town-building-town_special_gallows_square");
+    await h().stepUntil(
+      () => Boolean(town.e2eGetUiTapTargets()["day-planner-overlay"]),
+      { maxFrames: 120 },
+    );
+    expect(
+      town.e2eGetUiTapTargets()["day-activity-commit-well_blessing"],
+    ).toBeDefined();
+
+    tapTown(h(), town, "day-activity-commit-well_blessing");
+    const saved = getSave(town.registry);
+    expect(saved.day).toEqual({
+      segment: "afternoon",
+      spent: ["morning"],
+      beforeCommit: { segment: "morning", spent: [] },
+      activityCooldownAnchor: { well_blessing: 2 },
+    });
+    expect(saved.nightBuffs).toEqual([
+      { buffId: "wall_repair_boost", nightsLeft: 1 },
+    ]);
+    expect(
+      town.e2eGetUiTapTargets()["day-activity-commit-well_blessing"],
+    ).toBeUndefined();
+
+    tapTown(h(), town, "day-start-night");
+    await waitForScene(h(), "Defense");
   });
 });

@@ -405,6 +405,57 @@ describe("createDetailBox two-slot compare", () => {
   });
 });
 
+describe("createDetailBox no-grow", () => {
+  it("keeps a tall interior card on its base top", () => {
+    const scene = fakeScene();
+    const root = (
+      scene.add as unknown as {
+        container: (...args: unknown[]) => unknown;
+      }
+    ).container(0, 0);
+    const kit = new DgKit(
+      asScene(scene),
+      root as unknown as Phaser.GameObjects.Container,
+    );
+    const detail = createDetailBox(
+      kit,
+      500,
+      700,
+      () => undefined,
+      undefined,
+      null,
+      false,
+    );
+    detail.show(longView(), "");
+    const info = scene
+      .made("text")
+      .find((t) => t.last("setText")?.[0] === "i" || t.args[2] === "i");
+    expect(info).toBeDefined();
+    expect(info!.y).toBeGreaterThanOrEqual(514);
+  });
+});
+
+describe("createDetailBox setShown", () => {
+  it("hides the idle plate and shows it again for a selected item", () => {
+    const { scene, detail } = makeDetail();
+    detail.show(null, "Tap a card to see its stats and compare.");
+    detail.setShown(false);
+    const plates = scene.made("graphics");
+    expect(plates.some((g) => g.last("setVisible")?.[0] === false)).toBe(true);
+    expect(detail.blockTap).toBeDefined();
+    const d = longView();
+    d.tile = { icon: "sword", color: "#ffffff", badge: "1" };
+    detail.show(d, "");
+    detail.setShown(true);
+    expect(plates.some((g) => g.last("setVisible")?.[0] === true)).toBe(true);
+    const bare = emptyDetail();
+    bare.name = "Note";
+    detail.show(bare, "");
+    detail.setShown(true);
+    detail.setShown(false);
+  });
+});
+
 describe("createDetailBox value runs", () => {
   it("paints a value run in the body ink when the line has no roll colour", () => {
     const { scene, detail } = makeDetail();

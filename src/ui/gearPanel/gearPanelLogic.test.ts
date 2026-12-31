@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { normalizeItems } from "../../core/data/normalizeItems";
 import { normalizeLoot } from "../../core/data/normalizeLoot";
 import { createRng } from "../../core/rng";
 import { createUniqueItem } from "../../gear/itemGen";
@@ -9,12 +10,13 @@ import {
   offerPrice,
   type ShopOffer,
 } from "../../gear/shops";
-import { gearFixture } from "../../test/gearFixture";
+import { gearFixture, gearFixtureRaw } from "../../test/gearFixture";
 import {
   inventoryPanelCtx,
   owned,
   panelBuildings,
   panelCatalog,
+  panelItemsRaw,
   panelSave,
   panelShopCtx,
   resetGearPanelMemory,
@@ -54,6 +56,10 @@ describe("gearPanelLogic lists", () => {
     expect(pageSize(ctx)).toBe(BAG_TILES_PER_PAGE);
     expect(pageSize(smith)).toBe(SHOP_CARDS_PER_PAGE);
     expect(pageSize(smith)).not.toBe(BAG_TILES_PER_PAGE);
+    expect(pageSize({ ...smith, shopBandTop: 500 })).toBe(4);
+    expect(pageSize({ ...smith, shopInterior: true })).toBe(
+      SHOP_CARDS_PER_PAGE,
+    );
 
     const save = panelSave(1, 0, [
       owned(1, "cap"),
@@ -440,6 +446,81 @@ describe("gearPanelLogic reducer", () => {
     );
   });
 
+  it("reports when buy-equip hits a cursed occupant", () => {
+    const catalog = normalizeItems({
+      ...panelItemsRaw(),
+      traits: {
+        cursed: {
+          label: "Cursed",
+          weight: 1,
+          minRarity: "common",
+          stackable: true,
+          learnable: false,
+          effects: { cannotUnequip: true },
+        },
+      },
+    });
+    const cursedSmith: GearPanelContext = { ...smith, catalog };
+    const save = panelSave(
+      1,
+      5000,
+      [owned(1, "leather_cap", { traits: ["cursed"] })],
+      { helm: 1 },
+    );
+    const state = reduceGearPanel(
+      cursedSmith,
+      save,
+      createGearPanelState("shop"),
+      {
+        type: "selectOffer",
+        index: 1,
+      },
+    ).state;
+    const r = reduceGearPanel(cursedSmith, save, state, { type: "buyEquip" });
+    expect(r.state.status).toMatch(/Cursed piece blocks that slot/);
+    expect(r.save.gear.equipped).toEqual({ helm: 1 });
+  });
+
+  it("blocks unequip and swap for cursed gear", () => {
+    const cursedCtx: GearPanelContext = {
+      ...ctx,
+      catalog: normalizeItems({
+        ...gearFixtureRaw(),
+        traits: {
+          cursed: {
+            label: "Cursed",
+            weight: 1,
+            minRarity: "common",
+            stackable: true,
+            learnable: false,
+            effects: { cannotUnequip: true },
+          },
+        },
+      }),
+    };
+    const save = panelSave(
+      1,
+      0,
+      [owned(1, "cap", { traits: ["cursed"] }), owned(2, "cap")],
+      { helm: 1 },
+    );
+    const state = { ...createGearPanelState(), selectedUid: 1 };
+    expect(gearPanelActions(cursedCtx, save, state).canUnequip).toBe(false);
+    expect(
+      reduceGearPanel(cursedCtx, save, state, { type: "unequip" }).state.status,
+    ).toMatch(/Cursed — cannot be unequipped/);
+    const swap = reduceGearPanel(
+      cursedCtx,
+      save,
+      { ...state, selectedUid: 2 },
+      {
+        type: "equip",
+      },
+    );
+    expect(swap.save).toBe(save);
+    expect(swap.state.status).toMatch(/slot locked/);
+  });
+
   it("blocks unequip into a full bag", () => {
     const save = panelSave(
       1,
@@ -516,6 +597,18 @@ describe("gearPanelLogic reducer", () => {
       reduceGearPanel(trader, s, state, { type: "upgradeShop" }).save,
     ).toBe(s);
     expect(reduceGearPanel(smith, s, state, { type: "reroll" }).save).toBe(s);
+    expect(
+      reduceGearPanel(inventoryPanelCtx, s, state, { type: "reroll" }).state
+        .status,
+    ).toBe("Only the trader rerolls");
+    const rushSave = {
+      ...s,
+      flags: ["blacksmith_masterwork_reroll"],
+      buildings: { ...s.buildings, blacksmith: 1 },
+    };
+    const rushed = reduceGearPanel(smith, rushSave, state, { type: "reroll" });
+    expect(rushed.save.flags).not.toContain("blacksmith_masterwork_reroll");
+    expect(rushed.state.status).toMatch(/Rush order/);
     const up = shopPanelCtx("trader", true);
     const r = reduceGearPanel(up, s, state, { type: "upgradeShop" });
     expect(r.save.buildings.trader).toBe(1);

@@ -1,8 +1,6 @@
-import type { DataStore } from "../../core/data/DataStore";
 import { YARD_BUILDING_ID } from "../../structures/structureEconomy";
 import { createNewSave, prepareDefenseNight } from "../../core/save/GameState";
 import type { SaveGame } from "../../core/save/saveTypes";
-import type { TownBuildingDef } from "../../core/data/townBuildingTypes";
 import { consumableCount } from "../../gear/consumables";
 import type { ConsumableKind } from "../../gear/consumableTypes";
 import {
@@ -44,10 +42,8 @@ import {
   type ShopContext,
   type ShopId,
 } from "../../gear/shops";
-import {
-  handleTownBuildingTap,
-  upgradeShop,
-} from "../../systems/townBuildingMenu";
+import { upgradeShop, upgradeWall } from "../../systems/townBuildingMenu";
+import { playAdventurerDay } from "../../systems/adventurerDay";
 import {
   consumableBoost,
   DEFAULT_POWER_MODEL,
@@ -68,6 +64,7 @@ import {
 } from "./structurePower";
 import { resolveNightStages, type NightOutcome } from "./stages";
 import type { NightDifficulty, SimData } from "./simData";
+import { wallDefensePower, type WallDefensePower } from "./wallDefensePower";
 import { talentBonus } from "../../talents/talentEffects";
 import { canLearn, learnTalent } from "../../talents/talentLearning";
 import {
@@ -76,9 +73,9 @@ import {
 } from "../../talents/talentAbilities";
 import { pointsAvailable, talentRank } from "../../talents/talentRanks";
 import type { SaveTalents, TalentCatalog } from "../../talents/talentTypes";
-import type { SpellId } from "../../content/spells";
+import { spellById, type SpellId } from "../../content/spells";
 import { SPELL_BAR } from "../../config";
-import { autoCastOrder } from "./spellBars";
+import { autoCastOrder, isFillerSpell } from "./spellBars";
 
 export const STRATEGY_IDS = [
   "walls-first",
@@ -111,6 +108,7 @@ export const STRATEGY_IDS = [
   "request-flipper",
   "hybrid",
   "fortifier",
+  "adventurer",
 ] as const;
 export type StrategyId = (typeof STRATEGY_IDS)[number];
 
@@ -249,6 +247,7 @@ export const STRATEGY_LABELS: Record<AnyStrategyId, string> = {
     "Walls to level 5, then best-per-gold, then shop levels and trader rerolls",
   fortifier:
     "Balanced, plus the Yard and best-per-gold structures (35% of gold from night 3)",
+  adventurer: "Balanced, and spends each calendar day on ready town activities",
   "kairos-walls": "Kairos: walls first, then gear, frost bar, bombs",
   "kairos-gear": "Kairos: gear first, then walls, frost bar, bombs",
   "kairos-investor": "Kairos: shop levels first, then balanced",
@@ -352,6 +351,8 @@ export type Profile = {
   flipRequests?: boolean;
   /** Spells this profile puts on the bar (default: the starting bar). */
   bar?: readonly SpellId[];
+  /** Drop all weapon/melee damage from this profile's power (spell-only builds). */
+  noMelee?: boolean;
   /** Fill the bomb stacks before spending the rest on gear (bomb builds). */
   fillBombs?: boolean;
   /** Fortify: the share of gold the policy may spend on structures per town visit. */
@@ -374,6 +375,7 @@ const DESTRUCTION_BAR: readonly SpellId[] = [
   "cone_of_fire",
   "arc_bomb",
   "fire_bolt",
+  "shadow_bolt",
 ];
 
 /**
@@ -386,6 +388,7 @@ const FROST_BAR: readonly SpellId[] = [
   "deep_freeze",
   "cone_of_cold",
   "blizzard",
+  "shadow_bolt",
 ];
 
 /**
@@ -402,6 +405,7 @@ const FIRE_BAR: readonly SpellId[] = [
   "arc_bomb",
   "fire_nova",
   "fire_bolt",
+  "shadow_bolt",
 ];
 
 /** Frost control with an ice-bolt filler: single-target chip instead of blizzard. */
@@ -410,6 +414,7 @@ const FROST_BOLT_BAR: readonly SpellId[] = [
   "deep_freeze",
   "cone_of_cold",
   "ice_bolt",
+  "shadow_bolt",
 ];
 
 /** Mixed bar: frost control beside the fire novas and fire-bolt filler. */
@@ -420,6 +425,7 @@ const MIXED_BAR: readonly SpellId[] = [
   "cone_of_cold",
   "flamestrike",
   "fire_bolt",
+  "shadow_bolt",
 ];
 
 /**
@@ -430,6 +436,7 @@ const LIGHTNING_BAR: readonly SpellId[] = [
   "chain_lightning",
   "lightning_bolt",
   "fire_bolt",
+  "shadow_bolt",
 ];
 
 /** Heals every caster bar carries: the fight bot stops to cast them when hurt. */
@@ -446,10 +453,18 @@ export function profileBarSlots(
 ): SpellId[] | undefined {
   if (!bar) return undefined;
   const ordered = autoCastOrder([...bar, ...BAR_HEALS]);
-  // Keep the filler last if the bar is too long: drop the shortest cooldowns.
-  const filler = ordered.at(-1)!;
-  const main = ordered.slice(0, -1);
-  const fits = [...main.slice(0, slotCount - 1), filler];
+  const isFiller = (id: SpellId) => {
+    const def = spellById(id);
+    return !!def && isFillerSpell(def);
+  };
+  const fillers = ordered.filter(isFiller);
+  const cooldowns = ordered.filter((id) => !isFiller(id));
+  // Keep every filler (primary + shadow bolt for moving) that fits, and as many
+  // cooldown spells as the remaining slots allow. Shadow bolt stays last.
+  const fillerCount = Math.min(fillers.length, slotCount);
+  const cdCount = Math.max(0, slotCount - fillerCount);
+  const keptFillers = fillers.slice(-fillerCount);
+  const fits = [...cooldowns.slice(0, cdCount), ...keptFillers];
   return autoCastOrder(fits);
 }
 
@@ -486,6 +501,15 @@ const BASE_PROFILES: Record<StrategyId, Profile> = {
     focus: (p) => p.spellMult,
     spareToShops: true,
     talentBranches: ["bonechoir"],
+    bar: [
+      "fire_nova",
+      "flash_heal",
+      "lightning_bolt",
+      "heal",
+      "fire_bolt",
+      "shadow_bolt",
+    ],
+    noMelee: true,
   },
   // The three element casters run the same caster tree on different bars, so
   // the sim sees each spell build's gear and power rather than one bar for all
@@ -606,6 +630,7 @@ const BASE_PROFILES: Record<StrategyId, Profile> = {
   },
   hybrid: { plan: "hybrid", spareToShops: true },
   fortifier: { plan: "balanced", spareToShops: true, fortifyShare: 0.35 },
+  adventurer: { plan: "balanced", spareToShops: true },
 };
 
 /** The kairos profile every sweep variant starts from and deviates from in one field. */
@@ -846,6 +871,32 @@ export const PROFILES: Record<AnyStrategyId, Profile> = {
   ...PACT_PROFILES,
 };
 
+/**
+ * Apply a profile's `noMelee` flag to player power: drop the player's own
+ * weapon and procs, keep spells and risen allies' damage.
+ */
+export function applyProfilePower(
+  power: PlayerPower,
+  noMelee: boolean,
+): PlayerPower {
+  if (!noMelee) return power;
+  return {
+    ...power,
+    meleeDps: 0,
+    rangedDps: 0,
+    weaponDps: 0,
+    procDps: 0,
+    meleeBest: false,
+    offenceDps: power.spellDps + power.allyDps,
+  };
+}
+
+/** Whether a strategy label (suffix stripped) belongs to a spell-only profile. */
+export function profileNoMelee(strategy: string): boolean {
+  const base = strategy.split("/")[0] as AnyStrategyId;
+  return PROFILES[base]?.noMelee === true;
+}
+
 /** Night each Yard level is bought at the earliest (level 1 is `yardUnlockNight`). */
 const YARD_LEVEL_NIGHTS = [0, 6, 11];
 
@@ -1055,13 +1106,6 @@ export function emptyRarityCounts(): RarityCounts {
   return Object.fromEntries(RARITY_IDS.map((r) => [r, 0])) as RarityCounts;
 }
 
-const WALL_BUILDING: TownBuildingDef = {
-  label: "Wall",
-  width: 0,
-  height: 0,
-  upgradeId: "wall",
-};
-
 /** A gear row in a shop, priced for the shop's current level. */
 export type GearOffer = {
   shop: ShopId;
@@ -1086,7 +1130,6 @@ class Run {
   save: SaveGame;
   readonly origin = new Map<number, "drop" | ShopId>();
   readonly shopCtx: ShopContext;
-  private readonly store: DataStore;
   readonly profile: Profile;
   /** The profile's bar with heals, as written to the save (undefined = default). */
   readonly bar: SpellId[] | undefined;
@@ -1110,6 +1153,7 @@ class Run {
       talents: SaveTalents;
       night: number;
       wall: number;
+      wallLevel: number;
       consumables: SaveGame["consumables"];
       value: number;
     }>
@@ -1138,7 +1182,6 @@ class Run {
       shops: data.shops,
       loot: data.loot,
     };
-    this.store = { buildings: data.buildings } as unknown as DataStore;
     this.profile = PROFILES[opts.strategy];
     // The save carries the profile's bar, so the real-fight harness replays
     // the same spells the power model priced.
@@ -1162,6 +1205,8 @@ class Run {
       this.difficulty(),
       this.save.townWallHpMax,
       opts.model,
+      undefined,
+      opts.strategy,
     );
     this.focusBase = Math.max(
       1e-6,
@@ -1187,7 +1232,7 @@ class Run {
     const night = this.save.night;
     const hit = this.powerCache.get(gear);
     if (hit && hit.talents === talents && hit.night === night) return hit.power;
-    const power = playerPower(
+    const basePower = playerPower(
       this.data.catalog,
       gear,
       this.opts.model,
@@ -1196,6 +1241,9 @@ class Run {
       this.bar,
       night,
     );
+    // Spell-only builds deal no weapon/melee damage: drop the player's own
+    // swings and procs, but keep risen allies' damage in the model.
+    const power = applyProfilePower(basePower, this.profile.noMelee === true);
     this.powerCache.set(gear, { talents, night, power });
     return power;
   }
@@ -1214,11 +1262,28 @@ class Run {
     return entry;
   }
 
+  /** Wall-defense power for `wallLevel` against `night`, with the save's tier choices. */
+  wallDefenseFor(
+    night: NightDifficulty,
+    wallLevel: number,
+    wallHpMax = this.save.townWallHpMax,
+  ): WallDefensePower {
+    return wallDefensePower(
+      this.data.wallDefenses,
+      wallLevel,
+      night,
+      wallHpMax,
+      undefined,
+      this.save.wallDefenseChoices,
+    );
+  }
+
   /** Gear / wall choice score: power ratio, tilted toward the profile's focus stat. */
   score(
     gear: SaveGear,
     wallHpMax = this.save.townWallHpMax,
     talents: SaveTalents = this.save.talents,
+    wallLv = wallLevel(this.save),
   ): number {
     const cached = this.scoreCache.get(gear);
     const night = this.save.night;
@@ -1228,11 +1293,19 @@ class Run {
         e.talents === talents &&
         e.night === night &&
         e.wall === wallHpMax &&
+        e.wallLevel === wallLv &&
         e.consumables === consumables,
     );
     if (hit) return hit.value;
-    const value = this.computeScore(gear, wallHpMax, talents);
-    const entry = { talents, night, wall: wallHpMax, consumables, value };
+    const value = this.computeScore(gear, wallHpMax, talents, wallLv);
+    const entry = {
+      talents,
+      night,
+      wall: wallHpMax,
+      wallLevel: wallLv,
+      consumables,
+      value,
+    };
     if (cached) cached.push(entry);
     else this.scoreCache.set(gear, [entry]);
     return value;
@@ -1242,22 +1315,30 @@ class Run {
     gear: SaveGear,
     wallHpMax: number,
     talents: SaveTalents,
+    wallLv: number,
   ): number {
     const power = this.power(gear, talents);
     // A bomb build is scored with the bombs it carries, so Detonate and Fuse
     // Cutter show their worth on them. Other profiles' potions are a resource
     // for the night, not a gear stat.
-    const boost = this.profile.fillBombs
+    const baseBoost = this.profile.fillBombs
       ? consumableBoost(this.data.consumables.items, this.save.consumables)
       : undefined;
-    const pressureAt = (offset: number) =>
-      nightPressure(
+    const boostAt = (night: NightDifficulty): ConsumableBoost => ({
+      ...(baseBoost ?? { healHp: 0, bombDamage: 0 }),
+      wallDefense: this.wallDefenseFor(night, wallLv, wallHpMax),
+    });
+    const pressureAt = (offset: number) => {
+      const night = this.difficultyAt(offset);
+      return nightPressure(
         power,
-        this.difficultyAt(offset),
+        night,
         wallHpMax,
         this.opts.model,
-        boost,
+        boostAt(night),
+        this.opts.strategy,
       );
+    };
     const here = pressureAt(0);
     let ratio = here.powerRatio;
     if (this.profile.lookahead) {
@@ -1413,12 +1494,12 @@ class Run {
     return def.costByLevel[level] ?? null;
   }
 
-  /** Buy one wall level through the game's own building tap handler. */
+  /** Buy one wall level through the game's own wall upgrade rule. */
   buyWall(): boolean {
     const cost = this.wallCost();
     if (cost === null || cost > this.save.gold) return false;
-    const r = handleTownBuildingTap(this.store, this.save, WALL_BUILDING);
-    // wallCost checked level, cost and gold; this keeps the buy loop finite.
+    const r = upgradeWall(this.data.buildings, this.save);
+    /* v8 ignore next -- wallCost already checked level, cost and gold */
     if (r.result.kind !== "upgraded") return false;
     this.save = r.save;
     this.spent.wall += cost;
@@ -1432,11 +1513,16 @@ class Run {
     // Probe with enough gold so the counterfactual sees unaffordable levels too.
     const probe =
       cost > this.save.gold ? { ...this.save, gold: cost } : this.save;
-    const r = handleTownBuildingTap(this.store, probe, WALL_BUILDING);
+    const r = upgradeWall(this.data.buildings, probe);
+    /* v8 ignore next -- wallCost already checked level and cost */
     if (r.result.kind !== "upgraded") return null;
     const gain =
-      this.score(this.save.gear, r.save.townWallHpMax) -
-      this.score(this.save.gear);
+      this.score(
+        this.save.gear,
+        r.save.townWallHpMax,
+        this.save.talents,
+        wallLevel(r.save),
+      ) - this.score(this.save.gear);
     if (gain <= 1e-9) return null;
     return { kind: "wall", cost, gain };
   }
@@ -1655,7 +1741,7 @@ class Run {
       });
       if (!resolved) continue;
       if (!requests.some((r) => requestMatches(r, resolved))) continue;
-      const profit = requestPayout(resolved, config) - offer.price;
+      const profit = requestPayout(resolved, config, this.save) - offer.price;
       if (profit > 0 && (!best || profit > best.profit)) {
         best = { offer, profit };
       }
@@ -1706,26 +1792,25 @@ class Run {
     }
   }
 
-  /** Structure power for the coming night (zero until something is built). */
+  /** Structure and wall-defense power for the coming night (wall level -> active tiers). */
   fortBoost(): ConsumableBoost {
-    const b = structureBoost(
-      this.data.structures,
-      this.fort.items,
-      this.difficulty(),
-    );
+    const night = this.difficulty();
+    const b = structureBoost(this.data.structures, this.fort.items, night);
     return {
       healHp: 0,
       bombDamage: 0,
       structureDamage: b.damage,
       structureWallHp: b.wallHp,
+      wallDefense: this.wallDefenseFor(night, wallLevel(this.save)),
     };
   }
 
   private fortScore(items: FortState["items"]): number {
-    const b = structureBoost(this.data.structures, items, this.difficulty());
+    const night = this.difficulty();
+    const b = structureBoost(this.data.structures, items, night);
     return nightPressure(
       this.power(),
-      this.difficulty(),
+      night,
       this.save.townWallHpMax,
       this.opts.model,
       {
@@ -1733,7 +1818,9 @@ class Run {
         bombDamage: 0,
         structureDamage: b.damage,
         structureWallHp: b.wallHp,
+        wallDefense: this.wallDefenseFor(night, wallLevel(this.save)),
       },
+      this.opts.strategy,
     ).powerRatio;
   }
 
@@ -1868,6 +1955,7 @@ function fightNight(run: Run, seed: number, attempt: number): NightFight {
     run.save.townWallHpMax,
     opts.model,
     fort,
+    opts.strategy,
   );
   opts.onNightStart?.(run.save, pressure);
   let consumablesUsed = 0;
@@ -1885,6 +1973,7 @@ function fightNight(run: Run, seed: number, attempt: number): NightFight {
       run.save.townWallHpMax,
       opts.model,
       boost,
+      opts.strategy,
     );
   }
   // The power model resolves the night spawn group by spawn group; the fixed
@@ -1900,6 +1989,7 @@ function fightNight(run: Run, seed: number, attempt: number): NightFight {
           boost,
           streams.win,
           pressure,
+          opts.strategy,
         );
   const won = outcome ? outcome.won : streams.win() < opts.winRate;
   const drops: ItemDraft[] = rollNightDrops(
@@ -1914,7 +2004,7 @@ function fightNight(run: Run, seed: number, attempt: number): NightFight {
   const uidBefore = run.save.gear.nextUid;
   const added = resolveCampaignNightEnd({
     won,
-    // Loss: wall counted as fallen for night-end damage; save tops to full after.
+    // A loss means the wall fell (rebuilt to full by prepareDefenseNight).
     wallHp: won ? run.save.townWallHp : 0,
     wallHpStart: run.save.townWallHp,
     rewardGold: difficulty.rewardGold,
@@ -1966,6 +2056,9 @@ type TownStats = {
 /** Shop, equip and spend for one town visit; records the economy signals. */
 function townPhase(run: Run): TownStats {
   const { opts } = run;
+  if (opts.strategy === "adventurer") {
+    run.save = playAdventurerDay(run.save);
+  }
   run.allocateTalents();
   run.save = ensureShopStock(run.save, run.shopCtx, run.streams.shops);
   const traderShares = traderGearCategoryShares(

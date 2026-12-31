@@ -1,6 +1,7 @@
 import { SPELL_POOL_SCHOOL_LABEL } from "../content/spellPoolSchools";
 import { FLAT_STAT_LABELS, procLabel, spellLabel } from "../gear/gearText";
 import type { StatModifier } from "../gear/gearTypes";
+import { kairosSlowStunHitScope } from "./talentEffects";
 import { nodeEffectAt } from "./talentLogic";
 import {
   lockReason,
@@ -79,6 +80,16 @@ function seconds(ms: number): string {
   return `${round1(ms / 1000)} s`;
 }
 
+function lineStunAbilityLine(
+  ability: Extract<TalentAbility, { kind: "lineStun" }>,
+): string {
+  const geo = `${round1(ability.widthWu)} wide, ${round1(ability.lengthWu)} long line behind`;
+  if (ability.stunMs === undefined) {
+    return `${round1(ability.chancePct)}% chance a Long Second stun hits a ${geo} the target instead`;
+  }
+  return `${round1(ability.chancePct)}% chance to stun for ${seconds(ability.stunMs)} · also stuns a ${geo}`;
+}
+
 /** One runtime behaviour as a short line; a description, never advice. */
 export function abilityLine(ability: TalentAbility): string {
   switch (ability.kind) {
@@ -108,6 +119,8 @@ export function abilityLine(ability: TalentAbility): string {
       return `Standing still builds up to +${round1(ability.maxSpellDamagePct)}% spell damage over ${seconds(ability.rampMs)} and up to +${round1(ability.lightningKnockbackPct)}% lightning knockback`;
     case "combustion":
       return `Each spell hit that fails to crit adds +${round1(ability.critChancePct)}% spell crit chance and +${round1(ability.critDamagePct)}% spell crit damage · resets on a spell crit`;
+    case "frostBrittle":
+      return `Frost spells make enemies Brittle for ${seconds(ability.ms)}: they take +${round1(ability.pct)}% damage from non-frost sources`;
     case "spellCritBurn":
       return `Spell crits burn for ${round1(ability.pctPerSec)}% of the hit a second until the target dies`;
     case "powderKeg":
@@ -155,7 +168,7 @@ export function abilityLine(ability: TalentAbility): string {
     case "critHaste":
       return `A critical hit grants +${round1(ability.attackSpeedPct)}% attack speed and +${round1(ability.moveSpeedPct)}% move speed for ${seconds(ability.ms)}`;
     case "loadedDeck":
-      return `Each kill loads a card: +${round1(ability.chancePct)}% crit chance and +${round1(ability.damagePct)}% crit damage for the night, up to ${ability.maxStacks} cards · a full deck adds +${round1(ability.fullDeckCritChancePct)}% crit chance`;
+      return `Each kill loads a card: +${round1(ability.chancePct)}% crit chance and +${round1(ability.damagePct)}% crit damage for the night, up to ${ability.maxStacks} cards · a full deck adds +${round1(ability.fullDeckCritChancePct)}% crit chance · each hit you take discards a card, which ends the full-deck bonus until the deck is full again`;
     case "frostCritDamage":
       return `Crit damage equal to ${round1(ability.pctOfFrost)}% of your frost damage bonus`;
     case "controlCrit":
@@ -237,9 +250,9 @@ export function abilityLine(ability: TalentAbility): string {
     case "slowTrail":
       return `Moving leaves a trail that slows enemies ${round1(ability.slowPct)}% for ${seconds(ability.lifeMs)}`;
     case "slowStrength":
-      return `+${round1(ability.pctPerRank)}% slow strength · +${round1(ability.aoeRadiusPct)}% area radius`;
+      return `+${round1(ability.pctPerRank)}% slow strength · +${round1(ability.aoeRadiusPct)}% frost spell range and radius`;
     case "lineStun":
-      return `${round1(ability.chancePct)}% chance to stun for ${seconds(ability.stunMs)} · also stuns a ${round1(ability.widthWu)} wide, ${round1(ability.lengthWu)} long line behind`;
+      return lineStunAbilityLine(ability);
     case "critReroll":
       return `+${round1(ability.chancePct)}% chance a failed crit roll is taken again`;
     case "wildcard":
@@ -283,7 +296,9 @@ export function abilityLine(ability: TalentAbility): string {
     case "chorusSpeed":
       return `+${round1(ability.pctPerAlly)}% attack speed per ally currently summoned`;
     case "frostShadowRider":
-      return `Your frost spells also deal ${round1(ability.pct)}% of their damage as shadow`;
+      return `Frost spells deal ${round1(ability.pct)}% additional shadow damage`;
+    case "boneWall":
+      return `When an ally dies, a bone wall rises where it fell for ${seconds(ability.ms)} with ${round1(ability.hp)} HP; it blocks enemies and absorbs hits · an enemy that touches or hits the wall takes ${round1(ability.damage)} damage, is slowed ${round1(ability.slowPct)}% and takes ${round1(ability.cursePct)}% more damage from a curse for ${seconds(ability.debuffMs)}`;
     case "gravePact":
       return `An ally's death heals ${round1(ability.healPct)}% of your max HP over ${seconds(ability.ms)} and halves damage taken for that time`;
     case "deathlessShadowform":
@@ -317,7 +332,9 @@ export function effectLines(effect: TalentEffect): string[] {
  * Rank 0 (not learned yet) reads as one rank.
  */
 export function nodeEffectLines(loc: TalentLocation, rank = 0): string[] {
-  return effectLines(nodeEffectAt(loc.node, rank));
+  const effect = nodeEffectAt(loc.node, rank);
+  const procs = effect.procs.map((p) => kairosSlowStunHitScope(loc.tree.id, p));
+  return effectLines({ ...effect, procs });
 }
 
 /** "RANK 2 / 3". */

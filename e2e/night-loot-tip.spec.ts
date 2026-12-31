@@ -94,4 +94,119 @@ test.describe("night loot compare tooltip", () => {
     );
     expect(gearAfter).toBe(gearBefore);
   });
+
+  test("a trinket drop compares against the unlocked relic slot", async ({
+    page,
+  }) => {
+    // gotoE2E clears localStorage on every load, so set the save here and
+    // reload: Town keeps the save it booted with.
+    await page.goto("/?e2e=1&manualReturn=1", { waitUntil: "networkidle" });
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(
+            () =>
+              window.__DEFENSEGAME_E2E__?.ready === true &&
+              window.__DEFENSEGAME_E2E__?.scene === "Town",
+          ),
+        { timeout: 45_000 },
+      )
+      .toBe(true);
+    await page.evaluate(() => {
+      window.__DEFENSEGAME_E2E__?.api?.setSave({
+        night: 3,
+        permanents: ["relic_slot"],
+      });
+    });
+    await page.reload({ waitUntil: "load" });
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(
+            () =>
+              window.__DEFENSEGAME_E2E__?.ready === true &&
+              window.__DEFENSEGAME_E2E__?.scene === "Town",
+          ),
+        { timeout: 45_000 },
+      )
+      .toBe(true);
+    await page.evaluate(() => {
+      window.__DEFENSEGAME_E2E__?.api?.startNight();
+    });
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(
+            () =>
+              window.__DEFENSEGAME_E2E__?.scene === "Defense" &&
+              window.__DEFENSEGAME_E2E__?.ready === true,
+          ),
+        { timeout: 30_000 },
+      )
+      .toBe(true);
+    await page.evaluate(() => {
+      const api = window.__DEFENSEGAME_E2E__?.api;
+      api?.setManualReturnToTown(true);
+      api?.setGodMode(true);
+      api?.setSpawnPlanComplete();
+      api?.forceWinNight();
+    });
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(() => {
+            const api = window.__DEFENSEGAME_E2E__?.api;
+            return (
+              api?.nightEnded() === true && api?.hasReturnButton() === true
+            );
+          }),
+        { timeout: 15_000 },
+      )
+      .toBe(true);
+
+    // The e2e drop roll is seeded per night: night 3 drops a chest and Lucky
+    // Charm, a trinket. Find its row on the night-end card.
+    const drop = await page.evaluate(() => {
+      const api = window.__DEFENSEGAME_E2E__?.api;
+      const save = api?.getSave();
+      const targets = api?.getUiTapTargets() ?? {};
+      const item = save?.gear.items.find(
+        (i) =>
+          i.baseId === "lucky_charm" &&
+          targets[`defense-drop-info-${i.uid}`] != null,
+      );
+      return {
+        uid: item?.uid ?? null,
+        relic: save?.permanents?.includes("relic_slot") ?? false,
+      };
+    });
+    expect(drop.relic, "the save lost the relic_slot permanent").toBe(true);
+    expect(drop.uid, "night 3 no longer drops a trinket").not.toBeNull();
+    const uid = drop.uid ?? 0;
+
+    // Pin the tooltip: a trinket compares against both trinket slots and the
+    // unlocked relic slot.
+    await tapGameButton(page, `defense-drop-info-${uid}`);
+    await waitForTapTargets(page, [
+      "defense-drop-tip-dismiss",
+      "defense-drop-tip-slot-trinket1",
+      "defense-drop-tip-slot-trinket2",
+      "defense-drop-tip-slot-relic",
+    ]);
+
+    // Choose Relic, then Equip from the tooltip: the drop goes into `relic`.
+    await tapGameButton(page, "defense-drop-tip-slot-relic");
+    await waitForTapTargets(page, ["defense-drop-tip-equip"]);
+    await tapGameButton(page, "defense-drop-tip-equip");
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () =>
+              window.__DEFENSEGAME_E2E__?.api?.getSave()?.gear.equipped.relic,
+          ),
+        { timeout: 10_000, message: "the trinket never equipped into relic" },
+      )
+      .toBe(uid);
+  });
 });

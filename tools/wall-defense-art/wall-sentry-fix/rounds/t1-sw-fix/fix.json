@@ -1,0 +1,212 @@
+{
+  "tier": "tier1",
+  "direction": "south-west",
+  "sourceRound": "t1-sw",
+  "sourceDir": "outputs/wall-sentry-8dir-raw/rounds/t1-sw/tier1/south-west/fire",
+  "restStill": "outputs/wall-sentry-final/tier1/rotations/07_south-west.png",
+  "rules": {
+    "align": "upper body rows 0..23 shifted by measured offset; feet rows 24..31 stay raw",
+    "weaponZone": "(x) => x <= 13",
+    "plumeBox": null,
+    "flashShift": [
+      0,
+      0
+    ],
+    "flash": {
+      "1": [
+        [
+          7,
+          22
+        ]
+      ],
+      "2": [
+        [
+          6,
+          21
+        ],
+        [
+          7,
+          22
+        ],
+        [
+          6,
+          23
+        ],
+        [
+          8,
+          23
+        ]
+      ],
+      "3": [
+        [
+          7,
+          21
+        ],
+        [
+          6,
+          22
+        ],
+        [
+          8,
+          22
+        ],
+        [
+          5,
+          23
+        ],
+        [
+          7,
+          23
+        ],
+        [
+          9,
+          23
+        ],
+        [
+          6,
+          24
+        ],
+        [
+          8,
+          24
+        ],
+        [
+          5,
+          25
+        ],
+        [
+          7,
+          25
+        ]
+      ],
+      "4": [
+        [
+          8,
+          21
+        ],
+        [
+          7,
+          22
+        ],
+        [
+          9,
+          22
+        ],
+        [
+          8,
+          23
+        ],
+        [
+          10,
+          23
+        ],
+        [
+          7,
+          24
+        ],
+        [
+          9,
+          24
+        ]
+      ],
+      "5": [
+        [
+          8,
+          21
+        ],
+        [
+          9,
+          22
+        ],
+        [
+          8,
+          23
+        ],
+        [
+          10,
+          23
+        ]
+      ],
+      "6": [
+        [
+          8,
+          22
+        ]
+      ]
+    }
+  },
+  "frames": [
+    {
+      "k": 1,
+      "offset": {
+        "ox": 1,
+        "oy": 0,
+        "score": 0.94
+      },
+      "cleansed": 0
+    },
+    {
+      "k": 2,
+      "offset": {
+        "ox": -1,
+        "oy": 0,
+        "score": 0.903
+      },
+      "cleansed": 0
+    },
+    {
+      "k": 3,
+      "offset": {
+        "ox": -2,
+        "oy": 1,
+        "score": 0.937
+      },
+      "cleansed": 0
+    },
+    {
+      "k": 4,
+      "offset": {
+        "ox": -2,
+        "oy": 1,
+        "score": 0.923
+      },
+      "cleansed": 0
+    },
+    {
+      "k": 5,
+      "offset": {
+        "ox": -2,
+        "oy": 1,
+        "score": 0.937
+      },
+      "cleansed": 0
+    },
+    {
+      "k": 6,
+      "offset": {
+        "ox": -3,
+        "oy": 1,
+        "score": 0.894
+      },
+      "cleansed": 17
+    },
+    {
+      "k": 7,
+      "offset": {
+        "ox": -3,
+        "oy": 1,
+        "score": 0.908
+      },
+      "cleansed": 1
+    },
+    {
+      "k": 8,
+      "offset": {
+        "ox": -1,
+        "oy": 0,
+        "score": 0.959
+      },
+      "cleansed": 0
+    }
+  ]
+}

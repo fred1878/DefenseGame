@@ -1,0 +1,8 @@
+{
+  "direction": "north",
+  "clip": "idle",
+  "frameCount": 4,
+  "jobId": "a14d2dd1-c93a-4147-b91b-d68821f4665d",
+  "frames": 5,
+  "action": "Four-frame looping idle animation of the wall-top pitch spouts facing north (up toward the top edge, into the field). The two dark spout holes and bronze rims stay still and only the amber pitch moves: frames 1 to 2 a bubble swells in the left hole, frames 3 to 4 the bubble pops in the right hole and the pitch settles back. Keep the exact 32x32 canvas, position, shape, and colors. No drift, no camera move, no spraying, no new parts, no extra glow, no wall, no ground, no platform. Frame 4 returns close to frame 1 for a seamless loop."
+}

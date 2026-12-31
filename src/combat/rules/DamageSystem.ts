@@ -8,6 +8,7 @@ import {
   noteTalentHitIgnored,
   noteTalentNonCrit,
   noteTalentSpellHit,
+  talentBrittleDamageTakenMult,
   talentCritChanceBonusPct,
   talentCritDamageBonusPct,
   talentCritRerollPct,
@@ -31,6 +32,7 @@ import {
 import { applyLifeStealFromHit } from "./lifeSteal";
 import { applySpellVampFromHit } from "./spellVamp";
 import { notePlayerDamagedEnemy } from "./allyAggro";
+import { noteSpellDirectHitProcs } from "./talentHooks";
 import {
   damageClass,
   type DamageCause,
@@ -597,6 +599,7 @@ function noteEnemyHit(target: Damageable, hit: DamageHit, dealt: number): void {
     hit.delivery !== "lingerTick"
   ) {
     noteTalentSpellHit(target.id, dealt, hit.type);
+    noteSpellDirectHitProcs(target.id);
   }
 }
 
@@ -777,6 +780,9 @@ export function applyDamage(target: Damageable, hit: DamageHit): void {
   // `EnemySpellStatusMap.applyCurse`; the scene writes the multiplier).
   if (target.team === "enemy" && target.damageTakenMult !== undefined) {
     dealt *= Math.max(0, target.damageTakenMult);
+  }
+  if (target.team === "enemy") {
+    dealt *= talentBrittleDamageTakenMult(target.id, hit.type);
   }
   target.hp = Math.max(0, target.hp - dealt);
   // An ally swing arrives with its crit already rolled; still report it so the

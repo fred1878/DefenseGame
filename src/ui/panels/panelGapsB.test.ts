@@ -453,8 +453,10 @@ describe("CodexGrid paint paths", () => {
   it("ignores a chip tap before any page painted an id", () => {
     const { g, handlers } = grid();
     const chips = (
-      g as unknown as { chips: Array<{ tap: { zone: FakeGameObject } }> }
-    ).chips;
+      g as unknown as {
+        chipRow: { chips: Array<{ tap: { zone: FakeGameObject } }> };
+      }
+    ).chipRow.chips;
     chips[0]!.tap.zone.emit("pointerup");
     expect(handlers.group).not.toHaveBeenCalled();
   });
@@ -470,7 +472,9 @@ describe("CodexGrid paint paths", () => {
             tile: tile(),
             name: "???",
             meta: "LEGENDARY · Melee",
-            night: "Rolls at ilvl 23+",
+            night: "Nights 23–30",
+            isNew: false,
+            ownership: null,
             line: "Locked",
             sets: [],
             info: null,
@@ -516,6 +520,8 @@ describe("CodexGrid paint paths", () => {
             name: "Cinderweave Grips of the Emberwake",
             meta: "EPIC · Hands",
             night: "Night 3",
+            isNew: false,
+            ownership: null,
             line: "Burns",
             sets: [],
             info: {} as never,
@@ -541,6 +547,8 @@ describe("CodexGrid paint paths", () => {
             name: "Emberbrand",
             meta: "EPIC · Melee",
             night: "Night 3",
+            isNew: false,
+            ownership: null,
             line: "Burns",
             sets: ["Emberwake 3/5 · paid"],
             info: {} as never,

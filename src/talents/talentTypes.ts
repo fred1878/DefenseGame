@@ -8,7 +8,7 @@ export const ATTUNEMENT_TIERS = 3;
  * than a share of the station ladder, so every tree pays the same for its
  * passives and a ladder change never moves them.
  */
-export const ATTUNEMENT_THRESHOLDS = [6, 12, 18] as const;
+export const ATTUNEMENT_THRESHOLDS = [5, 10, 15] as const;
 
 /** Talent rules (`talents.json` → `config`). */
 export type TalentConfig = {
@@ -18,7 +18,7 @@ export type TalentConfig = {
   startingPoints: number;
   /** Total vigils spent needed to open each station (index 0 = station I). */
   rowGates: number[];
-  /** Attunement tier a station V capstone needs (2 = attunement II). */
+  /** Attunement tier a station V capstone needs (3 = attunement III). */
   capstoneAttunement: number;
   /** Vigils needed in *each* tree of a pair for pact ranks 1, 2 and 3. */
   pactGates: number[];
@@ -93,6 +93,11 @@ export type TalentAbility =
     }
   /** Each spell hit that fails to crit banks spell crit chance and damage. */
   | { kind: "combustion"; critChancePct: number; critDamagePct: number }
+  /**
+   * Frost spells mark the target Brittle: non-frost damage taken is amplified
+   * for `ms` (Brittle).
+   */
+  | { kind: "frostBrittle"; pct: number; ms: number }
   /** Spell crits burn for a share of the hit every second until the target dies. */
   | { kind: "spellCritBurn"; pctPerSec: number }
   /** A spell crit leaves a keg that detonates after `fuseMs`. */
@@ -281,11 +286,14 @@ export type TalentAbility =
     }
   /** Every slow applied is stronger, and slowing areas are wider. */
   | { kind: "slowStrength"; pctPerRank: number; aoeRadiusPct: number }
-  /** A hit may stun its target and everyone in a line behind it. */
+  /**
+   * When Long Second's stun proc fires, this chance per rank spreads that stun
+   * down a line behind the target instead of only the one enemy.
+   */
   | {
       kind: "lineStun";
       chancePct: number;
-      stunMs: number;
+      stunMs?: number;
       widthWu: number;
       lengthWu: number;
     }
@@ -370,6 +378,16 @@ export type TalentAbility =
   | { kind: "chorusSpeed"; pctPerAlly: number }
   /** Necrotic Bloom: frost spells also deal this share of their damage as shadow. */
   | { kind: "frostShadowRider"; pct: number }
+  /** Bone Wall: a wall that rises where an ally dies. */
+  | {
+      kind: "boneWall";
+      hp: number;
+      ms: number;
+      damage: number;
+      slowPct: number;
+      cursePct: number;
+      debuffMs: number;
+    }
   /** Grave Pact: an ally death heals the player and halves incoming damage. */
   | {
       kind: "gravePact";
@@ -421,9 +439,9 @@ export type TalentNodeDef = {
   /** Nodes sharing a group at the same station are pick-one. */
   group?: string;
   /**
-   * Attunement tier this node needs in its tree. Omitted = the capstone rule
-   * (a station V node needs `capstoneAttunement`, everything else 0), so a
-   * node can opt out with `attunement: 0` or ask for more.
+   * Attunement tier this node needs in its tree. Omitted = pick-one station V
+   * nodes need `capstoneAttunement`; all other nodes need 0 unless they set a
+   * tier here (station III pick-one use `2`).
    */
   attunement?: number;
   maxRank: number;

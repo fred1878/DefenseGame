@@ -1,0 +1,17 @@
+{
+  "direction": "north",
+  "prompt": "Top-down three-quarter pixel-art wall defense: two round pitch spout holes set side by side in a short dark iron and stone mount, facing north (up toward the top edge, into the field). Each spout is a deep pitch-black opening with a thick warm bronze rim, filled with bubbling amber pitch. A small amber drip hangs above the two spout holes. Simple blocky shapes, few details. Center the two holes on a 32x32 canvas with an empty transparent border; keep the silhouette about 24x24. Use only pitch black, dark iron, warm bronze rim, amber, and pale amber highlights. Crisp hard pixels, flat lighting, transparent background. Isolated wall-top object only: no wall, no ground, no platform, no shadow, no glow, no text or UI.",
+  "response": {
+    "usage": {
+      "type": "generations",
+      "generations": 1
+    },
+    "image": {
+      "type": "base64",
+      "base64": "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADU0lEQVR4nOVXT0hUQRj/nj0pBRNTt/BvmlvZmiBZCv7ZIi8lGwQSgXWoBS8diogOXbKL5zp0CTYPFYUFZYt0EUwtWLMQWleDLc00i3U3XYUtk3jxzdtZ3+yb908WOvSD2Zk3M7/v9833zZs3C/CPIVicL6XarmBFtN19iRn4GAxChd2uIjzw3DStIxgJJ4uacYCitGQfqbuud2jqCVriKIwCV7LfwDNb+4YcoONJjjCaaTzxuuZWQk4VZr5MkPrajTvEvl4EJBRHZGVnwUp0BQY9LeB096fMmZGhPkZXUIq3uE4zk9EBvRRYSQeClwpRjzAxNgTnSctDfk+ccoMZPO+R51NQHqaCOpEcASl59SMv+yBw6yDYmlzkOTTsBcfFUU1HMALoMILHo5zkKAg8B1C801kIg4EwI+J05JG+gfCqyglctbsyB47V74LbXj8zdsG1H9q63zJOUAdE5cS5mc/wdTqQEEchBoEwMQZePxGkBrF9JG8zFNsyibiK5/UTm509Hqg73MqkQTQtDiD3KVb3btTHjOvxykMxeHKuFtq6+8jmVp0DRaU7wQzQGIlCnEN5mB6eOA+1BxrUDihh1pAVeCYXuf0ir7Mpfb09vCY/b9sk79cff7Q/iBvhickds6EYqZ3F8rM9IhMLcuXnwVlQ7XLSH39j9HgvfJ9UvDTlJkRMLcRgd0UOzEckOHqoCBzl6aRgG/twTMmhPIQRD9OAb4FmBArLHDAwHSDtszUZUHW1A0oePk2MN9aEofv1IgkvzrXCuzcuR9YwBYVxY2VjEsDlLmbs1dhPGF4TVKvAKBjxBqJqHoL7FqCxu1H2Q9nrWyV9ypWngiea2dFKAQTNO+/sMMPjHkQ81J2UDxyrMOJFlyKJthCvpb3V9aSBxzFdiT1TgsaajEQoe38ZX4qNeDQaH9772K8hKFcQvxXljg8RYwW5AvjnBfhef1xXnIa4fC5AeIhgTIDfDbK9fu+jZIpAUyAoCgkRlkhVs2ywZAsEK5vALKaK5FViFKj4nopq4GmJeoaIE6vr24RuHrwvaoFuzMg3+SK63baD1EvLIbACiZYz+Vulx658Uiv7jYoGT4U0DQeYMCl2tWCh8HhcIV3EV0Bwf2HZ9H++jfLgv8NfF8mwn7IEId4AAAAASUVORK5CYII=",
+      "format": "png"
+    },
+    "enhanced_prompt": null,
+    "enhance_usage": null
+  }
+}

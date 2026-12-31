@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { gearFixture } from "../test/gearFixture";
+import { normalizeItems } from "../core/data/normalizeItems";
+import { gearFixture, gearFixtureRaw } from "../test/gearFixture";
 import {
   addItem,
   bagItems,
@@ -87,6 +88,28 @@ describe("inventory", () => {
     g = equipItem(catalog, g, 3, "ring2");
     expect(g.equipped).toEqual({ ring2: 3 });
     expect(targetSlotFor(catalog, g, findItem(g, 3)!)).toBe("ring2");
+  });
+
+  it("refuses to swap out gear that cannot be unequipped", () => {
+    const cat = normalizeItems({
+      ...gearFixtureRaw(),
+      traits: {
+        cursed: {
+          label: "Cursed",
+          weight: 1,
+          minRarity: "common",
+          stackable: true,
+          learnable: false,
+          effects: { cannotUnequip: true },
+        },
+      },
+    });
+    const cursedHelm = item(1, "cap", { traits: ["cursed"] });
+    const plainHelm = item(2, "cap");
+    const g = gearOf([cursedHelm, plainHelm], { helm: 1 });
+    expect(equipItem(cat, g, 2)).toBe(g);
+    expect(equipItem(cat, g, 2, "helm")).toBe(g);
+    expect(g.equipped).toEqual({ helm: 1 });
   });
 
   it("ignores unknown items, bases and wrong slots", () => {

@@ -222,10 +222,12 @@ describe("TownHeader", () => {
     const onDebug = vi.fn();
     const onGear = vi.fn();
     const onTalents = vi.fn();
+    const onSettings = vi.fn();
     const b = createTownHeaderButtons(scene, {
       onDebug,
       onGear,
       onTalents,
+      onSettings,
       vigils: 2,
     });
     // Two unspent vigils badge the Talents button.
@@ -236,11 +238,14 @@ describe("TownHeader", () => {
     state.taps["dg-debug"]?.();
     state.taps["dg-gear"]?.();
     state.taps["dg-talents"]?.();
+    state.taps["dg-update"]?.();
     state.taps["dg-fullscreen"]?.();
     expect(onDebug).toHaveBeenCalledOnce();
     expect(onGear).toHaveBeenCalledOnce();
     expect(onTalents).toHaveBeenCalledOnce();
+    expect(onSettings).toHaveBeenCalledOnce();
     expect(state.toggle).toHaveBeenCalledOnce();
+    expect(b.settingsButton.container).toBeDefined();
     expect(state.dims["dg-fullscreen"]).toBe(true);
   });
 

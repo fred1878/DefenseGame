@@ -3,7 +3,7 @@
 A headless Monte Carlo sim of the night → town → night campaign, used to tune
 prices, rewards, drop rates and wave difficulty. It imports the real game code
 (`src/gear/*` item generation, loot, shops, pricing and stats; wall upgrades
-via `handleTownBuildingTap`; `createNewSave`; the night-end path
+via `upgradeWall`; `createNewSave`; the night-end path
 `resolveCampaignNightEnd`) and the bundled JSON in `public/data/`, so formulas are not
 duplicated. Code: `src/sim/economy/`.
 
@@ -57,11 +57,20 @@ blank writes the shipped model's table there — the 7–20 counterpart of
 `fights-nights-5-12.md`. `fight_runs: 150`
 campaigns per strategy is the same runner budget as the default 600 over eight
 `diverse` builds; the workflow's own comment prices the 7–20 replay at about
-100 minutes on a 4-vCPU runner, against the job's 300-minute timeout. The
+100 minutes on a 4-vCPU runner, against the job's 360-minute timeout. The
 default sample is 8 builds × 5 evenly spaced power tiers × 14 nights = 560
 fights, measured at 1 hour 43 minutes on run 120 (12 Dec 2026) — about a third
-of the job's 300-minute timeout, and well under the 2¼ hours the slow per-fight
-rate that put the 980-fight sweep past four hours would predict.
+of the job's 360-minute timeout, and well under the 2¼ hours the slow per-fight
+rate that put the 980-fight sweep past four hours would predict. The fights job
+uses GitHub's 360-minute maximum. `task: enemy-power` cuts its nights list into
+five contiguous parts and runs one job per part, because the 1,000-fight
+nights 1–25 sweep plus its paired enemy replay filled the limit on a slow
+runner (runs 51068612376 and 51214123267, 22–23 Dec 2026). Each part plays and
+replays a fifth of the nights and writes its own night factors to
+`fights/sweep/enemy-power.md` in its `fight-model-enemy-power-part-<n>-results`
+artifact (the corpus saves are `fight-model-enemy-power-part-<n>`); read the
+five parts together for the full nights 1–25 table. Every other fight task is
+still one job with the whole nights list.
 
 For the nights 5–12 table, leave `model` blank (the shipped model) and
 set `nights: 5,6,7,8,9,10,11,12` with
@@ -85,10 +94,14 @@ ranks by the summed item levels the run carries, a model-independent axis, so a
 `fight_seed` is the fight RNG seed, and `fight_corpus` names an earlier
 dispatch's run id: its `fight-model-<task>` artifact carries only the sweep
 saves (`fights/sweep/snapshots.json`) and keeps them 90 days, and the cleanup
-keeps at most the newest two copies per task name. The replay scores that
-run's fights again instead of playing the sim, which is how a report and a
-refit are compared on one sample. The run's reports, fit results and logs are
-in the `fight-model-<task>-results` artifact, kept 7 days.
+keeps at most the newest two copies per task name. An `enemy-power` run splits
+into five parts, so its corpus artifacts are `fight-model-enemy-power-part-1`
+to `-part-5`, and the download merges their snapshots into one file. The
+replay scores that run's fights again instead of playing the sim, which is how
+a report and a refit are compared on one sample. The run's reports, fit
+results and logs are in the `fight-model-<task>-results` artifact (the five
+`fight-model-enemy-power-part-<n>-results` artifacts for `enemy-power`), kept
+7 days.
 
 The run checks its inputs before the replay: a model path that does not parse,
 a malformed `nights` or `fight_tiers` list, or a corpus id that is not a run
@@ -123,8 +136,8 @@ edges marked, and the paired interval of the improvement on the fights it was
 fitted on — the "what changed" paragraph without the transcription.
 `task: regimes` fits one model on either side of the regime shift the report
 detects and commits `docs/sim-baselines/power-model-regimes.json` and `.md`;
-`sweep_min_night` and `fit_min_night` move the train / held-out split, which
-the two tasks used to pin at night 13.
+`min_night` moves the train / held-out split for both tasks, which used to be
+pinned at night 13.
 
 Result files land on the branch tip, so their diff is only the files the run
 recorded, and a run dispatched on a code branch never commits to it: a bot
@@ -171,7 +184,7 @@ check, and send big sweeps to `sim.yml` rather than an agent container.
 | `--win-model` | power | `power` (power vs difficulty) or `fixed` |
 | `--win-rate P` | 0.85 | Win chance per attempt for `--win-model fixed` |
 | `--jobs N` | 1 | Worker threads pulling strategies from one queue; 1 runs in-thread |
-| `--set file.path=value` | – | Override any data value (repeatable). Files: `items`, `loot`, `shops`, `consumables`, `waves`, `buildings`, `player`, `enemies`, `spells`, `talents`, `structures`. Object keys and array indexes are path segments (e.g. `waves.10.rewardGold`). Values are parsed as JSON, else string |
+| `--set file.path=value` | – | Override any data value (repeatable). Files: `items`, `loot`, `shops`, `consumables`, `waves`, `buildings`, `player`, `enemies`, `spells`, `talents`, `structures`, `wall_defenses`. Object keys and array indexes are path segments (e.g. `waves.10.rewardGold`). Values are parsed as JSON, else string |
 | `--overrides file.json` | – | `{ "loot": { "sellBackPct": 30 }, ... }` deep-merged (arrays replace) |
 | `--no-sell` | – | Never sell surplus drops |
 | `--no-talents` | – | Never spend talent points (compare against talent builds) |
@@ -213,15 +226,13 @@ Per night attempt:
    `rewardGold` and advances; a loss pays `loot.lostNightGoldPct` (15%) and repeats the night (capped at
    nights × 4 attempts, then the run is "unfinished"). Drops come from
    `rollNightDrops` (won / lost table) into the bag; full bag ⇒ auto-sold.
-   Campaign wall HP is restored to max after every night (combat damage is
-   recorded on the summary only); a loss treats the wall as breached for that
-   night's `wallDamage` math, then the save still stores full HP.
+   The wall takes no wear: every night starts at its full max HP.
    The sim plays the 25 authored nights (`waves.json`); the campaign itself continues past them in the game.
 3. **Town.** Shops restock (`ensureShopStock`: trader stock and blacksmith
    masterworks at the bought shop level), blacksmith catalogue unlocks by
    night. The strategy equips upgrades, sells surplus at `sellBackPct`, and
    first sells any bag item that matches a trader **buy request** (best
-   payout first, 150% of the item's value), then spends gold: wall levels (`handleTownBuildingTap`), gear, potions, shop
+   payout first, 155% of the item's value), then spends gold: wall levels (`upgradeWall`), gear, potions, shop
    levels (`upgradeShop`, which restocks that shop) and trader rerolls
    (`rerollTrader`) — all through the game's own functions.
 
@@ -246,13 +257,18 @@ Spending plans:
 Spell builds: every caster profile carries its own bar
 (`src/sim/economy/simulate.ts`) — the starting bar for spell-caster, fire for
 fire-caster and destruction, frost for frost-caster and kairos, lightning for
-lightning-caster. Each of those bars also carries `heal` and `flash_heal`
-and is put in auto-cast order (cooldown spells longest first, one filler
-last; `profileBarSlots`), and the run writes it onto the save's spell bar, so
-the real-fight harness replays the same spells the power model priced (before
-29 Nov 2026 the save kept the starting bar). The power model reads control,
-DoT and area from whichever bar the profile uses, so the same talent is priced
-differently on a fire and a frost build.
+lightning-caster. Each of those bars also carries `heal` and `flash_heal` and
+`shadow_bolt`, and is put in auto-cast order (cooldown spells longest first,
+then a stationary filler, then `shadow_bolt` last so it casts while moving;
+`profileBarSlots`). The run writes it onto the save's spell bar, so the
+real-fight harness replays the same spells the power model priced (before
+29 Nov 2026 the save kept the starting bar). The `spell-caster` profile is
+spell-only (`noMelee`): its power drops weapon and melee damage and prices
+only spells. The power model reads control, DoT and area from whichever bar
+the profile uses, so the same talent is priced differently on a fire and a
+frost build. The default starting spell bar (`createDefaultSpellBarSlots` in
+`src/content/spells.ts`) uses the same order: cooldown spells first, spammable
+spells after them, `shadow_bolt` last.
 
 Gear-priority profiles (balanced spending, but gear is scored as
 `power ratio × focus stat / focus stat with no gear`, so they chase their stat
@@ -279,7 +295,7 @@ Mixed / deeper agents:
 - **adaptive** – balanced, but its gear focus flips between effective HP and
   offence DPS depending on which ratio is currently behind.
 - **request-flipper** – balanced, then buys shop items that match an
-  outstanding trader buy request when the payout beats the price (150% of
+  outstanding trader buy request when the payout beats the price (155% of
   value), and sells them to the request.
 - **kairos** – balanced spending, every talent point in Kairos. The bar
   opens on Shadowform, then a frost bar (slows, roots, stuns) so the tree's
@@ -372,7 +388,7 @@ than `maxKillShare` (50%) of a night's enemy HP. The result enters `nightPressur
 through `ConsumableBoost.structureDamage / structureWallHp` (dps = damage ÷
 fight time), so defaults of zero leave every other strategy unchanged.
 
-The tar pit, the ballista and the catapult need Yard 3, so a Yard-2 fortifier
+The tar pit needs Yard 3; the ballista and catapult unlock at Yard 2 but their L2 tiers need Yard 3, so a Yard-2 fortifier
 buys palisades, spike traps, arrow turrets and powder kegs only. After each night the
 fortifier pays `nightRepairGold` (wear on solids, a share of trap charges, the
 tar pit's `wonNightChargeWearPct` as a floor under that share, keg re-buys,
@@ -393,6 +409,116 @@ Structure prices are the shipped ones (`structures.json` costs, including the
 (0.1) of the solid base's rebuild value, the ruins that "Repair all" would
 rebuild; traps are excluded because they never become ruins. That share is an
 assumption, not a measurement: refit it from real fights with structure saves.
+
+### Wall defenses (follow-up 10)
+
+Wall defenses are modelled without tiles
+(`src/sim/economy/wallDefensePower.ts`). They follow the save's wall level:
+`activeWallDefensesAtLevel(wallLevel, cfg, save.wallDefenseChoices)` picks the
+tier of each defense in `wall_defenses.json`, and `wallDefensePower` returns a
+night average from the same tier values the game uses:
+
+- **Cooldown defenses** (Wall Sentry, Pitch Spouts, Wall Scorpion, Witchfire
+  Braziers) fire at their own cadence for `reachShare` (0.8) of the active
+  window (`spawn span + firingGraceSec` 8 s — defenses only fire while enemies
+  are on the field, not over the model's 45 s post-wave grace). Both emitters
+  fire for the two-emitter defenses (`count: 2`). Rallying Cry cuts their
+  cooldown by `buffPct` for `min(rallyUptime 0.25, buffMs ÷ active window)` of
+  the active window.
+- **Targets:** an area band pulse (Pitch Spouts, Witchfire Braziers) hits
+  `bandTargets` (2.5) enemies; an area bolt (Scatter / Shatter) hits
+  `aoeTargets` (1.8); a piercing bolt adds `pierceHitShare` (0.3) per pierce
+  slot past the first. Pitch burn ticks
+  (`burnTickDamage × burnMs ÷ burnIntervalMs`) and Witchfire burn
+  (`burnDps × burnMs`) add to each pulse. Boiling Pitch's mark bonus lifts
+  Wall Sentry and Wall Scorpion damage by `markBonusPct` × the mark uptime
+  (`slowMs ÷ cooldownMs`). Damage is capped at `maxKillShare` (45%) of the
+  night's enemy HP.
+- **Control** is the share of the night's enemy-seconds removed: a slow counts
+  its `slowPct × slowMs`, a root or stun its full `ms`, and a knockback
+  counts the walk back (`knockbackWu ÷ knockbackSpeedWu` 75; elites use
+  `bossKnockbackWu` weighted by `eliteHpShare`). Ward Stones procs count
+  `procChancePct × wallHitsPerEnemy` (1) with `rangedHitShare` (0.4) stunned
+  and the rest knocked back. Scorched Ground's terrain slow counts
+  `slowPct × scorchedShare` (0.6) of the night.
+- **Beacon Flare** saves `triggerPct` × `beaconSaveShare` (0.5) of max wall HP
+  as effective wall HP once a night, and its stun counts as control.
+
+The result is `ConsumableBoost.wallDefense` (`damage`, `rawDamage`, `wallHp`,
+`wallDamageCut`, `control`): `rawDamage` is the uncapped value, kill damage
+is added to effective DPS like
+`structureDamage` (damage ÷ fight time), `wallHp` joins the wall pool, and
+`wallDamageCut` lowers wall damage by `control × controlWallCut` (0.5), capped
+at `controlMaxCut` (0.4). `simulate.ts` builds the boost from the save's wall
+level for the current and offset nights, and counts a wall purchase's
+unlocked defenses in `wallOption`'s gain; `fights.ts` adds it to `savePressure`
+and `fightSample`. `resolveNightStages` splits the kill damage across stages by
+each stage's HP share and keeps the wall HP and cut for the whole night.
+`node scripts/sim-wall-defenses.mjs` prints the per-level, per-night table for
+balance work. On small nights the 45% cap binds: wall defenses already clear
+the cap from early-mid wall levels, so tier changes there show in control and
+wall HP rather than in damage. The mid/late nights are where damage
+differences are visible.
+
+**Wall-model fit (24 Dec 2026).** `npm run sim:fights -- wall DIR [DIR...]`
+refits the wall knobs with `fitWallDefenseModel` (coordinate descent on
+`WALL_DEFENSE_FIT_GRID`, power model held at the shipped defaults;
+`--min-night` default 1, `--fix knob=v` pins, `--out` writes JSON + `.md`). On
+the 1,000-fight corpus (996 valid; nights 1–25, wall levels 0–10) the shipped
+knobs scored log loss 0.2550 and the fit 0.2535. The fit pushed nine of the
+fourteen knobs to their grid bounds and a late→early held-out split barely
+moved (0.23378 → 0.23374), so the shipped defaults stayed unchanged. A second
+fit used 2,618 valid real fights from four compatible runs (11 strategies,
+nights 1–25, wall levels 0–10; 2,370 from the pre-wall-retune runs plus 248
+fresh report fights on the retuned data) and widened `WALL_DEFENSE_FIT_GRID`:
+`reachShare` 0–1, `bandTargets` 0.5–12, `aoeTargets` 0.5–8,
+`wallHitsPerEnemy` 0–8, `knockbackSpeedWu` 10–300, `firingGraceSec` 0–200,
+with finer steps for the physical 0–1 shares. The full fit moved training log
+loss 0.28994 → 0.28743 but put eight knobs on a bound (including the new
+`bandTargets`/`aoeTargets` 0.5, `knockbackSpeedWu` 300 and `firingGraceSec`
+160). Out-of-fold log loss on many parallel fits was small and mixed: 17
+artifact-part folds 0.28994 → 0.28896 (11/17 better; the old grid scored
+0.28879), 4 run folds 0.28994 → 0.28820 (4/4 better; the 248 fresh-wall
+report fights 0.36376 → 0.35690, driven by spell-caster while melee-dps got
+worse), 11 strategy folds 0.28994 → 0.28861 (4/11 better), 25 night folds
+0.28994 → 0.28907 (18/25 better), 25 random 5-fold runs (5 seeds) 0.28994 →
+0.28794 (22/25 better), and late→early/early→late splits −0.00104 / −0.00199.
+Eight shuffled-order restarts found different local optima (training log loss
+0.28750–0.28813), so the shipped defaults stay unchanged. Tier choices are
+checked with `node scripts/sim-wall-defenses.mjs -- --tiers [--night 20]
+[--choose wall_sentry=1]`, which lists Auto and every unlocked tier per
+tiered defense with capped damage, raw damage, cap flag, control, wall-cut
+and wall HP.
+
+**Wall-model refit on the retuned corpus (24 Dec 2026).** A fresh 1,000-fight
+corpus was played on `main` at `9bb12973` with the eight diverse builds, nights
+1–25, five power tiers and 150 campaigns per build (8 parallel `sim.yml` report
+runs: 51588832313, 51588832390, 51588832451, 51588832454, 51588832466,
+51588832473, 51588832484, 51588832560; all 1,000 fights valid). The shipped
+wall knobs scored log loss 0.32378. The wide-grid full fit moved training loss
+to 0.32076 (old grid 0.32071) and put `reachShare`, `scorchedShare` and
+`beaconSaveShare` on 0. The 83-fit parallel held-out check found small, mixed
+changes: 8 strategy folds 0.32378 → 0.32201 (4/8 better; old grid 0.32203), 25
+night folds 0.32378 → 0.32133 (17/25 better), 25 random 5-fold runs (5 seeds)
+0.32378 → 0.32124 (18/25 better), 5 five-night block folds 0.32378 → 0.32277
+(3/5 better), and early→late / late→early splits −0.00161 / +0.00258. Eight
+shuffled-order restarts ended at training log loss 0.32047–0.32076 with
+different models and bounds. The shipped defaults stay unchanged.
+
+**Wall-defense balance pass (23 Dec 2026).** The per-level table on night 25
+showed Rallying Cry's L7 tier as dead (184 damage for 400 gold, 0.5 damage per
+gold against 1.5–10.8 for the other levels) and Wall Scorpion III at L10 as the
+largest jump (2,512 damage for 610 gold, 4.1 per gold). Retuned
+`wall_defenses.json`: Rallying Cry `triggerEnemies` 3 → 2, `buffPct` 25 → 40,
+`buffMs` 15000 → 20000; Wall Sentry II (Hamstring Bolts) `damage` 7 → 8; Pitch
+Spouts I `damage` 4 → 5; Wall Scorpion III (Shatter Bolt) `damage` 28 → 26.
+The retuned L7 marginal gain is 312 damage (0.8 per gold) and L10 is 2,306
+(3.8 per gold). 30-run paired sims (seed 1): with the model added and the
+retune, `balanced` ends with median 3 losses (p90 6) and `walls-first` with
+median 9 (p90 13, was 10 / 15 without wall defenses), and both finish 100% of
+runs; wall spending is unchanged at 3,020 gold per run. The model knobs and
+the 45% kill cap are still assumptions: early and mid nights saturate the cap
+from wall L8–L10, so those levels show mainly in control and wall HP there.
 
 The fixed-seed band file (`docs/sim-baselines/economy.json`) includes the
 `fortifier` strategy. The full roster was re-recorded on **10 Dec 2026** for
@@ -457,7 +583,8 @@ Stutter replays the auto-cast bar with every cooldown cleared each 12 s;
 De-sync multiplies effective HP; Time Well, Stopped Clock, Kairos' Due, Echo
 Step and Winds of Change extend control uptime; Still Field scales the flat
 mitigation; Second Chance and Rewind add a life (and the ward); Stolen Frame
-adds the damage a dodged hit reflects back. Spell-borne control counts too:
+adds the damage a dodged hit reflects back, priced off spell power and the
+arcane element (no bar element or named-spell bonus). Spell-borne control counts too:
 a frost bar's slows, roots and stuns are a source for Winds of Change and
 Time Well, and a blast's knockback is the time its targets spend walking
 back in. Winds widens the blasts that carry control. Move speed is
@@ -471,7 +598,9 @@ Shatter's chance against controlled targets, Ignite's burn, Powder Keg's
 blast, Static Charge (spell damage at the model's still share), Kindling's
 DoT multiplier, and Detonate (one bomb per 15 s, only on
 bombs the build actually carries). Bomb damage and radius take the gear bomb
-stats, and a bomb blast takes the same spell multiplier as the bar. A thrown
+stats, and a bomb blast takes its own blast multiplier (spell power, blast
+bonus and the bomb's own element) and its own radius, not the bar's average
+spell multiplier or a fixed 90 wu radius. A thrown
 bomb's knockback is control too: a blast pushes each target `knockbackWu ×
 bomb-knockback gear` wu, and those wu ÷ `knockbackSpeedWu` (75, the
 spawn-weighted enemy walk speed) count as uptime, so Fuse Cutter's +40%
@@ -515,29 +644,46 @@ the pact gates (4 / 8 / 12 vigils in each tree). Like the sweeps it is opt-in,
 so `all` and the band roster keep
 the strategies they were fitted for.
 
-Tree coverage today: Blade, Destruction, Kairos and Wager are the four priced
-node by node, as above. Bone Choir, Survivor and Defender ship as stat and proc
-skeletons, and the model prices those through the same stat path as gear —
-Bone Choir's spell power and element damage (through the bar's spell
-multiplier), armour, max HP, lifesteal, flat reduction and cooldown; Survivor's
-armour, max HP, flat reduction, lifesteal and move speed; Defender's ranged
-damage, attack speed and damage, plus Frost Tips' slow, which is a proc and so
-counts in crowd-control uptime with the gear procs. The one stat the model
-ignores is ranged reach: Keen Eye (12% range and nothing else) is worth nothing
-to it, and the range halves of Long Draw and Hunter's Mark are dropped, while
-melee reach does feed the swing's area. Bone Choir's and Survivor's
-behaviour-only kits are still unwritten in the game
-([TALENT_KITS.md](./TALENT_KITS.md)); Wager's coin is priced, but as expected
-uptime, so a swingy build reads a little better here than it plays.
+Tree coverage today: Blade, Destruction, Kairos, Wager, Bone Choir and Survivor
+have shipped kits, and the model prices most of their behaviours node by node.
+Defender still holds the old Marksman stat and proc nodes, which the model
+prices through the same stat path as gear: ranged damage, attack speed and
+damage, plus Frost Tips' slow, which is a proc and so counts in crowd-control
+uptime with the gear procs. The one stat the model ignores is ranged reach:
+Keen Eye (range and nothing else) is worth nothing to it, and the range halves
+of Long Draw and Hunter's Mark are dropped, while melee reach does feed the
+swing's area. See [TALENT_KITS.md](./TALENT_KITS.md) and the Bone Choir section
+below. Wager's coin is priced, but as expected uptime, so a swingy build reads
+a little better here than it plays.
 
-Bone Choir's rebuild prices its stats like any other tree (spell power, frost,
-spell vamp, the ally stats), but **the risen roster is not modelled yet**. The
-zombie and wraith add damage and a second body's worth of effective HP, and
-spell vamp turns spell damage into sustain; neither has a term in
-`sim/economy/power.ts`. The four profiles that spend in that tree
-(`spell-caster`, `fire-caster`, `frost-caster`, `lightning-caster`) therefore
-read a little weaker here than they play, and their bands need a refit with
-`sim.yml` (`strategy=all`) once the minion and spell-vamp terms land.
+Bone Choir's rebuild prices its stat modifiers through the same stat path as
+gear: spell power, frost element damage, armour, max HP, cooldown and
+`attackSpeedPct` receive their ordinary stat values. Its risen roster is
+priced in `sim/economy/power.ts` from the same inheritance `DefenseAllies`
+uses: each zombie takes half the player's weapon stats and each wraith takes
+them whole; both scale attack speed and crit from the shared player tuning and
+their own ally stats, and hit single-target on the player's swing timings.
+Ally damage stays in `offenceDps` and in `nightPressure` as flat DPS at the
+melee uptime (and is kept when a profile's `noMelee` flag drops the player's
+own weapon and procs). Zombie body HP and armour give extra effective HP;
+their lifesteal extends it, Bone Wall adds a share of each wall's HP, and the wraith's
+Deathless Vow lifesteal is not priced because wraiths are not targetable.
+Choir Initiate and Undying add max HP per summon, Chorus Master adds attack
+speed per living ally, Chorus speed is also included in the player's swing
+cycle, and Cold Hands' on-hit slow and Grave Hour's aura add crowd-control
+uptime. Spell vamp (Marrow Gift, Kindred Bones, gear), Requiem's ally-hit
+windows, Roll the Bones' coin-heads windows and Undying's low-HP ramp feed
+sustain from magic DPS; Deathless Vow's wraith heal feeds it from wraith
+damage. Necrotic Bloom adds its shadow rider to frost spells, Deathless's
+Shadowform window adds shadow spell damage, its fireball and shadow bolt
+(two bolts when a second body is alive), move speed and damage reduction,
+and Grave Pact prices its ally-death heal and incoming-damage window.
+Gravecall's and Kindred Bones' revive charge is not priced: it is a manual
+HUD action, not a bot action, so the second starting zombie is counted and a
+mid-fight replacement is not. Shadowform's aggro-radius cut is also not
+priced. The four profiles that spend in that tree (`spell-caster`,
+`fire-caster`, `frost-caster`, `lightning-caster`) now read closer to their
+real fights; the four caster offsets were refitted after these terms land.
 
 ### Gear vs talents on one save
 
@@ -578,9 +724,9 @@ not as two independent halves.
 Two caveats. This table was recorded before the 14–15 December 2026 weight
 moves, when `defenceWeight` was 0: EHP did not move the win chance then, and
 the table's power numbers are raw power only. The current model carries
-`defenceWeight` 0.2, and the wall gate caps a defence surplus while the wall
-ratio is below 1 (see "Win models"), so EHP now moves the win chance up to
-parity or while the wall holds. "Talents only" has no weapon, so its base
+`defenceWeight` 2.17 and `wallWeight` 0.84, with no wall gate (see "Win
+models"), so EHP moves the win chance directly and a defence surplus can cover
+a wall deficit. "Talents only" has no weapon, so its base
 damage is the unarmed base and its numbers are small by construction. The
 script reads the model; it does not play real fights.
 
@@ -615,8 +761,8 @@ The model still under-prices the talents-only arm by 33 points (51% against
 real). The win chance keeps its own error: `defenceWeight` was 0 in the shipped
 model when this replay ran, so a build with 174 effective HP was priced as if it
 never took a hit, and the night's pressure terms carried the rest. The current
-model carries `defenceWeight` 0.2 and the wall gate; this replay has not been
-rerun on it.
+model carries `defenceWeight` 2.17 and `wallWeight` 0.84 and no wall gate;
+this replay has not been rerun on it.
 
 The sample is 19 saves on one night, so it cannot tell gear from gear plus
 talents. Real fights read the model's cast shares, so a model change also moves
@@ -711,21 +857,21 @@ merged by the game's `applyGearLoadout`) are priced by `gearMechanicPower`
     potions + lifesteal healing over the kill time. Flat damage reduction
     (Ironclad) comes off the wave damage after armour, priced as at least one
     hit per enemy; more hits can only make it worth more.
-  - wall = wall HP ÷ (wall damage × `threat` × exposure).
-  - ratio = offence^1.3 × defence^0.2 × wall^0.5 with the **wall gate**:
-    when `wallRatio` < 1 and `wallWeight` > 0, the defence term is capped at
-    1, so a large defence ratio cannot cancel a wall deficit; offence still
-    counts because fast kills cut exposure. A defence deficit below parity
-    still multiplies, and a wall at or above parity leaves the product
-    unchanged. win = ratio^k / (1 + ratio^k), k = `steepness` (1). The
-    15 December 2026 refit chose these weights and the 0.91 calibration (see
-    "Refit (15 December 2026)"). The 14 December 2026 model used
-    0.9 / 1.5 / 0.6; before it the 11 December 2026 refit used 1 / 0 / 0.2,
-    the 30 November 2026 refit used 1.3 / 0 / 0.4 (from 1.6 / 1 / 0.1), and
-    the 29 November 2026 refit used 1.6 / 1 / 0.1 (from 0 / 0.9 / 0.1 with
-    k = 2). See "Refit". `fit` does not floor a coefficient; the ratio weights,
-    `defenceWeight` included, are fitted inside the grid. Compare *relative*
-    numbers more than absolute win rates.
+  - wall = (wall HP + structure wall HP + Beacon Flare wall HP) ÷ (wall
+    damage × `threat` × exposure × (1 − wall-defense control cut)).
+  - ratio = offence^1.3 × defence^2.17 × wall^0.84. Each ratio enters
+    with its own exponent, and a surplus in one can cover a deficit in
+    another; there is no wall gate. win = ratio^k / (1 + ratio^k),
+    k = `steepness` (1). The 27 December 2026 gate-free refit chose these
+    weights and refitted the offsets (see "Global survival-weight fit and
+    holdout"); the 15 December 2026 refit chose 1.3 / 0.2 / 0.5 and the 0.91
+    calibration. The 14 December 2026 model used 0.9 / 1.5 / 0.6; before it
+    the 11 December 2026 refit used 1 / 0 / 0.2, the 30 November 2026 refit
+    used 1.3 / 0 / 0.4 (from 1.6 / 1 / 0.1), and the 29 November 2026 refit
+    used 1.6 / 1 / 0.1 (from 0 / 0.9 / 0.1 with k = 2). See "Refit". `fit`
+    does not floor a coefficient; the ratio weights, `defenceWeight`
+    included, are fitted inside the grid. Compare *relative* numbers more
+    than absolute win rates.
 - **`fixed`.** Every attempt wins with `--win-rate`. Use it to isolate pure
   economy (gold flow, affordability) from the difficulty model.
 
@@ -847,6 +993,26 @@ correction: the bootstrap's interval would be zero-width at 0, which would
 read as "this body is worth nothing" instead of "this sample did not price
 it".
 
+`--grid singles` automates the strength read over one run's saves: each enemy
+body is scaled on its most expensive selected night and replayed only on that
+night's saves. The report sorts the bodies by measured power ÷ authored CR.
+`--grid pairs --roster id,id,...` also scales every roster pair together on
+up to `--pair-nights` shared nights (the default 4) and scales each roster
+body alone on the same nights. Its synergy column is the two single-body win
+log-odds changes minus the pair change: positive means the pair hurts more
+together than separately, negative means their effects overlap, and `–` means
+no save flipped so the sample cannot price it. In `sim.yml`, use mode
+`fight-model`, task `enemy-grid`, and `fight_corpus` set to an earlier run id
+to replay its saves; `enemy_grid` is `singles`, `pairs`, or
+`pairs=<comma-separated ids>` (counts scale ×2 and pairs use up to four shared
+nights). Each form takes an optional repeat suffix `*N` (for example
+`singles*8` or `pairs=grunt_t4,bruiser_t4*5`), passed to `--repeats`: every
+save is replayed N times with fixed-step seeds 1..N and paired by save and
+repeat, so repeats widen the pair count instead of overwriting earlier rows.
+The paired intervals resample whole source saves (all their repeats together),
+because repeats of one save are not independent samples. Results stay in the
+run's `fight-model-enemy-grid-results` artifact.
+
 ### Per-enemy telemetry
 
 Every replayed fight records, per enemy id, the wave bodies spawned (a
@@ -866,6 +1032,24 @@ per bar above (gear and talents stay the save's own, labelled
 run's saves instead of playing the sim again, so a rerun uses the very same
 saves. `--resume` keeps the out folder's results and plays only the
 fights still missing one (use it with `--saves` so the snapshots match).
+
+Every finished fight also prints one log line `FIGHT_RESULT ` followed by
+its JSON result row without the per-second `trace`. The script flushes new
+rows when it receives `SIGINT` or `SIGTERM`, so a cancellation keeps the
+fights completed since its last poll. If a run is canceled or stopped before
+its results artifact uploads, download the job log and rebuild
+`results.jsonl` with:
+
+```bash
+npm run sim:fights -- recover path/to/job.log --out path/to/results.jsonl
+```
+
+`recover` accepts one or more log files, finds the `FIGHT_RESULT` lines even
+with timestamps or Playwright dots on the same line, keeps the last row for a
+repeated `id` and `rep`, and writes one JSON row per fight. The recovered
+rows have no `trace` field, so the fight report's mean `alive` value is not
+available. Put the file next to the run's `snapshots.json` to run `report` or
+`perturb` again; `--out` defaults to `results.jsonl` in the current folder.
 
 `perturb` replays one run's saves with exactly one input changed: wall HP
 (`--wall 1.25,0.8`), every item's armour (`--armour`, served to the game as
@@ -1020,6 +1204,33 @@ landed on 0.5 and 1, so the fitted value read the search path, not the
 fights. `fit` keeps the start model's steepness (1 by default), and the three
 weights it searches are the log-odds coefficients.
 
+After the ratio knobs, `fit` adds a **per-night and per-strategy log-odds
+calibration layer** (`nightOffsets` and `strategyOffsets`): one additive
+constant per night and one per strategy on top of the power ratios, fitted by
+coordinate descent on the same fights with an L2 ridge penalty. A night offset
+carries what the whole night's fights shared (for example early nights the
+power ratios under-read); a strategy offset carries what one build shared
+across nights. Both are shrunk toward zero so a noisy group does not get an
+extreme offset: `--night-lambda` (default 4) and `--strategy-lambda` (default
+1) set the penalties, and `--calibrate-only` skips the knob search and fits
+only the calibration on the start model. Interior nights between observed
+nights are linearly interpolated; nights with no fights and strategies not in
+the fit use 0. A bar or school suffix (`balanced/frost`) reads its base
+strategy's offset unless the full label was fitted itself. `fit` reports the
+base log loss, the calibrated train log loss and the held-out score; held-out
+nights that were not in the fit get no night offset, while strategy offsets
+carry over. The `model` field written to `--out` includes both maps.
+
+`fit --night-cv` runs the leave-one-night-out ridge check inside the fit path.
+It holds each night out in turn, fits the offsets on the other nights and
+scores the held-out night, adding a strategy-only row with no night offsets.
+The default grid is `0.5,1,2,4,10,25,50,100` (`--night-lambdas` changes it).
+The check prints a table of held-out log loss and change against the
+uncalibrated base; the JSON output also keeps the per-night scores.
+`--night-lambda auto` uses the lowest held-out log loss from that check, with
+ties within 1e-4 log loss picking the heavier ridge (more shrinkage). A fixed
+`--night-lambda` still fits and prints the check when `--night-cv` is present.
+
 `fit --per-regime` splits the fights at that regime shift instead: it fits
 one model on the nights before it and one from the shift on, so the early
 nights get coefficients for surviving the wall and the late nights for
@@ -1139,6 +1350,43 @@ sample). The table scores the shipped model (weights above, `crowdControl`
 | Brier, all 980 fights | 0.091 |
 | Validation, 13 fights (88% predicted, 77% real) | log loss 0.552, Brier 0.186 |
 
+### Night and strategy calibration (16 December 2026)
+
+The second layer of the model adds one log-odds offset per night and one per
+strategy (`nightOffsets`, `strategyOffsets`) to the same three ratio weights.
+It was refitted on 16 December 2026 on the current content
+(`waves@8638d7b0 enemies@e990c7b1 items@0bb891ad`) after the 15 percent enemy
+HP raise, siege fatigue and late-night balance changes. The earlier refit (15
+December, night ridge 4 on the pre-balance 980 fights) no longer matched the
+new fights: the run 130 report overpredicted 85% against 78% real, log loss
+0.430. The new sample is run 130's 560 fights: 8 diverse builds (destruction,
+gear-first, kairos, no-spend, ranged, survivor, tank, walls-first) on nights
+7–20, five power tiers a night, 600 campaigns, seed 1. It was fitted with
+`fit --calibrate-only` (night ridge 1, strategy ridge 1) and the shipped
+`crowdControl` 0.3. The night ridge was chosen by leave-one-night-out: holding
+each of the 14 nights out, fitting on the other 13 and predicting the held-out
+night through the interpolated night offset plus strategy offsets gives log
+loss 0.360 with strategy offsets only, 0.349 at night ridge 0.5 or 1, 0.350 at
+2, 0.351 at 4, and 0.359 at 100. Ridge 1 is the pick. Reproduce the check and
+the fit with:
+
+```bash
+node scripts/sim-fights.mjs fit sim-output/fights/sweep \
+  --min-night 6 --calibrate-only --night-lambda auto --night-cv \
+  --strategy-lambda 1 --out /tmp/calibrated-model.json
+```
+
+`--night-cv` prints the ridge table; `--night-lambda auto` selects 1 from it.
+On all 560 fights the fitted model lowers log loss from 0.473 to 0.316 (95% CI
+of the change −0.192 to −0.121), predicts 78% against 78% real, scores Brier
+0.096, and has mean absolute residuals of 1 point per night and 2 points per
+strategy (largest night residual: night 7 at −3 points; largest strategy
+residual: kairos and survivor at −3 points). The shipped table holds the
+fitted values for nights 7–20 and the eight corpus builds; nights outside 7–20
+and strategies without a fit offset stay at 0. All 14 nights 7–20 had fights,
+so no interior night gaps are interpolated. The 13-fight validation sample is
+still validation only and was not used for the offsets.
+
 The calibration split is a progression curve, not a train / test difference.
 Pooled by night, the ratio of recorded damage to the uncalibrated paper
 `offenceDps` is 0.20 (night 6), 0.28 (7), 0.23 (8), 0.39 (10), 0.48 (12),
@@ -1160,6 +1408,339 @@ gate and no damage calibration) scores log loss 0.384 overall, 0.377 on train
 and 0.397 held out, and 1.067 on the 13-fight validation sample (96%
 predicted, 77% real). This refit lowers the overall, train and validation log
 loss, but raises the held-out log loss slightly (0.397 → 0.449).
+
+### Refit (December 2026, tuned sweep 51352990644)
+
+After the wave tuning, the by-build miss stayed: destruction 71% predicted
+against 56% real (+15 pts) and no-spend 37% against 52% (−15 pts), with the
+errors cancelling in the overall total (74% vs 79%). The cause was the stale
+16 December strategy offsets plus two pricing bugs: `savePressure` and
+`fightSample` priced the default starting bar instead of the save's own bar,
+and Powder Keg / Ignite bonus DPS was priced from the paper cast rate without
+the measured `spellUptime`.
+
+Fix applied in `DEFAULT_POWER_MODEL`: `savePressure` and `fightSample` now
+price the save's own bar (`save.spellBar.slots`); bonus DPS is multiplied by
+`spellUptime` in `nightPressure`; and the eight strategy offsets were refitted
+level-only on the same 1,000-fight sweep, jointly with night offsets at ridge
+1 each and with the night factor kept as a separate additive term. The fit
+stays additive log-odds per build: a per-build steepness was considered and
+rejected, since it is not reproducible by `fitCalibrationOffsets`, overfits on
+roughly 25 fights per (build, tier) cell, and was applied inconsistently (the
+stage resolver used the global steepness). On that sweep the shipped model
+scores log loss 0.366 (was 0.415), predicts 77% overall against 79% real, and
+every build is within 2 points (destruction 54/56, no-spend 51/52); these are
+in-sample scores for the offsets. Night residuals remain and are tracked by
+the separate night factor.
+
+### Night offsets refit (December 2026, nights 1–25)
+
+The night factor was still the 16 December fit from run 130 (nights 7–20), and
+on the fresh 1,000-fight corpus of run 51476234240 it was the largest error
+left. That run replayed the eight diverse builds on nights 1–25, five power
+tiers a night (p05, p25, p50, p75, p95), 150 campaigns, seed 1, on the current
+content (`waves@e8395eea enemies@a85b58a2 player@8c6c0688 spells@017283d8
+items@fce2036b`). The report scores 996 fights after dropping four time-capped
+fights.
+
+Before the refit the shipped model predicts 77% against 82% real, with log
+loss 0.325. Nights 1–5 have no fights in the old night corpus and use 0, so
+they read 15–38 points too hard (night 1 −15, night 2 −17, night 3 −35,
+night 4 −38, night 5 −19); the nights the old table covers range from −11 to
++11 points (night 10 −11, night 13 +11, night 17 +11, night 19 −10).
+
+Only the night offsets were refitted, with the eight strategy offsets held
+fixed and night ridge 1, using the same additive shrinkage as
+`fitCalibrationOffsets`. The leave-one-night-out check on this corpus gives
+held-out log loss 0.299 at ridge 0.5 and ridge 1, 0.301 at 2, 0.305 at 4,
+0.313 at 10 and 0.322 at 25; ridge 1 matches the strategy-offset fit. All 25
+nights had 40 fights, so the table covers nights 1–25 with no gap. On the same
+1,000 fights the fitted model lowers log loss from 0.328 to 0.258; the report
+on the 996 scored fights predicts 81% against 82% real, log loss 0.255 (95% CI
+0.228–0.280), Brier 0.078. Every night is within 6 points: nights 1–5 read −4,
+−4, −6, −6 and −5 points, and nights 6–25 range from −4 to +2 points (mean
+absolute night residual 2 points). The strategy offsets are unchanged; on this
+corpus `ranged` is the only build residual above 4 points (+7 predicted
+against real, with the other seven builds within 4 points).
+
+A later holdout on builds not used for the fit (balanced, melee-dps,
+spell-caster; run 51572771774/51572771340/51572771500, 372 fights) showed
+spell-caster overpredicting by +9 pts overall (86% predicted vs 20% real on
+night 7, all losses player deaths), so `spell-caster` gained a strategy
+offset of −0.5 in `DEFAULT_POWER_MODEL`. balanced and melee-dps generalise
+(0 and −2 pts). That holdout was taken before the report path applied the
+profile's `noMelee` flag and before Bone Choir's allies, summon HP, attack
+speed and spell vamp were priced, so the old offset is superseded.
+
+The report path now applies `noMelee` in `savePressure`, `saveBarPower` and
+`fightSample` (and `Run.power`), dropping only the player's own weapon and
+proc damage while keeping `allyDps`. All four caster offsets were refitted on
+their 125 fights each in sweep 51941053650 (26 Dec 2026, nights 1–25, five
+tiers each) with the night offsets held fixed and ridge 1:
+
+| Strategy | Offset | Predicted | Real | Log loss |
+|---|---:|---:|---:|---:|
+| spell-caster | −0.823 | 36.7% | 36.0% | 0.4939 (from 0.5061 at −0.5) |
+| fire-caster | −1.342 | 64.3% | 63.2% | 0.5694 (from 0.7386 at 0) |
+| frost-caster | −1.402 | 63.5% | 62.4% | 0.5908 (from 0.7766 at 0) |
+| lightning-caster | −1.876 | 53.6% | 58.4% | 0.5328 (from 0.5277 at −1.583) |
+
+A fresh holdout sweep (51996270134, 26 Dec 2026: nights 1–25, five tiers each,
+new campaigns and fight seed 2; 499 of 500 fights scored after one timeout)
+checked the three element casters on new saves and new fight rolls.
+fire-caster (63.2% predicted vs 63.2% real, −1.342) and frost-caster (66.7% vs
+67.2%, −1.402) generalize, and spell-caster matches closely (56.0% vs 53.2%,
+−0.823; paired log-loss change −0.020, 95% CI −0.044 to +0.004).
+lightning-caster still overpredicted by 12.1 points (63.3% vs 51.2%, log loss
+0.6374, paired change −0.401), so its offset was refitted on the fit and
+holdout sweeps combined (250 fights, night offsets held fixed, ridge 1) to
+−1.876. On the holdout it now predicts 57.5% vs 51.2% real, log loss 0.6105
+(paired change vs −1.583: −0.027, 95% CI −0.052 to −0.004); on the fit sweep
+it predicts 53.6% vs 58.4% real, log loss 0.5328 (from 0.5277 at −1.583;
+paired change +0.005, 95% CI −0.016 to +0.026).
+
+Across both sweeps the fight damage tallies show these casters dealing most
+damage through the `weapon` source (54–74% of total), which includes the Bone
+Choir allies' melee hits: those two sweeps predate the split of ally hits
+into their own `allies` row, so they cannot separate allies from the player's
+own weapon. `shadow_bolt` is the main spell (22–27% of damage). The elemental
+bar spells together deal 1.9% on lightning-caster, 5.5% on frost-caster and
+11.5% on fire-caster; spell-caster's `fire_nova` plus `lightning_bolt` deal
+11.5%. In the model for the three element casters allies are 55–62% of
+`offenceDps` and spells 22–31%; `spell-caster`'s `noMelee` drops the player's
+own weapon, leaving spells 40% and allies 60%.
+
+The caster sweeps agree on the night pattern (night win rate correlation
+r = 0.89 between the two, which use different campaigns and fight seeds). The model is too harsh on nights 1–6 and 8–9 (residual −13 to −42 points; night 6
+is 33% predicted vs 75% real, night 8 46% vs 68%) and too kind on nights
+11–13 (real 23%, 10% and 18% vs predicted 43%, 35% and 31%) and on nights
+16–21 and 24–25; it is close on nights 7, 10, 14–15 and 22–23. Almost every
+loss is a player death (406 of 431 losses; 3 wall losses). Nights 11–13 are a
+survival cliff: damage taken per fight rises from about 200–240 on nights 9–10
+to 290–350 on nights 11–13 and the real win rate halves while the model
+predicts a smooth drop. By strategy, spell-caster wins 10/10 on each of
+nights 1–4, then 0/10 on each of nights 11–13; lightning-caster falls to 3/10
+and 2/10 on nights 8–9 and 0/10 on night 13.
+
+The spell-caster frames still carry no reflected damage or bombs, and its bar
+has no De-sync or Stolen Frame, so its offset absorbs only the remaining
+spell-caster residual.
+
+Refitting the caster night offsets shows that nights 6 and 11–13 are a
+night-calibration miss, not a per-build one. Fitting the shared 25 caster
+night offsets on one sweep (base logit, strategy ridge 1, night ridge 0.5) and
+scoring the other cuts held-out log loss from 0.5583 to 0.4873 (paired −0.071,
+95% CI −0.028) and night error from 17.7 to 10.6 points; the reverse direction
+goes 0.5468 to 0.4951 and 16.4 to 9.7. The night 6 residual moves from −36 to
++9 (reverse −47 to −13) and nights 11–13 from +19/+32/+23 to +2/+17/+23
+(reverse +21/+18/+4 to +6/−5/−12). Per-strategy×night offsets do not earn their
+100 cells: fitted alone they score 0.5388 / 0.5155 held out, and as deviations
+from the shared fit they add only 0.006–0.007 log loss (95% CI ±0.006) with
+unchanged night residuals; their centred deviations replicate across sweeps at
+r = 0.31, while the shared night offsets replicate at r = 0.93. Night win
+rates also correlate 0.60–0.89 across the four strategies. Shared caster night
+offsets are the right shape; per-strategy night offsets are not.
+
+The survival side has a separate real gap, but it is not the cause of those
+nights. The model prices no bar heal spell (`heal` 50 HP, `flash_heal` 19 HP),
+while recorded healing averages 301 HP a fight against 455 base EHP and 446
+damage taken (0.67 of damage taken); even so, a pre-fight heal-share term
+changes held-out log loss by less than 0.002 and realised healing makes it
+worse (0.5753 vs 0.5583). The survival elasticities are too flat: adding ln
+defenceRatio and ln wallRatio on top of the shared caster night offsets
+(coefficients 1.4–2.1 and 1.2–1.3) improves held-out log loss by 0.045–0.05 in
+one direction and 0.014–0.02 in the other (95% CI includes zero in the reverse
+direction), and the real tier win rate runs 36.5% (p05) to 78.0% (p95) while
+the model's defence and wall ratios move little. Those terms leave the night 6
+and 11–13 residuals almost where the night offsets left them; fitted without
+night offsets, a six-term survival set still has 14.9-point night error and
++28 to +34 points on nights 11–13. The model's wall damage is also 20–1463 a
+fight against 0–25 recorded, and the wall falls in 3 of 431 losses, even
+though wallRatio drops below 1 from night 12.
+
+Global survival-weight fit and holdout (27 December 2026). Fitting the global
+`defenceWeight` and `wallWeight` on all strategies (the 996 valid fights of
+the 8-build fit corpus 51476234240 plus the 500 fights of the caster fit sweep
+51941053650) picks `defenceWeight` 1.86 and `wallWeight` 0.66, against the
+previous 0.20 and 0.50. Those values then shipped in `DEFAULT_POWER_MODEL`, and
+the night and strategy offsets were refitted together on the same 1,496 fights
+at ridge 1 each (25 nights, 12 strategies). The training surface is flat:
+defence 1.6–2.0 with wall 0.5–0.9 scores 0.3156–0.3159 log loss against 0.3289
+with the previous weights and fresh offsets, and a reverse fit pushes to the
+edge values 2.60 / 0.22, so the two weights trade off. The fitted model scores
+0.3156 on the fit corpus; the previous model as shipped scores 0.3524.
+
+On the 1,000-fight 8-build holdout (runs 51588832xxx), log loss falls from
+0.3237 to 0.2982 (paired −0.0256, 95% CI [−0.0376, −0.0119]), Brier from
+0.1022 to 0.0911, and predicted wins from 81.8% to 81.0% against 79.0% real.
+Six builds improve in point estimate (ranged 0.5611 → 0.4220, walls-first
+0.2803 → 0.2414, no-spend 0.5306 → 0.4957, destruction 0.6032 → 0.5783,
+gear-first 0.2673 → 0.2462, survivor 0.0731 → 0.0664); kairos gets worse
+(0.0553 → 0.0695, predicted 97.7% vs 99.2% real, 95% CI of the change
+[0.0050, 0.0298]) and tank gets worse (0.2190 → 0.2658, predicted 97.3% vs
+92.8% real, 95% CI [0.0063, 0.0985]). The tier spread (p95−p05 within nights)
+rises from 9.0 to 12.1 points against 14.5 real; night mean absolute error
+falls from 5.9 to 4.7 points.
+
+On the 499-fight caster holdout (51996270134), log loss falls from 0.5583 to
+0.4713 (paired −0.0870, 95% CI [−0.1123, −0.0623]), Brier from 0.1912 to
+0.1597, and predicted wins from 61.9% to 63.8% against 58.7% real. All four
+casters improve: fire 0.5618 → 0.4528, frost 0.5376 → 0.4250, lightning
+0.6104 → 0.5473, spell 0.5230 → 0.4599. Tier win rates (real / old model / new
+model) are p05 41.0 / 53.0 / 52.1, p25 49.0 / 58.1 / 57.7, p50 61.6 / 61.6 /
+62.1, p75 63.0 / 65.5 / 68.6, p95 79.0 / 71.0 / 78.5. The within-night tier
+spread rises from 18.0 to 26.4 points against 38.0 real: p95 now matches, but
+p05 is still too kind, so the slope is only partly fixed. Night mean absolute
+error falls from 17.7 to 10.9 points; night 6 moves from −36 to −3 points,
+while nights 11–13, 16–17, 21 and 25 still overpredict by 18 to 31 points.
+Fitted on the 8 non-caster builds alone and scored on casters, these weights
+make casters worse (log loss 0.7455 → 0.7962, p95 predicted 93.1% vs 79.0%
+real), so the caster fights must stay in the fit.
+
+Wall gate removed and refit (27 December 2026). The wall gate was removed from
+`combinedPressureRatio`: a defence surplus now covers a wall deficit instead of
+being capped at parity. The weights and offsets were refitted on the same
+1,496-fight all-strategy corpus, with the night and strategy offsets refitted
+together at ridge 1 each for every weight pair. The grid picks `offenceWeight`
+1.3 (unchanged; a free fit also stays at 1.3), `defenceWeight` 2.17 and
+`wallWeight` 0.84; the surface is flat around defence 2.0–2.3 and wall 0.8–0.9.
+Training log loss falls from 0.3156 with the gate and 1.86 / 0.66 to 0.3036;
+without the gate at the old weights it is 0.3042. The refitted weights and all
+25 night and 12 strategy offsets now ship in `DEFAULT_POWER_MODEL`.
+
+On the 499-fight caster holdout, log loss falls from 0.4713 to 0.4413 (paired
+−0.0300, 95% CI [−0.0479, −0.0119]), Brier from 0.1597 to 0.1465, and
+predicted wins from 63.8% to 61.6% against 58.7% real. All four casters
+improve: fire 0.4528 → 0.4159, frost 0.4250 → 0.3880, lightning 0.5473 →
+0.5204, spell 0.4599 → 0.4409. Tier win rates (real / previous model / new
+model) are p05 41.0 / 52.1 / 48.0, p25 49.0 / 57.7 / 53.0, p50 61.6 / 62.1 /
+61.6, p75 63.0 / 68.6 / 67.4, p95 79.0 / 78.5 / 77.7. The tier spread rises
+from 26.4 to 29.7 points against 38.0 real: p05 is still too kind by 7.0
+points (was 11.1), so removing the gate helps the bottom tier but does not
+fully fix it. Night mean absolute error falls from 10.9 to 10.2 points.
+
+On the 1,000-fight 8-build holdout (runs 51588832xxx), log loss falls from
+0.2982 to 0.2907 (paired −0.0074, 95% CI [−0.0183, +0.0064], which includes
+zero), Brier from 0.0911 to 0.0888, and predicted wins stay 81.0% against
+79.0% real. Tier win rates (real / previous model / new model) are p05 72.0 /
+74.8 / 75.1, p25 72.5 / 78.5 / 78.4, p50 82.0 / 81.2 / 81.2, p75 82.0 / 83.7 /
+83.8, p95 86.5 / 86.9 / 86.8; the tier spread is 11.7 points against 14.5
+real (was 12.1). Night mean absolute error falls from 4.7 to 4.6 points. Most
+builds improve in point estimate (ranged 0.4220 → 0.3778, no-spend 0.4957 →
+0.4877, walls-first 0.2414 → 0.2341, tank 0.2658 → 0.2486, gear-first
+0.2462 → 0.2367, destruction 0.5783 → 0.5735); kairos (0.0695 → 0.0703) and
+survivor (0.0664 → 0.0972) get worse.
+
+### Tuned bar budget, caster offsets and tank/survivor offsets (December 2026)
+
+Three model changes land before the diverse strategy offset refit below and
+all ship in `DEFAULT_POWER_MODEL`.
+
+Bar budget and sustain cap. A bar with the zero-cooldown move-cast filler
+(shadow bolt) now carries its own cast and spell budget. The filler cast time
+takes weapon uptime because the player cannot swing during a cast:
+
+- `moveFillerCastShare` 0.56. In the seed-2 diverse sweep no-spend cast shadow
+  bolt 56.2 times a fight in 33.4 s at 0.38 s a cast = 0.64 of fight time (all
+  builds 82.6 × 0.38 / 43.7 = 0.72), not the paper 1 / castMs = 1.0. Tuned to
+  0.56 on the seed-2 corpora so ranged stays calibrated. Bars without the
+  filler keep full weapon uptime.
+- `moveFillerSpellUptime` 0.25. Recorded spell DPS ÷ (paper spell DPS × crit ×
+  gear) is 0.19–0.33 across the eight builds (median about 0.25) on bars with
+  the filler. Bars without the filler keep `spellUptime` 0.028.
+- `sustainCapShare` 0.8. Lifesteal and spell-vamp sustain for builds with
+  Undying's low-health ramp (`hangOn`) is capped at 0.8 of the night's damage
+  taken. Recorded healing averages 0.67 of damage taken (301 HP a fight
+  against 446); 0.8 leaves the capped builds calibrated.
+
+Caster offsets. All four caster offsets were refitted level-only at ridge 1 on
+the three caster corpora combined (1,499 fights: `casterfit` 500, `casterhold`
+499, `seed2-caster` 500), with the night offsets held fixed and `frost-caster`
+keeping its steepness 1.35. They replace the 26 December values:
+
+| Strategy | Old offset | New offset | Predicted | Real | Log loss |
+|---|---:|---:|---:|---:|---:|
+| fire-caster | −1.342 | −1.675 | 63% | 63% | 0.395 |
+| frost-caster | −1.402 | −2.11 | 65% | 62% | 0.388 |
+| lightning-caster | −1.876 | −2.165 | 55% | 58% | 0.464 |
+| spell-caster | −0.823 | −2.074 | 48% | 36% | 0.455 |
+
+The predicted / real / log loss columns are for `casterfit`. Across all three
+caster corpora the model scores 57.7% predicted vs 55.0% real on `casterfit`
+(log loss 0.4252), 59.2% vs 58.7% on `casterhold` (0.4386), and 77.5% vs
+79.2% on `seed2-caster` (0.4013). The refit check is in
+`sim-output/fit-casters-out.txt` and the rescore in
+`sim-output/score-tuned-guardrail.txt`.
+
+Tank and survivor offsets. Both offsets were refitted level-only at ridge 1 on
+the fresh `tank-survivor-fresh` corpus (246 fights: tank 125, survivor 121) on
+new campaigns and a new seed, with the night offsets held fixed:
+
+| Strategy | Old offset | New offset | Predicted | Real | Log loss |
+|---|---:|---:|---:|---:|---:|
+| tank | 0.862 | −0.738 | 84.6% | 84.0% | 0.340 |
+| survivor | 1.476 | −1.291 | 82.9% | 81.8% | 0.833 |
+
+On the 246 fresh fights log loss falls from 0.7186 to 0.5821 (paired −0.1365,
+95% CI [−0.2348, −0.0380]) and predicted wins from 96.7% to 83.8% against
+82.9% real (was 95.5% predicted for tank and 97.8% for survivor). The same
+offsets also improve held-out `fit8` (log loss 0.4637 → 0.4576), `hold8`
+(0.4553 → 0.4455) and `seed3-diverse` (0.5879 → 0.5400, paired −0.0479,
+95% CI [−0.1000, −0.0019]). `seed2-diverse` gets worse (0.3741 → 0.3951)
+because its tank and survivor rows win 92% and 92.5% of fights, much easier
+than the fresh corpus; adding `seed2-diverse` pulled both offsets toward zero
+(fresh + seed3 + seed2: tank −0.409, survivor −0.842) and worsened
+`tank-survivor-fresh` (0.5821 → 0.5836) and `seed3-diverse` (0.5400 →
+0.5443), so the fresh-only fit was kept. Full table in
+`sim-output/refit-tank-survivor-tuned-guardrail.txt`.
+
+Diverse strategy offsets (December 2026). On the tuned model (the move-cast
+bar budget and the refitted caster and tank/survivor offsets), the six diverse
+strategy offsets were refitted level-only at ridge 1 on the tuned `fit8` and
+`hold8` corpora combined (1,985 scored fights: 992 and 993), with the 25 night
+offsets held fixed. Destruction, gear-first and walls-first moved and were
+applied to `DEFAULT_POWER_MODEL`; no-spend, ranged and kairos keep their
+earlier offsets:
+
+| Strategy | Old offset | New offset |
+|---|---:|---:|
+| destruction | 0.5 | −0.49 |
+| gear-first | −0.149 | −0.557 |
+| walls-first | −0.196 | −1.532 |
+| no-spend | 0.2 | 0.2 |
+| ranged | −1.172 | −1.172 |
+| kairos | 2.606 | 2.606 |
+
+Rescored with the applied offsets, the three corpora agree. `diverse-fresh`
+(1,000 fights on a new seed, campaigns 601–750, replay seed 3) is held out
+from the fit:
+
+| Corpus | Fights | Log loss | Predicted | Real |
+|---|---:|---:|---:|---:|
+| fit8 | 992 | 0.4381 | 76.8% | 75.9% |
+| hold8 | 993 | 0.4230 | 77.0% | 77.5% |
+| diverse-fresh | 996 | 0.4207 | 77.9% | 78.2% |
+
+On the six strategies alone:
+
+| Corpus | Fights | Log loss | Predicted | Real |
+|---|---:|---:|---:|---:|
+| fit8 | 747 | 0.4317 | 74.7% | 72.0% |
+| hold8 | 745 | 0.4038 | 74.8% | 74.2% |
+| diverse-fresh | 747 | 0.3938 | 75.1% | 74.7% |
+
+Per changed strategy (predicted / real, fit8, hold8, diverse-fresh):
+
+| Strategy | fit8 | hold8 | diverse-fresh |
+|---|---:|---:|---:|
+| destruction | 78.5% / 77.6% | 78.7% / 79.2% | 78.6% / 79.2% |
+| gear-first | 86.3% / 85.2% | 86.6% / 87.2% | 86.9% / 84.7% |
+| walls-first | 73.9% / 75.2% | 73.9% / 71.3% | 74.3% / 76.6% |
+
+The full refit output is in `sim-output/refit-six-diverse-applied.txt` (the
+script `sim-output/refit-six-diverse.mjs` fits the six offsets and scores
+`fit8`, `hold8`, `diverse-fresh`, `tank-survivor-fresh`, `seed3-diverse` and
+`seed2-diverse`).
 
 ### The `crowdControl` 0
 
@@ -1668,9 +2249,46 @@ column next to predicted and real, per night, per strategy and per cell, plus
 the overall bias and the mean absolute residual: the sign of the miss is what
 says whether the model is mis-levelled or mis-shaped.
 
+### Night trim (16 December 2026)
+
+The 560-fight real-fight report on the pre-trim data (nights 7–20, 40 fights a
+night, eight builds) put nights 9, 10, 11 and 14 furthest below the model
+(night 8 was next at +11 points, on a 73% real win rate, so it was left alone):
+
+| night | predicted | real | residual | night factor | bodies | summed CR | est. real after |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 9 | 79% | 57% | +21 pts | ×1.68 | 52 → 39 | 1,056 → 784 (−26%) | ~71% |
+| 10 | 75% | 45% | +30 pts | ×1.91 | 72 → 44 | 1,393 → 833 (−40%) | ~70% |
+| 11 | 81% | 68% | +14 pts | ×1.42 | 89 → 76 | 1,786 → 1,521 (−15%) | ~75% |
+| 14 | 89% | 78% | +12 pts | ×1.51 | 98 → 86 | 2,299 → 2,009 (−13%) | ~82% |
+
+The cuts use the night fit: scaling a night's totals by `r` moves its log-odds
+by `coupling × ln(1/r)`, with coupling 2.0. The four cuts aim the real rates at
+the 70–82% band of the nights either side (night 8 is 73%, night 12 is 75%,
+night 15 is 83%). The new rates are estimates: they hold each measured night
+factor fixed and assume body counts scale the night's totals. Rewards and group
+start times are unchanged; each trimmed multi-body group's spawn interval is
+stretched so its last spawn stays at the old time. The cuts make both real and
+model fights easier but do not remove the model's night factor, so the next
+`mode: fight-model` replay is needed to measure the new win rates. The committed
+`sim-baselines/` reports were not rewritten. In a 20-run-per-strategy, seed-1
+economy-sim check (all 30 strategies), the median model win chance at nights 9
+and 10 rises from 86% and 85% to 90% and 89%, while nights 11 and 14 stay near
+92% and 95%.
+
+That trim was never merged before the 22 December 2026 rebuild replaced nights 5–25,
+so it was re-applied on top of the rebuilt waves: each spawn group on nights 9, 10, 11
+and 14 is cut by the same share the trim cut the original group it came from, and a
+group split across two tiers shares the cut. Bodies go from 46, 62, 74 and 75 to 36,
+41, 63 and 64, and each night's `challenge` in `docs/ENEMY_CHALLENGE.md` falls by 24%,
+34%, 15% and 13%. The cuts land short of the original 26% and 40% on nights 9 and 10
+because the rebuild had already brought several of their groups down to one or two
+bodies. Trimmed multi-body groups again stretch `intervalMs` so their last spawn stays
+put. A new `mode: fight-model` replay is needed to measure the resulting win rates.
+
 ## What the December runs say
 
-Four runs on this content answer most of the balance questions without another
+Four earlier runs answer most of the balance questions without another
 sim: the 420-fight `crowdControl` sweep, the Kairos sweep
 (`docs/sim-baselines/kairos-sweep.json`, 60 runs × 38 variants), the tree-order
 sweep (`order-sweep.json`, 60 runs × 27) and the 18–20 perturbation
@@ -1875,16 +2493,17 @@ npm run sim:economy -- --runs 60 --seed 1 --quiet --jobs 8 --out sim-output/band
   --band-seeds $(seq -s, -f sim-output/seeds/s%g 2 20)
 ```
 
-Last fitted on **15 December 2026** on the 15 December win model (wall gate,
-`damageCalibration` 0.91, weights 1.3 / 0.2 / 0.5), with the commands above
-(seed **1**, 60 runs, 25 nights, 8 jobs, reseeds 2–20); tolerances were refit
-from reseeds **2–20** on the same command. Headline shifts against the
-14 December 2026 bands: the median final power ratio falls from 458,264 to
-119 (the 0.9 / 1.5 / 0.6 weights made the ratio much larger), mean nights
-played rises 26.2 → 28.8, mean losses 1.2 → 3.8, mean deficit 15.8% → 18.5%,
-mean earned gold 23,813 → 24,299, and mean easy nights 24.4 → 23.4; mean hard
-nights stays 0.07 and every strategy still finishes 100% of runs. The
-14 December 2026 fit had matched the 10 December stamp with trader **L4**,
+Last fitted on **16 December 2026** on the recalibrated win model (per-night
+ridge 1, per-strategy ridge 1, wall gate, `damageCalibration` 0.91, weights
+1.3 / 0.2 / 0.5), with the commands above (seed **1**, 60 runs, 25 nights,
+reseeds 2–20); tolerances were refit from reseeds **2–20** on the same
+command. Headline shifts against the previous 15 December bands: the median
+final power ratio falls 90 → 65, mean nights played rises 28.0 → 32.5, mean
+losses 2.97 → 7.47, mean deficit 17.8% → 22.1%, mean earned gold
+24,257 → 24,848, mean easy nights 23.2 → 22.1 and mean hard nights 0 → 0.4;
+mean finished pct is 99.6% because no-spend finishes 87% of runs (median 62
+nights, 37 losses) while every other strategy still finishes 100%. The earlier
+15 December fit had matched the 10 December stamp with trader **L4**,
 structure re-price, and talent-candidate fixes. Older paragraphs below
 describe the 9–10 December fits before this tolerance pass.
 

@@ -1,5 +1,9 @@
 import type Phaser from "phaser";
 import { getDataStore } from "../../core/registryKeys";
+import {
+  FORTIFY_INSPECTED_FLAG,
+  saveHasFlag,
+} from "../../core/save/dayTonightFlags";
 import type { SaveGame } from "../../core/save/saveTypes";
 import type { FortifyController } from "../../structures/fortifyController";
 import {
@@ -8,6 +12,12 @@ import {
   YARD_BUILDING_ID,
   yardLevel,
 } from "../../structures/structureEconomy";
+import { nightRepairDiscountPct } from "../../systems/applyNightBuffMods";
+import {
+  materialCount,
+  trapChargeDiscount,
+  trapChargeRepairDiscountPct,
+} from "../../systems/materialCaps";
 import { wonNightWearCost } from "../../structures/structureNightEnd";
 import { getStructuresConfig } from "../../structures/structuresConfig";
 import {
@@ -25,6 +35,8 @@ export type FortifyViewInput = {
   /** Sandbox session, or null on the base layout. */
   sandbox: { name: string } | null;
   hint: string;
+  /** Route preview summary shown when `hint` is empty. */
+  routeHint?: string;
 };
 
 /** Repaint model for the Fortify header and build sheet. */
@@ -45,18 +57,41 @@ export function fortifyUiView(p: FortifyViewInput): FortifyUiView {
     yardUpgradeCost: next,
     used: cap.used,
     cap: cap.cap,
+    stone: materialCount(save, "stone"),
+    mortar: materialCount(save, "mortar"),
+    resin: materialCount(save, "resin"),
+    trapChargeDiscount: trapChargeDiscount(save),
     palette: p.ctl.paletteTypes().map((typeId) => ({
       typeId,
-      cost: structureBuildCost(cfg, typeId),
+      cost: structureBuildCost(cfg, typeId, save),
       armed: p.ctl.armedType === typeId,
     })),
     card: sel ? fortifyCardView(p.ctl, sel, p.sandbox !== null) : null,
     repairCost: p.sandbox === null ? p.ctl.repairCost() : 0,
     wearCost:
-      p.sandbox === null ? wonNightWearCost(cfg, save.defense.structures) : 0,
+      p.sandbox === null
+        ? wonNightWearCost(
+            cfg,
+            save.defense.structures,
+            nightRepairDiscountPct(save),
+            trapChargeRepairDiscountPct(save),
+          )
+        : 0,
     sandbox: p.sandbox,
-    hint: p.hint,
+    hint: p.hint || p.routeHint || "",
   };
+}
+
+/** Default yard hint after a Fortify inspector visit. */
+export function fortifyInspectorHint(
+  save: SaveGame,
+  repairCost: number,
+  sandbox: boolean,
+): string {
+  if (sandbox || !saveHasFlag(save, FORTIFY_INSPECTED_FLAG)) return "";
+  return repairCost > 0
+    ? `Inspector: repairs cost ${repairCost}g tonight`
+    : "Inspector: the yard is sound";
 }
 
 /** Selection card of the build sheet. */
@@ -68,9 +103,10 @@ export function fortifyCardView(
   const cfg = getStructuresConfig();
   const def = cfg.types[sel.typeId];
   const stats = levelStats(def, sel.level);
+  const mounted = sel.typeId === "spike_trap" && sel.ruined !== true;
   return {
     title: `${def.label} · L${sel.level}`,
-    detail: cardDetail(sel, def, stats),
+    detail: cardDetail(sel, def, stats, mounted),
     refund: sandbox ? 0 : ctl.sellRefund(),
     hpRatio: sel.ruined === true ? null : hpBarRatio(sel, def, stats),
     repairCost: sandbox ? 0 : ctl.selectedRepairCost(),
@@ -94,6 +130,7 @@ function cardDetail(
   sel: PlacedStructure,
   def: StructureDef,
   stats: StructureLevelStats,
+  mounted = false,
 ): string {
   if (sel.ruined === true) return "Destroyed";
   const parts: string[] = [];
@@ -102,6 +139,9 @@ function cardDetail(
   }
   if (stats.charges !== undefined && stats.charges > 0) {
     parts.push(`Uses ${sel.charges ?? stats.charges}/${stats.charges}`);
+  }
+  if (mounted) {
+    parts.push("Wall-mounted (+25% dmg, 25% slow)");
   }
   if (stats.rangeWu !== undefined && stats.damage !== undefined) {
     const dps = stats.damage / ((stats.cooldownMs ?? 700) / 1000);

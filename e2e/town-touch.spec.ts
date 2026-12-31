@@ -156,18 +156,41 @@ test("@manual touch debug overlays town interactive hit rects", async () => {
 
 test("start night via a real canvas tap on Gallows Square", async () => {
   const start = await tapGameButton(page, "start-night");
-  // The night starts once: a tap the game never saw leaves Town on screen, so
-  // tap the building again while the scene is still Town.
-  const started = await tapUntil(
+  // Night 1 starts straight from Gallows; once a calendar day exists the same
+  // tap opens the day planner, whose pinned button starts the night.
+  const opened = await tapUntil(
     page,
     start,
     () =>
-      page.evaluate(
-        () =>
-          window.__DEFENSEGAME_E2E__?.scene === "Defense" &&
-          window.__DEFENSEGAME_E2E__?.ready === true,
-      ),
+      page.evaluate(() => {
+        const s = window.__DEFENSEGAME_E2E__;
+        if (s?.scene === "Defense" && s.ready === true) return true;
+        return Boolean(s?.api?.getUiTapTargets()["day-planner-overlay"]);
+      }),
     { attempts: 3, timeoutMs: 10_000 },
   );
-  expect(started, "start-night tap never left Town").toBe(true);
+  expect(opened, "Gallows tap never left Town").toBe(true);
+  const inPlanner = await page.evaluate(
+    () =>
+      window.__DEFENSEGAME_E2E__?.scene === "Town" &&
+      Boolean(
+        window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets()[
+          "day-planner-overlay"
+        ],
+      ),
+  );
+  if (inPlanner) {
+    await tapGameButton(page, "day-start-night");
+  }
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            window.__DEFENSEGAME_E2E__?.scene === "Defense" &&
+            window.__DEFENSEGAME_E2E__?.ready === true,
+        ),
+      { timeout: 20_000 },
+    )
+    .toBe(true);
 });

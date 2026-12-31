@@ -1,19 +1,17 @@
 import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import {
-  assertPvfxClipReady,
   PVFX_ANIM,
   PVFX_ICE_SHATTER_ASPECT,
   PVFX_TEXTURE,
   pvfxPackLoaded,
 } from "../../content/combatPvfxAssets";
 import {
-  assertFrostNovaFxReady,
   FROST_NOVA_BURST_ALPHA,
   FROST_NOVA_BURST_FRAME_INDICES,
   FROST_NOVA_FX_TEXTURE,
 } from "../../content/frostNovaFxAssets";
-import { worldUnit } from "../../config/worldScale";
+import { worldDisplayPx, worldUnit } from "../../config/worldScale";
 import { playConeOfFireFan } from "./ConeOfFireFanFx";
 import { meleeFxPlaybackTimeScale } from "./meleeFxTiming";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
@@ -178,7 +176,6 @@ function showColdWave(
   halfArcRad: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  assertFrostNovaFxReady(scene, "cone_of_cold");
   ensureColdWaveAnim(scene);
   for (let step = 0; step < COLD_WAVE.length; step++) {
     const spec = COLD_WAVE[step]!;
@@ -222,12 +219,6 @@ function showColdConeArt(
   coneArcDeg: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  assertPvfxClipReady(
-    scene,
-    PVFX_TEXTURE.iceShatter,
-    PVFX_ANIM.iceShatterRelease,
-    "cone_of_cold",
-  );
   const rangePx = worldUnit(coneRangeWu, scene.registry);
   const halfArcRad = Phaser.Math.DegToRad(coneArcDeg / 2);
   showColdWave(
@@ -331,7 +322,7 @@ function showConeWedge(
   gfx.arc(originX, originY, range, start, end, false);
   gfx.closePath();
   gfx.fillPath();
-  gfx.lineStyle(2, CONE_EDGE, 0.75);
+  gfx.lineStyle(2 * worldDisplayPx(1, scene.registry), CONE_EDGE, 0.75);
   gfx.beginPath();
   gfx.moveTo(originX, originY);
   gfx.arc(originX, originY, range, start, end, false);

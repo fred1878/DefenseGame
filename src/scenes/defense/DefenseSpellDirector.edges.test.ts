@@ -68,11 +68,13 @@ function makeHost(
     } as unknown as DefenseSpellDirectorHost["save"],
     player: {
       canAttack: () => true,
+      isDashing: () => false,
       mode: "melee",
       sprite: { x: 0, y: 0, setVelocity: vi.fn() },
       getFacingAngle: () => 0,
       faceToward: vi.fn(),
       showSpellCast: vi.fn(),
+      showInstantCast: vi.fn(),
       tryStartAttack: vi.fn(),
     } as unknown as DefenseSpellDirectorHost["player"],
     projectiles: [],
@@ -130,6 +132,7 @@ function makeHost(
     enemyIceRootFx: { tick: vi.fn(), reset: vi.fn() },
     enemyIceStunFx: { tick: vi.fn(), reset: vi.fn() },
     enemyBurnFx: { tick: vi.fn(), reset: vi.fn() },
+    enemyBrittleFx: { tick: vi.fn(), reset: vi.fn() },
     enemyCurseFx: { tick: vi.fn(), reset: vi.fn() },
     spellInputQueue: new SpellInputQueue(),
     spellCaster: new SpellCastController(),
@@ -178,10 +181,12 @@ describe("DefenseSpellDirector slot and request guards", () => {
     const h = makeHost({
       player: {
         canAttack: () => false,
+        isDashing: () => false,
         sprite: { x: 0, y: 0, setVelocity: vi.fn() },
         getFacingAngle: () => 0,
         faceToward: vi.fn(),
         showSpellCast: vi.fn(),
+        showInstantCast: vi.fn(),
       } as unknown as DefenseSpellDirectorHost["player"],
     });
     const director = new DefenseSpellDirector(h);

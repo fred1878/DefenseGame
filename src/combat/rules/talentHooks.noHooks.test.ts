@@ -8,7 +8,7 @@ import {
   noteTalentNonCrit,
   noteTalentPlayerHitTaken,
   noteTalentSpellHit,
-  noteTalentWeaponHitTalent,
+  talentApplyStunFromProc,
   setTalentHooks,
   talentAoeRadiusMult,
   talentControlCritMult,
@@ -44,6 +44,7 @@ import {
   talentStunDurationMs,
   talentWeaponDamageMult,
   talentWeaponFlatDamage,
+  talentBrittleDamageTakenMult,
 } from "./talentHooks";
 
 beforeEach(() => {
@@ -87,6 +88,7 @@ describe("talent hooks with no talents", () => {
     expect(talentAoeRadiusMult()).toBe(1);
     expect(talentStunDurationMs(250)).toBe(250);
     expect(talentDodgePlayerHit()).toBe(false);
+    expect(talentBrittleDamageTakenMult("e1", "fire")).toBe(1);
   });
 
   it("swallows the events no talent listens for", () => {
@@ -99,7 +101,7 @@ describe("talent hooks with no talents", () => {
       noteTalentDeathRefused();
       noteTalentPlayerHitTaken();
       noteTalentHitIgnored(4, "e1");
-      noteTalentWeaponHitTalent("e1");
+      talentApplyStunFromProc("e1", 500, "node:long_second:0", () => undefined);
     }).not.toThrow();
   });
 });

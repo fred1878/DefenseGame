@@ -4,6 +4,7 @@ import { getStructuresConfig } from "../../structures/structuresConfig";
 import { gearRuntime } from "../../gear/gearRuntimeState";
 import { talentSceneHooks } from "../../talents/talentCombatScene";
 import { containerScreenRect } from "../../ui/touch/touchButtonGeometry";
+import { buildNavGrid } from "../../pathfinding/grid";
 import type { DefenseScene } from "../DefenseScene";
 import { createDefenseSceneE2eHost } from "./DefenseSceneE2EHost";
 import { registerDefenseSceneE2eHostFactory } from "./defenseSceneE2eHook";
@@ -53,6 +54,25 @@ describe("DefenseSceneSetup hooks (real Phaser)", { timeout: 60_000 }, () => {
     registerDefenseSceneE2eHostFactory(null);
   });
 
+  it("wires brittle apply and damage through the night hooks", () => {
+    const player = defense.run.player;
+    defense.spawnEnemyAt(
+      player.sprite.x + 80,
+      player.sprite.y,
+      undefined,
+      "grunt",
+    );
+    const enemy = defense.run.enemies[defense.run.enemies.length - 1]!;
+    talentSceneHooks()?.applyBrittle?.(enemy.id, 10, 2000);
+    expect(defense.run.enemySpellStatus.brittlePct(enemy.id)).toBe(10);
+    expect(
+      talentSceneHooks()?.brittleDamageTakenMult?.(enemy.id, "fire"),
+    ).toBeCloseTo(1.1);
+    expect(
+      talentSceneHooks()?.brittleDamageTakenMult?.(enemy.id, "frost"),
+    ).toBe(1);
+  });
+
   it("banks a jackpot on a won coin flip", () => {
     defense.run.jackpotGold = 0;
     talentSceneHooks()!.coinFlip(false, 500);
@@ -74,6 +94,43 @@ describe("DefenseSceneSetup hooks (real Phaser)", { timeout: 60_000 }, () => {
     const hp = enemy.damageable.hp;
     talentSceneHooks()?.rebuke?.(100, 10, 0, 4);
     expect(enemy.damageable.hp).toBe(hp);
+  });
+
+  it("spares an enemy behind a wall from the rebuke", () => {
+    const player = defense.run.player;
+    const autoAttack = defense.run.autoAttackEnabled;
+    defense.run.autoAttackEnabled = false;
+    try {
+      defense.spawnEnemyAt(
+        player.sprite.x + 80,
+        player.sprite.y,
+        undefined,
+        "grunt",
+        900,
+      );
+      const enemy = defense.run.enemies[defense.run.enemies.length - 1]!;
+      boot.h.step(1);
+      const px = player.sprite.x;
+      const py = player.sprite.y;
+      const grid = buildNavGrid(
+        [{ x: px + 40, y: py, w: 24, h: 60 }],
+        16,
+        0,
+        undefined,
+        undefined,
+        { minX: px - 200, minY: py - 200, maxX: px + 300, maxY: py + 200 },
+      );
+      const spy = vi.spyOn(defense, "getNavGrid").mockReturnValue(grid);
+      try {
+        const hp = enemy.damageable.hp;
+        talentSceneHooks()?.rebuke?.(100, 10, 0, 100);
+        expect(enemy.damageable.hp).toBe(hp);
+      } finally {
+        spy.mockRestore();
+      }
+    } finally {
+      defense.run.autoAttackEnabled = autoAttack;
+    }
   });
 
   it("ignores a gear hit on an enemy that is not in the night", () => {

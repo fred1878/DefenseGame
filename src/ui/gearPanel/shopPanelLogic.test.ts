@@ -52,6 +52,25 @@ describe("shopPanelLogic", () => {
     ).toBe(0);
   });
 
+  it("adds the trader_request_slot permanent to request lines", () => {
+    const boosted = panelSave(3, 50);
+    boosted.permanents = ["trader_request_slot"];
+    expect(
+      shopUpgradeInfo(shopPanelCtx("trader", true), boosted)!.current,
+    ).toContain("3 requests");
+    expect(shopPerksLine(panelShopCtx, "trader", 0, 1)).toContain("3 requests");
+
+    const maxed = panelSave(1);
+    maxed.permanents = ["trader_request_slot"];
+    maxed.buildings.trader = panelBuildings.trader.maxLevel;
+    const rows = shopUpgradeView(shopPanelCtx("trader", true), maxed)!.rows;
+    expect(rows.find((r) => r.label === "Buy requests")).toEqual({
+      label: "Buy requests",
+      now: "5 requests a night",
+      next: "",
+    });
+  });
+
   it("lists only the benefits the next level changes", () => {
     const trader = shopUpgradeView(shopPanelCtx("trader", true), panelSave(3))!;
     expect(trader).toEqual({

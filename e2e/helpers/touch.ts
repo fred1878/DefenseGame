@@ -157,6 +157,7 @@ export async function getTapTarget(
 export async function waitForTapTargets(
   page: Page,
   ids: string[],
+  timeoutMs = 20_000,
 ): Promise<void> {
   await expect
     .poll(
@@ -166,48 +167,92 @@ export async function waitForTapTargets(
             window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {};
           return wanted.every((id) => targets[id] != null);
         }, ids),
-      { timeout: 20_000 },
+      { timeout: timeoutMs },
     )
     .toBe(true);
 }
 
 /**
- * Tap a game button through the real Phaser input path: wait until the game reports
- * the button's tap target (it only reports buttons that are on screen) at the same
- * spot on two reads in a row (no tween / layout still moving it), then press and
- * release on the canvas there. A broken button handler fails the caller's assertion,
- * unlike calling the e2e API directly.
+ * Tap a game button through the real Phaser input path: wait in-page until
+ * the game reports the button's tap target (it only reports buttons that are
+ * on screen) at the same spot on two reads in a row (no tween / layout still
+ * moving it), then press and release on the canvas there. A broken button
+ * handler fails the caller's assertion, unlike calling the e2e API directly.
+ *
+ * One in-page wait replaces a Playwright poll that paid a protocol round trip
+ * per read; on a slow software-WebGL runner that made a visible button look
+ * missing. A timeout now says whether the target never appeared or kept
+ * moving, with its last position.
  */
+/** In-page wait for a tap target to sit still (two matching rounded reads). */
+export async function resolveSettledTapTarget(
+  page: Page,
+  testId: string,
+  {
+    timeout = 20_000,
+    tapLastIfUnsettled = false,
+  }: { timeout?: number; tapLastIfUnsettled?: boolean } = {},
+): Promise<{ x: number; y: number }> {
+  const res = await page.evaluate(
+    async ({ id, timeoutMs, tapLast }) => {
+      type Point = { x: number; y: number };
+      const snap = (p: Point) => ({
+        x: Math.round(p.x),
+        y: Math.round(p.y),
+      });
+      const read = (): Point | null =>
+        window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets()?.[id] ?? null;
+      const start = performance.now();
+      let last: Point | null = null;
+      let lastSnap: Point | null = null;
+      let seen = false;
+      while (performance.now() - start < timeoutMs) {
+        const pt = read();
+        if (pt) {
+          seen = true;
+          const sn = snap(pt);
+          if (lastSnap && sn.x === lastSnap.x && sn.y === lastSnap.y) {
+            return { pt, seen: true, last: pt };
+          }
+          lastSnap = sn;
+        }
+        last = pt;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      const live = read();
+      if (tapLast && live) {
+        return { pt: live, seen: true, last: live };
+      }
+      return { pt: null, seen, last };
+    },
+    { id: testId, timeoutMs: timeout, tapLast: tapLastIfUnsettled },
+  );
+  if (res.pt) {
+    const live = await page.evaluate((id) => {
+      return window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets()?.[id] ?? null;
+    }, testId);
+    if (!live) {
+      throw new Error(`tap target "${testId}" vanished before the canvas tap`);
+    }
+    return live;
+  }
+  if (!res.seen) {
+    throw new Error(
+      `tap target "${testId}" never appeared after ${timeout} ms`,
+    );
+  }
+  const where = res.last ? ` at (${res.last.x}, ${res.last.y})` : "";
+  throw new Error(
+    `tap target "${testId}" did not settle after ${timeout} ms (last seen${where})`,
+  );
+}
+
 export async function tapGameButton(
   page: Page,
   testId: string,
-  { timeout = 20_000 }: { timeout?: number } = {},
+  options: { timeout?: number; tapLastIfUnsettled?: boolean } = {},
 ): Promise<{ x: number; y: number }> {
-  let last: { x: number; y: number } | null = null;
-  let stable: { x: number; y: number } | null = null;
-  await expect
-    .poll(
-      async () => {
-        const pt = await page.evaluate(
-          (id) =>
-            window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets()?.[id] ?? null,
-          testId,
-        );
-        if (pt && last && pt.x === last.x && pt.y === last.y) {
-          stable = pt;
-          return true;
-        }
-        last = pt;
-        return false;
-      },
-      {
-        timeout,
-        intervals: [50, 100, 200],
-        message: `tap target "${testId}" never settled on screen`,
-      },
-    )
-    .toBe(true);
-  const pt = stable as unknown as { x: number; y: number };
-  await tapCanvas(page, pt.x, pt.y);
-  return pt;
+  const live = await resolveSettledTapTarget(page, testId, options);
+  await tapCanvas(page, live.x, live.y);
+  return live;
 }

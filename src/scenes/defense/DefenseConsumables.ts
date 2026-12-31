@@ -1,5 +1,6 @@
 import { UI_FONT_FAMILY } from "../../ui/layout/uiTextStyle";
 import type Phaser from "phaser";
+import { worldDisplayPx } from "../../config/worldScale";
 import { tuning } from "../../tuning/gameTuning";
 import {
   DEFENSE_RENDER_DEPTH,
@@ -33,6 +34,8 @@ import {
 } from "../../gear/gearRuntime";
 import { talentCombatAbilities } from "../../talents/talentCombat";
 import type { TouchButtonHandle } from "../../ui/touch/touchButton";
+import type { NavGrid } from "../../pathfinding/grid";
+import { solidBlocks, targetsInSight } from "./DefenseEnemyTargets";
 
 type EnemyTarget = Parameters<typeof applySpellBlastAt>[4][number];
 
@@ -43,6 +46,8 @@ export type DefenseConsumablesHost = {
   potionBtn: TouchButtonHandle;
   bombBtn: TouchButtonHandle;
   enemyTargets: () => EnemyTarget[];
+  /** Nav grid (rocks + standing solids) for sight checks; absent in tests. */
+  sightGrid?: (() => NavGrid) | undefined;
   focusEnemyId: () => string | null;
   enemySpellStatus: () => EnemySpellStatusMap;
   wu: (n: number) => number;
@@ -56,6 +61,8 @@ export type DefenseConsumablesHost = {
   registerUiDraw: (go: Phaser.GameObjects.GameObject) => void;
   /** False once the night has ended or a modal pauses play. */
   canAct: () => boolean;
+  /** Called after a charge is spent (e.g. persist a shared save). */
+  onUsed?: (() => void) | undefined;
 };
 
 /**
@@ -100,6 +107,18 @@ export class DefenseConsumables {
   /** True once the Detonate charge has finished charging. */
   private detonateReady(now: number): boolean {
     return this.empoweredReadyAt > 0 && now >= this.empoweredReadyAt;
+  }
+
+  /**
+   * Detonate (Empowered Bomb): multiplier for the next bomb-like blast
+   * (consumable bomb or Powder Keg talent). Spends the charge when ready.
+   */
+  spendDetonateEmpower(now: number): number {
+    const ability = talentCombatAbilities().empoweredBomb;
+    if (!ability || !this.detonateReady(now)) return 1;
+    this.empoweredReadyAt = now + ability.cooldownMs;
+    this.aura?.setVisible(false);
+    return ability.multiplier;
   }
 
   /**
@@ -153,9 +172,7 @@ export class DefenseConsumables {
     } else {
       const spell = bombBlastSpellDef(def)!;
       const bomb = def.bomb!;
-      const ability = talentCombatAbilities().empoweredBomb;
-      const empowered = ability !== null && this.detonateReady(now);
-      const empoweredMul = empowered && ability ? ability.multiplier : 1;
+      const empoweredMul = this.spendDetonateEmpower(now);
       const radiusWu = bomb.radiusWu * gearBombRadiusMult();
       const blast = {
         ...spell,
@@ -163,7 +180,13 @@ export class DefenseConsumables {
         blastKnockbackWu: bomb.knockbackWu * gearBombKnockbackMult(),
       };
       const from = { x: h.player.sprite.x, y: h.player.sprite.y };
-      const targets = h.enemyTargets();
+      // Only a body in the player's line of sight can be the bomb's target.
+      const targets = targetsInSight(
+        h.sightGrid?.(),
+        from.x,
+        from.y,
+        h.enemyTargets(),
+      );
       const target = pickBombTarget(
         from,
         targets,
@@ -174,29 +197,30 @@ export class DefenseConsumables {
         this.toast("No enemy in range");
         return;
       }
-      this.throwBomb(from, target, bomb, () => {
+      const landing = { x: target.x, y: target.y };
+      this.throwBomb(from, landing, bomb, () => {
         applySpellBlastAt(
           h.scene,
-          target.x,
-          target.y,
+          landing.x,
+          landing.y,
           blast,
           h.enemyTargets(),
           gearSpellDamageMult(blast) * gearBombDamageMult() * empoweredMul,
           h.enemySpellStatus(),
+          undefined,
+          // The landing point is the blast center for cover.
+          (x0, y0, x1, y1) => solidBlocks(h.sightGrid?.(), x0, y0, x1, y1),
         );
-        h.flashNova(target.x, target.y, h.wu(radiusWu), {
+        h.flashNova(landing.x, landing.y, h.wu(radiusWu), {
           blastTextureKey: bomb.blast,
         });
       });
-      if (empowered && ability) {
-        this.empoweredReadyAt = now + ability.cooldownMs;
-        this.aura?.setVisible(false);
-      }
     }
     const spent = spendConsumable(h.save, def.id);
     if (spent) h.save.consumables = spent.consumables;
     this.readyAt[kind] = now + def.cooldownMs;
     this.refresh(true);
+    h.onUsed?.();
   }
 
   private throwBomb(
@@ -212,6 +236,8 @@ export class DefenseConsumables {
       return;
     }
     const sprite = scene.add.image(from.x, from.y, texture).setDepth(900);
+    const actor = worldDisplayPx(1, scene.registry);
+    sprite.setScale(sprite.scaleX * actor, sprite.scaleY * actor);
     this.host.registerWorldDraw(sprite);
     scene.tweens.add({
       targets: sprite,
@@ -219,10 +245,10 @@ export class DefenseConsumables {
       y: to.y,
       angle: 360,
       duration: bomb.throwMs,
-      onComplete: () => {
-        sprite.destroy();
-        onLand();
-      },
+    });
+    scene.time.delayedCall(bomb.throwMs, () => {
+      sprite.destroy();
+      onLand();
     });
   }
 

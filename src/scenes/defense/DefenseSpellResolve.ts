@@ -26,7 +26,10 @@ import { playFireBlastFireNovaFx } from "../../combat/fx/FireBlastFireNovaFx";
 import { playFrostNovaBurstFx } from "../../combat/fx/FrostNovaFx";
 import { playCombustionIncinerateFx } from "../../combat/fx/CombustionIncinerateFx";
 import { playFlamestrikeFirePillarBurst } from "../../combat/fx/FlamestrikePvfx";
-import { resolveBlinkLanding } from "../../combat/rules/spellMechanics";
+import {
+  resolveBlinkLanding,
+  resolveDashLanding,
+} from "../../combat/rules/spellMechanics";
 import { spellBlastRadiusWu } from "../../combat/rules/spellRadius";
 import { showFlashHealPulseFx } from "../../combat/fx/SpellFlashHealFx";
 import {
@@ -77,6 +80,7 @@ import {
   spellPlaysFireWhooshOnResolve,
 } from "../../audio/fireWhooshSfx";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
+import { solidBlocks, targetsInSight } from "./DefenseEnemyTargets";
 import {
   deathlessCastBolts,
   deathlessShadowformDurationMs,
@@ -112,6 +116,9 @@ function resolveBlast({ host, def, mult, px, py, targets }: SpellResolveFrame) {
     targets,
     mult,
     host.enemySpellStatus,
+    undefined,
+    // Blasts are occluded from their own center, not from the player.
+    (x0, y0, x1, y1) => solidBlocks(host.sightGrid?.(), x0, y0, x1, y1),
   );
   const blastRadiusPx = host.wu(spellBlastRadiusWu(def));
   if (def.id === "fire_nova") {
@@ -203,7 +210,7 @@ function resolveTrackingProjectile(f: SpellResolveFrame) {
       px,
       py,
       def,
-      targets,
+      targetsInSight(host.sightGrid?.(), px, py, targets),
       mult,
       focus,
       host.enemySpellStatus,
@@ -222,7 +229,7 @@ function resolveSwing({ host, def, mult, px, py, targets }: SpellResolveFrame) {
     py,
     host.player.getFacingAngle(),
     def,
-    targets,
+    targetsInSight(host.sightGrid?.(), px, py, targets),
     mult,
     host.enemySpellStatus,
   );
@@ -243,7 +250,7 @@ function resolveCone({
     py,
     angle,
     def,
-    targets,
+    targetsInSight(host.sightGrid?.(), px, py, targets),
     mult,
     host.enemySpellStatus,
     {
@@ -267,16 +274,23 @@ function resolveInstantTargeted(f: SpellResolveFrame) {
             host.maskWorldObject,
           )
       : undefined;
+  const visibleTargets = targetsInSight(host.sightGrid?.(), px, py, targets);
+  const focus = host.targeting.focusEnemyId;
+  const targetId =
+    focus && visibleTargets.some((e) => e.id === focus) ? focus : null;
   const hitId = applyInstantTargeted(
     host.scene,
     def,
-    targets,
-    host.targeting.focusEnemyId,
+    visibleTargets,
+    targetId,
     px,
     py,
     mult,
     host.enemySpellStatus,
     onSplash,
+    // Splash is occluded from the struck body it explodes around.
+    (x0, y0, x1, y1) => solidBlocks(host.sightGrid?.(), x0, y0, x1, y1),
+    targets,
   );
   const hitTarget = hitId ? host.targeting.getEnemyById(hitId) : null;
   if (def.id === "combustion" && hitTarget) {
@@ -418,6 +432,7 @@ const SPELL_MECHANIC_HANDLERS: Record<SpellMechanicType, SpellMechanicHandler> =
     instant_targeted: resolveInstantTargeted,
     heal: resolveHeal,
     blink: (f) => castDefenseBlink(f.host, f.angle, f.def),
+    dash: (f) => castDefenseDash(f.host, f.angle, f.def),
     buff: resolveBuff,
     shield: resolveShield,
     ice_wall: (f) => {
@@ -465,8 +480,12 @@ function castDeathlessBolts(
   if (base <= 0) return;
   const px = host.player.sprite.x;
   const py = host.player.sprite.y;
-  const nearest = host
-    .enemyTargets()
+  const nearest = targetsInSight(
+    host.sightGrid?.(),
+    px,
+    py,
+    host.enemyTargets(),
+  )
     .filter((e) => e.damageable.alive)
     .map((e) => ({ e, d: Math.hypot(e.x - px, e.y - py) }))
     .sort((a, b) => a.d - b.d)
@@ -533,12 +552,12 @@ function queueDeathlessBoltProjectile(
   host.projectiles.push(projectile);
 }
 
-/** Motion velocity when moving; otherwise caster facing (blink aim). */
+/** Motion velocity when moving; otherwise caster facing (blink / dash aim). */
 export function blinkAimRad(
   host: DefenseSpellDirectorHost,
   def: SpellDefinition,
 ): number {
-  if (def.mechanicType !== "blink") {
+  if (def.mechanicType !== "blink" && def.mechanicType !== "dash") {
     return host.player.getFacingAngle();
   }
   const body = host.player.sprite.body as Phaser.Physics.Arcade.Body;
@@ -558,29 +577,85 @@ export function blinkObstacleAABBs(
   return rects;
 }
 
-export function castDefenseBlink(
+/**
+ * Landing rectangle: the host's playfield when it defines one (the adventure
+ * map), otherwise the defense field, kept inside the wall face.
+ */
+function movementBounds(
   host: DefenseSpellDirectorHost,
-  facingRad: number,
-  def: SpellDefinition,
-): void {
+  inset: number,
+): { minX: number; maxX: number; minY: number; maxY: number } {
+  const field = host.fieldBounds ?? null;
+  if (field) {
+    return {
+      minX: field.minX + inset,
+      maxX: field.maxX - inset,
+      minY: field.minY + inset,
+      maxY: field.maxY - inset,
+    };
+  }
   const reg = host.scene.registry;
   const halfW = defenseHalfWidth(reg);
   const halfH = defenseHalfHeight(reg);
-  const inset = host.wu(def.blinkEdgeInsetWu ?? 0);
-  const px = host.player.sprite.x;
-  const py = host.player.sprite.y;
-  const playerR = host.wu(playerBodyRadiusPx());
-  // A blink is a move the physics step never sees: keep its landing on the
-  // field side of the wall foot, or the hero would land inside the masonry.
+  // A blink or dash is a move the physics step never sees: keep its landing
+  // on the field side of the wall foot, or the hero would land inside the
+  // masonry.
   const wallStop = defenseWallFaceActive(reg) ? heroWallStopY(reg) : null;
   const offWall = (y: number) =>
     wallStop === null ? y : clampYOffWall(y, wallStop);
-  const bounds = {
+  return {
     minX: -halfW + inset,
     maxX: halfW - inset,
     minY: offWall(-halfH + inset),
     maxY: offWall(halfH - inset),
   };
+}
+
+/**
+ * Solid blockers the hero meets while running: every static body in the
+ * obstacle group the player collider tests against (rocks, palisades, solid
+ * structures and ice-wall blocks).
+ */
+export function runningSolidAABBs(
+  host: DefenseSpellDirectorHost,
+): ReturnType<typeof defenseObstacleBlockerAabb>[] {
+  const rects: ReturnType<typeof defenseObstacleBlockerAabb>[] = [];
+  for (const child of host.obstacleGroup.getChildren()) {
+    const body = (child as { body?: Phaser.Physics.Arcade.StaticBody | null })
+      .body;
+    if (body) rects.push(readArcadeStaticBodyWorldAabb(body));
+  }
+  return rects;
+}
+
+/** Start, reach and limits shared by one blink or dash landing. */
+function movementLandingFrame(
+  host: DefenseSpellDirectorHost,
+  distanceWu: number,
+  edgeInsetWu: number,
+  partialMoveEpsilonWu: number,
+) {
+  return {
+    fromX: host.player.sprite.x,
+    fromY: host.player.sprite.y,
+    distance: host.wu(distanceWu),
+    bounds: movementBounds(host, host.wu(edgeInsetWu)),
+    playerRadius: host.wu(playerBodyRadiusPx()),
+    partialMoveEpsilonPx: host.wu(partialMoveEpsilonWu),
+  };
+}
+
+export function castDefenseBlink(
+  host: DefenseSpellDirectorHost,
+  facingRad: number,
+  def: SpellDefinition,
+): void {
+  const frame = movementLandingFrame(
+    host,
+    def.blinkDistanceWu!,
+    def.blinkEdgeInsetWu ?? 0,
+    def.blinkPartialMoveEpsilonWu!,
+  );
   const enemies = host
     .enemyTargets()
     .filter((e) => e.damageable.alive)
@@ -591,20 +666,20 @@ export function castDefenseBlink(
       radius: e.radius,
     }));
   const landing = resolveBlinkLanding(
-    px,
-    py,
+    frame.fromX,
+    frame.fromY,
     facingRad,
-    host.wu(def.blinkDistanceWu!),
-    bounds,
-    playerR,
+    frame.distance,
+    frame.bounds,
+    frame.playerRadius,
     blinkObstacleAABBs(host),
     enemies,
     {
       binarySearchIterations: def.blinkResolveBinarySearchIterations!,
-      partialMoveEpsilonPx: host.wu(def.blinkPartialMoveEpsilonWu!),
+      partialMoveEpsilonPx: frame.partialMoveEpsilonPx,
     },
   );
-  playBlinkDepartFx(host.scene, px, py, host.maskWorldObject);
+  playBlinkDepartFx(host.scene, frame.fromX, frame.fromY, host.maskWorldObject);
   host.player.sprite.setPosition(landing.x, landing.y);
   const body = host.player.sprite.body as Phaser.Physics.Arcade.Body;
   body?.reset(landing.x, landing.y);
@@ -616,6 +691,46 @@ export function castDefenseBlink(
   if (landing.moved) {
     playBlinkArriveFx(host.scene, landing.x, landing.y, host.maskWorldObject);
   }
+}
+
+/**
+ * Dash spell: resolve the landing against the same solid blockers the hero
+ * meets while running (rocks, structures, ice walls, the wall face), then
+ * glide there over `dashDurationMs`. Enemies do not stop a dash: a run shoves
+ * them aside, and the run collider does the same after the glide.
+ */
+export function castDefenseDash(
+  host: DefenseSpellDirectorHost,
+  facingRad: number,
+  def: SpellDefinition,
+): void {
+  const frame = movementLandingFrame(
+    host,
+    def.dashDistanceWu!,
+    def.dashEdgeInsetWu ?? 0,
+    def.dashPartialMoveEpsilonWu!,
+  );
+  const landing = resolveDashLanding(
+    frame.fromX,
+    frame.fromY,
+    facingRad,
+    frame.distance,
+    frame.bounds,
+    frame.playerRadius,
+    runningSolidAABBs(host),
+    {
+      binarySearchIterations: def.dashResolveBinarySearchIterations!,
+      partialMoveEpsilonPx: frame.partialMoveEpsilonPx,
+    },
+  );
+  host.player.startDash(
+    frame.fromX,
+    frame.fromY,
+    landing.x,
+    landing.y,
+    def.dashDurationMs!,
+    facingRad,
+  );
 }
 
 export function spawnDefenseIceWall(
@@ -729,16 +844,21 @@ function totemSpot(
   const offset = totemSideOffsetPx(host, size);
   const px = host.player.sprite.x;
   const py = host.player.sprite.y;
+  const field = host.fieldBounds ?? null;
   const reg = host.scene.registry;
   const halfW = Math.max(defenseHalfWidth(reg) - size / 2, 0);
   const halfH = Math.max(defenseHalfHeight(reg) - size / 2, 0);
+  const minX = field ? field.minX + size / 2 : -halfW;
+  const maxX = field ? field.maxX - size / 2 : halfW;
+  const minY = field ? field.minY + size / 2 : -halfH;
+  const maxY = field ? field.maxY - size / 2 : halfH;
   // Screen left of the facing: quarter turn from the facing vector, matching
   // the ice wall's right-side perpendicular with the opposite sign.
   const leftX = Math.sin(facingRad);
   const leftY = -Math.cos(facingRad);
   const at = (sign: number) => ({
-    x: Math.min(Math.max(px + leftX * offset * sign, -halfW), halfW),
-    y: Math.min(Math.max(py + leftY * offset * sign, -halfH), halfH),
+    x: Math.min(Math.max(px + leftX * offset * sign, minX), maxX),
+    y: Math.min(Math.max(py + leftY * offset * sign, minY), maxY),
   });
   const left = at(1);
   if (Math.hypot(left.x - px, left.y - py) >= offset * 0.9) return left;
@@ -775,7 +895,12 @@ function totemTarget(
 ): { x: number; y: number } | null {
   let best: { x: number; y: number } | null = null;
   let bestDist = range;
-  for (const e of host.enemyTargets()) {
+  for (const e of targetsInSight(
+    host.sightGrid?.(),
+    x,
+    y,
+    host.enemyTargets(),
+  )) {
     if (!e.damageable.alive) continue;
     const dist = Math.hypot(e.x - x, e.y - y);
     if (dist > bestDist) continue;

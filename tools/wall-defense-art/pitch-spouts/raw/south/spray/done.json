@@ -1,0 +1,8 @@
+{
+  "direction": "south",
+  "clip": "spray",
+  "frameCount": 6,
+  "jobId": "34b1ff37-9b73-4d6c-87c5-0e51c9ca4898",
+  "frames": 7,
+  "action": "Six-frame one-shot spraying animation of the wall-top pitch spouts facing south (down toward the bottom edge, into the field). The mount stays planted and the pitch sprays down toward the bottom edge. Frames 1 and 2 pitch wells up into both holes. Frames 3 and 4 a short thick arc of amber and black pitch bursts out of both holes toward down toward the bottom edge, with the spray tip at the bottom center of the frame. Frames 5 and 6 the spray breaks into drops and falls back, settling to the rest pose. Keep the exact 32x32 canvas, position, shape, and colors. No drift, no camera move, no wall, no ground, no platform, no new holes, no extra glow."
+}

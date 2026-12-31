@@ -1,0 +1,28 @@
+{
+  "materials": [
+    {
+      "id": "heartwood",
+      "sources": ["Lantern Pine", "quests"],
+      "spendAt": "Witchlight Beacon panel",
+      "effect": "+1 wall upgrade cap tier (campaign cap on save)"
+    },
+    {
+      "id": "stone",
+      "sources": ["Broken Tooth", "quarry quest"],
+      "spendAt": "Fortify footer",
+      "effect": "+1 max structure slot at current Yard level"
+    },
+    {
+      "id": "mortar",
+      "sources": ["Saint Vey's Yard"],
+      "spendAt": "Fortify footer",
+      "effect": "+1 build-band row (cap, stacked slowly)"
+    },
+    {
+      "id": "resin",
+      "sources": ["Hive burn"],
+      "spendAt": "Fortify footer",
+      "effect": "Trap charge refills cost 25% less"
+    }
+  ]
+}

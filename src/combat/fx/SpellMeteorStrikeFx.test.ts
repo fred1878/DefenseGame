@@ -3,9 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import { PVFX_ANIM, PVFX_TEXTURE } from "../../content/combatPvfxAssets";
 import { meteorStrikeFxFlipX, playMeteorStrikeFx } from "./SpellMeteorStrikeFx";
 
-(
-  Phaser as { Animations?: { Events: { ANIMATION_COMPLETE: string } } }
-).Animations = { Events: { ANIMATION_COMPLETE: "animationcomplete" } };
 (Phaser as { BlendModes?: { ADD: number } }).BlendModes = { ADD: 1 };
 
 function mockScene() {

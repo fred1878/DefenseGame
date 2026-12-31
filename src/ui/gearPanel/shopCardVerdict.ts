@@ -6,10 +6,10 @@ import type { SaveGame } from "../../core/save/saveTypes";
 import { requestMatchesInBag, requestPayout } from "../../gear/buyRequests";
 import { swapValue } from "../../gear/gearValue";
 import { equipItem, equipTargetSlot, isItemLocked } from "../../gear/inventory";
-import { setTotals } from "../../gear/setBonuses";
 import { equippedItems, type ResolvedItem } from "../../gear/itemStats";
 import type { EquipSlot, GearCatalog } from "../../gear/gearTypes";
 import { setProgressDetails } from "../../gear/setBonuses";
+import { relicSlotUnlocked } from "../../systems/permanents";
 import type { GearPanelContext, PanelEntry } from "./gearPanelLogic";
 import {
   draftItemCompare,
@@ -128,28 +128,6 @@ function uniqueOwnership(
 }
 
 /**
- * The set this piece would finish: a top threshold the worn gear is short of
- * and that this piece reaches. Counted with and without it, because each kind
- * counts its own way (a family counts affixes, an authored set and a subtype
- * set count items).
- */
-function finishedSet(
-  catalog: GearCatalog,
-  gear: SaveGame["gear"],
-  r: ResolvedItem,
-): string | null {
-  const worn = equippedItems(catalog, gear);
-  const before = setTotals(catalog, worn).progress;
-  for (const p of setTotals(catalog, [...worn, r]).progress) {
-    const top = p.bonuses[p.bonuses.length - 1];
-    if (!top || p.pieces < top.pieces) continue;
-    const was = before.find((b) => b.kind === p.kind && b.id === p.id);
-    if ((was?.pieces ?? 0) < top.pieces) return p.label;
-  }
-  return null;
-}
-
-/**
  * What the trader's requests ask out of the bag: each request's best-paying
  * match, and what it pays for it. Empty at a shop that posts no requests.
  */
@@ -165,17 +143,18 @@ export function requestAsks(
     // The matches come best-paying first, so the first is the one it wants.
     const best = requestMatchesInBag(save, ctx.catalog, request)[0];
     if (!best) continue;
-    asks.push({ uid: best.item.uid, gold: requestPayout(best, config) });
+    asks.push({ uid: best.item.uid, gold: requestPayout(best, config, save) });
   }
   return asks;
 }
 
 /**
  * A bag slip's verdict, one rule read in order: KEEP when the piece fills an
- * empty slot, would finish a set, is a unique, or is worth more overall than
- * the piece worn in its slot (see `gearValue` — one higher stat does not save a
- * piece that loses the fight), unless a trader's request asks for it. SELL
- * otherwise. The tab shows only the word: the score is an estimate.
+ * empty slot, is a unique with no other copy owned, or is worth more overall
+ * than the piece worn in its slot (see `gearValue` — one higher stat does not
+ * save a piece that loses the fight, and a set completion bonus is priced into
+ * the same score), unless a trader's request asks for it. SELL otherwise. The
+ * tab shows only the word: the score is an estimate.
  */
 export function sellVerdict(
   ctx: GearPanelContext,
@@ -187,19 +166,24 @@ export function sellVerdict(
 ): CardVerdict {
   // A piece with no counterpart has nothing to beat: the slot wants it.
   if (cmp.against === "Empty slot") return { action: "keep" };
-  const set = finishedSet(ctx.catalog, save.gear, r);
-  if (set) return { action: "keep" };
   if (r.unique) {
     // The first copy is worth keeping for what only it does; a spare is still
     // worth selling.
     const spare = uniqueOwnership(save.gear, r.unique.id, uid) !== null;
     return { action: spare ? "sell" : "keep" };
   }
-  const target = equipTargetSlot(ctx.catalog, save.gear, r.item, compareSlot);
+  const unlocked = relicSlotUnlocked(save);
+  const target = equipTargetSlot(
+    ctx.catalog,
+    save.gear,
+    r.item,
+    compareSlot,
+    unlocked,
+  );
   const swap = swapValue(
     ctx.catalog,
     save.gear,
-    equipItem(ctx.catalog, save.gear, uid, target),
+    equipItem(ctx.catalog, save.gear, uid, target, unlocked),
     undefined,
     save.night,
   );
@@ -248,6 +232,7 @@ export function itemBand(
     entry.key,
     save.night,
     compareSlot,
+    relicSlotUnlocked(save),
   );
   return {
     lead: "",

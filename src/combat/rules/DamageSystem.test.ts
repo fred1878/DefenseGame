@@ -626,6 +626,18 @@ describe("split hits", () => {
     expect(resolver).not.toHaveBeenCalled();
   });
 
+  it("applies brittle only to non-frost damage on enemies", () => {
+    setTalentHooks({
+      brittleDamageTakenMult: (id, type) =>
+        id === "t" && type !== "frost" ? 1.1 : 1,
+    });
+    const t = makeTarget(100);
+    applyDamage(t, playerSpellHit(10, "frost", "instant"));
+    expect(t.hp).toBe(90);
+    applyDamage(t, playerSpellHit(10, "fire", "instant"));
+    expect(t.hp).toBe(79);
+  });
+
   it("keeps a split's extra hit one step deep", () => {
     const onSpellHit = vi.fn();
     setTalentHooks({ onSpellHit });
@@ -644,6 +656,13 @@ describe("spell hit report", () => {
     vi.restoreAllMocks();
     setTalentHooks(null);
     applyPlayerTuning(BASE_TUNING);
+  });
+
+  it("rolls spell-direct procs on a direct spell hit", () => {
+    const onSpellDirectHitProcs = vi.fn();
+    setTalentHooks({ onSpellDirectHitProcs });
+    applyDamage(makeTarget(100), playerSpellHit(10, "fire", "instant"));
+    expect(onSpellDirectHitProcs).toHaveBeenCalledWith("t");
   });
 
   it("reports a direct player spell, and nothing else", () => {

@@ -76,11 +76,12 @@ function rampStatRows(ramps: GearStats["ramps"]): StatRow[] {
   }));
 }
 
-/** Total stats with the equipped gear plus any talent bonus (Inventory hero panel). */
+/** Total stats with the equipped gear plus any talent bonus (Inventory hero panel).
+ * `max` is opt-in; by default every row comes back so the panel shows them all. */
 export function totalStatRows(
   catalog: GearCatalog,
   gear: SaveGear,
-  max = 8,
+  max = Number.POSITIVE_INFINITY,
   bonus?: StatBonus,
   armourNight = 1,
 ): StatRow[] {

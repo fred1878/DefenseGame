@@ -3,7 +3,7 @@
     "label": "Gallows Square",
     "width": 96,
     "height": 56,
-    "startsNight": true
+    "opensDayPlanner": true
   },
   "town_special_haunted_well": {
     "label": "Haunted Well",

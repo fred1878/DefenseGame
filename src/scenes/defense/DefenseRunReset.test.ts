@@ -32,6 +32,7 @@ const makeRun = (scene: unknown): DefenseRunState =>
     enemyIceRootFx: fx(),
     enemyIceStunFx: fx(),
     enemyBurnFx: fx(),
+    enemyBrittleFx: fx(),
     enemyCurseFx: fx(),
     frostArmorShellFx: null,
     castWindupFx: null,

@@ -38,8 +38,9 @@ const SAMPLES: TalentAbility[] = [
     lightningKnockbackPct: 30,
   },
   { kind: "combustion", critChancePct: 2, critDamagePct: 5 },
+  { kind: "frostBrittle", pct: 5, ms: 3000 },
   { kind: "spellCritBurn", pctPerSec: 10 },
-  { kind: "powderKeg", damage: 30, fuseMs: 1500, radiusWu: 60 },
+  { kind: "powderKeg", damage: 20, fuseMs: 1500, radiusWu: 60 },
   { kind: "damageVsControlPct", pct: 8 },
   { kind: "critVsControlPct", pct: 6 },
   { kind: "meleeCritChance", pct: 4 },
@@ -168,6 +169,15 @@ const SAMPLES: TalentAbility[] = [
   { kind: "summonMaxHp", hp: 6 },
   { kind: "chorusSpeed", pctPerAlly: 4 },
   { kind: "frostShadowRider", pct: 50 },
+  {
+    kind: "boneWall",
+    hp: 60,
+    ms: 4000,
+    damage: 2,
+    slowPct: 10,
+    cursePct: 5,
+    debuffMs: 2000,
+  },
   { kind: "gravePact", healPct: 20, ms: 4000, damageTakenMult: 0.5 },
   {
     kind: "deathlessShadowform",
@@ -221,6 +231,20 @@ function learnedAt(abilities: TalentAbility[], rank: number) {
   const ranks = Object.fromEntries(abilities.map((_, i) => [`n${i}`, rank]));
   return talentAbilities(catalog, { ranks, earned: 999 });
 }
+
+it("merges spread-only lineStun without stunMs on the row", () => {
+  const spreadOnly: TalentAbility = {
+    kind: "lineStun",
+    chancePct: 50,
+    widthWu: 35,
+    lengthWu: 200,
+  };
+  expect(learnedAt([spreadOnly], 1).lineStun).toEqual({
+    chancePct: 50,
+    widthWu: 35,
+    lengthWu: 200,
+  });
+});
 
 /** The one sample of a kind; a missing one fails with the kind's name. */
 function byKind(kind: TalentAbility["kind"]): TalentAbility {
@@ -372,6 +396,10 @@ describe("abilityAtRank", () => {
       chancePct: 30,
       multiplier: 1.5,
     });
+    expect(abilityAtRank(byKind("bloodthirst"), 3)).toEqual({
+      kind: "bloodthirst",
+      hpPerKill: 6,
+    });
     expect(abilityAtRank(byKind("damageVsControlPct"), 2)).toEqual({
       kind: "damageVsControlPct",
       pct: 16,
@@ -507,8 +535,9 @@ describe("talentAbilities (every kind)", () => {
         lightningKnockbackPct: 30,
       },
       combustion: { critChancePct: 2, critDamagePct: 5 },
+      frostBrittle: { pct: 5, ms: 3000 },
       spellCritBurn: { pctPerSec: 10 },
-      powderKeg: { damage: 30, fuseMs: 1500, radiusWu: 60 },
+      powderKeg: { damage: 20, fuseMs: 1500, radiusWu: 60 },
       damageVsControlPct: 8,
       critVsControlPct: 6,
       meleeCritChancePct: 4,
@@ -626,6 +655,14 @@ describe("talentAbilities (every kind)", () => {
       summonMaxHp: 6,
       chorusSpeed: { pctPerAlly: 4 },
       frostShadowRiderPct: 50,
+      boneWall: {
+        hp: 60,
+        ms: 4000,
+        damage: 2,
+        slowPct: 10,
+        cursePct: 5,
+        debuffMs: 2000,
+      },
       gravePact: { healPct: 20, ms: 4000, damageTakenMult: 0.5 },
       deathlessShadowform: {
         durationMs: 50000,
@@ -648,7 +685,7 @@ describe("talentAbilities (every kind)", () => {
     expect(out.dodge).toEqual({ chancePct: 10 });
     expect(out.movingSpeed).toEqual({ rampMs: 2000, minPct: 4, maxPct: 24 });
     expect(out.slowStrength).toEqual({ pct: 10, aoeRadiusPct: 20 });
-    expect(out.powderKeg).toEqual({ damage: 30, fuseMs: 1500, radiusWu: 60 });
+    expect(out.powderKeg).toEqual({ damage: 20, fuseMs: 1500, radiusWu: 60 });
     // Due Time: each rank adds 10% mitigation.
     expect(out.castGuard).toEqual({ pct: 20 });
     // Still Hour's multiplier is flat, not per rank.
@@ -778,8 +815,9 @@ const MERGE_RULES: Record<TalentAbility["kind"], Partial<TalentAbilities>> = {
     },
   },
   combustion: { combustion: { critChancePct: 6, critDamagePct: 15 } },
+  frostBrittle: { frostBrittle: { pct: 15, ms: 6000 } },
   spellCritBurn: { spellCritBurn: { pctPerSec: 30 } },
-  powderKeg: { powderKeg: { damage: 90, fuseMs: 1500, radiusWu: 120 } },
+  powderKeg: { powderKeg: { damage: 60, fuseMs: 1500, radiusWu: 120 } },
   damageVsControlPct: { damageVsControlPct: 24 },
   critVsControlPct: { critVsControlPct: 18 },
   meleeCritChance: { meleeCritChancePct: 12 },
@@ -917,6 +955,16 @@ const MERGE_RULES: Record<TalentAbility["kind"], Partial<TalentAbilities>> = {
   summonMaxHp: { summonMaxHp: 18 },
   chorusSpeed: { chorusSpeed: { pctPerAlly: 12 } },
   frostShadowRider: { frostShadowRiderPct: 150 },
+  boneWall: {
+    boneWall: {
+      hp: 120,
+      ms: 8000,
+      damage: 4,
+      slowPct: 20,
+      cursePct: 10,
+      debuffMs: 4000,
+    },
+  },
   gravePact: {
     gravePact: { healPct: 60, ms: 8000, damageTakenMult: 0.5 },
   },
@@ -968,7 +1016,7 @@ const RANK_RULES: Record<TalentAbility["kind"], "scales" | "fixed" | "table"> =
     armourFromMaxHp: "fixed",
     armourPerEnemyInRange: "fixed",
     armourStacks: "scales",
-    bloodthirst: "fixed",
+    bloodthirst: "scales",
     castGuard: "scales",
     channelGuard: "fixed",
     chorusSpeed: "scales",
@@ -1003,8 +1051,10 @@ const RANK_RULES: Record<TalentAbility["kind"], "scales" | "fixed" | "table"> =
     enemyPhase: "fixed",
     fateRoll: "fixed",
     flurryStacks: "scales",
+    frostBrittle: "scales",
     frostCritDamage: "fixed",
     frostShadowRider: "scales",
+    boneWall: "scales",
     gravePact: "fixed",
     gritStacks: "scales",
     hangOn: "fixed",
@@ -1114,8 +1164,8 @@ function tierCatalog(tier: TalentAbility | null) {
             name: "filler",
             icon: "sword",
             station: 1,
-            // Six vigils in one tree is attunement I (`ATTUNEMENT_THRESHOLDS`).
-            maxRank: 6,
+            // Five vigils in one tree is attunement I (`ATTUNEMENT_THRESHOLDS`).
+            maxRank: 5,
             description: "Test.",
             perRank: { modifiers: [{ stat: "rangedDamage", value: 1 }] },
           },
@@ -1128,16 +1178,16 @@ function tierCatalog(tier: TalentAbility | null) {
 
 describe("attunement (every kind): a tier grants it on its own", () => {
   it("turns every kind into its runtime shape from one tier", () => {
-    const ranks = { filler: 6 };
+    const ranks = { filler: 5 };
     // The tier is the only source, so an empty tier must read as nothing.
-    expect(talentAbilities(tierCatalog(null), { ranks, earned: 6 })).toEqual(
+    expect(talentAbilities(tierCatalog(null), { ranks, earned: 5 })).toEqual(
       emptyAbilities(),
     );
     const broken: TalentAbility["kind"][] = [];
     for (const learned of SAMPLES) {
       const readings = talentAbilities(tierCatalog(learned), {
         ranks,
-        earned: 6,
+        earned: 5,
       });
       if (JSON.stringify(readings) === JSON.stringify(emptyAbilities())) {
         broken.push(learned.kind);
@@ -1162,7 +1212,7 @@ describe("abilityLine (every kind)", () => {
       "10% chance a spell repeats at 50% power · echoes can echo",
     );
     expect(abilityLine(byKind("powderKeg"))).toBe(
-      "A spell crit leaves a keg that detonates after 1.5 s for 30 damage",
+      "A spell crit leaves a keg that detonates after 1.5 s for 20 damage",
     );
     expect(abilityLine(byKind("movingSpeed"))).toBe(
       "+4–12% move speed while moving · max after 2 s",
@@ -1173,6 +1223,16 @@ describe("abilityLine (every kind)", () => {
     );
     expect(abilityLine(byKind("lineStun"))).toBe(
       "10% chance to stun for 0.6 s · also stuns a 20 wide, 80 long line behind",
+    );
+    expect(
+      abilityLine({
+        kind: "lineStun",
+        chancePct: 50,
+        widthWu: 35,
+        lengthWu: 200,
+      }),
+    ).toBe(
+      "50% chance a Long Second stun hits a 35 wide, 200 long line behind the target instead",
     );
     expect(abilityLine(byKind("coinFlip"))).toBe(
       "50% heads: the coin pays crit chance × crit damage ÷ 50 for 2.5 s, and cuts the same on a loss",

@@ -8,8 +8,11 @@ import {
 } from "../../ui/hud/enemyNameplate";
 import { syncDefenseEnemyNameplates } from "./DefenseEnemyTick";
 import { damageNumbersConfig } from "../../config/damageNumbers";
-import { DamageNumberFx } from "./DamageNumberFx";
-import { damageNumberFont, prebakeDamageNumberFonts } from "./damageNumberFont";
+import { DamageNumberFx } from "../../combat/fx/DamageNumberFx";
+import {
+  damageNumberFont,
+  prebakeDamageNumberFonts,
+} from "../../combat/fx/damageNumberFont";
 import { DefenseDebugOverlays } from "./DefenseDebugOverlays";
 import { buildNavGrid } from "../../pathfinding/grid";
 import { DEFENSE_MAP } from "../../config";

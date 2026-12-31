@@ -93,6 +93,8 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
         critChancePct: n("critChancePct"),
         critDamagePct: n("critDamagePct"),
       };
+    case "frostBrittle":
+      return { kind, pct: n("pct"), ms: whole("ms") };
     case "spellCritBurn":
       return { kind, pctPerSec: n("pctPerSec") };
     case "powderKeg":
@@ -239,14 +241,16 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
         pctPerRank: n("pctPerRank"),
         aoeRadiusPct: n("aoeRadiusPct"),
       };
-    case "lineStun":
+    case "lineStun": {
+      const stunMs = row.stunMs === undefined ? undefined : whole("stunMs");
       return {
         kind,
         chancePct: n("chancePct"),
-        stunMs: whole("stunMs"),
+        ...(stunMs === undefined ? {} : { stunMs }),
         widthWu: n("widthWu"),
         lengthWu: n("lengthWu"),
       };
+    }
     case "critReroll":
     case "wildcard":
       return { kind, chancePct: n("chancePct") };
@@ -411,6 +415,16 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
       return { kind, pctPerAlly: n("pctPerAlly") };
     case "frostShadowRider":
       return { kind, pct: n("pct") };
+    case "boneWall":
+      return {
+        kind,
+        hp: n("hp"),
+        ms: whole("ms"),
+        damage: n("damage"),
+        slowPct: n("slowPct"),
+        cursePct: n("cursePct"),
+        debuffMs: whole("debuffMs"),
+      };
     case "gravePact":
       return {
         kind,

@@ -14,7 +14,9 @@ import type { SaveGame } from "../../core/save/saveTypes";
 import { debugEconomyPolicy } from "../../debug/debugEconomy";
 import { RARITY_IDS, type RarityId } from "../../gear/gearTypes";
 import type { GearCatalog } from "../../gear/gearTypes";
+import { traderRequestCount } from "../../systems/permanents";
 import type { GearPanelContext } from "./gearPanelLogic";
+import type { UpgradeRow, UpgradeSheetView } from "./upgradeSheetTypes";
 
 /** The shop's economy policy override, when debug settings set one. */
 export function shopEconomyPolicy(
@@ -55,6 +57,7 @@ export function shopPerksLine(
   ctx: ShopContext,
   shop: ShopId,
   level: number,
+  requestsBonus = 0,
 ): string {
   if (shop === "trader") {
     const t = traderAt(ctx, level);
@@ -65,7 +68,8 @@ export function shopPerksLine(
       `odds ${rarityOdds(t.rarityWeights)}`,
     ];
     if (t.rerollCost > 0) parts.push(`reroll ${t.rerollCost}g`);
-    if (t.requestCount > 0) parts.push(plural(t.requestCount, "request"));
+    const requests = t.requestCount + requestsBonus;
+    if (requests > 0) parts.push(plural(requests, "request"));
     return parts.join(" · ");
   }
   const b = blacksmithAt(ctx, level);
@@ -92,50 +96,19 @@ export function shopUpgradeInfo(
   const def = buildings?.[id];
   const maxLevel = Math.min(shopMaxLevel(shopCtx, id), def?.maxLevel ?? 0);
   const atMax = level >= maxLevel;
+  const requestsBonus = id === "trader" ? traderRequestCount(0, save) : 0;
   return {
     level,
     maxLevel,
     nextCost: atMax ? null : (def?.costByLevel[level] ?? null),
     rerollCost: id === "trader" ? traderAt(shopCtx, level).rerollCost : 0,
-    current: shopPerksLine(shopCtx, id, level),
-    next: atMax ? "" : shopPerksLine(shopCtx, id, level + 1),
+    current: shopPerksLine(shopCtx, id, level, requestsBonus),
+    next: atMax ? "" : shopPerksLine(shopCtx, id, level + 1, requestsBonus),
   };
 }
 
-/** One benefit line of the upgrade sheet: its value today and at the next level. */
-export type UpgradeRow = { label: string; now: string; next: string };
-
-/** A level bought, as the sheet reports it back: what it changed, and for how much. */
-export type ShopUpgradeBought = {
-  level: number;
-  /** Gold that level cost. */
-  gold: number;
-  /** What the level changed, the level before against the one bought. */
-  rows: UpgradeRow[];
-  roast: string;
-};
-
-/**
- * What the upgrade sheet shows: the shop's rank, what the next level costs and
- * whether the purse reaches it, one row per benefit the level changes and the
- * shopkeeper's own line. At the top level every benefit is listed with the value
- * it is in force at, and `next` is empty.
- */
-export type ShopUpgradeView = {
-  title: string;
-  level: number;
-  maxLevel: number;
-  /** Gold for the next level, or null at the cap. */
-  cost: number | null;
-  maxed: boolean;
-  /** The gold in hand covers that cost, under the shop's own policy. */
-  affordable: boolean;
-  rows: UpgradeRow[];
-  /** The shopkeeper's line for this visit (see `ROASTS`). */
-  roast: string;
-  /** Set while the sheet is reporting a level the player just paid for. */
-  bought?: ShopUpgradeBought;
-};
+/** The upgrade sheet's view for a shop (see `UpgradeSheetView`). */
+export type ShopUpgradeView = UpgradeSheetView;
 
 /**
  * The shopkeeper's voice under the sheet's rows. It is the only thing in the
@@ -169,7 +142,7 @@ const ROASTS: Record<
 /** A benefit row: its label and how a level's settings read for it. */
 type RowSpec<T> = {
   label: string;
-  value: (at: T, catalog: GearCatalog) => string;
+  value: (at: T, catalog: GearCatalog, requestsBonus?: number) => string;
 };
 
 const pctOff = (mul: number) =>
@@ -202,7 +175,11 @@ const TRADER_ROWS: readonly RowSpec<TraderConfig>[] = [
   { label: "Stock on the stall", value: (t) => plural(t.itemCount, "item") },
   { label: "Price markup", value: (t) => markup(t.priceMulPct) },
   { label: "Stock item level", value: (t) => plusLevel(t.maxItemLevelOffset) },
-  { label: "Buy requests", value: (t) => requestsLine(t.requestCount) },
+  {
+    label: "Buy requests",
+    value: (t, _catalog, requestsBonus = 0) =>
+      requestsLine(t.requestCount + requestsBonus),
+  },
   { label: "Reroll price", value: (t) => rerollLine(t.rerollCost) },
 ];
 
@@ -237,13 +214,14 @@ function rowsBetween(
   shop: NonNullable<GearPanelContext["shop"]>,
   from: number,
   to: number | null,
+  requestsBonus = 0,
 ): UpgradeRow[] {
   const rowsFor = <T>(now: T, next: T | null, specs: readonly RowSpec<T>[]) =>
     specs
       .map((spec) => ({
         label: spec.label,
-        now: spec.value(now, ctx.catalog),
-        next: next ? spec.value(next, ctx.catalog) : "",
+        now: spec.value(now, ctx.catalog, requestsBonus),
+        next: next ? spec.value(next, ctx.catalog, requestsBonus) : "",
       }))
       .filter((row) => next === null || row.now !== row.next);
   return shop.id === "trader"
@@ -283,12 +261,19 @@ export function shopUpgradeView(
   const affordable =
     nextCost !== null && hasEnoughGold(save, nextCost, shopEconomyPolicy(ctx));
   const voice = ROASTS[shop.id];
+  const requestsBonus = shop.id === "trader" ? traderRequestCount(0, save) : 0;
   const bought =
     opts.bought !== undefined && opts.bought > 0
       ? {
           level: opts.bought,
           gold: costs[opts.bought - 1] ?? 0,
-          rows: rowsBetween(ctx, shop, opts.bought - 1, opts.bought),
+          rows: rowsBetween(
+            ctx,
+            shop,
+            opts.bought - 1,
+            opts.bought,
+            requestsBonus,
+          ),
           roast: voice.bought(opts.bought),
         }
       : undefined;
@@ -300,7 +285,13 @@ export function shopUpgradeView(
     cost: nextCost,
     maxed,
     affordable,
-    rows: rowsBetween(ctx, shop, info.level, maxed ? null : info.level + 1),
+    rows: rowsBetween(
+      ctx,
+      shop,
+      info.level,
+      maxed ? null : info.level + 1,
+      requestsBonus,
+    ),
     roast: maxed
       ? voice.capped
       : affordable && nextCost !== null

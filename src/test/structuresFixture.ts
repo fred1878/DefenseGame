@@ -53,7 +53,7 @@ function baseRaw(): Record<string, unknown> {
     heroClearingRowMax: 11,
     refundPct: 70,
     ruinRebuildPct: 50,
-    repairGoldPerHp: 0.075,
+    repairHpPct: 50,
     repairChargePct: 30,
     structureWinWearPct: 10,
     yardUnlockNight: 3,
@@ -81,10 +81,7 @@ function baseRaw(): Record<string, unknown> {
         solid: true,
         yardLevel: 1,
         maxPerLayout: 0,
-        levels: [
-          { hp: 120, cost: 8 },
-          { hp: 360, cost: 20 },
-        ],
+        levels: [{ hp: 120, cost: 8 }],
       },
       wall: {
         label: "Wall",
@@ -93,7 +90,10 @@ function baseRaw(): Record<string, unknown> {
         solid: true,
         yardLevel: 2,
         maxPerLayout: 0,
-        levels: [{ hp: 220, cost: 13 }],
+        levels: [
+          { hp: 220, cost: 13 },
+          { hp: 360, cost: 33 },
+        ],
       },
       spike_trap: {
         label: "Spike Trap",
@@ -211,6 +211,7 @@ function baseRaw(): Record<string, unknown> {
           {
             hp: 240,
             cost: 60,
+            yardLevel: 3,
             damage: 65,
             cooldownMs: 2200,
             rangeWu: 420,
@@ -239,6 +240,7 @@ function baseRaw(): Record<string, unknown> {
           {
             hp: 340,
             cost: 80,
+            yardLevel: 3,
             damage: 75,
             cooldownMs: 2400,
             rangeWu: 440,

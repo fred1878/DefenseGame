@@ -33,6 +33,31 @@ export type PlayerHitOutcome = {
   thorns: number;
 };
 
+/** Live state of the gear mechanics the HUD strip reports. */
+export type GearHudWindows = {
+  /** Aegis charges, with `rechargeMs` 0 while the shield is full. */
+  aegis: {
+    charges: number;
+    maxCharges: number;
+    cooldownMs: number;
+    rechargeMs: number;
+  } | null;
+  /** Banked riposte charges while their counter window is open. */
+  riposte: {
+    charges: number;
+    maxCharges: number;
+    bonusPct: number;
+    remainingMs: number;
+    durationMs: number;
+  } | null;
+  /** A timed thermal-shock damage window, when one is open. */
+  thermalShock: {
+    bonusPct: number;
+    remainingMs: number;
+    durationMs: number;
+  } | null;
+};
+
 export type RallyResult = {
   healed: number;
   attackSpeedPct: number;
@@ -392,6 +417,7 @@ export class GearMechanicsRuntime {
   /** Extra damage a fire reaction's window holds, and when that window ends. */
   private thermalBuffPct = 0;
   private thermalBuffEndsAt = 0;
+  private thermalBuffDurationMs = 0;
 
   /** Give the reaction mechanics a scene to read and act on (survives configure). */
   setEffectHost(host: GearEffectHost | null): void {
@@ -473,6 +499,7 @@ export class GearMechanicsRuntime {
     this.thermalReadyAt.clear();
     this.thermalBuffPct = 0;
     this.thermalBuffEndsAt = 0;
+    this.thermalBuffDurationMs = 0;
   }
 
   private find<K extends GearMechanic["kind"]>(
@@ -620,6 +647,50 @@ export class GearMechanicsRuntime {
     return this.buffs.allDefs();
   }
 
+  /** Live aegis, riposte and thermal-shock state for the HUD strip. */
+  hudWindows(now: number): GearHudWindows {
+    this.refreshAegis(now);
+    const aegis = this.find("aegis");
+    let aegisWindow: GearHudWindows["aegis"] = null;
+    if (aegis) {
+      // `mergeMechanics` always fills the charge count.
+      const maxCharges = aegis.charges!;
+      aegisWindow = {
+        charges: this.aegisCharges,
+        maxCharges,
+        cooldownMs: aegis.cooldownMs,
+        rechargeMs:
+          this.aegisCharges < maxCharges
+            ? Math.max(0, this.aegisRechargeAt - now)
+            : 0,
+      };
+    }
+    const riposte = this.find("riposte");
+    const riposteWindow =
+      riposte && this.riposteCharges > 0 && now <= this.riposteEndsAt
+        ? {
+            charges: this.riposteCharges,
+            maxCharges: riposte.charges,
+            bonusPct: riposte.bonusPct,
+            remainingMs: this.riposteEndsAt - now,
+            durationMs: riposte.durationMs,
+          }
+        : null;
+    const thermalWindow =
+      this.thermalBuffEndsAt > now && this.thermalBuffPct > 0
+        ? {
+            bonusPct: this.thermalBuffPct,
+            remainingMs: this.thermalBuffEndsAt - now,
+            durationMs: this.thermalBuffDurationMs,
+          }
+        : null;
+    return {
+      aegis: aegisWindow,
+      riposte: riposteWindow,
+      thermalShock: thermalWindow,
+    };
+  }
+
   private updateBonus(): boolean {
     const next = this.buffs.totalPct(this.now);
     if (next === this.attackSpeedBonusPct) return false;
@@ -755,6 +826,7 @@ export class GearMechanicsRuntime {
         mult *= 1 + m.bonusPct / 100;
       } else {
         this.thermalBuffPct = m.bonusPct;
+        this.thermalBuffDurationMs = m.buffMs;
         this.thermalBuffEndsAt = this.now + m.buffMs;
       }
     }

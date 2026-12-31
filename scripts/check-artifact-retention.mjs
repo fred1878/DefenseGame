@@ -37,8 +37,17 @@ const FIGHT_TASKS = "sweep|refit|regimes|report|perturb|arms|enemy-power";
 // of names it can produce. Add a row here before a new artifact is uploaded.
 const ARTIFACT_POLICY = [
   { name: "github-pages", ceiling: 1 },
-  { name: "scene-snapshots", ceiling: 3 },
+  {
+    name: `scene-snapshots-shard-\${{ matrix.shard_index }}`,
+    pattern: /^scene-snapshots-shard-[0-9]+$/,
+    ceiling: 3,
+  },
   { name: "vitest-coverage", ceiling: 3 },
+  {
+    name: `vitest-blob-\${{ matrix.shard_index }}`,
+    pattern: /^vitest-blob-[0-9]+$/,
+    ceiling: 1,
+  },
   {
     name: `\${{ steps.report.outputs.name }}`,
     pattern: /^playwright-report-shard-[0-9]+$/,
@@ -57,13 +66,13 @@ const ARTIFACT_POLICY = [
   { name: "mobilerpg-spell-pngs", ceiling: 7 },
   { name: "artifact-storage-trend", ceiling: 7 },
   {
-    name: `fight-model-\${{ inputs.task }}`,
-    pattern: new RegExp(`^fight-model-(${FIGHT_TASKS})$`),
+    name: `fight-model-\${{ inputs.task }}\${{ inputs.task == 'enemy-power' && format('-part-{0}', matrix.part) || '' }}`,
+    pattern: new RegExp(`^fight-model-(${FIGHT_TASKS})(-part-[1-5])?$`),
     ceiling: 90,
   },
   {
-    name: `fight-model-\${{ inputs.task }}-results`,
-    pattern: new RegExp(`^fight-model-(${FIGHT_TASKS})-results$`),
+    name: `fight-model-\${{ inputs.task }}\${{ inputs.task == 'enemy-power' && format('-part-{0}', matrix.part) || '' }}-results`,
+    pattern: new RegExp(`^fight-model-(${FIGHT_TASKS})(-part-[1-5])?-results$`),
     ceiling: 7,
   },
 ];

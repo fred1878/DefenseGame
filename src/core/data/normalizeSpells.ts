@@ -41,6 +41,13 @@ export const SPELL_MECHANIC_TYPE_BOOT_FIELDS: Record<
     "blinkPartialMoveEpsilonWu",
     "blinkEdgeInsetWu",
   ],
+  dash: [
+    "dashDistanceWu",
+    "dashDurationMs",
+    "dashResolveBinarySearchIterations",
+    "dashPartialMoveEpsilonWu",
+    "dashEdgeInsetWu",
+  ],
   ice_wall: [
     "iceWallDistanceWu",
     "iceWallDurationMs",
@@ -76,6 +83,8 @@ export const SPELL_OPTIONAL_RIDER_BOOT_FIELDS = [
   "curseDamageTakenPct",
   "shieldShockDamage",
   "requiresBurningTarget",
+  "castWhileMoving",
+  "castMoveSpeedPct",
 ] as const;
 
 /** Rows that must author their own cast/aim range — no global fallback. */
@@ -120,6 +129,7 @@ const SPELLS_WITHOUT_KNOCKBACK: ReadonlySet<SpellMechanicType> = new Set([
   "ice_wall",
   "buff",
   "blink",
+  "dash",
   "channeled",
   "channeled_area",
   "shield",
@@ -208,6 +218,54 @@ function validateSpellAmounts(def: SpellDefinition, path: string): void {
       `${path}.requiresBurningTarget must be a boolean`,
     );
   }
+  validateCastWhileMovingFields(def, path);
+}
+
+/** A windup that lets the hero walk must give the walk speed percentage. */
+function validateCastWhileMovingFields(
+  def: SpellDefinition,
+  path: string,
+): void {
+  if (
+    def.castWhileMoving !== undefined &&
+    typeof def.castWhileMoving !== "boolean"
+  ) {
+    throw new ConfigLoadError(`${path}.castWhileMoving must be a boolean`);
+  }
+  if (def.castWhileMoving !== true) return;
+  const pct = requireFiniteNumber(
+    def.castMoveSpeedPct,
+    `${path}.castMoveSpeedPct`,
+  );
+  if (pct <= 0 || pct > 100) {
+    throw new ConfigLoadError(`${path}.castMoveSpeedPct must be in (0, 100]`);
+  }
+}
+
+/** Dash distance, glide time and landing search fields. */
+function validateDashFields(def: SpellDefinition, path: string): void {
+  const distance = requireFiniteNumber(
+    def.dashDistanceWu,
+    `${path}.dashDistanceWu`,
+  );
+  const duration = requireFiniteNumber(
+    def.dashDurationMs,
+    `${path}.dashDurationMs`,
+  );
+  requireFiniteNumber(
+    def.dashResolveBinarySearchIterations,
+    `${path}.dashResolveBinarySearchIterations`,
+  );
+  requireFiniteNumber(
+    def.dashPartialMoveEpsilonWu,
+    `${path}.dashPartialMoveEpsilonWu`,
+  );
+  if (distance <= 0) {
+    throw new ConfigLoadError(`${path}.dashDistanceWu must be > 0`);
+  }
+  if (duration <= 0) {
+    throw new ConfigLoadError(`${path}.dashDurationMs must be > 0`);
+  }
 }
 
 function validateFrostArmorBuffFields(
@@ -283,6 +341,9 @@ function validateSpellMechanicFields(def: SpellDefinition, path: string): void {
         def.blinkPartialMoveEpsilonWu,
         `${path}.blinkPartialMoveEpsilonWu`,
       );
+      return;
+    case "dash":
+      validateDashFields(def, path);
       return;
     case "channeled_area":
       requireBlastRadiusWu(def, path);

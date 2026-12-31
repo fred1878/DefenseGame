@@ -66,7 +66,7 @@ describe("learnRefusalText", () => {
 
   it("reports the row gate before the chain", () => {
     expect(learnRefusalText(catalog, { ranks: {}, earned: 1 }, "a2x", 1)).toBe(
-      "2 vigils to open this station",
+      "Station II needed",
     );
   });
 

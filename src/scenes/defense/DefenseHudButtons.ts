@@ -117,7 +117,7 @@ export type DefenseHudActionButtonsInput = {
   showLeave: boolean;
   onUsePotion: () => void;
   onUseBomb: () => void;
-  onLeave: () => void;
+  onLeave?: () => void;
 };
 
 /**
@@ -225,7 +225,7 @@ export function createDefenseHudActionButtons(
       leaveBtn.x,
       leaveBtn.y,
       "Return to town",
-      input.onLeave,
+      input.onLeave!,
       {
         width: leaveBtn.width,
         height: leaveBtn.height,

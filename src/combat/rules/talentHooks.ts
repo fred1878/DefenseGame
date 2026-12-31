@@ -121,8 +121,20 @@ export type TalentHooks = {
   dodgePlayerHit: () => boolean;
   /** A hit was ignored; return it to its attacker (Stolen Frame). */
   onPlayerHitIgnored: (amount: number, attackerId?: string) => void;
-  /** A weapon hit landed; roll talent hit reactions (Kairos' Due). */
-  onWeaponHitTalent: (targetId: string) => void;
+  /** Apply a stunned on-hit proc, with Kairos' Due line spread when it applies. */
+  applyStunFromProc: (
+    enemyId: string,
+    ms: number,
+    source: string | undefined,
+    apply: (enemyId: string, ms: number) => void,
+  ) => void;
+  /** A spell direct hit landed; roll scoped on-hit procs (Kairos slow/stun). */
+  onSpellDirectHitProcs: (targetId: string) => void;
+  /**
+   * Extra damage taken from brittle on non-frost hits (1 = none). Wired from
+   * the scene's enemy status map.
+   */
+  brittleDamageTakenMult: (enemyId: string, type: DamageType) => number;
 };
 
 const NO_HOOKS: TalentHooks = {
@@ -168,7 +180,9 @@ const NO_HOOKS: TalentHooks = {
   stunDurationMs: (ms) => ms,
   dodgePlayerHit: () => false,
   onPlayerHitIgnored: () => undefined,
-  onWeaponHitTalent: () => undefined,
+  applyStunFromProc: (_enemyId, _ms, _source, apply) => apply(_enemyId, _ms),
+  onSpellDirectHitProcs: () => undefined,
+  brittleDamageTakenMult: () => 1,
 };
 
 let hooks: TalentHooks = NO_HOOKS;
@@ -421,7 +435,25 @@ export function noteTalentHitIgnored(
   hooks.onPlayerHitIgnored(amount, attackerId);
 }
 
-/** Report a weapon hit for talent on-hit reactions. */
-export function noteTalentWeaponHitTalent(targetId: string): void {
-  hooks.onWeaponHitTalent(targetId);
+/** Apply a stunned on-hit proc through the talent runtime (Kairos' Due). */
+export function talentApplyStunFromProc(
+  enemyId: string,
+  ms: number,
+  source: string | undefined,
+  apply: (enemyId: string, ms: number) => void,
+): void {
+  hooks.applyStunFromProc(enemyId, ms, source, apply);
+}
+
+/** Report a spell direct hit for scoped on-hit procs. */
+export function noteSpellDirectHitProcs(targetId: string): void {
+  hooks.onSpellDirectHitProcs(targetId);
+}
+
+/** Brittle damage-taken multiplier for one hit (1 when none applies). */
+export function talentBrittleDamageTakenMult(
+  enemyId: string,
+  type: DamageType,
+): number {
+  return hooks.brittleDamageTakenMult(enemyId, type);
 }

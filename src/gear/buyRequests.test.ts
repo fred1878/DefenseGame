@@ -164,6 +164,16 @@ describe("buyRequests", () => {
     const r = resolved(item(1, "blade"));
     expect(requestPayout(r, config)).toBe(Math.round(r.price * 1.5));
     expect(requestPayout(r, { ...config, payoutPct: 0 })).toBe(1);
+    const rushed = {
+      ...createNewSave(),
+      flags: ["buy_request_deadline"],
+    };
+    expect(requestPayout(r, config, rushed)).toBe(Math.round(r.price * 1.65));
+    const favoured = {
+      ...createNewSave(),
+      permanents: ["trader_favour"],
+    };
+    expect(requestPayout(r, config, favoured)).toBe(Math.round(r.price * 1.65));
   });
 
   it("names the locked copies a request cannot take", () => {

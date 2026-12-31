@@ -2,6 +2,7 @@ import { SAVE_VERSION, type SaveGame } from "./saveTypes";
 import { saveSlotStorageKey } from "./storageKeys";
 import { normalizeSave } from "./GameState";
 import { keepUnreadableSave, parseStoredSave } from "./saveRepository";
+import { noteSaveReadFailure } from "./saveRecovery";
 import { readStored, removeStored, writeStoredJson } from "./storageWrite";
 
 export const SAVE_SLOT_COUNT = 5;
@@ -129,8 +130,15 @@ function readSlotSave(
   const read = parseStoredSave(raw);
   if (read.ok) return read;
   const keep = keepUnreadableSave(read.reason);
-  if (!keep) removeStored(key);
-  return { ok: false, newerVersion: keep };
+  if (keep) return { ok: false, newerVersion: true };
+  removeStored(key);
+  noteSaveReadFailure({
+    source: "slot",
+    slotIndex: index,
+    reason: read.reason,
+    raw,
+  });
+  return { ok: false, newerVersion: false };
 }
 
 /** Slot summary for the save menu, or null when empty / unreadable. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { talentFixture } from "../../test/talentFixture";
+import { getTalentCatalog } from "../../talents/talentCatalog";
 import { TALENT_LAYOUT as L } from "./talentPanelLayout";
 import { attunementBoxView } from "./attunementBox";
 
@@ -15,11 +16,11 @@ describe("attunementBoxView", () => {
       { ranks: { a1: 30 }, earned: 30 },
       tree,
     );
-    expect(view.fullTier).toBe(18);
+    expect(view.fullTier).toBe(15);
     expect(view.tier).toBe(3);
-    expect(view.label).toBe("18 / 18 TO ATTUNE");
+    expect(view.label).toBe("15 / 15 TO ATTUNE");
     expect(view.bar.fillW).toBe(view.bar.w);
-    expect(view.tiers.map((t) => t.need)).toEqual([6, 12, 18]);
+    expect(view.tiers.map((t) => t.need)).toEqual([5, 10, 15]);
     expect(view.tiers.every((t) => t.earned)).toBe(true);
     expect(view.tiers.some((t) => t.next)).toBe(false);
   });
@@ -30,7 +31,7 @@ describe("attunementBoxView", () => {
       { ranks: { a1: 12 }, earned: 12 },
       tree,
     );
-    expect(view.label).toBe("12 / 18 TO ATTUNE");
+    expect(view.label).toBe("12 / 15 TO ATTUNE");
     expect(view.tiers.map((t) => t.earned)).toEqual([true, true, false]);
     expect(view.tiers.map((t) => t.next)).toEqual([false, false, true]);
     // One notch per tier boundary before the last.
@@ -48,13 +49,21 @@ describe("attunementBoxView", () => {
   it("fills only as far as the spend has reached", () => {
     const view = attunementBoxView(
       catalog,
-      { ranks: { a1: 6 }, earned: 6 },
+      { ranks: { a1: 5 }, earned: 5 },
       tree,
     );
     expect(view.tier).toBe(1);
-    // The bar spans 0–18, so the first tier fills a third of it.
+    // The bar spans 0–15, so the first tier fills a third of it.
     expect(view.bar.fillW).toBeCloseTo(view.bar.w / 3);
-    expect(view.label).toBe("6 / 18 TO ATTUNE");
+    expect(view.label).toBe("5 / 15 TO ATTUNE");
+  });
+
+  it("uses spell-direct proc wording on the Kairos attunement box", () => {
+    const catalog = getTalentCatalog();
+    const kairos = catalog.trees.find((t) => t.id === "kairos");
+    if (!kairos) throw new Error("kairos tree missing");
+    const view = attunementBoxView(catalog, { ranks: {}, earned: 0 }, kairos);
+    expect(view.tiers[2]!.bonus).toContain("weapon or spell hit");
   });
 
   it("leaves the payoff line off a tier the tree has no entry for", () => {

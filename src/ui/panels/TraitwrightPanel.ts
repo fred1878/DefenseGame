@@ -82,7 +82,6 @@ export class TraitwrightPanel {
   private readonly emptyArt: Phaser.GameObjects.Image;
   private readonly salvage: Button;
   private readonly imprint: Button;
-  private readonly footnote: Phaser.GameObjects.Text;
   private readonly itemInfo: ItemInfoOverlay;
   private state = createTraitwrightState();
   private tornDown = false;
@@ -103,7 +102,7 @@ export class TraitwrightPanel {
     this.lease = o.lease;
     const kit = this.kit;
 
-    const head = kit.header("Traitwright", () => this.destroy(), "sparkles");
+    const head = kit.header("Traitwright", () => this.destroy());
     this.subtitle = head.subtitle;
     this.goldText = head.gold;
     this.closeTap = head.close;
@@ -213,14 +212,6 @@ export class TraitwrightPanel {
       "sparkles",
       () => this.onImprint(),
     );
-    // Canvas Text: the footnote wraps, which only a canvas Text lays out.
-    this.footnote = kit.text(270, 986, "", {
-      size: 12,
-      color: DG_THEME.textSecondary,
-      originX: 0.5,
-      originY: 0.5,
-      wrap: 500,
-    });
     this.itemInfo = createItemInfoOverlay(scene, this.root);
     this.refresh();
     kit.whenTitleFontReady(() => {
@@ -321,17 +312,17 @@ export class TraitwrightPanel {
               radius: 12,
             },
       );
+      const chipText = c.summary ? `${c.label}\n${c.summary}` : c.label;
       chip.label
-        .setText(c.label)
+        .setText(chipText)
         .setColor(c.selected ? DG_THEME.bgPanel : DG_THEME.textPrimary);
-      chip.label.fit(c.label, CHIP_W - 10);
+      chip.label.fit(chipText, CHIP_W - 10);
     });
 
     this.detail.show(v.detail, "");
     this.emptyArt.setVisible(this.artReady && !v.detail.tile);
     this.setAction(this.salvage, v, "salvage");
     this.setAction(this.imprint, v, "imprint");
-    this.footnote.setText(v.footnote.text).setColor(v.footnote.color);
   }
 
   private setAction(

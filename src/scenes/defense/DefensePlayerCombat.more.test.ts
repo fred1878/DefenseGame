@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Player } from "../../entities/Player";
+import * as playerConfig from "../../config/player";
+import { asScene, fakeScene } from "../../test/fakeScene";
+import { setAdventureActorScale } from "../../config/worldScale";
 import {
   DefensePlayerCombat,
   type DefensePlayerCombatHost,
@@ -32,7 +35,7 @@ function makePlayer(patch: Record<string, unknown> = {}): Player {
 function makeCombat(player: Player, patch: Record<string, unknown> = {}) {
   const projectiles: unknown[] = [];
   const host = {
-    scene: { textures: { exists: () => false } },
+    scene: asScene(fakeScene()),
     player,
     enemies: [],
     projectiles,
@@ -84,6 +87,35 @@ describe("DefensePlayerCombat auto attack guards", () => {
     expect(combat.resolveStrikeMode(true)).toBe("ranged");
   });
 
+  it("picks melee in auto mode when a living foe is inside melee range", () => {
+    const { combat } = makeCombat(makePlayer({ mode: "auto" }), {
+      enemies: [
+        {
+          damageable: { alive: true },
+          sprite: { x: 8, y: 0 },
+        },
+      ],
+    });
+    expect(combat.resolveStrikeMode(true)).toBe("melee");
+  });
+
+  it("stays ranged when a solid structure hides the foe in melee range", () => {
+    const { combat } = makeCombat(makePlayer({ mode: "auto" }), {
+      enemies: [
+        {
+          id: "hidden",
+          damageable: { alive: true },
+          sprite: { x: 8, y: 0 },
+        },
+      ],
+      targeting: {
+        facingTarget: vi.fn(() => null),
+        canSeeEnemy: (e: { id: string }) => e.id !== "hidden",
+      },
+    });
+    expect(combat.resolveStrikeMode(true)).toBe("ranged");
+  });
+
   it("tints a ranged shot when the gear projectile authors one", () => {
     const setTint = vi.fn();
     spawnPlayerProjectile.mockReturnValue({ sprite: { setTint } });
@@ -107,4 +139,34 @@ describe("DefensePlayerCombat auto attack guards", () => {
     expect(setTint).not.toHaveBeenCalled();
     expect(projectiles).toHaveLength(1);
   });
+});
+
+it.each([
+  [1, 320],
+  [0.75, 240],
+  [0.5, 160],
+])("fires a ranged shot at actor scale %s with speed %s", (scale, speed) => {
+  spawnPlayerProjectile.mockClear();
+  spawnPlayerProjectile.mockReturnValue({ sprite: { setTint: vi.fn() } });
+  gearRangedProjectile.mockReturnValue(undefined);
+  const fixture = {
+    ...playerConfig.playerTuning(),
+    projectileSpeedWu: 320,
+    rangedMaxRangeWu: 200,
+  };
+  const spy = vi.spyOn(playerConfig, "playerTuning").mockReturnValue(fixture);
+  try {
+    const scene = fakeScene();
+    setAdventureActorScale(asScene(scene).registry, scale);
+    const { combat } = makeCombat(makePlayer(), {
+      scene: asScene(scene),
+      wu: (n: number) => n * scale,
+    });
+    combat.fireProjectile(9);
+    const args = spawnPlayerProjectile.mock.calls[0]!;
+    expect(args[4]).toBe(speed);
+    expect(args[6]).toBe(200 * scale);
+  } finally {
+    spy.mockRestore();
+  }
 });

@@ -1,5 +1,4 @@
 import type Phaser from "phaser";
-import { replanEnemyPath } from "../../ai/brainShared";
 import { arcHitboxHitsTarget } from "../../combat/rules/Hitbox";
 import {
   allyWeaponHit,
@@ -37,6 +36,8 @@ import {
 } from "../../entities/allyBodySeparation";
 import type { NavGrid } from "../../pathfinding/grid";
 import { hasLineOfSight } from "../../pathfinding/los";
+import { followNavPath } from "../../pathfinding/navigation";
+import { tuning } from "../../tuning/gameTuning";
 import type { AllyHoldLine } from "../../debug/PathDebugDraw";
 import {
   ALLY_BODY_RADIUS_WU,
@@ -48,6 +49,7 @@ import {
   type AllySpec,
 } from "../../entities/Ally";
 import type { AllyHudDisposition } from "../../ui/hud/allyNameplate";
+import { DefenseBoneWalls } from "./DefenseBoneWalls";
 
 /** World units: with nothing in reach, the zombie walks back inside this ring. */
 export const ZOMBIE_LEASH_WU = 180;
@@ -84,6 +86,8 @@ export type DefenseAlliesHost = {
   onSummon: () => void;
   /** An ally died (Grave Pact). */
   onAllyDeath: () => void;
+  /** Bone Wall: curse an enemy that touches or hits the wall. */
+  applyCurse?: ((enemyId: string, pct: number, ms: number) => void) | undefined;
   /** The night cleared `count` living allies; no death procs run. */
   onAlliesCleared: (count: number) => void;
   /** An ally's hit landed (Requiem). */
@@ -123,7 +127,11 @@ export class DefenseAllies {
   /** Which wraith takes the next enemy the player damages. */
   private wraithTurn = 0;
 
-  constructor(private readonly host: DefenseAlliesHost) {}
+  readonly boneWalls: DefenseBoneWalls;
+
+  constructor(private readonly host: DefenseAlliesHost) {
+    this.boneWalls = new DefenseBoneWalls(host);
+  }
 
   private get abilities(): TalentAbilities {
     return talentCombatAbilities();
@@ -257,6 +265,7 @@ export class DefenseAllies {
     }
     this.tickSlowAura(now);
     this.resolveBodyOverlaps();
+    this.boneWalls.tick(deltaMs);
     this.dropDead();
   }
 
@@ -351,10 +360,17 @@ export class DefenseAllies {
         this.allies[write++] = ally;
         continue;
       }
+      this.raiseBoneWall(ally.sprite.x, ally.sprite.y);
       retireAlly(ally);
       this.host.onAllyDeath();
     }
     this.allies.length = write;
+  }
+
+  /** Bone Wall: raise a wall where any player ally died, if learned. */
+  raiseBoneWall(x: number, y: number): void {
+    const wall = this.abilities.boneWall;
+    if (wall) this.boneWalls.raise(x, y, wall);
   }
 
   private tickZombie(ally: AllyInstance, deltaMs: number, now: number): void {
@@ -507,40 +523,40 @@ export class DefenseAllies {
     deltaMs: number,
     stopPx: number,
   ): void {
-    const nav = ally.nav;
-    const waypointPx = this.host.wu(ZOMBIE_WAYPOINT_WU);
-    nav.replanMs = Math.max(0, nav.replanMs - deltaMs);
-    if (nav.replanMs <= 0 || nav.path.length === 0) {
-      replanEnemyPath(
-        nav,
-        this.host.navGrid(),
-        ally.sprite.x,
-        ally.sprite.y,
-        goalX,
-        goalY,
-        waypointPx,
-        undefined,
-        undefined,
+    const reg = ally.sprite.scene.registry;
+    const field = this.host.bounds();
+    const move = followNavPath(
+      ally.nav,
+      this.host.navGrid(),
+      ally.sprite.x,
+      ally.sprite.y,
+      goalX,
+      goalY,
+      deltaMs,
+      {
+        bounds: {
+          minX: field.x,
+          minY: field.y,
+          maxX: field.x + field.width,
+          maxY: field.y + field.height,
+        },
+        waypointRadius: this.host.wu(ZOMBIE_WAYPOINT_WU),
+        replanMs: DEFENSE_MAP.pathReplanMs,
+        stallMs: DEFENSE_MAP.pathStallMs,
+        stallProgressPx: worldUnit(
+          tuning("enemyAi").pathing.stallProgressWu,
+          reg,
+        ),
         // A structure is a wall to an ally: it walks around, never breaches.
-        false,
-      );
-      nav.replanMs = DEFENSE_MAP.pathReplanMs;
-    }
-    if (nav.pathIndex < nav.path.length) {
-      const wp = nav.path[nav.pathIndex]!;
-      if (
-        Math.hypot(wp.x - ally.sprite.x, wp.y - ally.sprite.y) <= waypointPx
-      ) {
-        nav.pathIndex += 1;
-      }
-    }
-    const next = nav.path[nav.pathIndex];
-    if (!next) {
-      this.walkTo(ally, goalX, goalY, deltaMs, stopPx);
-      return;
-    }
-    const last = nav.pathIndex === nav.path.length - 1;
-    this.walkTo(ally, next.x, next.y, deltaMs, last ? stopPx : 0);
+        agentClearancePx: worldUnit(ALLY_BODY_RADIUS_WU, reg),
+        speedPxPerSec: worldUnit(ally.spec.moveSpeedWu, reg),
+        stopPx,
+      },
+    );
+    if (!move.moved) return;
+    ally.sprite.x = move.x;
+    ally.sprite.y = move.y;
+    faceAlly(ally, move.dx, move.dy);
   }
 
   /** Walk at most `speed * delta` toward a point, clamped to the field. */
@@ -789,6 +805,7 @@ export class DefenseAllies {
 
   /** Night ended: the risen dead fall where they stand, with no death procs. */
   killAll(): void {
+    this.boneWalls.clear();
     let living = 0;
     for (const ally of this.allies) {
       if (ally.damageable.alive) living++;
@@ -800,6 +817,7 @@ export class DefenseAllies {
   }
 
   clear(): void {
+    this.boneWalls.clear();
     let living = 0;
     for (const ally of this.allies) {
       if (ally.damageable.alive) living++;

@@ -12,7 +12,11 @@ import {
   structuresFixture,
   useStructuresFixture,
 } from "../test/structuresFixture";
-import { structureRebuildCost } from "./structureEconomy";
+import {
+  repairAllFullCost,
+  structureInvestedGold,
+  structureRebuildCost,
+} from "./structureEconomy";
 import type { PlacedStructure } from "./structureTypes";
 
 const cfg = () => getStructuresConfig();
@@ -171,8 +175,13 @@ describe("structureNightEnd", () => {
     expect(summary.lostCount).toBe(1);
     expect(summary.damagedCount).toBe(1);
     // The bill also covers the rebuild of the lost palisade and the old ruin.
+    const damaged = before[0]!;
+    const invested = structureInvestedGold(cfg(), damaged);
+    const hpRepair = Math.ceil(
+      ((120 - 60) / 120) * ((invested * cfg().repairHpPct) / 100),
+    );
     expect(summary.repairGold).toBe(
-      Math.ceil(60 * cfg().repairGoldPerHp) +
+      hpRepair +
         structureRebuildCost(cfg(), before[1]!) +
         structureRebuildCost(cfg(), before[2]!),
     );
@@ -190,11 +199,11 @@ describe("structureNightEnd", () => {
       [{ uid: "a", hp: 60, alive: true }],
       true,
     );
-    // 60 missing HP cost 5g; the wear takes 12 more, so the bill is 6g (1g wear).
-    expect(summary.repairGold).toBe(6);
+    // Night damage dominates; wear can add a little when the ceil steps up.
+    expect(summary.repairGold).toBe(3);
     expect(summary.wearGold).toBe(1);
     expect(structureSummaryText(worn, summary)).toBe(
-      "repair 6g (won-night wear 1g)",
+      "repair 3g (won-night wear 1g)",
     );
   });
 
@@ -214,6 +223,27 @@ describe("structureNightEnd", () => {
     );
   });
 
+  it("prices the summary bill and wear share with the night repair discount", () => {
+    const worn = structuresFixture({ structureWinWearPct: 10 });
+    const before = [palisade("a", 120)];
+    const ends = [{ uid: "a", hp: 1, alive: true }];
+    const full = settleStructuresAtNightEnd(worn, before, ends, true);
+    const cut = settleStructuresAtNightEnd(worn, before, ends, true, 25);
+    expect(full.summary.repairGold).toBe(
+      repairAllFullCost(worn, full.structures),
+    );
+    expect(cut.summary.repairGold).toBe(
+      repairAllFullCost(worn, cut.structures, 25),
+    );
+    expect(cut.summary.repairGold).toBeLessThan(full.summary.repairGold);
+    expect(structureSummaryText(worn, cut.summary)).toContain(
+      `repair ${cut.summary.repairGold}g`,
+    );
+    expect(wonNightWearCost(worn, before, 25)).toBeLessThanOrEqual(
+      wonNightWearCost(worn, before),
+    );
+  });
+
   it("quotes the next win's wear before the night", () => {
     const worn = structuresFixture({ structureWinWearPct: 10 });
     // A full wall: 12 HP of wear, 1g of repair, and the note agrees.
@@ -225,7 +255,6 @@ describe("structureNightEnd", () => {
       true,
     );
     expect(wonNightWearCost(worn, [palisade("a", 120)])).toBe(summary.wearGold);
-    // A damaged wall pays for the wear on what still stands (5g -> 6g).
     expect(wonNightWearCost(worn, [palisade("a", 100)])).toBe(1);
   });
 

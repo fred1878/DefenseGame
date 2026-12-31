@@ -1,6 +1,8 @@
 import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import { COMBAT_FX_TEXTURE } from "../../content/assets";
+import { fxTextureGuard } from "../../content/fxGuard";
+import { worldDisplayPx, worldUnit } from "../../config/worldScale";
 
 /** MobileRPG blizzard slices scattered over the ground AoE while channeling. */
 const BLIZZARD_PARTICLE_BASE_SIZE_MIN = 22;
@@ -21,8 +23,13 @@ export class SpellBlizzardChannelFx {
     textureKey: string,
   ): void {
     this.stop();
-    if (!this.scene.textures.exists(textureKey)) return;
-    const count = Math.min(14, Math.max(8, Math.floor(radiusWu / 14)));
+    if (!fxTextureGuard(this.scene, [textureKey], "SpellBlizzardChannelFx"))
+      return;
+    const actor = worldDisplayPx(1, this.scene.registry);
+    const count = Math.min(
+      14,
+      Math.max(8, Math.floor(radiusWu / worldUnit(14, this.scene.registry))),
+    );
     for (let i = 0; i < count; i++) {
       const ang =
         (i / count) * Math.PI * 2 + Phaser.Math.FloatBetween(-0.2, 0.2);
@@ -33,7 +40,9 @@ export class SpellBlizzardChannelFx {
         Phaser.Math.Between(
           BLIZZARD_PARTICLE_BASE_SIZE_MIN,
           BLIZZARD_PARTICLE_BASE_SIZE_MAX,
-        ) * BLIZZARD_PARTICLE_VISUAL_SCALE;
+        ) *
+        BLIZZARD_PARTICLE_VISUAL_SCALE *
+        actor;
       const sprite = this.scene.add
         .image(x, y, textureKey)
         .setDepth(DEFENSE_RENDER_DEPTH.enemyCombatFx)
@@ -44,8 +53,8 @@ export class SpellBlizzardChannelFx {
       this.sprites.push(sprite);
       const drift = this.scene.tweens.add({
         targets: sprite,
-        x: x + Phaser.Math.FloatBetween(-10, 10),
-        y: y + Phaser.Math.FloatBetween(-14, 6),
+        x: x + Phaser.Math.FloatBetween(-10, 10) * actor,
+        y: y + Phaser.Math.FloatBetween(-14, 6) * actor,
         alpha: { from: sprite.alpha, to: sprite.alpha * 0.35 },
         duration: Phaser.Math.Between(280, 520),
         yoyo: true,

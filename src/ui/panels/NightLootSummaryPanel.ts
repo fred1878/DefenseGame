@@ -5,8 +5,9 @@ import {
   buildNightReport,
   type NightReportCounters,
 } from "../../gear/nightReportView";
-import type { GearCatalog } from "../../gear/gearTypes";
+import type { EquipSlot, GearCatalog } from "../../gear/gearTypes";
 import type { SaveGame } from "../../core/save/saveTypes";
+import { relicSlotUnlocked } from "../../systems/permanents";
 import { playUiSfx } from "../../audio/uiSfx";
 import { runDefenseUiFactory } from "../../world/defenseWorldAddHook";
 import type { TouchButtonHandle } from "../touch/touchButton";
@@ -18,6 +19,7 @@ import {
   type NightTip,
 } from "../gearPanel/nightDropView";
 import { DG_THEME } from "../theme/dgTheme";
+import { createCodexToast, type CodexToast } from "../gearPanel/codexToast";
 import {
   layoutNightLootSummary,
   type NightSummaryLayout,
@@ -37,7 +39,7 @@ import {
   paintTips,
 } from "./nightLootSummaryCard";
 import { type DropRowHooks, paintDropRowView } from "./nightLootSummaryRows";
-import { paintCompareTip } from "./nightLootSummaryTip";
+import { type CompareTipResult, paintCompareTip } from "./nightLootSummaryTip";
 import { NightReportPanel, type ReportTab } from "./NightReportPanel";
 import {
   addButtonTapTarget,
@@ -58,8 +60,8 @@ export {
 export type NightDropsContext = {
   catalog: GearCatalog;
   getSave: () => SaveGame;
-  /** Equip `uid` (a swap), persist, and return the new save. */
-  equip: (uid: number) => SaveGame;
+  /** Equip `uid` (a swap) into `slot` when chosen, persist, and return the save. */
+  equip: (uid: number, slot?: EquipSlot) => SaveGame;
   uids: readonly number[];
 };
 
@@ -75,6 +77,8 @@ export type NightSummaryExtras = {
    * `cost` is at most the card's total gold.
    */
   repair?: { cost: number; run: () => number };
+  /** Toast for uniques this night added to the codex (empty/none: no toast). */
+  codexNotice?: string;
 };
 
 /**
@@ -100,10 +104,12 @@ export class NightLootSummaryPanel {
   private reportPanel: NightReportPanel | null = null;
   private reportTap: Tap | null = null;
   private repair: { cost: number; run: () => number } | null = null;
+  private codexToast: CodexToast | null = null;
   private repairNote: Phaser.GameObjects.Text | null = null;
   private repairDone = false;
   private goldText: Phaser.GameObjects.Text | null = null;
   private goldTotal = 0;
+  private layout!: NightSummaryLayout;
   private tip: {
     layer: Phaser.GameObjects.Container;
     uid: number;
@@ -235,6 +241,8 @@ export class NightLootSummaryPanel {
     this.scene.events.off("shutdown", this.shutdownHandler);
     this.reportPanel?.destroy();
     this.reportPanel = null;
+    this.codexToast?.destroy();
+    this.codexToast = null;
     this.root.destroy();
     if (this.returnBtn.container.active !== false) {
       this.returnBtn.container.destroy();
@@ -279,6 +287,7 @@ export class NightLootSummaryPanel {
             dropsSave.gear,
             extras.drops.uids,
             dropsSave.night,
+            relicSlotUnlocked(dropsSave),
           )
         : null;
     const fallbackRows = summary.items.filter((i) => !i.sold);
@@ -289,6 +298,7 @@ export class NightLootSummaryPanel {
       report: !!this.reportCounters,
       repair: this.repair !== null,
     });
+    this.layout = L;
 
     kit.box(L.cardX, L.cardTop, L.cardW, L.cardH, {
       fill: DG_THEME.bgPanel,
@@ -331,6 +341,15 @@ export class NightLootSummaryPanel {
         : null;
 
     const returnBtn = paintReturnButton(scene, L, () => this.returnToTown());
+    if (extras.codexNotice) {
+      this.codexToast = createCodexToast(kit, {
+        x: 70,
+        y: 8,
+        w: 400,
+        h: 40,
+      });
+      this.codexToast.show(extras.codexNotice);
+    }
     return { root, returnBtn, repairBtn };
   }
 
@@ -416,11 +435,11 @@ export class NightLootSummaryPanel {
     this.setRepairVisible(true);
   }
 
-  private equip(uid: number): void {
+  private equip(uid: number, slot?: EquipSlot): void {
     const ctx = this.drops;
     if (!ctx || this.tornDown) return;
     const before = ctx.getSave();
-    const next = ctx.equip(uid);
+    const next = ctx.equip(uid, slot);
     if (next.gear !== before.gear) playUiSfx(this.scene, "equip");
     this.hideTip();
     this.refreshRows();
@@ -430,7 +449,13 @@ export class NightLootSummaryPanel {
     const ctx = this.drops;
     if (!ctx) return;
     const save = ctx.getSave();
-    const rows = nightDropRows(ctx.catalog, save.gear, ctx.uids, save.night);
+    const rows = nightDropRows(
+      ctx.catalog,
+      save.gear,
+      ctx.uids,
+      save.night,
+      relicSlotUnlocked(save),
+    );
     for (const view of this.rows) {
       const row = rows.find((r) => r.uid === view.uid);
       if (row) paintDropRow(view, row);
@@ -446,31 +471,67 @@ export class NightLootSummaryPanel {
   }
 
   /** Compare tooltip for a drop; pinned (tap) adds buttons + tap-outside close. */
-  private showTip(uid: number, pinned: boolean): void {
+  private showTip(
+    uid: number,
+    pinned: boolean,
+    compareSlot: EquipSlot | null = null,
+  ): void {
     const ctx = this.drops;
     if (!ctx || this.tornDown) return;
     this.hideTip();
     const view = this.rows.find((r) => r.uid === uid);
     if (!view) return;
     const save = ctx.getSave();
-    const row = nightDropRows(ctx.catalog, save.gear, [uid], save.night)[0];
+    const relicUnlocked = relicSlotUnlocked(save);
+    const row = nightDropRows(
+      ctx.catalog,
+      save.gear,
+      [uid],
+      save.night,
+      relicUnlocked,
+    )[0];
     if (!row) return;
-    const cmp = nightDropCompare(ctx.catalog, save.gear, uid, save.night);
+    const cmp = nightDropCompare(
+      ctx.catalog,
+      save.gear,
+      uid,
+      save.night,
+      compareSlot,
+      relicUnlocked,
+    );
+    // Equip goes into the slot the tooltip compared against (single-slot items
+    // and worn drops have no choices, so Equip uses its default target).
+    const chosen = cmp.slots?.find((option) => option.selected)?.slot;
     const scene = this.scene;
     const layer = scene.add.container(0, 0);
     this.root.add(layer);
-    // Hide the card's buttons (they sit above it) while the tooltip is up.
-    this.returnBtn.container.setVisible(false).disableInteractive();
-    this.setRepairVisible(false);
     const kit = new DgKit(scene, layer);
-    const buttons = paintCompareTip(
+    const painted = paintCompareTip(
       kit,
       { view, row, cmp, pinned },
       {
         onClose: () => this.hideTip(),
-        onEquip: () => this.equip(uid),
+        onEquip: () => this.equip(uid, chosen),
+        onCompareSlot: (slot) => this.showTip(uid, pinned, slot),
       },
     );
-    this.tip = { layer, uid, pinned, buttons };
+    this.tip = { layer, uid, pinned, buttons: painted.buttons };
+    this.hideButtonsUnder(painted.box);
+  }
+
+  /**
+   * The card's buttons sit above the tooltip layer, so hide only the ones the
+   * tooltip covers. A tooltip that opens above its row leaves Back to Town up.
+   */
+  private hideButtonsUnder(box: CompareTipResult["box"]): void {
+    const L = this.layout;
+    const hit = (x: number, y: number, w: number, h: number): boolean =>
+      box.x < x + w && box.x + box.w > x && box.y < y + h && box.y + box.h > y;
+    if (hit(L.centerX - L.button.w / 2, L.button.y, L.button.w, L.button.h)) {
+      this.returnBtn.container.setVisible(false).disableInteractive();
+    }
+    if (L.repair && hit(L.innerL, L.repair.y, L.repair.w, L.repair.h)) {
+      this.setRepairVisible(false);
+    }
   }
 }

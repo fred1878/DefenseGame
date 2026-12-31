@@ -47,6 +47,21 @@ export function unsubscribeE2EGameEvents(): void {
   unsubscribeGameEvents?.();
 }
 
+type SceneKeyProbe = {
+  defenseActive: boolean;
+  adventureActive: boolean;
+  townRunning: boolean;
+  townLogical: boolean;
+  fallbackKey: string;
+};
+
+function activeSceneKey(p: SceneKeyProbe): string {
+  if (p.defenseActive && !p.townRunning) return "Defense";
+  if (p.adventureActive && !p.townRunning) return "Adventure";
+  if (p.townLogical) return "Town";
+  return p.fallbackKey;
+}
+
 export function attachE2EGame(game: Phaser.Game): void {
   if (!isE2EEnabled()) return;
 
@@ -67,15 +82,20 @@ export function attachE2EGame(game: Phaser.Game): void {
       townScene?.scene.isPaused?.() === true;
     const defense = game.scene.getScene("Defense");
     const defenseActive = defense?.scene.isActive() === true;
+    const adventure = game.scene.getScene("Adventure");
+    const adventureActive = adventure?.scene.isActive() === true;
     const townLogical = e2eReportsTownScene(game);
-    const key =
-      defenseActive && !townRunning
-        ? "Defense"
-        : townLogical
-          ? "Town"
-          : (game.scene.getScenes(true).find((s) => s.scene.isActive())?.scene
-              .key ?? "unknown");
-    const ready = key === "Town" || key === "Defense";
+    const fallbackKey =
+      game.scene.getScenes(true).find((s) => s.scene.isActive())?.scene.key ??
+      "unknown";
+    const key = activeSceneKey({
+      defenseActive,
+      adventureActive,
+      townRunning,
+      townLogical,
+      fallbackKey,
+    });
+    const ready = key === "Town" || key === "Defense" || key === "Adventure";
     const patch: Parameters<typeof publishE2E>[0] = {
       scene: key,
       ready,

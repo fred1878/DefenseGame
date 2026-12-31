@@ -9,14 +9,21 @@ import type { ShopSkin } from "../theme/shopTheme";
 /** Chips row under the tab belt; caps sized to match the shop's larger tabs. */
 const SHOP_CHIP_Y = 158;
 const SHOP_CHIP_H = 26;
+/** Vertical centre of the chip row, shared with sort and the page arrows. */
+export const SHOP_CHIP_ROW_MID = SHOP_CHIP_Y + SHOP_CHIP_H / 2;
 /** Category chip label size (All, Weapons, …). */
 const CHIP_FACE = 13;
 /** Pad either side of a chip's caps, inside its 2px edge. */
-const CHIP_PAD_X = 7;
+const CHIP_PAD_X = 4;
 /** Left edge of the first chip. */
 const CHIP_X = 16;
 /** Air between two chips. */
-const CHIP_GAP = 6;
+const CHIP_GAP = 4;
+/** Page arrows sit on the chip row, left of sort. */
+export const SHOP_PAGER_PREV_X = 396;
+export const SHOP_PAGER_NEXT_X = 444;
+/** Left edge of the previous-page tap; the chip row must stay left of this. */
+export const SHOP_PAGER_TAP_LEFT = SHOP_PAGER_PREV_X - 20;
 /** Left edge of the sort control; the chip row must stay left of this. */
 export const SHOP_SORT_TAP_LEFT = 470;
 
@@ -31,7 +38,7 @@ type Chip = {
 };
 
 /**
- * The shop's filter row: five category chips and the sort control beside them.
+ * The shop's filter row: five category chips, the page arrows and the sort control.
  *
  * A chip keeps the width its label needs in bold, measured once and cached, so
  * a settled row never rescales when the chosen chip changes.

@@ -51,6 +51,7 @@ function makeHost(): DefenseSpellDirectorHost {
       getFacingAngle: () => 0,
       faceToward: vi.fn(),
       showSpellCast: vi.fn(),
+      showInstantCast: vi.fn(),
       tryStartAttack: vi.fn(),
     } as unknown as DefenseSpellDirectorHost["player"],
     enemies: [enemy] as unknown as DefenseSpellDirectorHost["enemies"],

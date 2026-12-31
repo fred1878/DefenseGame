@@ -16,6 +16,7 @@ import { setActiveSaveSlot } from "../core/save/activeSlot";
 import { showTouchInput } from "../debug/DebugState";
 import { applySaveDebugSettings } from "../debug/saveDebugSettings";
 import { applySaveLoadout } from "../talents/talentRuntime";
+import { activateStoryQuests } from "../systems/questRules";
 import { pointsAvailable } from "../talents/talentRanks";
 import {
   DEBUG_MENU_CLOSE,
@@ -63,6 +64,7 @@ import {
 import { TOWN_ISO_BUILDING_TIERS } from "../world/townIso/townIsoStageData";
 import { TownIsoWorld } from "./town/TownIsoWorld";
 import { playCoinDeltaSfx } from "../audio/coinEconomySfx";
+import { activeMusicTrack, playMusic, stopMusic } from "../audio/music";
 import { playUiSfx } from "../audio/uiSfx";
 import { markBoot, measureBoot } from "../core/bootPerf";
 import { applyPixelRenderDebugSettings } from "../core/render/pixelRenderDebug";
@@ -70,6 +72,8 @@ import {
   ensureTownPanelArt,
   ensureTownReachableReady,
   isTownReachableReady,
+  SCENE_STATUS_DESTROYED,
+  SCENE_STATUS_SHUTDOWN,
 } from "./loading/GameAssetLoader";
 import { markE2EAssetsLoaded } from "../e2e/e2eAssets";
 import {
@@ -78,6 +82,8 @@ import {
   type TownHud,
 } from "./town/TownHeader";
 import { TownOverlays } from "./town/TownOverlays";
+import { launchDayActivity } from "./town/dayActivityLaunch";
+import { launchReverseSiegeDefense } from "./town/defenseLaunch";
 import { GAME } from "../config";
 import {
   readSafeInsets,
@@ -93,6 +99,7 @@ import { collectTownTouchDebugUiRects } from "./town/TownTouchDebug";
 import { isPointerOverInteractive } from "../input/pointerOverInteractive";
 import { getDataStore, getSave, setSave } from "../core/registryKeys";
 import { createSaveFailureNotice } from "../ui/panels/SaveFailureNotice";
+import { attachSaveRecovery } from "../ui/panels/SaveRecoveryPanel";
 
 export class TownScene extends Phaser.Scene {
   private save!: SaveGame;
@@ -101,11 +108,13 @@ export class TownScene extends Phaser.Scene {
   private debugButton!: ReturnType<typeof createTouchButton>;
   private gearButton!: ReturnType<typeof createTouchButton>;
   private talentsButton!: ReturnType<typeof createTouchButton>;
+  private settingsButton!: ReturnType<typeof createTouchButton>;
   private fullscreenButton!: ReturnType<typeof createTouchButton>;
   /** Repaints the Talents button's unspent-vigil badge. */
   private setTalentVigils: ((n: number) => void) | null = null;
   private buildingControls = new Map<string, TownBuildingControl>();
   private statusFlashEvent: Phaser.Time.TimerEvent | null = null;
+  private pendingStatusMessage: string | null = null;
   private touchDebug!: TouchInputDebugDraw;
   private fpsOverlay!: FpsDebugOverlay;
   private readonly overlays = new TownOverlays(this, {
@@ -127,11 +136,29 @@ export class TownScene extends Phaser.Scene {
     onStartNewSaveSlot: (slotIndex) => this.startNewSave(slotIndex),
     onGearChanged: (save) => this.applyGearChange(save),
     onShopStockChanged: (save) => this.applyShopStockChange(save),
+    onWallUpgraded: (save, message) => this.applyWallUpgrade(save, message),
     onFortifyChanged: (save) => this.applyFortifyChange(save),
     onFortifyClosed: () => this.refreshStatus(getDataStore(this.registry)),
+    onDayChanged: (save) => this.applyDayChange(save),
+    onStartNight: () =>
+      this.overlays.transitionToDefense(() => this.beginDefenseNight()),
+    onStartAdventure: () => {
+      const id = this.save.day?.activeRun?.activityId;
+      if (id) launchDayActivity(this, id);
+    },
+    onStartDefense: () => {
+      const id = this.save.day?.activeRun?.activityId;
+      launchReverseSiegeDefense(this, id);
+    },
   });
-  private readonly onInputModalityChanged = (): void =>
+  private readonly onInputModalityChanged = (): void => {
     this.syncTownBaseInput();
+    // Closing the day planner stops its track: resume Town's own loop when no
+    // modal owns the screen.
+    if (!blocksBaseLayerInput(this) && activeMusicTrack() === null) {
+      playMusic(this, "town");
+    }
+  };
   private readonly onDebugMenuClose = (): void => {
     popInputModality(this, INPUT_MODALITY.debugMenu.id);
     resumeFromDebugMenu(this);
@@ -141,8 +168,14 @@ export class TownScene extends Phaser.Scene {
     super({ key: "Town" });
   }
 
+  /** `statusMessage` is a one-shot line passed by the scene that returns here. */
+  init(data?: { statusMessage?: string }): void {
+    this.pendingStatusMessage = data?.statusMessage ?? null;
+  }
+
   create(): void {
     configureSceneInput(this);
+    playMusic(this, "town");
     applyPixelRenderDebugSettings(this.game);
     this.syncSaveFromRegistry();
     if (!this.save.spellBar.autoCastSpellIds) {
@@ -150,6 +183,12 @@ export class TownScene extends Phaser.Scene {
     }
     const store = getDataStore(this.registry);
     this.applyCampaignDefenseMap(store);
+    const storySave = activateStoryQuests(this.save, store.quests);
+    if (storySave !== this.save) {
+      this.save = storySave;
+      saveProgress(this.save);
+      setSave(this.registry, this.save);
+    }
     applySaveLoadout(this.save);
 
     this.hud = createTownHeader(this);
@@ -176,6 +215,11 @@ export class TownScene extends Phaser.Scene {
       this.buildingControls.set(c.buildingId, c);
     }
     this.refreshStatus(store);
+    if (this.pendingStatusMessage) {
+      const message = this.pendingStatusMessage;
+      this.pendingStatusMessage = null;
+      this.flashTransientStatus(message, store);
+    }
 
     const buttons = createTownHeaderButtons(this, {
       vigils: pointsAvailable(
@@ -191,10 +235,14 @@ export class TownScene extends Phaser.Scene {
         this.syncSaveFromRegistry();
         this.overlays.openTalentPanel();
       },
+      onSettings: () => {
+        this.overlays.openSettingsPanel();
+      },
     });
     this.debugButton = buttons.debugButton;
     this.gearButton = buttons.gearButton;
     this.talentsButton = buttons.talentsButton;
+    this.settingsButton = buttons.settingsButton;
     this.fullscreenButton = buttons.fullscreenButton;
     this.setTalentVigils = buttons.setTalentVigils;
 
@@ -202,9 +250,11 @@ export class TownScene extends Phaser.Scene {
     this.fpsOverlay = new FpsDebugOverlay(this);
     const saveNotice = createSaveFailureNotice(this);
     this.events.once("shutdown", () => saveNotice.destroy());
+    attachSaveRecovery(this);
     this.events.on(INPUT_MODALITY_CHANGED, this.onInputModalityChanged);
     this.game.events.on(DEBUG_MENU_CLOSE, this.onDebugMenuClose);
     this.events.on("shutdown", () => {
+      dismissTownSetupScenes(this.game);
       this.events.off(INPUT_MODALITY_CHANGED, this.onInputModalityChanged);
       this.game.events.off(DEBUG_MENU_CLOSE, this.onDebugMenuClose);
       clearInputModalities(this);
@@ -213,6 +263,7 @@ export class TownScene extends Phaser.Scene {
         this.statusFlashEvent = null;
       }
       this.overlays.teardown();
+      stopMusic(this);
       this.buildingControls.clear();
       this.world.destroy();
       this.touchDebug.destroy();
@@ -240,6 +291,7 @@ export class TownScene extends Phaser.Scene {
         : [
             ["town-gear", this.gearButton.container],
             ["town-talents", this.talentsButton.container],
+            ["town-settings", this.settingsButton.container],
             ["town-debug", this.debugButton.container],
           ],
     );
@@ -319,7 +371,15 @@ export class TownScene extends Phaser.Scene {
         markE2EAssetsLoaded(this.game);
       })
       .catch((err) => {
-        if (!this.scene?.manager || !this.scene.isActive()) return;
+        // A scene stop (delete-save restart, night start) interrupts the
+        // prefetch; that is expected, not a load failure. Detect it from the
+        // scene's terminal status instead of an error message string.
+        const status = this.sys?.settings?.status;
+        const sceneStopped =
+          status === SCENE_STATUS_SHUTDOWN || status === SCENE_STATUS_DESTROYED;
+        if (sceneStopped || !this.scene?.manager || !this.scene.isActive()) {
+          return;
+        }
         // This background warm-up failure must not trap the player: the panel
         // is modal and covers every town touch area, so it needs a Close. A
         // night start gates its own assets separately (transitionToDefense).
@@ -350,10 +410,23 @@ export class TownScene extends Phaser.Scene {
     setContainerInputEnabled(this.debugButton.container, enabled);
     setContainerInputEnabled(this.gearButton.container, enabled);
     setContainerInputEnabled(this.talentsButton.container, enabled);
+    setContainerInputEnabled(this.settingsButton.container, enabled);
     setContainerInputEnabled(this.fullscreenButton.container, enabled);
   }
 
-  /** Gear / talent changes: persist, re-apply gear + talent stats and refresh the header. */
+  /** A confirmed wall level: persist it, play the purchase and flash its HP. */
+  private applyWallUpgrade(save: SaveGame, message: string): void {
+    const goldBefore = this.save.gold;
+    this.save = save;
+    playCoinDeltaSfx(this, goldBefore, save.gold);
+    playUiSfx(this, "upgrade");
+    saveProgress(this.save);
+    setSave(this.registry, this.save);
+    const store = getDataStore(this.registry);
+    this.refreshStatus(store);
+    this.flashTransientStatus(message, store);
+  }
+
   /** Fortify spent / refunded gold or changed the layout: persist without re-baking Town. */
   private applyFortifyChange(save: SaveGame): void {
     this.save = save;
@@ -361,6 +434,7 @@ export class TownScene extends Phaser.Scene {
     setSave(this.registry, this.save);
   }
 
+  /** Gear / talent changes: persist, re-apply gear + talent stats and refresh the header. */
   private applyGearChange(save: SaveGame): void {
     this.save = syncPlayerHpMax(save);
     saveProgress(this.save);
@@ -381,6 +455,14 @@ export class TownScene extends Phaser.Scene {
     this.save = save;
     saveProgress(this.save);
     setSave(this.registry, this.save);
+  }
+
+  /** Planner commit (gold, flags, materials, time spent): persist and refresh the header. */
+  private applyDayChange(save: SaveGame): void {
+    this.save = save;
+    saveProgress(this.save);
+    setSave(this.registry, this.save);
+    this.refreshStatus(getDataStore(this.registry));
   }
 
   /** Make the slot the live run (autosaves now go there) and restart Town. */
@@ -496,6 +578,10 @@ export class TownScene extends Phaser.Scene {
       this.overlays.transitionToDefense(() => this.beginDefenseNight());
       return;
     }
+    if (result.kind === "openDayPlanner") {
+      this.overlays.openDayPlannerPanel();
+      return;
+    }
     if (result.kind === "openSpellBar") {
       this.overlays.openSpellSortPanel();
       return;
@@ -522,12 +608,17 @@ export class TownScene extends Phaser.Scene {
       this.overlays.openTraitwrightPanel();
       return;
     }
-    if (result.kind === "openShop") {
+    if (result.kind === "openWallUpgrade") {
       this.syncSaveFromRegistry();
-      this.overlays.openGearPanel(result.shop);
+      this.overlays.openWallUpgrade();
       return;
     }
-    if (result.kind === "upgraded") {
+    if (result.kind === "openShop") {
+      this.syncSaveFromRegistry();
+      this.overlays.openShopInterior(result.shop);
+      return;
+    }
+    if (result.kind === "upgraded" || result.kind === "capRaised") {
       this.save = save;
       playCoinDeltaSfx(this, goldBefore, save.gold);
       playUiSfx(this, "upgrade");

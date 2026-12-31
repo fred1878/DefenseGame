@@ -11,6 +11,7 @@ import type { ItemDraft } from "./itemGen";
 import { resolveItem } from "./itemStats";
 import type { GearCatalog } from "./gearTypes";
 import { getLootConfig, type LootConfig } from "./loot";
+import { bagCapacityWithPermanents } from "../systems/permanents";
 
 export type NightLootSummaryItem = {
   name: string;
@@ -55,11 +56,8 @@ export function campaignNightGoldEarned(
   return won ? rewardGold : Math.floor((rewardGold * lostNightGoldPct) / 100);
 }
 
-/** Wall HP at the end of combat (floored at zero). Persisted save HP is topped to max separately. */
-export function campaignNightFinalWallHp(
-  _won: boolean,
-  wallHp: number,
-): number {
+/** Wall HP left when the night ends (whole HP, no wear penalty). */
+export function campaignNightFinalWallHp(wallHp: number): number {
   return Math.max(0, Math.floor(wallHp));
 }
 
@@ -179,6 +177,8 @@ export type ResolveCampaignNightEndInput = {
   rewardGold: number;
   /** Gold banked by won coin flips (Jackpot); paid only on a won night. */
   jackpotGold?: number;
+  /** Wall HP max for the night (after night buffs); defaults to the saved max. */
+  wallHpMax?: number;
   save: SaveGame;
   drops: readonly ItemDraft[];
   catalog: GearCatalog;
@@ -195,8 +195,9 @@ export function resolveCampaignNightEnd(
   input: ResolveCampaignNightEndInput,
 ): CampaignNightEndResolution {
   const loot = input.loot ?? getLootConfig();
-  const finalWallHp = campaignNightFinalWallHp(input.won, input.wallHp);
-  const wallDamage = input.wallHpStart - finalWallHp;
+  const finalWallHp = campaignNightFinalWallHp(input.wallHp);
+  const wallHpMax = input.wallHpMax ?? input.save.townWallHpMax;
+  const wallDamage = Math.max(0, input.wallHpStart - finalWallHp);
   // Jackpot gold is its own pot: never cut by a loss (it pays nothing at all
   // then), and never part of the night's reward percentage.
   const jackpotGold = input.won
@@ -218,7 +219,8 @@ export function resolveCampaignNightEnd(
   };
   const bagFreeSlots = Math.max(
     0,
-    loot.inventoryCapacity - bagItems(input.save.gear).length,
+    bagCapacityWithPermanents(loot.inventoryCapacity, input.save) -
+      bagItems(input.save.gear).length,
   );
   const applied = applyNightResultDetailed(
     input.save,
@@ -226,6 +228,8 @@ export function resolveCampaignNightEnd(
     input.catalog,
     loot,
   );
+  // The wall is rebuilt to full HP for the next night; the summary still
+  // reports the HP it held at the end of this night.
   const next: SaveGame = {
     ...applied.save,
     townWallHp: applied.save.townWallHpMax,
@@ -249,7 +253,7 @@ export function resolveCampaignNightEnd(
       goldEarned,
       goldTotal: next.gold,
       wallHp: finalWallHp,
-      wallHpMax: input.save.townWallHpMax,
+      wallHpMax,
       wallDamage,
       drops: input.drops,
       soldCount: applied.soldCount,

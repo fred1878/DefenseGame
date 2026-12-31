@@ -3,10 +3,12 @@ import { combatAbilities } from "./talentCombatState";
 
 export {
   drainTalentHudEvents,
+  gearMechanicBuffViews,
   gearRampBuffViews,
   gearStackBuffViews,
   gearStackBuffWarmIcons,
 } from "./talentCombatHud";
+export { buffDefinitionWarmIcons, buffIconKey } from "./buffDefinitions";
 export type {
   TalentControlStatus,
   TalentSceneHooks,
@@ -59,7 +61,6 @@ export {
 } from "./talentCombatBuffRows";
 
 // The rule families, re-exported on the old path so no caller changes.
-export { aoeRadiusMult } from "./talentCombatDamage";
 export {
   setTalentPlayer,
   setTalentSceneHooks,

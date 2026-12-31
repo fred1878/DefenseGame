@@ -5,6 +5,10 @@ import {
   defenseObstaclePlacements,
   defenseObstacleColliderFromPlacement,
 } from "../config/defense";
+import { footprintTiles, tileKey } from "./structureFootprint";
+import { canMountSpike, type MountItem } from "./spikeMount";
+
+export { footprintTiles, tileKey };
 import type { StructureTypeId, StructuresConfig } from "./structureTypes";
 
 /** Anything occupying field tiles (saved structure, layout entry or draft). */
@@ -12,6 +16,10 @@ export type TileOccupant = {
   typeId: StructureTypeId;
   tileX: number;
   tileY: number;
+  /** Saved structures carry these, so spike mounting can skip ruins. */
+  uid?: string | undefined;
+  hp?: number | undefined;
+  ruined?: boolean | undefined;
 };
 
 export type PlacementError =
@@ -23,7 +31,9 @@ export type PlacementError =
   | "typeCap"
   | "totalCap"
   | "locked"
-  | "badLevel";
+  | "badLevel"
+  | "needsWall"
+  | "spikeFollow";
 
 /** Rules the placement check runs under (the Fortify scene vs the sandbox). */
 export type PlacementRules = {
@@ -31,11 +41,11 @@ export type PlacementRules = {
   yardLevel: number;
   /** Debug sandbox: every type + tier unlocked, widest band, sandbox cap. */
   sandbox: boolean;
+  /** Raised structure cap from cap materials. */
+  capBonus?: number;
+  /** Raised build-band rows from cap materials. */
+  buildBandBonus?: number;
 };
-
-export function tileKey(tileX: number, tileY: number): number {
-  return tileY * 1000 + tileX;
-}
 
 export function clampYardLevel(level: number, max = 3): number {
   return Math.min(max, Math.max(1, Math.floor(level) || 1));
@@ -46,11 +56,11 @@ export function structureCap(
   rules: PlacementRules,
 ): number {
   if (rules.sandbox) return cfg.sandboxMaxStructures;
-  return (
+  const base =
     cfg.maxStructuresByYardLevel[
       clampYardLevel(rules.yardLevel, cfg.maxStructuresByYardLevel.length) - 1
-    ] ?? 0
-  );
+    ] ?? 0;
+  return base + (rules.capBonus ?? 0);
 }
 
 export function maxTier(cfg: StructuresConfig, rules: PlacementRules): number {
@@ -60,6 +70,43 @@ export function maxTier(cfg: StructuresConfig, rules: PlacementRules): number {
       clampYardLevel(rules.yardLevel, cfg.tierByYardLevel.length) - 1
     ] ?? 1
   );
+}
+
+function globalTierYardLevel(
+  cfg: StructuresConfig,
+  tier: number,
+): number | null {
+  const i = cfg.tierByYardLevel.findIndex((t) => t >= tier);
+  return i < 0 ? null : i + 1;
+}
+
+/** Yard level required to build or upgrade to structure tier `tier`. */
+export function yardLevelForStructureTier(
+  cfg: StructuresConfig,
+  typeId: StructureTypeId,
+  tier: number,
+): number {
+  if (tier <= 1) return cfg.types[typeId].yardLevel;
+  const row = cfg.types[typeId].levels[tier - 1];
+  if (row?.yardLevel !== undefined) return row.yardLevel;
+  return globalTierYardLevel(cfg, tier) ?? tier;
+}
+
+/** Highest tier of `typeId` allowed under the Yard (and sandbox ignores gates). */
+export function maxAllowedLevelForType(
+  cfg: StructuresConfig,
+  typeId: StructureTypeId,
+  rules: PlacementRules,
+): number {
+  const def = cfg.types[typeId];
+  if (rules.sandbox) return def.levels.length;
+  const globalCap = Math.min(maxTier(cfg, rules), def.levels.length);
+  for (let level = globalCap; level >= 1; level--) {
+    if (rules.yardLevel >= yardLevelForStructureTier(cfg, typeId, level)) {
+      return level;
+    }
+  }
+  return 0;
 }
 
 /** Highest tier any type authors; the sandbox unlocks all of them. */
@@ -81,25 +128,13 @@ export function buildBand(
   rules: PlacementRules,
 ): { rowMin: number; rowMax: number } {
   const wide = rules.sandbox || clampYardLevel(rules.yardLevel) >= 3;
-  return wide
+  const base = wide
     ? { rowMin: cfg.buildRowMinYard3, rowMax: cfg.buildRowMaxYard3 }
     : { rowMin: cfg.buildRowMin, rowMax: cfg.buildRowMax };
-}
-
-export function footprintTiles(
-  cfg: StructuresConfig,
-  typeId: StructureTypeId,
-  tileX: number,
-  tileY: number,
-): Array<{ tileX: number; tileY: number }> {
-  const def = cfg.types[typeId];
-  const out: Array<{ tileX: number; tileY: number }> = [];
-  for (let dy = 0; dy < def.h; dy++) {
-    for (let dx = 0; dx < def.w; dx++) {
-      out.push({ tileX: tileX + dx, tileY: tileY + dy });
-    }
-  }
-  return out;
+  return {
+    rowMin: base.rowMin,
+    rowMax: base.rowMax + (rules.buildBandBonus ?? 0),
+  };
 }
 
 export function isHeroClearingTile(
@@ -179,6 +214,18 @@ function tileProblem(
   return null;
 }
 
+/** Occupants as the spike-mounting rule sees them (layout entries are always standing). */
+function mountItems(existing: readonly TileOccupant[]): MountItem[] {
+  return existing.map((s, i) => ({
+    uid: s.uid ?? `#${i}`,
+    typeId: s.typeId,
+    tileX: s.tileX,
+    tileY: s.tileY,
+    hp: s.hp ?? 1,
+    ruined: s.ruined,
+  }));
+}
+
 /** First rule a placement breaks, or null when it is legal. No lane rule: a sealed field is allowed. */
 export function validatePlacement(
   cfg: StructuresConfig,
@@ -189,7 +236,9 @@ export function validatePlacement(
 ): PlacementError | null {
   if (!isTypeUnlocked(cfg, draft.typeId, rules)) return "locked";
   const level = draft.level ?? 1;
-  if (level < 1 || level > maxTier(cfg, rules)) return "badLevel";
+  if (level < 1 || level > maxAllowedLevelForType(cfg, draft.typeId, rules)) {
+    return "badLevel";
+  }
   const band = buildBand(cfg, rules);
   const tiles = footprintTiles(cfg, draft.typeId, draft.tileX, draft.tileY);
   for (const t of tiles) {
@@ -205,6 +254,12 @@ export function validatePlacement(
     }
   }
   if (tiles.some((t) => taken.has(tileKey(t.tileX, t.tileY)))) return "overlap";
+  if (
+    draft.typeId === "spike_trap" &&
+    !canMountSpike(cfg, mountItems(existing), draft.tileX, draft.tileY)
+  ) {
+    return "needsWall";
+  }
   if (existing.length >= structureCap(cfg, rules)) return "totalCap";
   const typeCap = cfg.types[draft.typeId].maxPerLayout;
   if (typeCap > 0 && sameType >= typeCap) return "typeCap";
@@ -274,5 +329,9 @@ export function placementErrorText(error: PlacementError): string {
       return "Needs a higher Yard level";
     case "badLevel":
       return "Tier not unlocked";
+    case "needsWall":
+      return "Spike traps must go beside a wall";
+    case "spikeFollow":
+      return "A mounted spike trap can't follow";
   }
 }

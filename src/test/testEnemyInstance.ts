@@ -115,7 +115,13 @@ export function mockEnemyInstance(
       y: 0,
       setVelocity: vi.fn(),
       scene: {
-        add: { graphics: vi.fn(() => stubGraphics()) },
+        add: {
+          graphics: vi.fn(() =>
+            Object.assign(stubGraphics(), {
+              scene: { registry: { get: () => undefined } },
+            }),
+          ),
+        },
         registry: { get: () => undefined },
       },
     } as unknown as EnemyInstance["sprite"],
@@ -130,6 +136,8 @@ export function mockEnemyInstance(
     nav: createEnemyNav(),
     statusSpeedMul: 1,
     auraSpeedMul: 1,
+    terrainSlowPct: 0,
+    elite: false,
     knockbackVx: 0,
     knockbackVy: 0,
     behaviorExtra: {

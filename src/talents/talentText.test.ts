@@ -137,6 +137,27 @@ describe("talentText", () => {
     expect(nodeEffectLines(lucky, 3)[0]).toContain("+777%");
   });
 
+  it("shows Necrotic Bloom's shadow rider at the saved rank", () => {
+    const bloom: TalentLocation = {
+      ...loc("a1"),
+      node: {
+        ...loc("a1").node,
+        maxRank: 2,
+        perRank: {
+          modifiers: [],
+          procs: [],
+          abilities: [{ kind: "frostShadowRider", pct: 50 }],
+        },
+      },
+    };
+    expect(nodeEffectLines(bloom, 1)[0]).toBe(
+      "Frost spells deal 50% additional shadow damage",
+    );
+    expect(nodeEffectLines(bloom, 2)[0]).toBe(
+      "Frost spells deal 100% additional shadow damage",
+    );
+  });
+
   it("shows a node's effects at the saved rank", () => {
     expect(nodeEffectLines(loc("a1"), 1)).toEqual(["+3 base Melee damage"]);
     expect(nodeEffectLines(loc("a1"), 2)).toEqual(["+6 base Melee damage"]);
@@ -196,6 +217,9 @@ describe("talentText", () => {
     expect(abilityLine({ kind: "hangOn", maxMultiplier: 2 })).toBe(
       "Lifesteal rises to ×2 at low health",
     );
+    expect(abilityLine({ kind: "frostShadowRider", pct: 50 })).toBe(
+      "Frost spells deal 50% additional shadow damage",
+    );
     expect(
       abilityLine({ kind: "heavyBlow", chancePct: 30, multiplier: 1.7 }),
     ).toBe("30% chance for a heavy blow at +70%");
@@ -239,9 +263,7 @@ describe("talentText", () => {
   });
 
   it("explains a lock with the reason only", () => {
-    expect(lockLine(cat, empty, loc("a2x"))).toBe(
-      "2 vigils to open this station",
-    );
+    expect(lockLine(cat, empty, loc("a2x"))).toBe("Station II needed");
     expect(
       lockLine(cat, { ranks: { a1: 0, b1: 1, b2: 1 }, earned: 9 }, loc("a2x")),
     ).toBe("Needs A One 0/1");

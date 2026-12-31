@@ -41,6 +41,7 @@ describe("FortifyScene (real Phaser)", () => {
         ...s,
         night,
         gold: 200,
+        materials: { stone: 1, mortar: 1, resin: 1 },
         buildings: { ...s.buildings, yard: 0 },
       }),
     });
@@ -311,16 +312,33 @@ describe("FortifyScene (real Phaser)", () => {
   });
 
   it("upgrades a structure's tier, gated by the Yard level", () => {
+    type Inner = {
+      ctl: { save: SaveGame; replaceSave(s: SaveGame): void };
+      refresh(): void;
+    };
+    const inner = fortify as unknown as Inner;
     const tx = freeTileOnRow(6);
-    fortify.e2eArm("palisade");
+    // The wall type needs Yard L2 to build; drop back to L1 to test tier gating.
+    let targets = fortify.e2eGetUiTapTargets();
+    h().tap(targets.yard!.x, targets.yard!.y);
+    expect(fortify.e2eState().yardLevel).toBe(2);
+    fortify.e2eArm("wall");
     fortify.e2eTapTile(tx, 6);
     fortify.e2eArm(null);
+    inner.ctl.replaceSave({
+      ...inner.ctl.save,
+      buildings: { ...inner.ctl.save.buildings, yard: 1 },
+    });
+    inner.refresh();
     fortify.e2eTapTile(tx, 6);
-    let targets = fortify.e2eGetUiTapTargets();
+    targets = fortify.e2eGetUiTapTargets();
     expect(targets.upgrade).toBeDefined();
     h().tap(targets.upgrade!.x, targets.upgrade!.y);
     expect(fortify.e2eState().hint).toMatch(/Yard L2/);
-    expect(fortify.e2eState().structures[0]?.level).toBe(1);
+    expect(
+      fortify.e2eState().structures.find((s) => s.tileX === tx && s.tileY === 6)
+        ?.level,
+    ).toBe(1);
 
     h().tap(targets.yard!.x, targets.yard!.y);
     expect(fortify.e2eState().yardLevel).toBe(2);
@@ -329,7 +347,7 @@ describe("FortifyScene (real Phaser)", () => {
     h().tap(targets.upgrade!.x, targets.upgrade!.y);
     expect(fortify.e2eState().structures[0]?.level).toBe(2);
     expect(fortify.e2eState().gold).toBe(
-      gold - getStructuresConfig().types.palisade.levels[1]!.cost,
+      gold - getStructuresConfig().types.wall.levels[1]!.cost,
     );
   });
 
@@ -388,7 +406,7 @@ describe("FortifyScene (real Phaser)", () => {
     expect(fortify.e2eState().selected).toBeNull();
 
     // Repair one: wear it down, select it, then the card's own Repair button.
-    const max = getStructuresConfig().types.palisade.levels[1]!.hp;
+    const max = getStructuresConfig().types.wall.levels[1]!.hp;
     const wearTo = (hp: number): void => {
       const s = inner.ctl.save;
       inner.ctl.replaceSave({
@@ -516,6 +534,11 @@ describe("FortifyScene (real Phaser)", () => {
       expect(list, type).toHaveLength(before + 1);
       return list[list.length - 1]!;
     };
+    // Spike traps are wall-mounted: stand a palisade just above the trap tile.
+    const spikeX = freeTileOnRow(8);
+    fortify.e2eArm("palisade");
+    fortify.e2eTapTile(spikeX, 7);
+    fortify.e2eArm(null);
     const trap = place("spike_trap", 8);
     const turret = place("arrow_turret", 9);
     expect(fortifyCardView(inner.ctl, trap, false).detail).toMatch(
@@ -602,6 +625,38 @@ describe("FortifyScene (real Phaser)", () => {
       value: false,
       configurable: true,
     });
+  });
+
+  it("spends stone, mortar and resin to raise caps and set the trap discount", () => {
+    const targets = fortify.e2eGetUiTapTargets();
+    expect(targets.stone).toBeDefined();
+    expect(targets.mortar).toBeDefined();
+    expect(targets.resin).toBeDefined();
+    h().tap(targets.stone!.x, targets.stone!.y);
+    expect(peekSave(town.registry)?.materials?.stone).toBe(0);
+    expect(peekSave(town.registry)?.caps?.structureSlots).toBe(1);
+    expect(fortify.e2eState().hint).toContain("stone");
+    const afterStone = fortify.e2eGetUiTapTargets();
+    expect(afterStone.stone).toBeUndefined();
+    h().tap(afterStone.mortar!.x, afterStone.mortar!.y);
+    expect(peekSave(town.registry)?.materials?.mortar).toBe(0);
+    expect(peekSave(town.registry)?.caps?.buildBandRows).toBe(1);
+    const afterMortar = fortify.e2eGetUiTapTargets();
+    expect(afterMortar.mortar).toBeUndefined();
+    h().tap(afterMortar.resin!.x, afterMortar.resin!.y);
+    expect(peekSave(town.registry)?.materials?.resin).toBe(0);
+    expect(peekSave(town.registry)?.caps?.trapChargeDiscount).toBe(true);
+    expect(fortify.e2eState().hint).toContain("discount");
+    expect(fortify.e2eGetUiTapTargets().resin).toBeUndefined();
+    // A direct call with an empty stack refuses without changing the save.
+    const inner = fortify as unknown as {
+      raiseStoneCap(): void;
+      spendResin(): void;
+    };
+    inner.raiseStoneCap();
+    expect(fortify.e2eState().hint).toContain("Need 1 stone");
+    inner.spendResin();
+    expect(fortify.e2eState().hint).toContain("Need 1 resin");
   });
 
   it("Close returns to an interactive Town", async () => {

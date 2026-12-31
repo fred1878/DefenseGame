@@ -1,0 +1,55 @@
+{
+  "generatedBy": "tools/wall-defense-art/wall-sentry-fix/derive-sentry-tiers.mjs",
+  "source": "tier2plus",
+  "highlight": "#fcfdfc",
+  "accents": {
+    "tier2": {
+      "level": "L4-L7",
+      "name": "Hamstring Bolts",
+      "color": "#9fe0ff"
+    },
+    "tier3": {
+      "level": "L8+",
+      "name": "Scatter Bolts",
+      "color": "#ffd36b"
+    }
+  },
+  "recolouredHighlightsPerStrip": {
+    "tier2": {
+      "south_idle": 22,
+      "south_fire": 120,
+      "south-east_idle": 22,
+      "south-east_fire": 161,
+      "east_idle": 18,
+      "east_fire": 104,
+      "north-east_idle": 13,
+      "north-east_fire": 107,
+      "north_idle": 10,
+      "north_fire": 46,
+      "north-west_idle": 14,
+      "north-west_fire": 107,
+      "west_idle": 19,
+      "west_fire": 94,
+      "south-west_idle": 26,
+      "south-west_fire": 158
+    },
+    "tier3": {
+      "south_idle": 22,
+      "south_fire": 120,
+      "south-east_idle": 22,
+      "south-east_fire": 161,
+      "east_idle": 18,
+      "east_fire": 104,
+      "north-east_idle": 13,
+      "north-east_fire": 107,
+      "north_idle": 10,
+      "north_fire": 46,
+      "north-west_idle": 14,
+      "north-west_fire": 107,
+      "west_idle": 19,
+      "west_fire": 94,
+      "south-west_idle": 26,
+      "south-west_fire": 158
+    }
+  }
+}

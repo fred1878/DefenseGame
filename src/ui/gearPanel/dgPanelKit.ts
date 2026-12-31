@@ -19,6 +19,7 @@ import {
   uiTextStyle,
   UI_FONT_FAMILY,
 } from "../layout/uiTextStyle";
+import { interactiveObjectScreenRect } from "../touch/touchButton";
 import {
   DG_ICON_TINT,
   DG_THEME,
@@ -37,6 +38,7 @@ import type {
   Button,
   Tap,
   TapEvent,
+  TapPointer,
   Tile,
   TextOpts,
   TileSkin,
@@ -63,6 +65,7 @@ export type {
   Button,
   Tap,
   TapEvent,
+  TapPointer,
   TextOpts,
   Tile,
   TileSkin,
@@ -73,13 +76,44 @@ export class DgKit {
   private readonly fontTexts: Phaser.GameObjects.Text[] = [];
   /** A shop material; undefined draws the shared DG panel palette. */
   readonly skin: ShopSkin | undefined;
+  /** Shop interiors offset the panel root; e2e taps need screen-space centres. */
+  private readonly screenSpaceTapCenter: boolean;
 
   constructor(
     readonly scene: Phaser.Scene,
     readonly root: Phaser.GameObjects.Container,
     skin?: ShopSkin,
+    opts?: { screenSpaceTapCenter?: boolean },
   ) {
     this.skin = skin;
+    this.screenSpaceTapCenter = opts?.screenSpaceTapCenter === true;
+  }
+
+  /** Screen-space centre for interior taps (nested containers + band). */
+  private tapZoneScreenCenter(zone: Phaser.GameObjects.Rectangle): {
+    x: number;
+    y: number;
+  } {
+    const r = interactiveObjectScreenRect(zone);
+    if (r) {
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }
+    const go = zone as Phaser.GameObjects.GameObject & {
+      x: number;
+      y: number;
+      parentContainer?: Phaser.GameObjects.Container | null;
+    };
+    let x = go.x;
+    let y = go.y;
+    for (
+      let node = go.parentContainer ?? null;
+      node;
+      node = node.parentContainer ?? null
+    ) {
+      x += node.x;
+      y += node.y;
+    }
+    return { x, y };
   }
 
   box(x: number, y: number, w: number, h: number, style: BoxStyle): Box {
@@ -274,13 +308,17 @@ export class DgKit {
     if (f) img.setTexture(f.key, f.frame).setDisplaySize(px, px);
   }
 
-  /** Invisible hit rectangle (top-left x/y) calling `onTap` on pointerup. */
+  /**
+   * Invisible hit rectangle (top-left x/y) calling `onTap` on pointerup, with
+   * the Phaser pointer (x/y in game coordinates) so a zone can tell where the
+   * tap landed before it closes or swallows the event.
+   */
   tap(
     x: number,
     y: number,
     w: number,
     h: number,
-    onTap: (event?: TapEvent) => void,
+    onTap: (event?: TapEvent, pointer?: TapPointer) => void,
   ): Tap {
     // A zero-sided shape gets no hit area when it is armed, so the zone starts
     // at one pixel: a chip sizes itself from its label on its first paint.
@@ -296,15 +334,23 @@ export class DgKit {
       .setInteractive();
     zone.on(
       "pointerup",
-      (_p: unknown, _x: unknown, _y: unknown, event?: TapEvent) => {
+      (
+        pointer: TapPointer | undefined,
+        _x: unknown,
+        _y: unknown,
+        event?: TapEvent,
+      ) => {
         if (zone.input?.enabled === false) return;
-        onTap(event);
+        onTap(event, pointer);
       },
     );
     this.root.add(zone);
     return {
       zone,
-      center: () => ({ x: zone.x, y: zone.y }),
+      center: () => {
+        if (!this.screenSpaceTapCenter) return { x: zone.x, y: zone.y };
+        return this.tapZoneScreenCenter(zone);
+      },
       setEnabled: (on) => {
         if (on) zone.setInteractive();
         else zone.disableInteractive();
@@ -358,11 +404,10 @@ export class DgKit {
     return createTile(this, x0, y0, size, onTap, opts);
   }
 
-  /** Header card: crimson emblem, Pixelify title, subtitle, gold pill, red enamel close (×). */
+  /** Header card: Pixelify title, subtitle, gold pill, red enamel close (×). */
   header(
     title: string,
     onClose: () => void,
-    emblem: UiIconName,
     opts: { pill?: boolean; belt?: boolean } = {},
   ): {
     title: CardLabel;
@@ -372,7 +417,7 @@ export class DgKit {
     /** The plate's foot: where a level belt's row goes (drawn with `belt`). */
     belt: { x: number; y: number; w: number; h: number };
   } {
-    return createHeader(this, title, onClose, emblem, opts);
+    return createHeader(this, title, onClose, opts);
   }
 
   /**

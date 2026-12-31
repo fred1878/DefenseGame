@@ -12,7 +12,7 @@ type Multiatlas = { textures?: ReadonlyArray<{ image?: string }> };
 
 /**
  * Paths (relative to `publicDir`) of the images the Town's first frame waits on,
- * read from the definitions the loader itself queues: a multiatlas names its
+ * read from the definitions the loader itself queues: an atlas names its
  * image inside its JSON, and the fog layers are `TOWN_ISO_TEXTURE.fog` entries of
  * `TOWN_ISO_IMAGE_ASSETS`. Nothing is restated here, so a renamed or re-encoded
  * atlas cannot leave a stale preload behind.
@@ -40,7 +40,7 @@ function bootImagePaths(publicDir: string): string[] {
 /**
  * Inject `<link rel="preload" as="image">` for the town boot atlases. They are
  * the biggest files the Town's first frame waits on, and Phaser only requests
- * them after `multiatlas` has parsed its JSON — behind every other file the boot
+ * them after `atlas` has parsed its JSON — behind every other file the boot
  * queued, which puts them at the end of the boot on a shaped link
  * (`docs/MENU_PERF.md`, "Where the assets arrive"). A preload starts them with
  * the app chunks instead; the loader's own request then hits the HTTP cache.
@@ -54,8 +54,10 @@ export function townAtlasPreloadPlugin(): Plugin {
       const prefix = config.base.endsWith("/")
         ? config.base
         : `${config.base}/`;
+      const buildId = config.env.VITE_BUILD_ID;
+      const query = buildId ? `?v=${encodeURIComponent(String(buildId))}` : "";
       hrefs = bootImagePaths(config.publicDir).map(
-        (assetPath) => `${prefix}${assetPath}`,
+        (assetPath) => `${prefix}${assetPath}${query}`,
       );
     },
     transformIndexHtml: {

@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { bustAssetUrl } from "../../buildId";
 import { SFX_ASSETS, SFX_ASSET_ROOT } from "../../content/audioAssets";
 import { UI_PART_ATLAS_KEY, UI_PART_ROOT } from "../../content/uiParts";
 import { UI_PART_ATLAS_IMAGE } from "../../content/uiPartsAtlas";
@@ -22,12 +23,28 @@ import {
   UI_ASSET_ROOT,
   UI_ASSETS,
 } from "../../content/assets";
+import { BEACON_FLARE_SHEET_ASSETS } from "../../content/beaconFlareAssets";
+import { PITCH_SPOUTS_SHEET_ASSETS } from "../../content/pitchSpoutsAssets";
+import { RALLYING_CRY_SHEET_ASSETS } from "../../content/rallyingCryAssets";
+import {
+  SCORCHED_GROUND_EMBER_ASSET,
+  SCORCHED_GROUND_TILE_ASSETS,
+} from "../../content/scorchedGroundAssets";
+import { WALL_SCORPION_SHEET_ASSETS } from "../../content/wallScorpionAssets";
+import { WALL_SENTRY_SHEET_ASSETS } from "../../content/wallSentryAssets";
+import { WARD_STONES_SHEET_ASSETS } from "../../content/wardStonesAssets";
+import { WITCHFIRE_BRAZIERS_SHEET_ASSETS } from "../../content/witchfireBraziersAssets";
 import {
   TOWN_ISO_ATLAS_FILES,
   TOWN_ISO_IMAGE_ASSETS,
   TOWN_PANEL_IMAGE_ASSETS,
   TOWN_ISO_ROOT,
 } from "../../content/townIsoAssets";
+import {
+  TOWN_INTERIOR_IMAGE_ASSETS,
+  TOWN_INTERIOR_TEXTURE,
+} from "../../content/townInteriorAssets";
+import type { ShopId } from "../../gear/shops";
 import {
   HOLY_FX_ASSETS,
   HOLY_FX_ROOT,
@@ -62,6 +79,10 @@ import {
   PLAYER_SPRITE_SHEET_ASSETS,
   registerPlayerSpriteSheetAnimations,
 } from "../../content/playerSpriteSheets";
+import {
+  CONTRACT_ALLY_SPRITE_SHEET_ASSETS,
+  registerContractAllySpriteSheetAnimations,
+} from "../../content/contractAllySprites";
 import {
   MELEE_FX_ASSETS,
   MELEE_FX_ROOT,
@@ -98,6 +119,19 @@ import {
   DIGIT_FONT_PATH,
   queueDigitFont,
 } from "../../config/damageNumbers";
+import {
+  AssetLoadError,
+  loadFailureDetails,
+  sceneKeyOf,
+} from "../../core/loading/loadFailure";
+import {
+  type AssetLoadToastKind,
+  showAssetLoadToast,
+} from "../../ui/panels/AssetLoadToast";
+import {
+  applyDegradableAssetPlaceholder,
+  isDegradableAssetKey,
+} from "../../core/loading/degradableAssets";
 
 const ASSET_ROOT = "assets";
 /** Field art a night start needs (sprites, sheets, terrain, fonts). */
@@ -122,6 +156,36 @@ let defenseFxLoad: { scene: Phaser.Scene; promise: Promise<void> } | null =
   null;
 let townSfxLoad: { scene: Phaser.Scene; promise: Promise<void> } | null = null;
 let townPanelArtPromise: Promise<void> | null = null;
+const townInteriorArtPromises = new Map<ShopId, Promise<void>>();
+/**
+ * Deferred files that failed in this session. The prefetch, the night gate and
+ * Defense all queue the same optional tail; remembering a 404 stops them from
+ * asking for it again until an explicit Retry clears the set.
+ */
+const failedDeferredKeys = new Set<string>();
+/** The scene that owns the optional failures, so they can be retried on it. */
+let failedOptionalScene: Phaser.Scene | null = null;
+let optionalRetryTimer: ReturnType<typeof setTimeout> | undefined;
+let optionalRetryAttempts = 0;
+let optionalRetryListenersOn = false;
+
+type QueuedLoaderOptions = { optionalKind?: AssetLoadToastKind };
+
+function rememberOptionalFailure(
+  scene: Phaser.Scene,
+  kind: AssetLoadToastKind,
+  key: string,
+  error: AssetLoadError,
+): void {
+  failedDeferredKeys.add(key);
+  console.warn(
+    "Optional asset load failed",
+    loadFailureDetails(error, sceneKeyOf(scene)),
+  );
+  showAssetLoadToast(scene, kind);
+  failedOptionalScene = scene;
+  scheduleOptionalRetry();
+}
 
 /** First paint Town: isometric town atlases, its overlays, the UI parts its HUD uses and the UI fonts. */
 export function queueMinimalTownBootAssets(
@@ -129,43 +193,54 @@ export function queueMinimalTownBootAssets(
   baseUrl: string,
 ): void {
   loader.setBaseURL(baseUrl);
-  for (const { key, json } of TOWN_ISO_ATLAS_FILES) {
-    loader.multiatlas(key, `${TOWN_ISO_ROOT}/${json}`, TOWN_ISO_ROOT);
+  // One image per atlas JSON: `load.atlas` loads both files with the build
+  // revision. `load.multiatlas` would fetch the image with no query string.
+  for (const { key, json, image } of TOWN_ISO_ATLAS_FILES) {
+    loader.atlas(
+      key,
+      bustAssetUrl(`${TOWN_ISO_ROOT}/${image}`),
+      bustAssetUrl(`${TOWN_ISO_ROOT}/${json}`),
+    );
   }
   for (const { key, path } of TOWN_ISO_IMAGE_ASSETS) {
-    loader.image(key, path);
+    loader.image(key, bustAssetUrl(path));
   }
   // One sheet for all 41 UI parts: `sliceUiPartAtlas` cuts them back out at
   // boot, so 40 of the requests before Town are gone (see
   // scripts/build/pack-ui-parts.py).
-  loader.image(UI_PART_ATLAS_KEY, `${UI_PART_ROOT}/${UI_PART_ATLAS_IMAGE}`);
+  loader.image(
+    UI_PART_ATLAS_KEY,
+    bustAssetUrl(`${UI_PART_ROOT}/${UI_PART_ATLAS_IMAGE}`),
+  );
   // Parchment sheets for the town spell bar: the overlay can open on the first
   // frame, so its art cannot wait for the post-boot icon batch.
   for (const { key, file } of PARCHMENT_ASSETS) {
-    loader.image(key, `${PARCHMENT_ASSET_ROOT}/${file}`);
+    loader.image(key, bustAssetUrl(`${PARCHMENT_ASSET_ROOT}/${file}`));
   }
   // Grain tiles for the paper surfaces: drawn at a whole-pixel scale, so they
   // have to be there with the sheets the overlay can open on.
   for (const { key, file } of PARCHMENT_GRAIN_ASSETS) {
-    loader.image(key, `${PARCHMENT_ASSET_ROOT}/${file}`);
+    loader.image(key, bustAssetUrl(`${PARCHMENT_ASSET_ROOT}/${file}`));
   }
   // Panel line icons: the town HUD draws the `coins` frame in its purse, status
   // cost and plate cost, so the strip has to exist before those bake.
   queueUiIcons(loader);
   // Pixelify Sans + Departure Mono digits before the Town HUD and name plates rasterise.
   for (const { key, file } of STRUCTURE_IMAGE_ASSETS) {
-    loader.image(key, `${STRUCTURE_ASSET_ROOT}/${file}`);
+    loader.image(key, bustAssetUrl(`${STRUCTURE_ASSET_ROOT}/${file}`));
   }
   for (const sheet of STRUCTURE_SHEET_ASSETS) {
-    loader.spritesheet(sheet.key, `${STRUCTURE_ASSET_ROOT}/${sheet.file}`, {
-      frameWidth: sheet.frameWidth,
-      frameHeight: sheet.frameHeight,
-    });
+    loader.spritesheet(
+      sheet.key,
+      bustAssetUrl(`${STRUCTURE_ASSET_ROOT}/${sheet.file}`),
+      {
+        frameWidth: sheet.frameWidth,
+        frameHeight: sheet.frameHeight,
+      },
+    );
   }
-  const assetRev = import.meta.env.VITE_BUILD_ID ?? "";
-  const fontQ = assetRev ? `?v=${encodeURIComponent(String(assetRev))}` : "";
-  queueDamageNumberFont(loader, `${DAMAGE_NUMBER_FONT_PATH}${fontQ}`);
-  queueDigitFont(loader, `${DIGIT_FONT_PATH}${fontQ}`);
+  queueDamageNumberFont(loader, bustAssetUrl(DAMAGE_NUMBER_FONT_PATH));
+  queueDigitFont(loader, bustAssetUrl(DIGIT_FONT_PATH));
 }
 
 /** Post–Town-ready icons: HUD art, spell icons, talent icons. */
@@ -174,13 +249,11 @@ export function queueTownIconAssets(
   baseUrl: string,
 ): void {
   loader.setBaseURL(baseUrl);
-  const assetRev = import.meta.env.VITE_BUILD_ID ?? "";
   for (const { key, file } of SPELL_ICON_ASSETS) {
-    const q = assetRev ? `?v=${encodeURIComponent(String(assetRev))}` : "";
-    loader.image(key, `${SPELL_ICON_ROOT}/${file}${q}`);
+    loader.image(key, bustAssetUrl(`${SPELL_ICON_ROOT}/${file}`));
   }
   for (const { key, file } of UI_ASSETS) {
-    loader.image(key, `${UI_ASSET_ROOT}/${file}`);
+    loader.image(key, bustAssetUrl(`${UI_ASSET_ROOT}/${file}`));
   }
   // Talent tree: its own silhouettes, chosen per talent.
   queueTalentIcons(loader);
@@ -197,11 +270,152 @@ export function queueSfxAssets(
   baseUrl: string,
   loaded: (key: string) => boolean = () => false,
 ): void {
-  loader.setBaseURL(baseUrl);
-  for (const { key, file } of SFX_ASSETS) {
-    if (loaded(key)) continue;
-    loader.audio(key, `${SFX_ASSET_ROOT}/${file}`);
+  // SFX are optional: a failed clip must fail once, not three times.
+  const previousMaxRetries = loader.maxRetries;
+  loader.maxRetries = 0;
+  try {
+    loader.setBaseURL(baseUrl);
+    for (const entry of SFX_ASSETS) {
+      if (loaded(entry.key)) continue;
+      const root = "root" in entry ? entry.root : SFX_ASSET_ROOT;
+      loader.audio(entry.key, bustAssetUrl(`${root}/${entry.file}`));
+    }
+  } finally {
+    loader.maxRetries = previousMaxRetries;
   }
+}
+
+/** Wall defense sprites: sentry, scorpion, pitch, ward, brazier, rally and scorched ground. */
+function queueWallDefenseAssets(loader: Phaser.Loader.LoaderPlugin): void {
+  // Wall Sentry: one strip per tier, direction and clip (32x32 px cells).
+  for (const {
+    key,
+    file,
+    frameWidth,
+    frameHeight,
+  } of WALL_SENTRY_SHEET_ASSETS) {
+    loader.spritesheet(
+      key,
+      bustAssetUrl(`${ASSET_ROOT}/sprites/wall_sentry/${file}`),
+      {
+        frameWidth,
+        frameHeight,
+      },
+    );
+  }
+  // Wall Scorpion: south and north idle/fire strips (32x32 px cells).
+  for (const {
+    key,
+    file,
+    frameWidth,
+    frameHeight,
+  } of WALL_SCORPION_SHEET_ASSETS) {
+    loader.spritesheet(
+      key,
+      bustAssetUrl(`${ASSET_ROOT}/sprites/wall_scorpion/${file}`),
+      {
+        frameWidth,
+        frameHeight,
+      },
+    );
+  }
+  // Pitch Spouts: south and north idle/spray strips (32x32 px cells).
+  for (const {
+    key,
+    file,
+    frameWidth,
+    frameHeight,
+  } of PITCH_SPOUTS_SHEET_ASSETS) {
+    loader.spritesheet(
+      key,
+      bustAssetUrl(`${ASSET_ROOT}/sprites/pitch_spouts/${file}`),
+      {
+        frameWidth,
+        frameHeight,
+      },
+    );
+  }
+  // Ward Stones: south and north idle/proc strips (32x32 px cells).
+  for (const {
+    key,
+    file,
+    frameWidth,
+    frameHeight,
+  } of WARD_STONES_SHEET_ASSETS) {
+    loader.spritesheet(
+      key,
+      bustAssetUrl(`${ASSET_ROOT}/sprites/ward_stones/${file}`),
+      {
+        frameWidth,
+        frameHeight,
+      },
+    );
+  }
+  // Witchfire Braziers: south and north idle/burst strips (32x32 px cells).
+  for (const {
+    key,
+    file,
+    frameWidth,
+    frameHeight,
+  } of WITCHFIRE_BRAZIERS_SHEET_ASSETS) {
+    loader.spritesheet(
+      key,
+      bustAssetUrl(`${ASSET_ROOT}/sprites/witchfire_braziers/${file}`),
+      {
+        frameWidth,
+        frameHeight,
+      },
+    );
+  }
+  // Rallying Cry: south and north idle/rally strips (32x32 px cells).
+  for (const {
+    key,
+    file,
+    frameWidth,
+    frameHeight,
+  } of RALLYING_CRY_SHEET_ASSETS) {
+    loader.spritesheet(
+      key,
+      bustAssetUrl(`${ASSET_ROOT}/sprites/rallying_cry/${file}`),
+      {
+        frameWidth,
+        frameHeight,
+      },
+    );
+  }
+  // Beacon Flare: south and north idle/flare strips (32x32 px cells).
+  for (const {
+    key,
+    file,
+    frameWidth,
+    frameHeight,
+  } of BEACON_FLARE_SHEET_ASSETS) {
+    loader.spritesheet(
+      key,
+      bustAssetUrl(`${ASSET_ROOT}/sprites/beacon_flare/${file}`),
+      {
+        frameWidth,
+        frameHeight,
+      },
+    );
+  }
+  // Scorched Ground: four 64x64 tiles, four fringed edge tiles and a 4-frame 64x64 ember strip.
+  for (const { key, file } of SCORCHED_GROUND_TILE_ASSETS) {
+    loader.image(
+      key,
+      bustAssetUrl(`${ASSET_ROOT}/sprites/scorched_ground/${file}`),
+    );
+  }
+  loader.spritesheet(
+    SCORCHED_GROUND_EMBER_ASSET.key,
+    bustAssetUrl(
+      `${ASSET_ROOT}/sprites/scorched_ground/${SCORCHED_GROUND_EMBER_ASSET.file}`,
+    ),
+    {
+      frameWidth: SCORCHED_GROUND_EMBER_ASSET.frameWidth,
+      frameHeight: SCORCHED_GROUND_EMBER_ASSET.frameHeight,
+    },
+  );
 }
 
 /** Combat field textures (prefetch / night start). */
@@ -210,26 +424,43 @@ export function queueDefenseBootAssets(
   baseUrl: string,
 ): void {
   loader.setBaseURL(baseUrl);
-  loader.image("player_s", `${ASSET_ROOT}/sprites/player_s.png`);
-  loader.image("player_e", `${ASSET_ROOT}/sprites/player_e.png`);
-  loader.image("player_n", `${ASSET_ROOT}/sprites/player_n.png`);
-  loader.image("player_w", `${ASSET_ROOT}/sprites/player_w.png`);
+  loader.image("player_s", bustAssetUrl(`${ASSET_ROOT}/sprites/player_s.png`));
+  loader.image("player_e", bustAssetUrl(`${ASSET_ROOT}/sprites/player_e.png`));
+  loader.image("player_n", bustAssetUrl(`${ASSET_ROOT}/sprites/player_n.png`));
+  loader.image("player_w", bustAssetUrl(`${ASSET_ROOT}/sprites/player_w.png`));
   for (const {
     key,
     file,
     frameWidth,
     frameHeight,
   } of PLAYER_SPRITE_SHEET_ASSETS) {
-    loader.spritesheet(key, `${ASSET_ROOT}/${file}`, {
+    loader.spritesheet(key, bustAssetUrl(`${ASSET_ROOT}/${file}`), {
+      frameWidth,
+      frameHeight,
+    });
+  }
+  for (const {
+    key,
+    file,
+    frameWidth,
+    frameHeight,
+  } of CONTRACT_ALLY_SPRITE_SHEET_ASSETS) {
+    loader.spritesheet(key, bustAssetUrl(`${ASSET_ROOT}/${file}`), {
       frameWidth,
       frameHeight,
     });
   }
   for (const { key, file, enemyId } of ENEMY_SPRITE_ASSETS) {
-    loader.image(key, `${ASSET_ROOT}/sprites/enemies/${enemyId}/${file}`);
+    loader.image(
+      key,
+      bustAssetUrl(`${ASSET_ROOT}/sprites/enemies/${enemyId}/${file}`),
+    );
   }
   for (const { key, file, kind } of ALLY_SPRITE_ASSETS) {
-    loader.image(key, `${ASSET_ROOT}/sprites/allies/${kind}/${file}`);
+    loader.image(
+      key,
+      bustAssetUrl(`${ASSET_ROOT}/sprites/allies/${kind}/${file}`),
+    );
   }
   for (const {
     key,
@@ -237,25 +468,33 @@ export function queueDefenseBootAssets(
     frameWidth,
     frameHeight,
   } of ENEMY_SPRITE_SHEET_ASSETS) {
-    loader.spritesheet(key, `${ASSET_ROOT}/sprites/enemies/${file}`, {
-      frameWidth,
-      frameHeight,
-    });
+    loader.spritesheet(
+      key,
+      bustAssetUrl(`${ASSET_ROOT}/sprites/enemies/${file}`),
+      {
+        frameWidth,
+        frameHeight,
+      },
+    );
   }
   for (const { key, file } of DEFENSE_OBSTACLE_ASSETS) {
-    loader.image(key, `${ASSET_ROOT}/sprites/obstacles/${file}`);
+    loader.image(key, bustAssetUrl(`${ASSET_ROOT}/sprites/obstacles/${file}`));
   }
   for (const { key, file } of GROUND_TILE_ASSETS) {
-    loader.image(key, `${ASSET_ROOT}/tilesets/ground/${file}`);
+    loader.image(key, bustAssetUrl(`${ASSET_ROOT}/tilesets/ground/${file}`));
   }
   for (const { key, file } of WALL_BAND_ASSETS) {
-    loader.image(key, `${ASSET_ROOT}/structures/${file}`);
+    loader.image(key, bustAssetUrl(`${ASSET_ROOT}/structures/${file}`));
   }
   for (const { key, file } of WALL_GATE_ASSETS) {
-    loader.image(key, `${ASSET_ROOT}/structures/${file}`);
+    loader.image(key, bustAssetUrl(`${ASSET_ROOT}/structures/${file}`));
   }
+  queueWallDefenseAssets(loader);
   for (const { key, file } of GROUND_DECOR_ASSETS) {
-    loader.image(key, `${ASSET_ROOT}/tilesets/ground/decor/${file}`);
+    loader.image(
+      key,
+      bustAssetUrl(`${ASSET_ROOT}/tilesets/ground/decor/${file}`),
+    );
   }
   // The flat projectile/melee/slash frames stay here: the player's first
   // strikes and the enemy that walks in use them within seconds of the start.
@@ -263,16 +502,17 @@ export function queueDefenseBootAssets(
   // they are queued after this batch (queueDefenseFxAssets) and the night gate
   // does not wait for them.
   for (const entry of COMBAT_FX_ASSETS) {
-    loader.image(entry.key, `${ASSET_ROOT}/combat/fx/${entry.file}`);
+    loader.image(
+      entry.key,
+      bustAssetUrl(`${ASSET_ROOT}/combat/fx/${entry.file}`),
+    );
   }
   for (const entry of SPELL_FX_ASSETS) {
     const root = entry.root ?? "assets/spells/fx";
-    loader.image(entry.key, `${root}/${entry.file}`);
+    loader.image(entry.key, bustAssetUrl(`${root}/${entry.file}`));
   }
-  const assetRev = import.meta.env.VITE_BUILD_ID ?? "";
-  const fontQ = assetRev ? `?v=${encodeURIComponent(String(assetRev))}` : "";
-  queueDamageNumberFont(loader, `${DAMAGE_NUMBER_FONT_PATH}${fontQ}`);
-  queueDigitFont(loader, `${DIGIT_FONT_PATH}${fontQ}`);
+  queueDamageNumberFont(loader, bustAssetUrl(DAMAGE_NUMBER_FONT_PATH));
+  queueDigitFont(loader, bustAssetUrl(DIGIT_FONT_PATH));
 }
 
 /**
@@ -286,41 +526,66 @@ export function queueDefenseFxAssets(
   baseUrl: string,
   loaded: (key: string) => boolean = () => false,
 ): void {
-  loader.setBaseURL(baseUrl);
-  const sheet = (
-    entry: {
-      key: string;
-      file: string;
-      frameWidth: number;
-      frameHeight: number;
-    },
-    root: string,
-  ): void => {
-    if (loaded(entry.key)) return;
-    loader.spritesheet(entry.key, `${root}/${entry.file}`, {
-      frameWidth: entry.frameWidth,
-      frameHeight: entry.frameHeight,
-    });
-  };
-  for (const entry of HOLY_FX_ASSETS) sheet(entry, HOLY_FX_ROOT);
-  for (const entry of ICE_FX_ASSETS) sheet(entry, ICE_FX_ROOT);
-  for (const entry of PVFX_FX_ASSETS) sheet(entry, PVFX_FX_ROOT);
-  for (const entry of KAIROS_TRAIL_FX_ASSETS)
-    sheet(entry, KAIROS_TRAIL_FX_ROOT);
-  for (const entry of MELEE_FX_ASSETS) sheet(entry, MELEE_FX_ROOT);
-  for (const entry of SMOKE_FX_ASSETS) sheet(entry, SMOKE_FX_ROOT);
-  for (const entry of BURN_STATUS_FX_ASSETS) {
-    if (loaded(entry.key)) continue;
-    const path = `${entry.root}/${entry.file}`;
-    if (entry.load === "spritesheet") {
-      loader.spritesheet(entry.key, path, {
+  // Deferred effect sheets are optional: a failed file must fail once.
+  const previousMaxRetries = loader.maxRetries;
+  loader.maxRetries = 0;
+  try {
+    loader.setBaseURL(baseUrl);
+    const sheet = (
+      entry: {
+        key: string;
+        file: string;
+        frameWidth: number;
+        frameHeight: number;
+      },
+      root: string,
+    ): void => {
+      if (loaded(entry.key)) return;
+      loader.spritesheet(entry.key, bustAssetUrl(`${root}/${entry.file}`), {
         frameWidth: entry.frameWidth,
         frameHeight: entry.frameHeight,
       });
-    } else {
-      loader.image(entry.key, path);
+    };
+    for (const entry of HOLY_FX_ASSETS) sheet(entry, HOLY_FX_ROOT);
+    for (const entry of ICE_FX_ASSETS) sheet(entry, ICE_FX_ROOT);
+    for (const entry of PVFX_FX_ASSETS) sheet(entry, PVFX_FX_ROOT);
+    for (const entry of KAIROS_TRAIL_FX_ASSETS)
+      sheet(entry, KAIROS_TRAIL_FX_ROOT);
+    for (const entry of MELEE_FX_ASSETS) sheet(entry, MELEE_FX_ROOT);
+    for (const entry of SMOKE_FX_ASSETS) sheet(entry, SMOKE_FX_ROOT);
+    for (const entry of BURN_STATUS_FX_ASSETS) {
+      if (loaded(entry.key)) continue;
+      const path = bustAssetUrl(`${entry.root}/${entry.file}`);
+      if (entry.load === "spritesheet") {
+        loader.spritesheet(entry.key, path, {
+          frameWidth: entry.frameWidth,
+          frameHeight: entry.frameHeight,
+        });
+      } else {
+        loader.image(entry.key, path);
+      }
     }
+  } finally {
+    loader.maxRetries = previousMaxRetries;
   }
+}
+
+export function verifyDefenseFxAssets(scene: Phaser.Scene): string[] {
+  const keys = [
+    ...HOLY_FX_ASSETS.map((a) => a.key),
+    ...ICE_FX_ASSETS.map((a) => a.key),
+    ...PVFX_FX_ASSETS.map((a) => a.key),
+    ...KAIROS_TRAIL_FX_ASSETS.map((a) => a.key),
+    ...MELEE_FX_ASSETS.map((a) => a.key),
+    ...SMOKE_FX_ASSETS.map((a) => a.key),
+    ...BURN_STATUS_FX_ASSETS.map((a) => a.key),
+  ];
+  const missing = keys.filter((k) => !scene.textures.exists(k));
+  if (missing.length > 0 && import.meta.env?.DEV === true) {
+    // eslint-disable-next-line no-console
+    console.warn("[fx-manifest] missing deferred FX textures", missing);
+  }
+  return missing;
 }
 
 function afterDefenseFxLoaded(scene: Phaser.Scene): void {
@@ -333,6 +598,9 @@ function afterDefenseFxLoaded(scene: Phaser.Scene): void {
   registerFrostNovaFxAnimations(scene);
   registerFireBlastFxAnimations(scene);
   registerBurnStatusFxAnimations(scene);
+  // Boot-time manifest check: report (do not block) any FX texture that failed
+  // to load, so missing packs are visible instead of silent no-ops.
+  verifyDefenseFxAssets(scene);
 }
 
 const SCENE_STOPPED_MESSAGE = "Scene stopped before its assets loaded";
@@ -369,12 +637,36 @@ function isSceneStoppedError(err: unknown): boolean {
  * prefetch while it is still creating, and keeps pumping it while a setup panel
  * pauses the scene.
  */
-const SCENE_STATUS_SHUTDOWN = 8;
-const SCENE_STATUS_DESTROYED = 9;
+const SCENE_STATUS_CREATING = 4;
+export const SCENE_STATUS_RUNNING = 5;
+export const SCENE_STATUS_SHUTDOWN = 8;
+export const SCENE_STATUS_DESTROYED = 9;
 
 function hasStopped(scene: Phaser.Scene): boolean {
   const { status } = scene.sys.settings;
   return status === SCENE_STATUS_SHUTDOWN || status === SCENE_STATUS_DESTROYED;
+}
+
+/** A failed broken-wall clip becomes a blank sheet instead of failing the batch. */
+function settleDegradableLoadError(
+  scene: Phaser.Scene,
+  fileKey: string,
+  own: Map<string, number> | null,
+  ownRemaining: number,
+  settle: (outcome: BatchOutcome) => void,
+): number {
+  applyDegradableAssetPlaceholder(scene, fileKey);
+  configurePixelArtTexture(scene, fileKey);
+  if (!own) {
+    settle({ ok: true });
+    return ownRemaining;
+  }
+  const left = own.get(fileKey)!;
+  if (left <= 1) own.delete(fileKey);
+  else own.set(fileKey, left - 1);
+  const remaining = ownRemaining - 1;
+  if (remaining === 0) settle({ ok: true });
+  return remaining;
 }
 
 /**
@@ -448,23 +740,91 @@ function detachInflightRequests(loader: Phaser.Loader.LoaderPlugin): void {
 }
 
 /**
- * Queue `queue` onto the scene's loader and settle when it completes, fails,
- * the scene stops or it times out. A stop rejects instead of hanging on a queue
- * Phaser clears at shutdown: a night start shuts Town's loader down mid-batch,
- * and a promise stuck there would never let the prefetch retry or hand its
- * batches over. A stalled batch also resets the loader, so a retry can start.
+ * Queue a batch onto the scene loader and return how many of each file key it
+ * added, or null when the loader has no iterable file list (the unit-test
+ * fakes, which keep the legacy loader-wide COMPLETE settlement).
+ *
+ * Phaser's COMPLETE fires only when the whole loader is empty. Several batches
+ * share a scene loader (icons, field art, effect sheets, SFX), so waiting on
+ * COMPLETE makes one batch wait for every file another batch queued beside it —
+ * a night start sat behind the SFX decode this way. Counting the files this
+ * batch queued lets it settle on its own files alone.
+ */
+function queueOwnFiles(
+  loader: Phaser.Loader.LoaderPlugin,
+  queue: (loader: Phaser.Loader.LoaderPlugin) => void,
+): Map<string, number> | null {
+  const list = loader.list as unknown;
+  if (
+    !list ||
+    typeof (list as { [Symbol.iterator]?: unknown })[Symbol.iterator] !==
+      "function"
+  ) {
+    queue(loader);
+    return null;
+  }
+  const before = new Set<unknown>();
+  for (const file of list as Iterable<unknown>) before.add(file);
+  queue(loader);
+  const own = new Map<string, number>();
+  for (const file of loader.list as unknown as Iterable<{ key?: unknown }>) {
+    if (before.has(file)) continue;
+    if (typeof file?.key !== "string") continue;
+    own.set(file.key, (own.get(file.key) ?? 0) + 1);
+  }
+  return own;
+}
+
+function queueOwnFilesWithRetryCut(
+  loader: Phaser.Loader.LoaderPlugin,
+  queue: (loader: Phaser.Loader.LoaderPlugin) => void,
+  optional: boolean,
+): Map<string, number> | null {
+  const previousMaxRetries = loader.maxRetries;
+  if (optional) loader.maxRetries = 0;
+  try {
+    return queueOwnFiles(loader, queue);
+  } finally {
+    if (optional) loader.maxRetries = previousMaxRetries;
+  }
+}
+
+/** and settle when its own files finish
+ * (or the whole loader completes), one of its own files fails, the scene stops
+ * or it times out. A stop rejects instead of hanging on a queue Phaser clears
+ * at shutdown: a night start shuts Town's loader down mid-batch, and a promise
+ * stuck there would never let the prefetch retry or hand its batches over. A
+ * stalled batch also resets the loader, so a retry can start.
  */
 export function runQueuedLoader(
   scene: Phaser.Scene,
   queue: (loader: Phaser.Loader.LoaderPlugin) => void,
+  options: QueuedLoaderOptions = {},
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     if (hasStopped(scene)) {
-      reject(new Error(SCENE_STOPPED_MESSAGE));
+      reject(
+        new AssetLoadError(
+          SCENE_STOPPED_MESSAGE,
+          null,
+          sceneKeyOf(scene),
+          "scene-stopped",
+        ),
+      );
       return;
     }
     const loader = scene.load;
-    queue(loader);
+    // Optional sound and effect files get no retries: a 404 must fail once
+    // instead of being requested three times (Phaser's default maxRetries is 2).
+    const own = queueOwnFilesWithRetryCut(
+      loader,
+      queue,
+      options.optionalKind !== undefined,
+    );
+    let ownRemaining = 0;
+    if (own) {
+      for (const count of own.values()) ownRemaining += count;
+    }
     let timer: ReturnType<typeof setTimeout> | undefined;
     let settled = false;
     // The last file that landed; a tab that slept takes this clock with it.
@@ -503,7 +863,12 @@ export function runQueuedLoader(
         () =>
           settle({
             ok: false,
-            error: new Error(BATCH_TIMEOUT_MESSAGE),
+            error: new AssetLoadError(
+              BATCH_TIMEOUT_MESSAGE,
+              null,
+              sceneKeyOf(scene),
+              "timeout",
+            ),
             abandonLoader: true,
           }),
         BATCH_TIMEOUT_MS,
@@ -511,26 +876,68 @@ export function runQueuedLoader(
     };
     // Filter each texture as its file lands: ~500 `setFilter` calls in one
     // block at the end of the field-art batch freeze the loop on a slow device.
-    // Each landed file is also progress, so the stall clock starts over.
+    // Each landed file is also progress, so the stall clock starts over. A
+    // batch settles as soon as its own files have landed, without waiting for
+    // files a sibling batch queued on the same loader.
     const onFileComplete = (key: string): void => {
       lastProgressAt = Date.now();
       armStallTimer();
       configurePixelArtTexture(scene, key);
+      if (!own) return;
+      const left = own.get(key);
+      if (left === undefined) return;
+      if (left <= 1) own.delete(key);
+      else own.set(key, left - 1);
+      ownRemaining -= 1;
+      if (ownRemaining === 0) settle({ ok: true });
     };
     const onComplete = (): void => {
       settle({ ok: true });
     };
+    // Several batches share one loader, and every listener gets a sibling's
+    // error. Only the batch that queued the failed file fails; a failed sound
+    // or effect must not fail the field art loading beside it.
     const onFileLoadError = (file: { key: string }): void => {
+      if (own && !own.has(file.key)) return;
+      if (
+        !options.optionalKind &&
+        isDegradableAssetKey(file.key) &&
+        !scene.textures.exists(file.key)
+      ) {
+        ownRemaining = settleDegradableLoadError(
+          scene,
+          file.key,
+          own,
+          ownRemaining,
+          settle,
+        );
+        return;
+      }
+      const error = new AssetLoadError(
+        `Failed to load asset: ${file.key}`,
+        file.key,
+        sceneKeyOf(scene),
+        "load-error",
+        options.optionalKind !== undefined,
+      );
+      if (options.optionalKind) {
+        rememberOptionalFailure(scene, options.optionalKind, file.key, error);
+      }
       settle({
         ok: false,
-        error: new Error(`Failed to load asset: ${file.key}`),
+        error,
         abandonLoader: false,
       });
     };
     const onShutdown = (): void => {
       settle({
         ok: false,
-        error: new Error(SCENE_STOPPED_MESSAGE),
+        error: new AssetLoadError(
+          SCENE_STOPPED_MESSAGE,
+          null,
+          sceneKeyOf(scene),
+          "scene-stopped",
+        ),
         abandonLoader: false,
       });
     };
@@ -549,7 +956,12 @@ export function runQueuedLoader(
         if (idleFor >= WAKE_STALL_GRACE_MS) {
           settle({
             ok: false,
-            error: new Error(BATCH_TIMEOUT_MESSAGE),
+            error: new AssetLoadError(
+              BATCH_TIMEOUT_MESSAGE,
+              null,
+              sceneKeyOf(scene),
+              "timeout",
+            ),
             abandonLoader: true,
           });
           return;
@@ -560,9 +972,11 @@ export function runQueuedLoader(
     }
     loader.on(Phaser.Loader.Events.FILE_COMPLETE, onFileComplete);
     loader.once(Phaser.Loader.Events.COMPLETE, onComplete);
-    loader.once(Phaser.Loader.Events.FILE_LOAD_ERROR, onFileLoadError);
+    // Kept until this batch settles: `once` would stop listening after the
+    // first sibling error it has to ignore.
+    loader.on(Phaser.Loader.Events.FILE_LOAD_ERROR, onFileLoadError);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, onShutdown);
-    if (loader.list.size === 0) {
+    if (own ? ownRemaining === 0 : loader.list.size === 0) {
       settle({ ok: true });
       return;
     }
@@ -571,10 +985,12 @@ export function runQueuedLoader(
 }
 
 /**
- * The two deferred batches a Town prefetch finishes last. A night start shuts
- * Town's loader down mid-batch, and that is a hand-off rather than a failure:
- * Defense re-queues what is missing on create (ensureNightExtras) and reports
- * the batches once they land, so the prefetch must not fail Town for it.
+ * The two deferred batches a Town prefetch and the night launch gate finish
+ * last. They are cosmetic: a night start shuts Town's loader down mid-batch
+ * (Defense re-queues what is missing on create, ensureNightExtras), and a
+ * failed sound or effect file leaves that asset out instead of failing the
+ * caller or opening an error panel. Both failures clear their own memo, so a
+ * later prefetch or night start can try the missing files again.
  */
 function loadDeferredNightBatches(scene: Phaser.Scene): Promise<void> {
   return Promise.all([
@@ -582,10 +998,7 @@ function loadDeferredNightBatches(scene: Phaser.Scene): Promise<void> {
     ensureTownSfxLoaded(scene),
   ]).then(
     () => undefined,
-    (err: unknown) => {
-      if (isSceneStoppedError(err)) return;
-      throw err;
-    },
+    () => undefined,
   );
 }
 
@@ -605,7 +1018,7 @@ export function ensureTownPanelArt(scene: Phaser.Scene): Promise<void> {
   townPanelArtPromise = runQueuedLoader(scene, (loader) => {
     loader.setBaseURL(base);
     for (const { key, path } of TOWN_PANEL_IMAGE_ASSETS) {
-      if (!scene.textures.exists(key)) loader.image(key, path);
+      if (!scene.textures.exists(key)) loader.image(key, bustAssetUrl(path));
     }
   })
     .then(() => undefined)
@@ -614,6 +1027,41 @@ export function ensureTownPanelArt(scene: Phaser.Scene): Promise<void> {
       throw err;
     });
   return townPanelArtPromise;
+}
+
+export function isTownInteriorArtReady(
+  scene: Phaser.Scene,
+  shop: ShopId,
+): boolean {
+  return scene.textures.exists(TOWN_INTERIOR_TEXTURE[shop]);
+}
+
+/** One interior still per shop; loaded when the player enters the building. */
+export function ensureTownInteriorArt(
+  scene: Phaser.Scene,
+  shop: ShopId,
+): Promise<void> {
+  if (isTownInteriorArtReady(scene, shop)) return Promise.resolve();
+  const existing = townInteriorArtPromises.get(shop);
+  if (existing) return existing;
+  const base = import.meta.env.BASE_URL;
+  const asset = TOWN_INTERIOR_IMAGE_ASSETS.find(
+    (a) => a.key === TOWN_INTERIOR_TEXTURE[shop],
+  );
+  if (!asset) return Promise.reject(new Error(`no interior art for ${shop}`));
+  const p = runQueuedLoader(scene, (loader) => {
+    loader.setBaseURL(base);
+    if (!scene.textures.exists(asset.key)) {
+      loader.image(asset.key, bustAssetUrl(asset.path));
+    }
+  })
+    .then(() => undefined)
+    .catch((err) => {
+      townInteriorArtPromises.delete(shop);
+      throw err;
+    });
+  townInteriorArtPromises.set(shop, p);
+  return p;
 }
 
 /** Town HUD icons — the night gate waits for these, not for the SFX decode. */
@@ -650,8 +1098,16 @@ export function ensureTownSfxLoaded(scene: Phaser.Scene): Promise<void> {
   const base = import.meta.env.BASE_URL;
   const promise = ensureOnScene(scene, ensureTownFluffLoaded)
     .then(() =>
-      runQueuedLoader(scene, (loader) =>
-        queueSfxAssets(loader, base, (key) => scene.cache.audio.exists(key)),
+      runQueuedLoader(
+        scene,
+        (loader) =>
+          queueSfxAssets(
+            loader,
+            base,
+            (key) =>
+              scene.cache.audio.exists(key) || failedDeferredKeys.has(key),
+          ),
+        { optionalKind: "sound" },
       ),
     )
     .then(() => {
@@ -677,6 +1133,7 @@ export function ensureDefenseAssetsLoaded(scene: Phaser.Scene): Promise<void> {
     .then(() => {
       registerEnemySpriteSheetAnimations(scene);
       registerPlayerSpriteSheetAnimations(scene);
+      registerContractAllySpriteSheetAnimations(scene);
       scene.game.registry.set(DEFENSE_ASSETS_READY_KEY, true);
     })
     .catch((err) => {
@@ -695,8 +1152,15 @@ export function ensureDefenseFxLoaded(scene: Phaser.Scene): Promise<void> {
   const base = import.meta.env.BASE_URL;
   const promise = ensureOnScene(scene, ensureDefenseAssetsLoaded)
     .then(() =>
-      runQueuedLoader(scene, (loader) =>
-        queueDefenseFxAssets(loader, base, (key) => scene.textures.exists(key)),
+      runQueuedLoader(
+        scene,
+        (loader) =>
+          queueDefenseFxAssets(
+            loader,
+            base,
+            (key) => scene.textures.exists(key) || failedDeferredKeys.has(key),
+          ),
+        { optionalKind: "effect" },
       ),
     )
     .then(() => {
@@ -761,6 +1225,34 @@ export function ensureRosterDataReady(store: DataStore): Promise<void> {
 }
 
 /**
+ * What Fortify (the Yard) draws: the Town HUD icons, the night field art and
+ * the defense data. The deferred effect sheets, the SFX decode, the Defense
+ * chunk and the DebugMenu are none of its business — waiting for them kept the
+ * Yard shut (and the paused Town's loader stopped) while sounds loaded.
+ */
+export function isFortifyReady(game: Phaser.Game, store: DataStore): boolean {
+  return (
+    !!game.registry.get(TOWN_FLUFF_READY_KEY) &&
+    !!game.registry.get(DEFENSE_ASSETS_READY_KEY) &&
+    store.defenseDataReady
+  );
+}
+
+/** Fortify's gate: waits for the art and data it draws, not the SFX/FX tail. */
+export function ensureFortifyReady(
+  scene: Phaser.Scene,
+  store: DataStore,
+): Promise<void> {
+  if (isFortifyReady(scene.game, store)) return Promise.resolve();
+  const base = import.meta.env.BASE_URL;
+  return Promise.all([
+    ensureTownFluffLoaded(scene),
+    ensureDefenseAssetsLoaded(scene),
+    store.ensureDefenseDataLoaded(base),
+  ]).then(() => undefined);
+}
+
+/**
  * Everything launchable from Town is loaded: the night gate plus the deferred
  * FX and SFX, the data, and the Defense + DebugMenu chunks.
  */
@@ -816,6 +1308,107 @@ export function ensureTownReachableReady(
   return townReachablePromise;
 }
 
+/**
+ * Wait before the automatic retry of failed optional assets. A network drop or
+ * a short server fault gets a second chance without a new error panel; the
+ * `online` event and a visible tab retry sooner. After three delayed attempts
+ * only those events try again.
+ */
+export const OPTIONAL_ASSET_RETRY_MS = 60_000;
+const OPTIONAL_ASSET_RETRY_LIMIT = 3;
+
+/** Drop failed optional keys so an explicit Retry queues them again. */
+export function clearDeferredAssetFailures(): void {
+  forgetFailedOptionalAssets();
+  failedOptionalScene = null;
+  optionalRetryAttempts = 0;
+}
+
+/** Failed optional asset keys for this session, sorted for a bug report. */
+export function failedDeferredAssetKeys(): string[] {
+  return [...failedDeferredKeys].sort();
+}
+
+function forgetFailedOptionalAssets(): void {
+  failedDeferredKeys.clear();
+  cancelOptionalRetryTimer();
+  removeOptionalRetryListeners();
+}
+
+function cancelOptionalRetryTimer(): void {
+  if (optionalRetryTimer === undefined) return;
+  clearTimeout(optionalRetryTimer);
+  optionalRetryTimer = undefined;
+}
+
+function sceneCanLoad(scene: Phaser.Scene): boolean {
+  const status = scene.sys.settings.status;
+  return status === SCENE_STATUS_CREATING || status === SCENE_STATUS_RUNNING;
+}
+
+function onOptionalAssetsOnline(): void {
+  retryFailedOptionalAssets();
+}
+
+function onOptionalAssetsVisible(): void {
+  if (!document.hidden) retryFailedOptionalAssets();
+}
+
+function installOptionalRetryListeners(): void {
+  if (optionalRetryListenersOn) return;
+  optionalRetryListenersOn = true;
+  if (typeof window !== "undefined") {
+    window.addEventListener("online", onOptionalAssetsOnline);
+  }
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", onOptionalAssetsVisible);
+  }
+}
+
+function removeOptionalRetryListeners(): void {
+  if (!optionalRetryListenersOn) return;
+  optionalRetryListenersOn = false;
+  if (typeof window !== "undefined") {
+    window.removeEventListener("online", onOptionalAssetsOnline);
+  }
+  if (typeof document !== "undefined") {
+    document.removeEventListener("visibilitychange", onOptionalAssetsVisible);
+  }
+}
+
+function scheduleOptionalRetry(): void {
+  installOptionalRetryListeners();
+  if (optionalRetryTimer !== undefined) return;
+  if (optionalRetryAttempts >= OPTIONAL_ASSET_RETRY_LIMIT) return;
+  optionalRetryTimer = setTimeout(() => {
+    optionalRetryTimer = undefined;
+    optionalRetryAttempts += 1;
+    retryFailedOptionalAssets();
+  }, OPTIONAL_ASSET_RETRY_MS);
+}
+
+/**
+ * Queue the optional sound and effect batches again for the scene whose files
+ * failed, unless that scene stopped or is not active now. Runs on `online`, on
+ * tab wake and after the delayed retry. A successful retry resets the delay
+ * count, so a later failure gets its full set of attempts again.
+ */
+export function retryFailedOptionalAssets(): void {
+  const scene = failedOptionalScene;
+  if (!scene || failedDeferredKeys.size === 0) return;
+  if (hasStopped(scene) || !sceneCanLoad(scene)) return;
+  forgetFailedOptionalAssets();
+  void Promise.all([
+    ensureDefenseFxLoaded(scene).catch(() => undefined),
+    ensureTownSfxLoaded(scene).catch(() => undefined),
+  ]).then(() => {
+    if (failedDeferredKeys.size === 0) {
+      failedOptionalScene = null;
+      optionalRetryAttempts = 0;
+    }
+  });
+}
+
 /** Drop the memoised loads (tests boot several games in one process). */
 export function resetGameAssetLoaderForTests(): void {
   defenseLoadPromise = null;
@@ -824,6 +1417,8 @@ export function resetGameAssetLoaderForTests(): void {
   defenseFxLoad = null;
   townSfxLoad = null;
   townPanelArtPromise = null;
+  townInteriorArtPromises.clear();
+  clearDeferredAssetFailures();
 }
 
 /**
@@ -842,5 +1437,40 @@ export function ensureNightReady(
     ensureDefenseAssetsLoaded(scene),
     store.ensureDefenseDataLoaded(base),
     ensureDefenseScene(scene.game),
+  ]).then(() => undefined);
+}
+
+/**
+ * Everything a night start draws and plays: the night gate plus the deferred
+ * effect sheets and SFX. Town's loading overlay waits for this, so a night
+ * started while only the deferred tail is still loading keeps the overlay up
+ * (it used to be created and torn down in the same tick, before it painted).
+ */
+export function isNightLaunchReady(
+  game: Phaser.Game,
+  store: DataStore,
+): boolean {
+  return (
+    isNightReady(game, store) &&
+    !!game.registry.get(TOWN_SFX_READY_KEY) &&
+    !!game.registry.get(DEFENSE_FX_READY_KEY)
+  );
+}
+
+/**
+ * Night start gate: the night assets plus the deferred effect sheets and SFX.
+ * The deferred tail is optional: a failed sound or effect file is left out and
+ * the night still starts, so the loading overlay always finishes. Only the
+ * night assets themselves (field art, HUD icons, data, Defense chunk) can fail
+ * the start.
+ */
+export function ensureNightLaunchReady(
+  scene: Phaser.Scene,
+  store: DataStore,
+): Promise<void> {
+  if (isNightLaunchReady(scene.game, store)) return Promise.resolve();
+  return Promise.all([
+    ensureNightReady(scene, store),
+    loadDeferredNightBatches(scene),
   ]).then(() => undefined);
 }

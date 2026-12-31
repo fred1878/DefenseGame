@@ -6,6 +6,7 @@ import type { GearCatalog, ItemInstance } from "./gearTypes";
 const catalog = {
   traits: {
     fragile: { effects: { onDeath: "destroy" } },
+    cursed: { label: "Cursed", effects: { cannotUnequip: true } },
     hollow: { effects: { banStats: ["armour"] } },
     plain: { effects: {} },
   },
@@ -40,6 +41,20 @@ describe("destroyFragileOnDeath", () => {
     // The input save is never mutated.
     expect(save.gear.items).toHaveLength(2);
     expect(save.gear.equipped).toEqual({ helm: 1 });
+  });
+
+  it("keeps slot-locked gear that is not Fragile", () => {
+    const save = saveWith([item(1, ["cursed"]), item(2)], { helm: 1 });
+    const out = destroyFragileOnDeath(catalog, save);
+    expect(out.destroyed).toEqual([]);
+    expect(out.save.gear.equipped).toEqual({ helm: 1 });
+  });
+
+  it("destroys Fragile even when the piece is also slot-locked", () => {
+    const save = saveWith([item(1, ["fragile", "cursed"])], { helm: 1 });
+    const out = destroyFragileOnDeath(catalog, save);
+    expect(out.destroyed.map((i) => i.uid)).toEqual([1]);
+    expect(out.save.gear.items).toEqual([]);
   });
 
   it("leaves a bag piece and gear without the trait alone", () => {

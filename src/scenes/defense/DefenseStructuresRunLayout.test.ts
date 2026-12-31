@@ -19,21 +19,44 @@ function save(): SaveGame {
   };
 }
 
-const night = { endless: false, wavePlanner: false } as const;
+const night = {
+  endless: false,
+  wavePlanner: false,
+  reverseSiege: false,
+} as const;
 
 useDefenseMap();
 
 describe("structuresPersist", () => {
   it("only a campaign night writes structure wear back; debug modes never do", () => {
-    expect(structuresPersist({ endless: false, wavePlanner: false })).toBe(
-      true,
-    );
-    expect(structuresPersist({ endless: true, wavePlanner: false })).toBe(
-      false,
-    );
-    expect(structuresPersist({ endless: false, wavePlanner: true })).toBe(
-      false,
-    );
+    expect(
+      structuresPersist({
+        endless: false,
+        wavePlanner: false,
+        reverseSiege: false,
+      }),
+    ).toBe(true);
+    expect(
+      structuresPersist({
+        endless: true,
+        wavePlanner: false,
+        reverseSiege: false,
+      }),
+    ).toBe(false);
+    expect(
+      structuresPersist({
+        endless: false,
+        wavePlanner: true,
+        reverseSiege: false,
+      }),
+    ).toBe(false);
+    expect(
+      structuresPersist({
+        endless: false,
+        wavePlanner: false,
+        reverseSiege: true,
+      }),
+    ).toBe(false);
   });
 });
 
@@ -51,8 +74,8 @@ describe("placedStructuresForRun", () => {
   it("Endless and Wave Planner start from a full-HP copy of the base by default", () => {
     const s = save();
     for (const mode of [
-      { endless: true, wavePlanner: false },
-      { endless: false, wavePlanner: true },
+      { endless: true, wavePlanner: false, reverseSiege: false },
+      { endless: false, wavePlanner: true, reverseSiege: false },
     ]) {
       const placed = placedStructuresForRun(
         { ...mode, layout: { kind: "base" } },
@@ -70,24 +93,43 @@ describe("placedStructuresForRun", () => {
   it("a saved layout feeds the debug run; a missing one falls back to the base", () => {
     const base = save();
     const made = createLayout(getStructuresConfig(), base, "Maze", [
-      { typeId: "ballista", tileX: 6, tileY: 12, level: 3 },
-      { typeId: "palisade", tileX: 2, tileY: 8, level: 2 },
+      { typeId: "ballista", tileX: 6, tileY: 12, level: 2 },
+      { typeId: "wall", tileX: 2, tileY: 8, level: 2 },
     ]);
     const s = made.save;
     const id = made.ok ? made.id : "";
-    const mode = { endless: true, wavePlanner: false } as const;
+    const mode = {
+      endless: true,
+      wavePlanner: false,
+      reverseSiege: false,
+    } as const;
     const saved = placedStructuresForRun(
       { ...mode, layout: { kind: "saved", id } },
       s,
     );
     expect(saved.map((p) => `${p.typeId}${p.level}`)).toEqual([
-      "ballista3",
-      "palisade2",
+      "ballista2",
+      "wall2",
     ]);
     const missing = placedStructuresForRun(
       { ...mode, layout: { kind: "saved", id: "gone" } },
       s,
     );
     expect(missing.map((p) => p.typeId)).toEqual(["palisade"]);
+  });
+
+  it("reverse siege places no fort layout on the town street", () => {
+    const s = save();
+    const placed = placedStructuresForRun(
+      {
+        endless: false,
+        wavePlanner: false,
+        reverseSiege: true,
+        layout: { kind: "base" },
+      },
+      s,
+    );
+    expect(placed).toEqual([]);
+    expect(s.defense.structures[0]?.hp).toBe(7);
   });
 });

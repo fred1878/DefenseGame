@@ -46,7 +46,7 @@ function baseSave(): SaveGame {
     { uid: "s1", typeId: "palisade", tileX: a, tileY: 6, level: 1, hp: 10 },
     {
       uid: "s2",
-      typeId: "palisade",
+      typeId: "wall",
       tileX: b,
       tileY: 6,
       level: 2,
@@ -136,7 +136,7 @@ describe("layout storage rules", () => {
       { typeId: "palisade", tileX: -1, tileY: 6, level: 1 }, // off the field
     ];
     const out = sanitizeLayoutStructures(cfg(), items);
-    expect(out).toEqual([{ typeId: "palisade", tileX: a, tileY: 6, level: 3 }]);
+    expect(out).toEqual([{ typeId: "palisade", tileX: a, tileY: 6, level: 1 }]);
     const many: LayoutStructure[] = [];
     for (let y = 2; y <= 17; y++) {
       for (const x of freeTiles(y, 9)) {
@@ -153,7 +153,7 @@ describe("layout storage rules", () => {
     expect(save.buildings.yard ?? 0).toBe(0);
     const row = freeTiles(8, 2);
     const items: LayoutStructure[] = [
-      { typeId: "ballista", tileX: row[0]!, tileY: 8, level: 3 },
+      { typeId: "ballista", tileX: row[0]!, tileY: 8, level: 2 },
     ];
     expect(sanitizeLayoutStructures(cfg(), items)).toHaveLength(1);
   });
@@ -167,7 +167,7 @@ describe("runs get a throw-away full-HP copy", () => {
     expect(r.structures).toHaveLength(2);
     expect(r.structures.map((s) => s.uid)).toEqual(["d1", "d2"]);
     expect(r.structures[0]!.hp).toBe(cfg().types.palisade.levels[0]!.hp);
-    expect(r.structures[1]!.hp).toBe(cfg().types.palisade.levels[1]!.hp);
+    expect(r.structures[1]!.hp).toBe(cfg().types.wall.levels[1]!.hp);
     expect(r.structures.every((s) => s.ruined === undefined)).toBe(true);
     // The saved base is untouched.
     expect(save.defense.structures[0]!.hp).toBe(10);
@@ -201,9 +201,10 @@ describe("runs get a throw-away full-HP copy", () => {
   it("traps and kegs start with full charges", () => {
     const [x] = freeTiles(8, 1) as [number];
     const out = fullHpStructures(cfg(), [
+      { typeId: "palisade", tileX: x, tileY: 7, level: 1 },
       { typeId: "spike_trap", tileX: x, tileY: 8, level: 2 },
     ]);
-    expect(out[0]!.charges).toBe(cfg().types.spike_trap.levels[1]!.charges);
+    expect(out[1]!.charges).toBe(cfg().types.spike_trap.levels[1]!.charges);
   });
 });
 
@@ -230,21 +231,21 @@ describe("sandbox editing never reaches the base layout", () => {
     const [x, y] = freeTiles(9, 2) as [number, number];
     ctl.armType("ballista");
     expect(ctl.tap(x, 9).kind).toBe("placed");
-    ctl.armType("palisade");
+    ctl.armType("wall");
     expect(ctl.tap(y, 12).kind).toBe("placed");
     ctl.armType(null);
     ctl.tap(y, 12);
-    // Every tier is open in the sandbox, so the palisade upgrades straight away.
+    // Every tier is open in the sandbox, so the wall upgrades straight away.
     expect(ctl.upgradeSelected().kind).toBe("selected");
     let result = real;
     for (const v of changes) result = applySandboxEdit(cfg(), result, id, v);
     const layout = findLayout(result, id)!;
     expect(layout.structures.map((s) => s.typeId).sort()).toEqual([
       "ballista",
-      "palisade",
+      "wall",
     ]);
-    expect(layout.structures.find((s) => s.typeId === "palisade")!.level).toBe(
-      cfg().types.palisade.levels.length,
+    expect(layout.structures.find((s) => s.typeId === "wall")!.level).toBe(
+      cfg().types.wall.levels.length,
     );
     expect(result.defense.structures).toBe(real.defense.structures);
     expect(result.gold).toBe(real.gold);
@@ -316,5 +317,53 @@ describe("layouts edge cases", () => {
     ]);
     expect(findLayout(edited, madeId)?.structures).toHaveLength(1);
     expect(findLayout(edited, otherId)?.structures).toHaveLength(0);
+  });
+});
+
+describe("wall-mounted spikes in layouts", () => {
+  it("sanitizes layout spikes after the solids, dropping unmounted ones", () => {
+    const [x] = freeTiles(12, 1) as [number];
+    const out = sanitizeLayoutStructures(cfg(), [
+      { typeId: "spike_trap", tileX: x, tileY: 13, level: 1 },
+      { typeId: "palisade", tileX: x, tileY: 12, level: 1 },
+      { typeId: "spike_trap", tileX: 8, tileY: 15, level: 1 },
+    ]);
+    expect(out.map((s) => s.typeId)).toEqual(["palisade", "spike_trap"]);
+    expect(out[1]).toMatchObject({ tileX: x, tileY: 13 });
+  });
+
+  it("full-HP copies drop spikes that touch no solid structure", () => {
+    const out = fullHpStructures(cfg(), [
+      { typeId: "spike_trap", tileX: 6, tileY: 12, level: 1 },
+    ]);
+    expect(out).toEqual([]);
+  });
+
+  it("sandbox edits rename spike anchors with their walls", () => {
+    const [x] = freeTiles(12, 1) as [number];
+    const base = createNewSave();
+    const save: SaveGame = {
+      ...base,
+      buildings: { ...base.buildings, yard: 3 },
+      defense: {
+        structures: [],
+        layouts: [
+          {
+            id: "l1",
+            name: "Mounted",
+            structures: [
+              { typeId: "palisade", tileX: x, tileY: 12, level: 1 },
+              { typeId: "spike_trap", tileX: x, tileY: 13, level: 1 },
+            ],
+          },
+        ],
+      },
+    };
+    const edit = sandboxEditSave(cfg(), save, "l1");
+    const [w, t] = edit.defense.structures;
+    expect(w?.uid).toBe("s1");
+    expect(t).toMatchObject({ uid: "s2", anchorUid: "s1" });
+    const plain = sandboxEditSave(cfg(), save, "gone");
+    expect(plain.defense.structures).toEqual([]);
   });
 });

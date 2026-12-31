@@ -51,6 +51,7 @@ import {
 } from "../../gear/gearRuntime";
 import { setTalentAbilities } from "../../talents/talentCombat";
 import { emptyAbilities } from "../../talents/talentAbilities";
+import { enemySpellStatusBuffEntries } from "../../ui/hud/enemySpellStatusHud";
 import type { DefenseSceneE2eDelegate } from "./DefenseSceneE2ETypes";
 import type { ReportTab } from "../../ui/panels/NightReportPanel";
 
@@ -275,6 +276,39 @@ export function defenseSceneE2ePrimeDeathlessShadowform(
   scene.run.shadowformEndsAt = scene.time.now + 50_000;
 }
 
+/** Destruction Brittle for frost-spell-hit E2E (no full talent tree). */
+export function defenseSceneE2ePrimeBrittleTalent(
+  _scene: DefenseSceneE2eDelegate,
+): void {
+  setTalentAbilities({
+    ...emptyAbilities(),
+    frostBrittle: { pct: 10, ms: 3000 },
+  });
+}
+
+/** Affliction strip ids for the focused enemy (Brittle, curse, stun, …). */
+export function defenseSceneE2eFocusAfflictionIds(
+  scene: DefenseSceneE2eDelegate,
+): string[] {
+  const focusId = scene.run.targeting.focusEnemyId;
+  if (!focusId) return [];
+  return enemySpellStatusBuffEntries(focusId, scene.run.enemySpellStatus).map(
+    (e) => e.id,
+  );
+}
+
+/** Phaser sprite tint on a living enemy (`0xffffff` when untinted). */
+export function defenseSceneE2eEnemyTintTopLeft(
+  scene: DefenseSceneE2eDelegate,
+  enemyId: string,
+): number | null {
+  const enemy = scene.run.enemies.find(
+    (e) => e.id === enemyId && e.damageable.alive,
+  );
+  if (!enemy) return null;
+  return enemy.sprite.tintTopLeft;
+}
+
 export function defenseSceneE2eEnemyCount(
   scene: DefenseSceneE2eDelegate,
 ): number {
@@ -314,22 +348,25 @@ export function defenseSceneE2eClearWallHpOverride(
   scene.registry.remove(E2E_WALL_HP_OVERRIDE_KEY);
 }
 
+/**
+ * Melee tap that keeps the facing movement left on the hero, as a real tap
+ * does. With no enemy on the field, one spawns in front of the hero so the
+ * swing has a target.
+ */
 export function defenseSceneE2eTapMelee(scene: DefenseSceneE2eDelegate): void {
   scene.run.player.setAttackMode("melee");
   scene.refreshModeToggle("melee");
   if (scene.run.enemies.length === 0) {
+    const player = scene.run.player;
+    const bearing = player.getFacingAngle();
     scene.spawnEnemyAt(
-      scene.run.player.sprite.x + 48,
-      scene.run.player.sprite.y,
+      player.sprite.x + Math.cos(bearing) * 48,
+      player.sprite.y + Math.sin(bearing) * 48,
       undefined,
       "grunt",
       1,
     );
   }
-  scene.run.player.faceToward(
-    scene.run.player.sprite.x + 48,
-    scene.run.player.sprite.y,
-  );
   scene.run.player.tryStartAttack();
 }
 
@@ -531,6 +568,23 @@ export function defenseSceneE2eHasLeaveEndlessButton(
   );
 }
 
+export function defenseSceneE2eContractAllyPositions(
+  scene: DefenseSceneE2eDelegate,
+): Array<{ allyId: string; role: string; x: number; y: number }> {
+  return (scene.run.contractAllies?.livingAllies() ?? []).map((ally) => ({
+    allyId: ally.allyId,
+    role: ally.spec.role,
+    x: ally.sprite.x,
+    y: ally.sprite.y,
+  }));
+}
+
+export function defenseSceneE2eAllySquadOrder(
+  scene: DefenseSceneE2eDelegate,
+): string {
+  return scene.run.contractAllies?.currentOrder() ?? "follow";
+}
+
 export function defenseSceneE2eGetUiTapTargets(
   scene: DefenseSceneE2eDelegate,
 ): Record<string, { x: number; y: number }> {
@@ -560,6 +614,11 @@ export function defenseSceneE2eGetUiTapTargets(
     if (!btn?.container.visible) continue;
     const c = centerOf(btn.container);
     if (c) out[id] = c;
+  }
+  const squad = scene.squadOrderBtn?.btn.container;
+  if (squad?.visible) {
+    const c = centerOf(squad);
+    if (c) out["defense-squad-order"] = c;
   }
   scene.run.nightSummary?.e2eTapTargets(out);
   if (scene.run.returnToTownBtn) {

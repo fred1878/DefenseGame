@@ -238,6 +238,70 @@ describe("NightTelemetry", () => {
     expect(s.spells?.frost_nova?.school).toBe("frost");
   });
 
+  it("tracks buff uptime and stack-seconds from live samples", () => {
+    const t = new NightTelemetry();
+    // Sampling before the clock starts seeds the sample time only.
+    t.sampleBuffs(500, [{ id: "ward", label: "Ward" }]);
+    t.begin(1000);
+    t.sampleBuffs(1000, [
+      { id: "ward", label: "Ward", stacks: 1 },
+      { id: "flurry", label: "Flurry", stacks: 2 },
+    ]);
+    expect(t.snapshot().buffs?.ward).toMatchObject({
+      liveMs: 0,
+      stackMs: 0,
+      peakStacks: 1,
+    });
+    t.sampleBuffs(2000, [
+      { id: "ward", label: "Ward", stacks: 3 },
+      { id: "flurry", label: "Flurry" },
+    ]);
+    // The same timestamp again adds no time.
+    t.sampleBuffs(2000, [
+      { id: "ward", label: "Ward", stacks: 3 },
+      { id: "flurry", label: "Flurry" },
+    ]);
+    t.sampleBuffs(3000, [
+      { id: "ward", label: "Ward", stacks: 1 },
+      { id: "flurry", label: "Flurry", stacks: 1 },
+    ]);
+    expect(t.snapshot().buffs?.ward).toMatchObject({
+      liveMs: 2000,
+      stackMs: 4000,
+      peakStacks: 3,
+    });
+    // Night end flushes the final interval and clears the live sample.
+    t.end(3500);
+    expect(t.snapshot().buffs?.ward).toEqual({
+      id: "ward",
+      label: "Ward",
+      liveMs: 2500,
+      stackMs: 4500,
+      peakStacks: 3,
+    });
+    expect(t.snapshot().buffs?.flurry).toEqual({
+      id: "flurry",
+      label: "Flurry",
+      liveMs: 2500,
+      stackMs: 2500,
+      peakStacks: 2,
+    });
+
+    // A snapshot keeps its own copy after later samples.
+    const snap = t.snapshot();
+    t.sampleBuffs(4000, [{ id: "ward", label: "Ward", stacks: 2 }]);
+    expect(snap.buffs?.ward?.liveMs).toBe(2500);
+    t.sampleBuffs(4500, [{ id: "ward", label: "Ward", stacks: 2 }]);
+    expect(t.snapshot().buffs?.ward?.liveMs).toBe(3000);
+
+    // Ending before the clock started does nothing, and reset clears buffs.
+    const fresh = new NightTelemetry();
+    fresh.end(500);
+    expect(fresh.snapshot().buffs).toEqual({});
+    t.reset();
+    expect(t.snapshot().buffs).toEqual({});
+  });
+
   it("snapshots a copy and reset clears the tallies", () => {
     const t = new NightTelemetry();
     t.recordDealt(playerWeaponHit(10, "impact", "melee"), 10);

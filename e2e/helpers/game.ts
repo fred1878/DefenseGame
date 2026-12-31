@@ -58,7 +58,53 @@ export async function startDefense(
   { via = "tap" }: { via?: "tap" | "api" } = {},
 ): Promise<void> {
   if (via === "tap") {
-    await tapGameButton(page, "start-night");
+    // Night 1 (no `save.day`) starts directly from Gallows Square. After a won
+    // night, Gallows opens the day planner and night starts from `day-start-night`.
+    await tapGameButton(page, "town-building-town_special_gallows_square");
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(() => {
+            const s = window.__DEFENSEGAME_E2E__;
+            if (!s) return "waiting";
+            if (s.scene === "Defense" && s.ready === true) return "defense";
+            const targets = s.api?.getUiTapTargets() ?? {};
+            return targets["day-start-night"] ? "planner" : "waiting";
+          }),
+        { timeout: 20_000 },
+      )
+      .not.toBe("waiting");
+    const stage = await page.evaluate(() => {
+      const s = window.__DEFENSEGAME_E2E__;
+      return s?.scene === "Defense" && s.ready === true
+        ? "defense"
+        : s?.api?.getUiTapTargets()["day-start-night"]
+          ? "planner"
+          : "waiting";
+    });
+    if (stage === "planner") {
+      await tapGameButton(page, "day-start-night");
+      // A committed outing asks for a second tap (Stay shows beside the button).
+      await expect
+        .poll(
+          async () =>
+            page.evaluate(() => {
+              const s = window.__DEFENSEGAME_E2E__;
+              if (s?.scene === "Defense" && s.ready === true) return true;
+              return Boolean(s?.api?.getUiTapTargets()["day-start-night-stay"]);
+            }),
+          { timeout: 15_000 },
+        )
+        .toBe(true);
+      const confirming = await page.evaluate(() => {
+        const s = window.__DEFENSEGAME_E2E__;
+        return (
+          s?.scene !== "Defense" &&
+          Boolean(s?.api?.getUiTapTargets()["day-start-night-stay"])
+        );
+      });
+      if (confirming) await tapGameButton(page, "day-start-night");
+    }
   } else {
     await page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.startNight());
   }

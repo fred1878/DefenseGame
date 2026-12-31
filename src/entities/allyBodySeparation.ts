@@ -138,6 +138,7 @@ function rectBounds(rects: readonly SolidRect[]): {
   let maxX = Number.NEGATIVE_INFINITY;
   let maxY = Number.NEGATIVE_INFINITY;
   for (const rect of rects) {
+    if (!rect) continue;
     minX = Math.min(minX, rect.x - rect.w / 2);
     minY = Math.min(minY, rect.y - rect.h / 2);
     maxX = Math.max(maxX, rect.x + rect.w / 2);
@@ -153,6 +154,7 @@ function markRectCells(
   rectIndex: number,
 ): void {
   const { minX, minY, cols, rows, cells } = index;
+  if (!rect) return;
   const c0 = cellOf(rect.x - rect.w / 2 - minX, cols);
   const c1 = cellOf(rect.x + rect.w / 2 - minX, cols);
   const r0 = cellOf(rect.y - rect.h / 2 - minY, rows);
@@ -221,7 +223,9 @@ function pushOutOfIndexedRects(
       const bucket = cells[row * cols + col];
       if (!bucket) continue;
       for (const rectIndex of bucket) {
-        if (pushOutOfRect(body, rects[rectIndex]!)) moved = true;
+        const rect = rects[rectIndex];
+        if (!rect) continue;
+        if (pushOutOfRect(body, rect)) moved = true;
       }
     }
   }
@@ -255,6 +259,7 @@ function rectBlocks(body: CircleBody, space: SolidSpace): boolean {
   const index = space.rectIndex;
   if (index) return indexedRectTouches(body, rects, index);
   for (const rect of rects) {
+    if (!rect) continue;
     if (circleTouchesRect(body, rect)) return true;
   }
   return false;

@@ -46,10 +46,10 @@ describe("resolveDefenseSpellEffect frost_nova", () => {
     expect(scene.made("sprite").length).toBe(1);
   });
 
-  it("throws when frost nova art is missing", () => {
+  it("does not throw when frost nova art is missing", () => {
     const host = blastHost(fakeScene({ textures: [] }));
     expect(() =>
       resolveDefenseSpellEffect(host, spellById("frost_nova")!, 1),
-    ).toThrow(/Frost nova FX not ready/);
+    ).not.toThrow();
   });
 });

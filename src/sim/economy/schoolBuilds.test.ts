@@ -171,10 +171,10 @@ describe("school builds", () => {
         sharpened_edge: 3,
         heavy_swing: 2,
         bloodletting: 1,
-        iron_hide: 3,
-        // A station-III rank: the save-first preset can re-place it. Its
-        // deeper station-V nodes need the row gate and capstone attunement
-        // II, which a 20-vigil rebuild cannot hold.
+        ironclad: 3,
+        // Station-III picks need Attunement II in their own tree. With Dirge
+        // using 13 vigils in Bone Choir, a 20-vigil rebuild cannot also hold
+        // this one, while the shallower Blade ranks still fit.
         wide_arc: 1,
       },
       earned: 20,
@@ -185,11 +185,12 @@ describe("school builds", () => {
     expect(Object.values(frost.ranks).reduce((a, b) => a + b, 0)).toBe(20);
     expect(talentsLegal(data.talents, frost.ranks)).toBe(true);
     const mixed = schoolTalents(data.talents, save, "frost", "save-then-choir");
-    expect(mixed.ranks.wide_arc).toBe(1);
+    expect(mixed.ranks.heavy_swing).toBe(2);
+    expect(mixed.ranks.wide_arc).toBeUndefined();
     expect(Object.values(mixed.ranks).reduce((a, b) => a + b, 0)).toBe(20);
     expect(talentsLegal(data.talents, mixed.ranks)).toBe(true);
-    // Six vigils fill the caster opener only: station III needs six spent
-    // before it opens, so the pick-one node waits for the next point.
+    // Six vigils fill station I only: station II needs six spent before its
+    // first rank, so the cold-hands rank waits for the next vigil.
     const small = schoolTalents(
       data.talents,
       { ranks: { sharpened_edge: 3, heavy_swing: 2, wide_arc: 1 }, earned: 6 },
@@ -199,7 +200,7 @@ describe("school builds", () => {
       grave_touch: 2,
       ossuary: 2,
       choir_initiate: 1,
-      cold_hands: 1,
+      grave_gift: 1,
     });
     expect(talentsLegal(data.talents, small.ranks)).toBe(true);
     const thirteen = schoolTalents(
@@ -243,8 +244,8 @@ describe("school builds", () => {
         the_choir: 1,
         grave_gift: 2,
         marrow_gift: 2,
-        bone_armour: 2,
-        spirit_caller: 2,
+        spirit_caller: 1,
+        bone_wall: 3,
         chorus_master: 2,
         gravecall: 1,
       },
@@ -345,8 +346,8 @@ describe("school builds", () => {
       "combustion",
       "cone_of_fire",
       "arc_bomb",
-      "heal",
       "flash_heal",
+      "heal",
       "fire_bolt",
     ]);
     expect(fire.spellBar.autoCastSpellIds).toEqual(fire.spellBar.slots);

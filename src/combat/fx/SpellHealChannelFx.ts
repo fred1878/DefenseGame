@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
+import { fxTextureGuard } from "../../content/fxGuard";
 import {
-  assertPvfxClipReady,
   PVFX_ANIM,
   PVFX_REGEN_AURA_CHANNEL_ALPHA,
   PVFX_REGEN_AURA_CHANNEL_SPRITE_SCALE,
@@ -11,6 +11,7 @@ import {
   PVFX_REGEN_AURA_SOURCE_W,
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
+import { worldDisplayPx } from "../../config/worldScale";
 
 /** Holy beacon radius — between pre-boost 44 and boosted #278 (52). */
 const BEACON_RADIUS_PX = 48;
@@ -45,12 +46,14 @@ export class SpellHealChannelFx {
     registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
   ): void {
     this.stop();
-    assertPvfxClipReady(
-      this.scene,
-      PVFX_TEXTURE.regenAura,
-      PVFX_ANIM.regenAuraLoop,
-      "heal channel",
-    );
+    if (
+      !fxTextureGuard(
+        this.scene,
+        [PVFX_TEXTURE.regenAura],
+        "SpellHealChannelFx",
+      )
+    )
+      return;
 
     const gfx = this.scene.add.graphics();
     gfx.setDepth(BEACON_DEPTH);
@@ -59,7 +62,8 @@ export class SpellHealChannelFx {
     this.gfx = gfx;
 
     const widthScale =
-      (BEACON_RADIUS_PX * PVFX_REGEN_AURA_CHANNEL_SPRITE_SCALE) /
+      (worldDisplayPx(BEACON_RADIUS_PX, this.scene.registry) *
+        PVFX_REGEN_AURA_CHANNEL_SPRITE_SCALE) /
       PVFX_REGEN_AURA_SOURCE_W;
     const displayW = PVFX_REGEN_AURA_SOURCE_W * widthScale;
     const displayH = PVFX_REGEN_AURA_SOURCE_H * widthScale;
@@ -104,7 +108,8 @@ export class SpellHealChannelFx {
     const gfx = this.gfx;
     if (!gfx) return;
     const breathe = 0.72 + 0.28 * Math.sin(this.pulse.phase * Math.PI);
-    const r = BEACON_RADIUS_PX * (0.92 + 0.08 * breathe);
+    const actor = worldDisplayPx(1, this.scene.registry);
+    const r = BEACON_RADIUS_PX * actor * (0.92 + 0.08 * breathe);
     gfx.clear();
 
     gfx.fillStyle(GOLD_FILL, 0.22 * breathe);
@@ -113,10 +118,10 @@ export class SpellHealChannelFx {
     gfx.fillStyle(WHITE_CORE, 0.18 * breathe);
     gfx.fillCircle(centerX, centerY, r * 0.42);
 
-    gfx.lineStyle(4.5, GOLD_RING, 0.9 * breathe);
+    gfx.lineStyle(4.5 * actor, GOLD_RING, 0.9 * breathe);
     gfx.strokeCircle(centerX, centerY, r);
 
-    gfx.lineStyle(2.5, WHITE_CORE, 0.78 * breathe);
+    gfx.lineStyle(2.5 * actor, WHITE_CORE, 0.78 * breathe);
     gfx.strokeCircle(centerX, centerY, r * 0.64);
   }
 

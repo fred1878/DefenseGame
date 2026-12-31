@@ -18,6 +18,7 @@ import {
   structureHit,
 } from "../../combat/rules/DamageSystem";
 import { applyHealAmount } from "../../combat/rules/SpellEffects";
+import { contractAlliesJoinNight } from "../../systems/contractAlliesJoinNight";
 import { setPlayerDamagedEnemySink } from "../../combat/rules/allyAggro";
 import { applyEnemyKnockbackFrom } from "../../combat/rules/enemyKnockback";
 import {
@@ -28,9 +29,16 @@ import {
 import { setSpellVampSink } from "../../combat/rules/spellVamp";
 import { talentLifestealScale } from "../../combat/rules/talentHooks";
 import { northWallAttackY } from "../../config";
+import { defenseWallFieldSign } from "../../config/defense";
 import { playerTuning } from "../../config/player";
 import type { DataStore } from "../../core/data/DataStore";
-import { getDataStore, getSave } from "../../core/registryKeys";
+import { getDataStore, getSave, setSave } from "../../core/registryKeys";
+import {
+  cycleAllySquadOrderOnSave,
+  normalizeAllySquadOrder,
+  writeAllySquadOrder,
+} from "../../core/save/allySquadOrder";
+import { saveProgress } from "../../core/save/autoSave";
 import { applyPixelRenderDebugSettings } from "../../core/render/pixelRenderDebug";
 import { DEBUG_MENU_CLOSE } from "../../debug/debugMenuLifecycle";
 import { isE2EEnabled } from "../../e2e/e2eMode";
@@ -42,9 +50,14 @@ import {
   setGearPlayerLookup,
   takeLifestealHeal,
 } from "../../gear/gearRuntime";
+import { applySpellDirectHitProcs } from "../../gear/gearProcs";
 import { INPUT_MODALITY_CHANGED } from "../../input/inputModality";
 import { configureSceneInput } from "../../input/inputTuning";
 import { getStructuresConfig } from "../../structures/structuresConfig";
+import {
+  applyNightBuffMods,
+  effectiveWallHpMax,
+} from "../../systems/applyNightBuffMods";
 import {
   setTalentPlayer,
   setTalentSceneHooks,
@@ -72,11 +85,12 @@ import {
   isNightReady,
 } from "../loading/GameAssetLoader";
 import { DefenseAllies } from "./DefenseAllies";
+import { DefenseContractAllies } from "./DefenseContractAllies";
 import { DefenseConsumables } from "./DefenseConsumables";
 import { DefenseDebugOverlays } from "./DefenseDebugOverlays";
 import { createEnemyBreachInfoLookup } from "./DefenseEnemyBreach";
 import { poolDefenseEnemy } from "./DefenseEnemySpawner";
-import { defenseEnemyTarget } from "./DefenseEnemyTargets";
+import { defenseEnemyTarget, solidBlocks } from "./DefenseEnemyTargets";
 import type { DefenseFrameHost } from "./DefenseFrameTick";
 import {
   createDefenseHudController,
@@ -97,7 +111,9 @@ import { publishDefenseE2eState } from "./DefenseSceneHosts";
 import { startDefenseSpawnPlanWhenReady } from "./DefenseSpawnPlan";
 import { DefenseSpellDirector } from "./DefenseSpellDirector";
 import { createRunStructures } from "./DefenseStructures";
+import { DefenseWallDefenses } from "./DefenseWallDefenses";
 import { DefenseTargeting } from "./DefenseTargeting";
+import { CurrentTargetRing } from "./CurrentTargetRing";
 import { fireTurretShot } from "./DefenseTurretShots";
 import {
   bindPlayerObstacleCorrection,
@@ -170,7 +186,7 @@ export function runNightSetup(
   adopt({ step: "world", world });
   placeNightStructures(scene, store, setup, world);
   const night = buildNightHud(scene, world, setup, access);
-  raiseNightAllies(scene);
+  raiseNightAllies(scene, store, setup);
   adopt({ step: "hud", hud: createHudHandles(scene, world, night, access) });
   const services = createCombatServices(scene, world, night.hud);
   adopt({ step: "services", services });
@@ -190,6 +206,7 @@ function prepareNight(scene: DefenseScene): NightPreparation {
   scene.run.save = { ...getSave(scene.registry) };
   ensureDefenseSaveSpellBar(scene.run.save);
   const store = getDataStore(scene.registry);
+  scene.run.nightMods = applyNightBuffMods(scene.run.save, store.nightBuffs);
   const setup = resolveDefenseRunSetup(
     scene.registry,
     store,
@@ -208,7 +225,12 @@ function prepareNight(scene: DefenseScene): NightPreparation {
     combat: scene.combat,
     groundAim: scene.groundAimCtl,
   });
-  scene.run.wallHp = Math.max(0, scene.run.save.townWallHp);
+  // Every night starts at full max wall HP, scaled by active night buffs.
+  scene.run.wallHp = effectiveWallHpMax(
+    scene.run.save.townWallHpMax,
+    scene.run.nightMods,
+  );
+  scene.run.save.townWallHp = scene.run.wallHp;
   scene.run.wallHpStart = scene.run.wallHp;
   // E2E wall HP pin: a capture of a settled crowd needs a wall that holds.
   const e2eWallHp = e2eWallHpOverride(scene.registry);
@@ -219,12 +241,20 @@ function prepareNight(scene: DefenseScene): NightPreparation {
   scene.run.endlessSelections = setup.endlessSelections;
   scene.run.endlessInfiniteHp = setup.endlessInfiniteHp;
   scene.run.wavePlannerMode = setup.wavePlanner;
+  scene.run.reverseSiegeMode = setup.reverseSiege;
+  scene.run.reverseSiegeActivityId = setup.reverseSiegeActivityId;
+  // Daytime outings start at full HP, matching adventure bootstrap.
+  if (setup.reverseSiege) {
+    scene.run.save.player.hp = scene.run.save.player.hpMax;
+  }
   const runMode = defenseRunModeStrategy(
-    setup.wavePlanner
-      ? "wavePlanner"
-      : (setup.endlessSelections?.length ?? 0) > 0
-        ? "endless"
-        : "campaign",
+    setup.reverseSiege
+      ? "reverseSiege"
+      : setup.wavePlanner
+        ? "wavePlanner"
+        : (setup.endlessSelections?.length ?? 0) > 0
+          ? "endless"
+          : "campaign",
   );
   scene.run.rewardGold = setup.rewardGold;
   scene.run.jackpotGold = 0;
@@ -241,6 +271,7 @@ function buildNightWorld(
     night: scene.run.save.night,
     playerHpMax: scene.run.save.player.hpMax,
     endless: setup.endless,
+    noWall: setup.reverseSiege,
     onPlayerHit: (amount, hit) => scene.run.telemetry.recordTaken(hit, amount),
     onPlayerHealed: (amount) => scene.run.telemetry.recordHealed(amount),
   });
@@ -295,6 +326,15 @@ function installTalentHooks(scene: DefenseScene): void {
     healAllies: (healPct) => scene.run.allies?.healAll(healPct),
     applySpellBurn: (targetId, totalDamage, ms) =>
       scene.applySpellBurn(targetId, totalDamage, ms),
+    applySpellDirectHitProcs: (enemyId) =>
+      applySpellDirectHitProcs({
+        enemyId,
+        status: scene.run.enemySpellStatus,
+      }),
+    applyBrittle: (enemyId, pct, ms) =>
+      scene.run.enemySpellStatus.applyBrittle(enemyId, pct, ms),
+    brittleDamageTakenMult: (enemyId, type) =>
+      scene.run.enemySpellStatus.brittleDamageTakenMult(enemyId, type),
     detonateBurn: (targetId, damage, radiusWu) =>
       scene.detonateBurn(targetId, damage, radiusWu),
     castFreeSpell: (spellId, radiusMult) =>
@@ -324,9 +364,12 @@ function installTalentHooks(scene: DefenseScene): void {
       const amount =
         (playerTuning().meleeDamage * weaponDamagePct) / 100 +
         (body.damageable.maxHp * maxHpPct) / 100;
+      const grid = scene.getNavGrid();
       for (const target of scene.enemyTargets()) {
         const reach = target.radius + radius;
         if (Math.hypot(target.x - px, target.y - py) > reach) continue;
+        // The shockwave is centred on the player: a wall blocks it.
+        if (solidBlocks(grid, px, py, target.x, target.y)) continue;
         applyDamage(
           target.damageable,
           playerTalentHit(amount, "lightning", "instant", {
@@ -365,6 +408,21 @@ function placeNightStructures(
     },
   });
   scene.run.structures = runStructures;
+  scene.run.wallDefenses =
+    setup.endless || setup.reverseSiege
+      ? null
+      : new DefenseWallDefenses({
+          scene,
+          registry: scene.registry,
+          enemies: () => scene.run.enemies,
+          enemySpellStatus: scene.run.enemySpellStatus,
+          wallLevel: scene.run.save.buildings.wall,
+          wallDefenseChoices: scene.run.save.wallDefenseChoices,
+          wallHp: () => scene.run.wallHp,
+          wallHpStart: scene.run.wallHpStart,
+          wu: (n) => scene.wu(n),
+          registerWorldDraw: world.registerWorldDraw,
+        });
   if (runStructures) {
     // The report names a structure's kind from the uid its hits carry.
     const structureCfg = getStructuresConfig();
@@ -396,6 +454,7 @@ function buildNightHud(
     player: scene.run.player,
     endless: setup.endless,
     wavePlanner: setup.wavePlanner,
+    reverseSiege: setup.reverseSiege,
     registerUiDraw: world.registerUiDraw,
     onManualAttack: () => {
       if (scene.run.playerCanAct) scene.combat.manualAttack();
@@ -417,6 +476,15 @@ function buildNightHud(
     getAutoAttackEnabled: () => scene.run.autoAttackEnabled,
     setAutoAttackEnabled: (on) => {
       scene.run.autoAttackEnabled = on;
+    },
+    getSquadOrder: () => normalizeAllySquadOrder(scene.run.save.allySquadOrder),
+    onCycleSquadOrder: () => {
+      const next = cycleAllySquadOrderOnSave(scene.run.save);
+      const live = getSave(scene.registry);
+      writeAllySquadOrder(live, next);
+      setSave(scene.registry, live);
+      saveProgress(live);
+      scene.run.contractAllies?.setSquadOrder(next);
     },
   });
   scene.run.safe = hud.safe;
@@ -488,11 +556,16 @@ function installGearEffects(
 }
 
 /** Bone Choir: the night's allies and the combat sinks the trees read. */
-function raiseNightAllies(scene: DefenseScene): void {
+function raiseNightAllies(
+  scene: DefenseScene,
+  store: DataStore,
+  setup: DefenseRunSetup,
+): void {
   // Bone Choir: raise the night's roster from the gear and talent state the
   // run already applied, and wire the two combat sinks the tree's identity
   // hangs on (spell vamp heals, and the wraith's held target).
   scene.run.allies?.clear();
+  scene.run.contractAllies?.clear();
   scene.allyNameplates.clear();
   resetAllyTalentState();
   // Undying: every living ally carries a share of the player's max HP. The
@@ -538,10 +611,40 @@ function raiseNightAllies(scene: DefenseScene): void {
       noteAllyDeath(scene.run.player.damageable.maxHp);
     },
     onAlliesCleared: dropSummonedMaxHp,
+    applyCurse: (id, pct, ms) =>
+      scene.run.enemySpellStatus.applyCurse(id, pct, ms),
     onAllyHit: (allyId) => noteAllyHit(allyId),
     bounds: () => scene.physics.world.bounds,
   });
   scene.run.allies.spawnNight();
+  scene.run.contractAllies = new DefenseContractAllies({
+    scene,
+    wu: (n) => scene.wu(n),
+    player: () => ({
+      x: scene.run.player.sprite.x,
+      y: scene.run.player.sprite.y,
+      damageable: scene.run.player.damageable,
+    }),
+    enemies: () => scene.run.enemies,
+    navGrid: () => scene.getNavGrid(),
+    obstacles: () => scene.run.obstacleBlockers,
+    bounds: () => scene.physics.world.bounds,
+    applySlow: (id, pct, ms) =>
+      scene.run.enemySpellStatus.applySlow(id, pct, ms, { raw: true }),
+    onAllyDeathAt: (x, y) => scene.run.allies?.raiseBoneWall(x, y),
+    threatFieldSign: () => defenseWallFieldSign(),
+    squadOrder: () => normalizeAllySquadOrder(scene.run.save.allySquadOrder),
+  });
+  const contracts = scene.run.save.allies;
+  if (
+    contracts &&
+    contractAlliesJoinNight({
+      contracts,
+      campaign: !setup.endless && !setup.wavePlanner,
+    })
+  ) {
+    scene.run.contractAllies.spawnNight(contracts, store.allies, store.enemies);
+  }
   setPlayerDamagedEnemySink((enemyId) =>
     scene.run.allies?.notePlayerDamaged(enemyId),
   );
@@ -592,6 +695,7 @@ function createHudHandles(
     potionBtn: night.hud.potionBtn,
     bombBtn: night.hud.bombBtn,
     enemyTargets: () => scene.enemyTargets(),
+    sightGrid: () => scene.getNavGrid(),
     focusEnemyId: () => scene.run.targeting?.focusEnemyId ?? null,
     enemySpellStatus: () => scene.run.enemySpellStatus,
     wu: (n) => scene.wu(n),
@@ -617,12 +721,19 @@ function createCombatServices(
     scale: scene.scale,
     input: scene.input,
     player: scene.run.player,
+    navGrid: () => scene.getNavGrid(),
     getEnemies: () => scene.run.enemies,
     targetIndicator,
     uiBlockers: hud.uiBlockers,
     safe: scene.run.safe,
     wu: (n) => scene.wu(n),
   });
+  const currentTargetRing = new CurrentTargetRing(
+    scene,
+    scene.run.targeting,
+    () => scene.run.playerCanAct && scene.run.player.damageable.alive,
+  );
+  world.registerWorldDraw(currentTargetRing.worldGraphics());
   scene.run.groundReticle = new GroundTargetReticle(scene);
   world.registerWorldDraw(scene.run.groundReticle.worldGraphics());
   const spellDirector = new DefenseSpellDirector(scene.run);
@@ -713,6 +824,7 @@ function armSpawnPlan(
       wave,
       endless,
       wavePlanner,
+      reverseSiege: setup.reverseSiege,
       progress: scene.waveProgress,
       setSpawnPlanComplete: (done) => {
         scene.run.spawnPlanComplete = done;

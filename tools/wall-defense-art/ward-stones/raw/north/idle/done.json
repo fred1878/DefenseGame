@@ -1,0 +1,8 @@
+{
+  "direction": "north",
+  "clip": "idle",
+  "frameCount": 4,
+  "jobId": "6d279095-92bb-49ca-b446-b831e420467f",
+  "frames": 5,
+  "action": "Four-frame looping idle animation of the wall-top carved slate ward stone facing north (turned up toward the top edge, into the field). The stone base and slab stay completely still. Only the carved cyan rune pulses: frames 1 and 2 the rune brightens from dim slate blue to bright icy pale cyan, frames 3 and 4 it dims back to the dim start. Keep the exact 32x32 canvas, position, shape, and colors. No drift, no camera move, no sparks, no flash, no new parts, no outer glow halo, no person, no figure, no limbs, no animal, no wall, no ground, no platform. Frame 4 returns close to frame 1 for a seamless loop."
+}

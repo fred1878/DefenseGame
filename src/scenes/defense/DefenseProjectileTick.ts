@@ -1,4 +1,3 @@
-import { tuning } from "../../tuning/gameTuning";
 import { playerTuning } from "../../config/player";
 import Phaser from "phaser";
 import type { Damageable } from "../../combat/rules/DamageSystem";
@@ -17,6 +16,8 @@ import { spellProjectileDirectKnockback } from "../../combat/rules/spellKnockbac
 import { COMBAT_FX_TEXTURE } from "../../content/assets";
 import { playerBodyRadiusPx } from "../../entities/entityPhysics";
 import {
+  enemyBlastDetonation,
+  releaseProjectileSprite,
   updateEnemyProjectile,
   updateSpellProjectile,
   type EnemyProjectile,
@@ -52,6 +53,13 @@ import {
   SHADOW_BOLT_SPELL_ID,
 } from "../../combat/fx/SpellShadowBoltImpactFx";
 import type { Player } from "../../entities/Player";
+import type { NavGrid } from "../../pathfinding/grid";
+import type { SolidHit } from "../../pathfinding/los";
+import {
+  firstSolidHitOnSegment,
+  playerHasSight,
+  solidBlocks,
+} from "./DefenseEnemyTargets";
 
 export type DefenseProjectileEnemyTarget = {
   id: string;
@@ -61,6 +69,14 @@ export type DefenseProjectileEnemyTarget = {
   damageable: Damageable;
   sprite: Phaser.Physics.Arcade.Sprite;
   enemy: import("../../entities/Enemy").EnemyInstance;
+};
+
+/** Where an enemy shot stopped on a solid structure: cell and sample point. */
+export type EnemyShotStructureHit = {
+  col: number;
+  row: number;
+  x: number;
+  y: number;
 };
 
 export type DefenseProjectileTickHost = {
@@ -73,6 +89,12 @@ export type DefenseProjectileTickHost = {
   projectiles: PlayerProjectile[];
   enemyProjectiles: EnemyProjectile[];
   enemyTargets: () => DefenseProjectileEnemyTarget[];
+  /** Nav grid (rocks + standing solids) that stops shots; absent in tests. */
+  sightGrid?: (() => NavGrid) | undefined;
+  /** An enemy shot stopped on a solid structure: hurt the structure it hit. */
+  onEnemyShotStructureHit?:
+    | ((hit: EnemyShotStructureHit, shot: EnemyProjectile) => void)
+    | undefined;
   spellDamageMult: (
     def?: import("../../content/spells").SpellDefinition,
   ) => number;
@@ -266,9 +288,83 @@ function blockPlayerProjectile(
   if (p.iceBoltFx) destroyIceBoltProjectileFx(p);
   if (p.pvfxFlightFx) destroyPvfxProjectileFx(p);
   p.sprite.destroy();
-  host.flashNova(x, y, Math.max(6, shield.blockRadiusWu), {
+  host.flashNova(x, y, host.wu(Math.max(6, shield.blockRadiusWu)), {
     blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave,
   });
+}
+
+/** First solid rock or structure on the shot's path this frame, or null. */
+function shotHitsSolid(
+  host: DefenseProjectileTickHost,
+  p: PlayerProjectile,
+): { hit: SolidHit | null; fromX: number; fromY: number } {
+  // prevX/prevY is the spawn point before the first move, so frame one counts too.
+  const fromX = p.prevX;
+  const fromY = p.prevY;
+  // Turret bolts are structure shots; the player cannot aim them anyway.
+  if (p.sourceStructureId) return { hit: null, fromX, fromY };
+  const hit = firstSolidHitOnSegment(
+    host.sightGrid?.(),
+    fromX,
+    fromY,
+    p.sprite.x,
+    p.sprite.y,
+  );
+  return { hit, fromX, fromY };
+}
+
+/** Blast a shot leaves on the near side of the solid that stops it. */
+function wallDetonation(
+  p: PlayerProjectile,
+  hit: SolidHit,
+): SpellProjectileDetonation | undefined {
+  if (p.blastRadiusWu === undefined) return undefined;
+  return {
+    x: hit.entryX,
+    y: hit.entryY,
+    radiusWu: p.blastRadiusWu,
+    damage: p.damage,
+    damageType: p.damageType,
+  };
+}
+
+/** Keep a player shot's flight FX in sync with its sprite. */
+function syncPlayerShotFlightFx(p: PlayerProjectile): void {
+  if (p.spellId === ICE_BOLT_SPELL_ID && p.iceBoltFx) {
+    syncIceBoltProjectileFx(p);
+  } else if (p.pvfxFlightFx) {
+    syncPvfxProjectileFx(p);
+  }
+}
+
+/** End FX for a player shot that stops this frame. */
+function finishPlayerShotFx(
+  host: DefenseProjectileTickHost,
+  p: PlayerProjectile,
+  ended: boolean,
+  hitEnemyId: string | undefined,
+): void {
+  finishProjectileVisualsWhenShotEnds(host, p, ended);
+  if (!ended || p.spellId !== ICE_BOLT_SPELL_ID || !p.iceBoltFx) return;
+  if (hitEnemyId) {
+    finishIceBoltProjectileHit(host.scene, p, host.registerWorldDraw);
+  } else {
+    destroyIceBoltProjectileFx(p);
+  }
+}
+
+/** Detonate a player shot: structure bolts blast as structures. */
+function detonatePlayerShot(
+  host: DefenseProjectileTickHost,
+  p: PlayerProjectile,
+  detonation: SpellProjectileDetonation,
+  hitEnemyId: string | undefined,
+): void {
+  if (p.sourceStructureId) {
+    detonateStructureShot(host, p, detonation, hitEnemyId);
+  } else {
+    detonatePlayerProjectile(host, p, detonation);
+  }
 }
 
 /** One player-side projectile: flight FX, movement and what its hit does. */
@@ -282,39 +378,38 @@ function stepPlayerProjectile(
     blockPlayerProjectile(host, p, blocker);
     return false;
   }
-  if (p.spellId === ICE_BOLT_SPELL_ID && p.iceBoltFx) {
-    syncIceBoltProjectileFx(p);
-  } else if (p.pvfxFlightFx) {
-    syncPvfxProjectileFx(p);
+  syncPlayerShotFlightFx(p);
+  // A solid structure on this frame's path stops the shot there. Bodies it
+  // hides from the shot's start point cannot be hit on the way.
+  const wall = shotHitsSolid(host, p);
+  let shotCtx = ctx;
+  if (wall.hit) {
+    const grid = host.sightGrid?.();
+    shotCtx = {
+      ...ctx,
+      enemies: ctx.enemies.filter((e) =>
+        playerHasSight(grid, wall.fromX, wall.fromY, e.x, e.y),
+      ),
+    };
   }
-  const result = updateSpellProjectile(p, ctx);
-  finishProjectileVisualsWhenShotEnds(host, p, !result.alive);
-  if (!result.alive && p.spellId === ICE_BOLT_SPELL_ID && p.iceBoltFx) {
-    if (result.hitEnemyId) {
-      finishIceBoltProjectileHit(host.scene, p, host.registerWorldDraw);
-    } else {
-      destroyIceBoltProjectileFx(p);
-    }
-  }
+  const result = updateSpellProjectile(p, shotCtx);
+  const wallHit = wall.hit && !result.hitEnemyId ? wall.hit : null;
+  const wallStopped = wallHit !== null;
+  if (wallStopped && result.alive)
+    releaseProjectileSprite(host.scene, p.sprite);
+  const ended = !result.alive || wallStopped;
+  finishPlayerShotFx(host, p, ended, result.hitEnemyId);
   if (result.hitEnemyId) applyProjectileHit(host, p, result.hitEnemyId);
-  if (result.detonation) {
-    if (p.sourceStructureId) {
-      detonateStructureShot(host, p, result.detonation, result.hitEnemyId);
-    } else {
-      detonatePlayerProjectile(host, p, result.detonation);
-    }
-  }
-  // A weapon shot that reaches max travel without touching anything breaks the
-  // consecutive-hit chain; turret bolts and spell projectiles are not weapons.
-  if (
-    !result.alive &&
-    !result.hitEnemyId &&
-    !p.spellId &&
-    !p.sourceStructureId
-  ) {
+  const detonation =
+    result.detonation ?? (wallHit ? wallDetonation(p, wallHit) : undefined);
+  if (detonation) detonatePlayerShot(host, p, detonation, result.hitEnemyId);
+  // A weapon shot that reaches max travel or a solid structure without
+  // touching anything breaks the consecutive-hit chain; turret bolts and spell
+  // projectiles are not weapons.
+  if (ended && !result.hitEnemyId && !p.spellId && !p.sourceStructureId) {
     gearNoteWeaponMiss(host.scene.time.now);
   }
-  return result.alive;
+  return result.alive && !wallStopped;
 }
 
 /** Weapon auto-attack proc or spell on-hit effects for a landed shot. */
@@ -351,6 +446,7 @@ function detonateStructureShot(
   struckEnemyId?: string,
 ): void {
   const radiusPx = host.wu(detonation.radiusWu);
+  const grid = host.sightGrid?.();
   for (const t of host.enemyTargets()) {
     if (t.id === struckEnemyId) continue;
     if (
@@ -359,6 +455,8 @@ function detonateStructureShot(
     ) {
       continue;
     }
+    // The detonation is the blast center: a wall blocks its blast.
+    if (solidBlocks(grid, detonation.x, detonation.y, t.x, t.y)) continue;
     applyDamage(
       t.damageable,
       structureHit(p.damage, p.damageType, "blast", {
@@ -366,7 +464,8 @@ function detonateStructureShot(
       }),
     );
   }
-  host.flashNova(detonation.x, detonation.y, detonation.radiusWu, {
+  // Structure shots store the blast radius in world units, unlike spell shots.
+  host.flashNova(detonation.x, detonation.y, radiusPx, {
     blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave,
   });
 }
@@ -387,14 +486,17 @@ function detonatePlayerProjectile(
     host.enemyTargets(),
     host.spellDamageMult(def),
     host.enemySpellStatus,
+    undefined,
+    // The detonation is the blast center: a wall blocks its blast.
+    (x0, y0, x1, y1) => solidBlocks(host.sightGrid?.(), x0, y0, x1, y1),
   );
-  const blastRadiusPx = host.wu(detonation.radiusWu);
   if (def.id === "arc_bomb") {
+    // Spell projectiles store their blast radius already converted to pixels.
     showArcBombDetonationFx(
       host.scene,
       detonation.x,
       detonation.y,
-      blastRadiusPx,
+      detonation.radiusWu,
       host.registerWorldDraw,
     );
   }
@@ -426,6 +528,60 @@ function tickEnemyProjectiles(
   return { enemyProjectiles, playerInvulnMs: ctx.playerInvulnMs };
 }
 
+/** First solid cell an enemy shot enters this frame, with the shot start point. */
+function enemyShotWallHit(
+  host: DefenseProjectileTickHost,
+  p: EnemyProjectile,
+): { hit: SolidHit | null; fromX: number; fromY: number } {
+  // prevX/prevY is the spawn point before the first move, so frame one counts too.
+  const fromX = p.prevX;
+  const fromY = p.prevY;
+  const hit = firstSolidHitOnSegment(
+    host.sightGrid?.(),
+    fromX,
+    fromY,
+    p.sprite.x,
+    p.sprite.y,
+  );
+  return { hit, fromX, fromY };
+}
+
+/** Stop an enemy shot on a solid: release it, maybe detonate, report the hit. */
+function applyEnemyWallStop(
+  host: DefenseProjectileTickHost,
+  p: EnemyProjectile,
+  wallHit: SolidHit,
+  alive: boolean,
+): void {
+  if (alive) releaseProjectileSprite(host.scene, p.sprite);
+  if (p.spellBehavior === "aoe_on_hit" && p.blastRadiusWu) {
+    // The shot stopped on a solid: put the blast center on the near side
+    // of that solid, not at the shot's (possibly past-the-wall) end point.
+    p.pendingDetonation = enemyBlastDetonation(
+      p,
+      p.blastRadiusWu,
+      wallHit.entryX,
+      wallHit.entryY,
+    );
+  }
+  host.onEnemyShotStructureHit?.(wallHit, p);
+}
+
+/** True while Stopped Clock holds the shot; otherwise resume its flight. */
+function holdFrozenEnemyShot(
+  p: EnemyProjectile,
+  ctx: EnemyProjectileCtx,
+): boolean {
+  if (p.frozenUntilMs === undefined) return false;
+  if (p.frozenUntilMs > ctx.now) return true;
+  (p.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(
+    p.frozenVx ?? 0,
+    p.frozenVy ?? 0,
+  );
+  delete p.frozenUntilMs;
+  return false;
+}
+
 /** One enemy-side projectile: frozen-shot resume, movement and detonation. */
 function stepEnemyProjectile(
   host: DefenseProjectileTickHost,
@@ -433,21 +589,14 @@ function stepEnemyProjectile(
   ctx: EnemyProjectileCtx,
 ): { alive: boolean; playerInvulnMs: number } {
   // Stopped Clock: a frozen shot holds its place, then resumes its flight.
-  if (p.frozenUntilMs !== undefined) {
-    if (p.frozenUntilMs > ctx.now) {
-      return { alive: true, playerInvulnMs: ctx.playerInvulnMs };
-    }
-    (p.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(
-      p.frozenVx ?? 0,
-      p.frozenVy ?? 0,
-    );
-    delete p.frozenUntilMs;
+  if (holdFrozenEnemyShot(p, ctx)) {
+    return { alive: true, playerInvulnMs: ctx.playerInvulnMs };
   }
   if (p.pvfxFlightFx) {
     syncPvfxProjectileFx(p);
   }
   // The player's hurtbox plus any risen ally: a shot can catch either.
-  const shotBodies: readonly EnemyProjectileBody[] = [
+  const rawBodies: readonly EnemyProjectileBody[] = [
     {
       x: ctx.px,
       y: ctx.py,
@@ -457,12 +606,21 @@ function stepEnemyProjectile(
     },
     ...(host.allyBodies?.() ?? []),
   ];
+  // A solid rock or structure on this frame's path stops the shot there. It
+  // also hides the bodies behind it, so the shot cannot reach them.
+  const wall = enemyShotWallHit(host, p);
+  let shotBodies = rawBodies;
+  if (wall.hit) {
+    const grid = host.sightGrid?.();
+    shotBodies = rawBodies.filter((b) =>
+      playerHasSight(grid, wall.fromX, wall.fromY, b.x, b.y),
+    );
+  }
+  let bodyHit = false;
   const alive = updateEnemyProjectile(
     p,
     ctx.delta,
     shotBodies,
-    host.wu(playerTuning().rangedKnockbackWu) *
-      tuning("gameplay").combat.enemyProjectileKnockbackMul,
     playerIncomingDamageMult(),
     ctx.playerInvulnerable,
     {
@@ -470,21 +628,28 @@ function stepEnemyProjectile(
         host.onPlayerHit?.();
         if (debuffs?.length) host.onPlayerProjectileDebuffs?.(debuffs);
       },
+      onBodyHit: () => {
+        bodyHit = true;
+      },
     },
   );
-  if (!alive && p.sourceEnemyId && p.blastRadiusWu !== undefined) {
+  const wallHit = wall.hit && !bodyHit ? wall.hit : null;
+  const wallStopped = wallHit !== null;
+  if (wallHit) applyEnemyWallStop(host, p, wallHit, alive);
+  const ended = !alive || wallStopped;
+  if (ended && p.sourceEnemyId && p.blastRadiusWu !== undefined) {
     const owner = host.findEnemyInstance?.(p.sourceEnemyId);
     if (owner) clearLobberAirborneTelegraph(owner);
   }
-  if (!alive && p.pvfxFlightFx) {
+  if (ended && p.pvfxFlightFx) {
     destroyPvfxProjectileFx(p);
   }
   const det = p.pendingDetonation;
   const playerInvulnMs =
-    !alive && det
+    ended && det
       ? resolveEnemyDetonation(host, p, det, ctx)
       : ctx.playerInvulnMs;
-  return { alive, playerInvulnMs };
+  return { alive: alive && !wallStopped, playerInvulnMs };
 }
 
 /** Ground blast of a spent enemy shot: player damage, then the impact FX. */
@@ -498,8 +663,17 @@ function resolveEnemyDetonation(
   const inBlast =
     Phaser.Math.Distance.Between(ctx.px, ctx.py, det.x, det.y) <=
     blastR + ctx.hurtboxRadius;
+  // The blast is occluded from its own center: a solid rock or structure
+  // between the detonation and the player gives cover.
+  const behindCover = solidBlocks(
+    host.sightGrid?.(),
+    det.x,
+    det.y,
+    ctx.px,
+    ctx.py,
+  );
   let playerInvulnMs = ctx.playerInvulnMs;
-  if (inBlast && playerDamageApplies(host, ctx)) {
+  if (inBlast && !behindCover && playerDamageApplies(host, ctx)) {
     const scale =
       (p as EnemyProjectile & { lobDamageScale?: number }).lobDamageScale ?? 1;
     applyKitDamage(

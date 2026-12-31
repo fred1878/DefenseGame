@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import { fakeGameObject, fakeScene } from "../../test/fakeScene";
 import {
   defenseSceneE2eBottomChromeTextureKey,
@@ -8,8 +9,13 @@ import {
   defenseSceneE2eDamagePlayer,
   defenseSceneE2eEndlessEnemyId,
   defenseSceneE2eEndlessEnemyIds,
+  defenseSceneE2eEnemyTintTopLeft,
+  defenseSceneE2eFocusAfflictionIds,
   defenseSceneE2eForceWinNight,
   defenseSceneE2eFrostArmorState,
+  defenseSceneE2ePrimeBrittleTalent,
+  defenseSceneE2eAllySquadOrder,
+  defenseSceneE2eContractAllyPositions,
   defenseSceneE2eGetUiTapTargets,
   defenseSceneE2eHasLeaveEndlessButton,
   defenseSceneE2eIsTouchButtonPressed,
@@ -103,9 +109,13 @@ vi.mock("../../combat/rules/shadowformRuntime", () => ({
 vi.mock("./frostArmorDefense", () => ({
   syncFrostArmorDefenseClock: mocks.syncFrostArmorDefenseClock,
 }));
-vi.mock("./DefenseEnemyTargets", () => ({
-  refreshDefenseEnemyTargets: mocks.refreshDefenseEnemyTargets,
-}));
+vi.mock("./DefenseEnemyTargets", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./DefenseEnemyTargets")>();
+  return {
+    ...actual,
+    refreshDefenseEnemyTargets: mocks.refreshDefenseEnemyTargets,
+  };
+});
 vi.mock("../../e2e/fixedStep", () => ({
   fixedStepActive: mocks.fixedStepActive,
 }));
@@ -190,7 +200,11 @@ function makeScene(opts: { textures?: string[] } = {}) {
       mode: "melee",
       attackPhaseNow: "idle",
       meleeSwings: 0,
+      facingRad: 0,
       setAttackMode: vi.fn(),
+      getFacingAngle: vi.fn(
+        () => (run.player as unknown as { facingRad: number }).facingRad,
+      ),
       faceToward: vi.fn(),
       tryStartAttack: vi.fn(),
     },
@@ -370,8 +384,35 @@ describe("spell cast state", () => {
   });
 });
 
+describe("brittle affliction probes", () => {
+  it("lists focus afflictions and reads enemy sprite tint", () => {
+    const scene = makeScene();
+    const enemy = makeEnemy("e1", "grunt");
+    (enemy.sprite as { tintTopLeft?: number }).tintTopLeft = 0x5eb0f0;
+    setEnemies(scene, [enemy]);
+    const status = new EnemySpellStatusMap();
+    status.applyBrittle("e1", 10, 3000);
+    (
+      scene.run as unknown as { enemySpellStatus: EnemySpellStatusMap }
+    ).enemySpellStatus = status;
+    (
+      scene.run as unknown as { targeting: { focusEnemyId: string | null } }
+    ).targeting = { focusEnemyId: null };
+    expect(defenseSceneE2eFocusAfflictionIds(scene)).toEqual([]);
+    (
+      scene.run as unknown as { targeting: { focusEnemyId: string | null } }
+    ).targeting = { focusEnemyId: "e1" };
+    expect(defenseSceneE2eFocusAfflictionIds(scene)).toEqual([
+      "enemy_afflict_brittled",
+    ]);
+    expect(defenseSceneE2eEnemyTintTopLeft(scene, "e1")).toBe(0x5eb0f0);
+    expect(defenseSceneE2eEnemyTintTopLeft(scene, "missing")).toBeNull();
+    defenseSceneE2ePrimeBrittleTalent(scene);
+  });
+});
+
 describe("enemy helpers", () => {
-  it("refreshes the enemy target cache when both caches exist", () => {
+  it("refreshes the enemy target cache when the cache and pool exist", () => {
     const scene = makeScene();
     const enemy = makeEnemy("e1", "grunt");
     setEnemies(scene, [enemy]);
@@ -394,7 +435,7 @@ describe("enemy helpers", () => {
     expect(mocks.refreshDefenseEnemyTargets).not.toHaveBeenCalled();
   });
 
-  it("tapMelee spawns when empty and faces forward when populated", () => {
+  it("tapMelee keeps the movement facing and spawns in front when empty", () => {
     const scene = makeScene();
     defenseSceneE2eTapMelee(scene);
     expect(scene.spawnEnemyAt).toHaveBeenCalledWith(
@@ -404,16 +445,28 @@ describe("enemy helpers", () => {
       "grunt",
       1,
     );
-    expect(scene.run.player.faceToward).toHaveBeenCalledWith(
-      scene.run.player.sprite.x + 48,
-      scene.run.player.sprite.y,
-    );
+    expect(scene.run.player.faceToward).not.toHaveBeenCalled();
     expect(scene.run.player.tryStartAttack).toHaveBeenCalled();
 
     scene.spawnEnemyAt.mockClear();
     setEnemies(scene, [makeEnemy("e1", "grunt")]);
     defenseSceneE2eTapMelee(scene);
     expect(scene.spawnEnemyAt).not.toHaveBeenCalled();
+    expect(scene.run.player.faceToward).not.toHaveBeenCalled();
+    expect(scene.run.player.tryStartAttack).toHaveBeenCalledTimes(2);
+
+    const facingWest = makeScene();
+    (facingWest.run.player as unknown as { facingRad: number }).facingRad =
+      Math.PI / 2;
+    defenseSceneE2eTapMelee(facingWest);
+    expect(facingWest.spawnEnemyAt).toHaveBeenCalledWith(
+      expect.closeTo(facingWest.run.player.sprite.x, 5),
+      expect.closeTo(facingWest.run.player.sprite.y + 48, 5),
+      undefined,
+      "grunt",
+      1,
+    );
+    expect(facingWest.run.player.faceToward).not.toHaveBeenCalled();
   });
 
   it("tapRanged spawns a grunt and aims at the first enemy", () => {
@@ -694,7 +747,11 @@ describe("tap targets", () => {
       debugBtn: { container: hitContainer(70, 80, 40, 20) },
       potionBtn: { container: hitContainer(90, 100, 40, 20) },
       bombBtn: { container: hitContainer(110, 120, 40, 20) },
+      squadOrderBtn: { btn: { container: hitContainer(130, 140, 40, 20) } },
     });
+    (
+      scene.squadOrderBtn!.btn.container as unknown as { visible: boolean }
+    ).visible = true;
     spell.visible = true;
     scene.run.spellBar.e2eSlotTapCenters = () => [{ index: 0, x: 15, y: 25 }];
     scene.run.nightSummary = {
@@ -719,6 +776,7 @@ describe("tap targets", () => {
         "defense-debug",
         "defense-potion",
         "defense-bomb",
+        "defense-squad-order",
         "report-target",
         "defense-return-to-town",
         "defense-leave-endless",
@@ -739,6 +797,7 @@ describe("tap targets", () => {
       debugBtn: { container: noHitContainer() },
       potionBtn: undefined,
       bombBtn: undefined,
+      squadOrderBtn: null,
     });
     scene.run.nightSummary = undefined as never;
     scene.run.returnToTownBtn = null;
@@ -752,6 +811,8 @@ describe("tap targets", () => {
     potion.visible = true;
     const bomb = hitContainer(0, 0, 10, 10);
     bomb.visible = false;
+    const squad = noHitContainer();
+    squad.visible = true;
     Object.assign(scene, {
       attackButton: noHitContainer(),
       modeToggle: { container: noHitContainer() },
@@ -759,6 +820,7 @@ describe("tap targets", () => {
       debugBtn: { container: noHitContainer() },
       potionBtn: { container: potion },
       bombBtn: { container: bomb },
+      squadOrderBtn: { btn: { container: squad } },
     });
     scene.run.nightSummary = {
       e2eTapTargets: (out: Record<string, { x: number; y: number }>) => {
@@ -975,6 +1037,26 @@ describe("preview helpers", () => {
       /combat\.melee/,
     );
     expect(mocks.showEnemyMeleeSwipe).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads contract ally positions and the current squad order", () => {
+    const scene = makeScene();
+    expect(defenseSceneE2eContractAllyPositions(scene)).toEqual([]);
+    expect(defenseSceneE2eAllySquadOrder(scene)).toBe("follow");
+    scene.run.contractAllies = {
+      livingAllies: () => [
+        {
+          allyId: "militia-captain",
+          spec: { role: "tank" },
+          sprite: { x: 11, y: 22 },
+        },
+      ],
+      currentOrder: () => "hold",
+    } as never;
+    expect(defenseSceneE2eContractAllyPositions(scene)).toEqual([
+      { allyId: "militia-captain", role: "tank", x: 11, y: 22 },
+    ]);
+    expect(defenseSceneE2eAllySquadOrder(scene)).toBe("hold");
   });
 
   it("uses the shadow bolt fallback frame size when the asset entry is absent", () => {

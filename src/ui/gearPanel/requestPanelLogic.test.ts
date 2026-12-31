@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { normalizeQuests } from "../../core/data/normalizeQuests";
 import { createNewSave } from "../../core/save/GameState";
+import { getQuestsConfig, setQuestsConfig } from "../../content/questsConfig";
 import type { SaveGame } from "../../core/save/saveTypes";
 import type { BuyRequest } from "../../gear/buyRequests";
 import type { ItemInstance } from "../../gear/gearTypes";
@@ -22,7 +24,6 @@ import {
   requestDetail,
   requestPayoutFor,
 } from "./requestPanelLogic";
-import { shopFootnote } from "./shopPanelView";
 
 const trader = shopPanelCtx("trader");
 const smith = shopPanelCtx("blacksmith");
@@ -200,7 +201,6 @@ describe("requestPanelLogic", () => {
     expect(requestPayoutFor(trader, save(), null)).toBeNull();
     expect(requestPayoutFor(trader, save(), 9)).toBeNull();
     expect(requestPayoutFor(plain, save(), 0)).toBeNull();
-    expect(shopFootnote(trader, save(), wants()).text).toBe("");
   });
 
   it("fills the selected request through the panel reducer", () => {
@@ -226,5 +226,40 @@ describe("requestPanelLogic", () => {
     expect(miss.save).toBe(sold.save);
     expect(miss.state.selectedOffer).toBe(0);
     expect(miss.state.status).toBe("No matching item in your bag");
+  });
+
+  it("advances an active trader-want quest when a request is filled", () => {
+    const saved = getQuestsConfig();
+    setQuestsConfig(
+      normalizeQuests({
+        quests: [
+          {
+            id: "q_want",
+            label: "Want",
+            giver: "town_market_stall",
+            nightMin: 1,
+            expiresAtNight: 10,
+            prerequisiteQuestIds: [],
+            requiresFlags: [],
+            activate: "side",
+            steps: [{ id: "want", kind: "traderWant", rewards: [] }],
+          },
+        ],
+      }),
+    );
+    try {
+      const s = save();
+      s.quests = {
+        progress: {
+          q_want: { status: "active", stepIndex: 0, startedNight: 1 },
+        },
+      };
+      const sold = reduceGearPanel(trader, s, wants(0), {
+        type: "fillRequest",
+      });
+      expect(sold.save.quests?.progress.q_want?.status).toBe("completed");
+    } finally {
+      setQuestsConfig(saved);
+    }
   });
 });

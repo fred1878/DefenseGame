@@ -1,0 +1,1256 @@
+{
+  "generatedBy": "outputs/wall-sentry-fix/gen-8dir-anims.mjs",
+  "processedBy": "outputs/wall-sentry-fix/build-8dir.mjs",
+  "directions": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+  ],
+  "maxOpaqueColors": 12,
+  "maxSilhouette": 24,
+  "tiers": {
+    "tier1": {
+      "version": "v6",
+      "palette": [
+        "#0b0e1d",
+        "#240b0d",
+        "#32192a",
+        "#6e3829",
+        "#232235",
+        "#373349",
+        "#3b374d",
+        "#a5694c",
+        "#5b5871",
+        "#b0c6cc",
+        "#e09b82"
+      ],
+      "directions": {
+        "south": {
+          "short": "S",
+          "jobIds": {
+            "idle": "53f56d6c-41fb-42c8-ae60-6256f1ccb749",
+            "fire": "a11a6d4b-9c26-4654-b223-2cca886a514a"
+          },
+          "fireSource": "pixellab",
+          "rawFrameCounts": {
+            "idle": 7,
+            "fire": 9
+          },
+          "unionBBox": {
+            "w": 23,
+            "h": 28
+          },
+          "scale": 0.8571,
+          "placedSize": {
+            "w": 20,
+            "h": 24
+          },
+          "idle": {
+            "frames": 2,
+            "rawIndices": [
+              0,
+              1
+            ],
+            "delaysCs": [
+              50,
+              50
+            ],
+            "maxStepPx": 75,
+            "stepsPx": [
+              75
+            ]
+          },
+          "fire": {
+            "frames": 10,
+            "stepsPx": [
+              0,
+              152,
+              116,
+              101,
+              134,
+              67,
+              21,
+              0,
+              0
+            ]
+          },
+          "maxColors": 10,
+          "maxSilhouette": {
+            "w": 20,
+            "h": 22
+          },
+          "colors": {
+            "idle": [
+              9,
+              9
+            ],
+            "fire": [
+              9,
+              9,
+              9,
+              9,
+              10,
+              9,
+              9,
+              9,
+              9,
+              9
+            ]
+          }
+        },
+        "south-east": {
+          "short": "SE",
+          "jobIds": {
+            "idle": "6a72e418-7ba3-4b9f-9bbb-381c1a3ccba1",
+            "fire": "fdf3a077-c56e-41cc-8374-6b492fd0111f"
+          },
+          "fireSource": "pixellab-repaired",
+          "rawFrameCounts": {
+            "idle": 7,
+            "fire": 9
+          },
+          "unionBBox": {
+            "w": 23,
+            "h": 25
+          },
+          "scale": 0.96,
+          "placedSize": {
+            "w": 22,
+            "h": 24
+          },
+          "idle": {
+            "frames": 2,
+            "rawIndices": [
+              0,
+              1
+            ],
+            "delaysCs": [
+              50,
+              50
+            ],
+            "maxStepPx": 58,
+            "stepsPx": [
+              58
+            ]
+          },
+          "fire": {
+            "frames": 10,
+            "stepsPx": [
+              69,
+              112,
+              109,
+              59,
+              24,
+              64,
+              36,
+              75,
+              96
+            ]
+          },
+          "maxColors": 10,
+          "maxSilhouette": {
+            "w": 21,
+            "h": 24
+          },
+          "colors": {
+            "idle": [
+              10,
+              10
+            ],
+            "fire": [
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10
+            ]
+          }
+        },
+        "east": {
+          "short": "E",
+          "jobIds": {
+            "idle": "19670df2-e257-4e1a-90f2-4abd48ace789",
+            "fire": "c1b23b9a-4eb5-4781-a228-82d518782c35"
+          },
+          "fireSource": "pixellab-repaired",
+          "rawFrameCounts": {
+            "idle": 7,
+            "fire": 9
+          },
+          "unionBBox": {
+            "w": 27,
+            "h": 24
+          },
+          "scale": 0.8889,
+          "placedSize": {
+            "w": 24,
+            "h": 21
+          },
+          "idle": {
+            "frames": 2,
+            "rawIndices": [
+              0,
+              1
+            ],
+            "delaysCs": [
+              50,
+              50
+            ],
+            "maxStepPx": 49,
+            "stepsPx": [
+              49
+            ]
+          },
+          "fire": {
+            "frames": 10,
+            "stepsPx": [
+              72,
+              56,
+              44,
+              36,
+              65,
+              72,
+              45,
+              69,
+              39
+            ]
+          },
+          "maxColors": 10,
+          "maxSilhouette": {
+            "w": 23,
+            "h": 24
+          },
+          "colors": {
+            "idle": [
+              10,
+              10
+            ],
+            "fire": [
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10
+            ]
+          }
+        },
+        "north-east": {
+          "short": "NE",
+          "jobIds": {
+            "idle": "948589a2-a289-41a3-83bb-ad759e524887",
+            "fire": "be2aed82-558d-405e-a917-7a80d4a801fc"
+          },
+          "fireSource": "pixellab-repaired",
+          "rawFrameCounts": {
+            "idle": 7,
+            "fire": 9
+          },
+          "unionBBox": {
+            "w": 20,
+            "h": 24
+          },
+          "scale": 1,
+          "placedSize": {
+            "w": 20,
+            "h": 24
+          },
+          "idle": {
+            "frames": 2,
+            "rawIndices": [
+              0,
+              6
+            ],
+            "delaysCs": [
+              50,
+              50
+            ],
+            "maxStepPx": 45,
+            "stepsPx": [
+              45
+            ]
+          },
+          "fire": {
+            "frames": 10,
+            "stepsPx": [
+              39,
+              39,
+              70,
+              54,
+              47,
+              78,
+              20,
+              65,
+              40
+            ]
+          },
+          "maxColors": 8,
+          "maxSilhouette": {
+            "w": 19,
+            "h": 24
+          },
+          "colors": {
+            "idle": [
+              8,
+              8
+            ],
+            "fire": [
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8
+            ]
+          }
+        },
+        "north": {
+          "short": "N",
+          "jobIds": {
+            "idle": "336ba206-032f-46ce-a239-9acdc7d93941",
+            "fire": "6bb2f90d-db09-4d36-8aec-9e2bb0856e66"
+          },
+          "fireSource": "pixellab",
+          "rawFrameCounts": {
+            "idle": 7,
+            "fire": 9
+          },
+          "unionBBox": {
+            "w": 21,
+            "h": 26
+          },
+          "scale": 0.9231,
+          "placedSize": {
+            "w": 19,
+            "h": 24
+          },
+          "idle": {
+            "frames": 4,
+            "rawIndices": [
+              0,
+              1,
+              2,
+              1
+            ],
+            "delaysCs": [
+              25,
+              25,
+              25,
+              25
+            ],
+            "maxStepPx": 56,
+            "stepsPx": [
+              56,
+              34,
+              34,
+              56
+            ]
+          },
+          "fire": {
+            "frames": 10,
+            "stepsPx": [
+              34,
+              91,
+              20,
+              67,
+              56,
+              21,
+              73,
+              54,
+              34
+            ]
+          },
+          "maxColors": 9,
+          "maxSilhouette": {
+            "w": 17,
+            "h": 24
+          },
+          "colors": {
+            "idle": [
+              9,
+              9,
+              8,
+              9
+            ],
+            "fire": [
+              9,
+              8,
+              9,
+              9,
+              9,
+              9,
+              8,
+              8,
+              8,
+              9
+            ]
+          }
+        },
+        "north-west": {
+          "short": "NW",
+          "jobIds": {
+            "idle": "7d109b34-56e3-4034-bac0-19065b342fe7",
+            "fire": "cdd3ba5b-84aa-4515-9fe9-44961f89ae6b"
+          },
+          "fireSource": "pixellab-repaired",
+          "rawFrameCounts": {
+            "idle": 7,
+            "fire": 9
+          },
+          "unionBBox": {
+            "w": 21,
+            "h": 24
+          },
+          "scale": 1,
+          "placedSize": {
+            "w": 21,
+            "h": 24
+          },
+          "idle": {
+            "frames": 2,
+            "rawIndices": [
+              0,
+              6
+            ],
+            "delaysCs": [
+              50,
+              50
+            ],
+            "maxStepPx": 49,
+            "stepsPx": [
+              49
+            ]
+          },
+          "fire": {
+            "frames": 10,
+            "stepsPx": [
+              49,
+              54,
+              53,
+              22,
+              14,
+              20,
+              4,
+              19,
+              32
+            ]
+          },
+          "maxColors": 9,
+          "maxSilhouette": {
+            "w": 19,
+            "h": 24
+          },
+          "colors": {
+            "idle": [
+              9,
+              9
+            ],
+            "fire": [
+              9,
+              9,
+              9,
+              9,
+              9,
+              9,
+              9,
+              9,
+              9,
+              9
+            ]
+          }
+        },
+        "west": {
+          "short": "W",
+          "jobIds": {
+            "idle": "aaee3555-2370-4995-ba85-b5cf212a80ca",
+            "fire": "f9328420-2c0a-4a41-bc92-59840d95e86b"
+          },
+          "fireSource": "pixellab-repaired",
+          "rawFrameCounts": {
+            "idle": 7,
+            "fire": 9
+          },
+          "unionBBox": {
+            "w": 25,
+            "h": 24
+          },
+          "scale": 0.96,
+          "placedSize": {
+            "w": 24,
+            "h": 23
+          },
+          "idle": {
+            "frames": 2,
+            "rawIndices": [
+              0,
+              1
+            ],
+            "delaysCs": [
+              50,
+              50
+            ],
+            "maxStepPx": 40,
+            "stepsPx": [
+              40
+            ]
+          },
+          "fire": {
+            "frames": 10,
+            "stepsPx": [
+              27,
+              31,
+              26,
+              14,
+              2,
+              19,
+              26,
+              33,
+              40
+            ]
+          },
+          "maxColors": 10,
+          "maxSilhouette": {
+            "w": 22,
+            "h": 24
+          },
+          "colors": {
+            "idle": [
+              10,
+              10
+            ],
+            "fire": [
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10
+            ]
+          }
+        },
+        "south-west": {
+          "short": "SW",
+          "jobIds": {
+            "idle": "c3274422-d7f8-4ea5-a04e-2f6578f5eedb",
+            "fire": "92e90191-9c9e-4302-b1fe-e1400f93ed6e"
+          },
+          "fireSource": "pixellab-repaired",
+          "rawFrameCounts": {
+            "idle": 7,
+            "fire": 9
+          },
+          "unionBBox": {
+            "w": 21,
+            "h": 26
+          },
+          "scale": 0.9231,
+          "placedSize": {
+            "w": 19,
+            "h": 24
+          },
+          "idle": {
+            "frames": 2,
+            "rawIndices": [
+              0,
+              1
+            ],
+            "delaysCs": [
+              50,
+              50
+            ],
+            "maxStepPx": 45,
+            "stepsPx": [
+              45
+            ]
+          },
+          "fire": {
+            "frames": 10,
+            "stepsPx": [
+              96,
+              130,
+              76,
+              28,
+              14,
+              42,
+              39,
+              90,
+              105
+            ]
+          },
+          "maxColors": 10,
+          "maxSilhouette": {
+            "w": 19,
+            "h": 24
+          },
+          "colors": {
+            "idle": [
+              10,
+              10
+            ],
+            "fire": [
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10
+            ]
+          }
+        }
+      },
+      "sheets": {
+        "idle": {
+          "file": "tier1_8dir_idle_sheet.png",
+          "width": 606,
+          "height": 838
+        },
+        "fire": {
+          "file": "tier1_8dir_fire_sheet.png",
+          "width": 1432,
+          "height": 838
+        }
+      }
+    },
+    "tier2plus": {
+      "version": "v5",
+      "palette": [
+        "#010108",
+        "#1e1c2b",
+        "#2e1419",
+        "#2e3046",
+        "#343548",
+        "#653b28",
+        "#4a4957",
+        "#9b6b4b",
+        "#595b70",
+        "#b8906e",
+        "#d4c1b1",
+        "#fcfdfc"
+      ],
+      "directions": {
+        "south": {
+          "short": "S",
+          "jobIds": {
+            "idle": "520c61a6-082b-4866-b607-1e72ef568e9c",
+            "fire": "71428285-2b44-4798-ab6d-06268d083b24"
+          },
+          "fireSource": "pixellab",
+          "rawFrameCounts": {
+            "idle": 7,
+            "fire": 9
+          },
+          "unionBBox": {
+            "w": 21,
+            "h": 26
+          },
+          "scale": 0.9231,
+          "placedSize": {
+            "w": 19,
+            "h": 24
+          },
+          "idle": {
+            "frames": 2,
+            "rawIndices": [
+              0,
+              1
+            ],
+            "delaysCs": [
+              50,
+              50
+            ],
+            "maxStepPx": 57,
+            "stepsPx": [
+              57
+            ]
+          },
+          "fire": {
+            "frames": 10,
+            "stepsPx": [
+              0,
+              177,
+              42,
+              69,
+              40,
+              25,
+              29,
+              21,
+              177
+            ]
+          },
+          "maxColors": 12,
+          "maxSilhouette": {
+            "w": 17,
+            "h": 24
+          },
+          "colors": {
+            "idle": [
+              12,
+              12
+            ],
+            "fire": [
+              12,
+              11,
+              11,
+              11,
+              11,
+              11,
+              11,
+              12,
+              12,
+              12
+            ]
+          }
+        },
+        "south-east": {
+          "short": "SE",
+          "jobIds": {
+            "idle": "2e96c660-635b-436e-abdb-945d942d4420",
+            "fire": "1417ca4b-e4f7-4a06-8e52-a34faf5a19d4"
+          },
+          "fireSource": "pixellab-repaired",
+          "rawFrameCounts": {
+            "idle": 7,
+            "fire": 9
+          },
+          "unionBBox": {
+            "w": 24,
+            "h": 26
+          },
+          "scale": 0.9231,
+          "placedSize": {
+            "w": 22,
+            "h": 24
+          },
+          "idle": {
+            "frames": 2,
+            "rawIndices": [
+              0,
+              1
+            ],
+            "delaysCs": [
+              50,
+              50
+            ],
+            "maxStepPx": 59,
+            "stepsPx": [
+              59
+            ]
+          },
+          "fire": {
+            "frames": 10,
+            "stepsPx": [
+              22,
+              46,
+              51,
+              46,
+              20,
+              27,
+              13,
+              35,
+              49
+            ]
+          },
+          "maxColors": 12,
+          "maxSilhouette": {
+            "w": 22,
+            "h": 24
+          },
+          "colors": {
+            "idle": [
+              12,
+              12
+            ],
+            "fire": [
+              12,
+              12,
+              12,
+              12,
+              12,
+              12,
+              12,
+              12,
+              12,
+              12
+            ]
+          }
+        },
+        "east": {
+          "short": "E",
+          "jobIds": {
+            "idle": "314d8c61-09df-484a-a95f-11034466a0ec",
+            "fire": "0b701ad5-0475-471c-80d6-1a31b7b7b941"
+          },
+          "fireSource": "pixellab-repaired",
+          "rawFrameCounts": {
+            "idle": 7,
+            "fire": 9
+          },
+          "unionBBox": {
+            "w": 24,
+            "h": 25
+          },
+          "scale": 0.96,
+          "placedSize": {
+            "w": 23,
+            "h": 24
+          },
+          "idle": {
+            "frames": 2,
+            "rawIndices": [
+              0,
+              1
+            ],
+            "delaysCs": [
+              50,
+              50
+            ],
+            "maxStepPx": 36,
+            "stepsPx": [
+              36
+            ]
+          },
+          "fire": {
+            "frames": 10,
+            "stepsPx": [
+              46,
+              40,
+              58,
+              76,
+              48,
+              45,
+              19,
+              87,
+              58
+            ]
+          },
+          "maxColors": 12,
+          "maxSilhouette": {
+            "w": 22,
+            "h": 24
+          },
+          "colors": {
+            "idle": [
+              12,
+              12
+            ],
+            "fire": [
+              12,
+              12,
+              12,
+              12,
+              12,
+              12,
+              12,
+              12,
+              12,
+              12
+            ]
+          }
+        },
+        "north-east": {
+          "short": "NE",
+          "jobIds": {
+            "idle": "53c3e4c8-fcfc-4a27-a437-f6860e38ba9b",
+            "fire": "590b919d-e3cc-44b9-9f12-4f85c864d90f"
+          },
+          "fireSource": "pixellab-repaired",
+          "rawFrameCounts": {
+            "idle": 7,
+            "fire": 9
+          },
+          "unionBBox": {
+            "w": 23,
+            "h": 24
+          },
+          "scale": 1,
+          "placedSize": {
+            "w": 23,
+            "h": 24
+          },
+          "idle": {
+            "frames": 2,
+            "rawIndices": [
+              0,
+              1
+            ],
+            "delaysCs": [
+              50,
+              50
+            ],
+            "maxStepPx": 19,
+            "stepsPx": [
+              19
+            ]
+          },
+          "fire": {
+            "frames": 10,
+            "stepsPx": [
+              17,
+              25,
+              51,
+              68,
+              85,
+              104,
+              48,
+              102,
+              40
+            ]
+          },
+          "maxColors": 12,
+          "maxSilhouette": {
+            "w": 21,
+            "h": 24
+          },
+          "colors": {
+            "idle": [
+              11,
+              10
+            ],
+            "fire": [
+              11,
+              11,
+              12,
+              11,
+              11,
+              12,
+              11,
+              12,
+              11,
+              11
+            ]
+          }
+        },
+        "north": {
+          "short": "N",
+          "jobIds": {
+            "idle": "77cbc894-45bf-42fd-b481-38303b23286e",
+            "fire": "85a11e22-5e13-48c4-aaec-383c423d0a08"
+          },
+          "fireSource": "pixellab",
+          "rawFrameCounts": {
+            "idle": 7,
+            "fire": 9
+          },
+          "unionBBox": {
+            "w": 22,
+            "h": 25
+          },
+          "scale": 0.96,
+          "placedSize": {
+            "w": 21,
+            "h": 24
+          },
+          "idle": {
+            "frames": 2,
+            "rawIndices": [
+              0,
+              1
+            ],
+            "delaysCs": [
+              50,
+              50
+            ],
+            "maxStepPx": 9,
+            "stepsPx": [
+              9
+            ]
+          },
+          "fire": {
+            "frames": 10,
+            "stepsPx": [
+              20,
+              95,
+              29,
+              97,
+              122,
+              24,
+              107,
+              15,
+              22
+            ]
+          },
+          "maxColors": 11,
+          "maxSilhouette": {
+            "w": 19,
+            "h": 24
+          },
+          "colors": {
+            "idle": [
+              11,
+              11
+            ],
+            "fire": [
+              11,
+              11,
+              11,
+              11,
+              11,
+              11,
+              11,
+              11,
+              11,
+              11
+            ]
+          }
+        },
+        "north-west": {
+          "short": "NW",
+          "jobIds": {
+            "idle": "f234bff5-a0cc-4c15-b992-f90d82b0b31e",
+            "fire": "0b448f7b-6359-473c-879f-5a84a180ae0f"
+          },
+          "fireSource": "pixellab-repaired",
+          "rawFrameCounts": {
+            "idle": 7,
+            "fire": 9
+          },
+          "unionBBox": {
+            "w": 22,
+            "h": 24
+          },
+          "scale": 1,
+          "placedSize": {
+            "w": 22,
+            "h": 24
+          },
+          "idle": {
+            "frames": 2,
+            "rawIndices": [
+              0,
+              1
+            ],
+            "delaysCs": [
+              50,
+              50
+            ],
+            "maxStepPx": 33,
+            "stepsPx": [
+              33
+            ]
+          },
+          "fire": {
+            "frames": 10,
+            "stepsPx": [
+              17,
+              18,
+              48,
+              32,
+              55,
+              73,
+              52,
+              57,
+              34
+            ]
+          },
+          "maxColors": 11,
+          "maxSilhouette": {
+            "w": 20,
+            "h": 24
+          },
+          "colors": {
+            "idle": [
+              10,
+              10
+            ],
+            "fire": [
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              11,
+              10
+            ]
+          }
+        },
+        "west": {
+          "short": "W",
+          "jobIds": {
+            "idle": "b76408f3-143e-4726-9c67-79aea904526b",
+            "fire": "f688303d-7b63-45b4-b30e-b6f775aa47f9"
+          },
+          "fireSource": "pixellab-repaired",
+          "rawFrameCounts": {
+            "idle": 7,
+            "fire": 9
+          },
+          "unionBBox": {
+            "w": 24,
+            "h": 25
+          },
+          "scale": 0.96,
+          "placedSize": {
+            "w": 23,
+            "h": 24
+          },
+          "idle": {
+            "frames": 2,
+            "rawIndices": [
+              0,
+              1
+            ],
+            "delaysCs": [
+              50,
+              50
+            ],
+            "maxStepPx": 13,
+            "stepsPx": [
+              13
+            ]
+          },
+          "fire": {
+            "frames": 10,
+            "stepsPx": [
+              32,
+              28,
+              66,
+              61,
+              8,
+              23,
+              7,
+              28,
+              48
+            ]
+          },
+          "maxColors": 12,
+          "maxSilhouette": {
+            "w": 20,
+            "h": 24
+          },
+          "colors": {
+            "idle": [
+              11,
+              11
+            ],
+            "fire": [
+              12,
+              12,
+              12,
+              11,
+              12,
+              12,
+              12,
+              12,
+              12,
+              12
+            ]
+          }
+        },
+        "south-west": {
+          "short": "SW",
+          "jobIds": {
+            "idle": "96c7169c-61d2-4442-9429-ca50b1690b41",
+            "fire": "80fd134e-159e-48a5-b462-91414ed9ccf9"
+          },
+          "fireSource": "pixellab-repaired",
+          "rawFrameCounts": {
+            "idle": 7,
+            "fire": 9
+          },
+          "unionBBox": {
+            "w": 25,
+            "h": 24
+          },
+          "scale": 0.96,
+          "placedSize": {
+            "w": 24,
+            "h": 23
+          },
+          "idle": {
+            "frames": 2,
+            "rawIndices": [
+              0,
+              1
+            ],
+            "delaysCs": [
+              50,
+              50
+            ],
+            "maxStepPx": 25,
+            "stepsPx": [
+              25
+            ]
+          },
+          "fire": {
+            "frames": 10,
+            "stepsPx": [
+              3,
+              38,
+              62,
+              43,
+              6,
+              33,
+              46,
+              42,
+              9
+            ]
+          },
+          "maxColors": 12,
+          "maxSilhouette": {
+            "w": 23,
+            "h": 24
+          },
+          "colors": {
+            "idle": [
+              12,
+              12
+            ],
+            "fire": [
+              12,
+              12,
+              12,
+              12,
+              12,
+              12,
+              12,
+              12,
+              12,
+              12
+            ]
+          }
+        }
+      },
+      "sheets": {
+        "idle": {
+          "file": "tier2plus_8dir_idle_sheet.png",
+          "width": 642,
+          "height": 838
+        },
+        "fire": {
+          "file": "tier2plus_8dir_fire_sheet.png",
+          "width": 1432,
+          "height": 838
+        }
+      }
+    }
+  }
+}

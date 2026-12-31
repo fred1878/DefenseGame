@@ -43,11 +43,11 @@ describe("campaign night gold and wall", () => {
     expect(campaignNightGoldEarned(false, 41, 25)).toBe(10);
   });
 
-  it("floors combat wall HP at zero", () => {
-    expect(campaignNightFinalWallHp(true, 80)).toBe(80);
-    expect(campaignNightFinalWallHp(false, 80)).toBe(80);
-    expect(campaignNightFinalWallHp(true, 0)).toBe(0);
-    expect(campaignNightFinalWallHp(false, -3)).toBe(0);
+  it("keeps the remaining wall HP with no wear penalty, floored at zero", () => {
+    expect(campaignNightFinalWallHp(80)).toBe(80);
+    expect(campaignNightFinalWallHp(1)).toBe(1);
+    expect(campaignNightFinalWallHp(-3)).toBe(0);
+    expect(campaignNightFinalWallHp(79.9)).toBe(79);
   });
 });
 
@@ -204,7 +204,7 @@ describe("assembleNightLootSummary", () => {
 });
 
 describe("resolveCampaignNightEnd", () => {
-  it("applies a win: gold, night advance, full wall heal, and bag drops", () => {
+  it("applies a win: gold, night advance, full wall reset, and bag drops", () => {
     const save = createNewSave();
     save.gold = 20;
     save.night = 3;
@@ -225,7 +225,7 @@ describe("resolveCampaignNightEnd", () => {
     expect(resolved.result.wallDamage).toBe(20);
     expect(resolved.save.night).toBe(4);
     expect(resolved.save.gold).toBe(60);
-    expect(resolved.save.townWallHp).toBe(100);
+    expect(resolved.save.townWallHp).toBe(save.townWallHpMax);
     expect(resolved.save.shops.trader).toBeNull();
     expect(resolved.save.gear.items).toHaveLength(1);
     expect(resolved.save.gear.items[0]?.baseId).toBe("cap");
@@ -368,11 +368,32 @@ describe("resolveCampaignNightEnd", () => {
     expect(resolved.soldGold).toBeGreaterThan(0);
     expect(resolved.save.gold).toBe(4 + 10 + resolved.soldGold);
     expect(resolved.save.gear.items).toEqual([]);
+    expect(resolved.save.townWallHp).toBe(150);
     expect(resolved.summary.headline).toBe("Night 2 lost");
     expect(resolved.summary.soldNote).toContain("2 items auto-sold");
     expect(resolved.summary.soldNote).toContain(`${resolved.soldGold} gold`);
     expect(resolved.summary.items.every((i) => i.sold)).toBe(true);
     expect(resolved.summary.wallText).toBe("0 / 150 HP");
+  });
+
+  it("shows the night's wall HP max from night buffs in the summary", () => {
+    const save = createNewSave();
+    save.townWallHpMax = 100;
+    const resolved = resolveCampaignNightEnd({
+      won: true,
+      wallHp: 100,
+      wallHpStart: 110,
+      wallHpMax: 110,
+      rewardGold: 10,
+      save,
+      drops: [],
+      catalog,
+      loot: loot(8),
+    });
+    expect(resolved.summary.wallHpMax).toBe(110);
+    expect(resolved.summary.wallText).toBe("100 / 110 HP");
+    expect(resolved.save.townWallHp).toBe(100);
+    expect(resolved.save.townWallHpMax).toBe(100);
   });
 
   it("keeps the first drop when one bag slot is free and sells the rest", () => {

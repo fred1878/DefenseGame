@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
+import { worldDisplayPx } from "../../config/worldScale";
 
 /**
  * Wall-hit impact: a bright flash at the contact point plus a burst of material
@@ -188,6 +189,9 @@ function acquireArc(
 ): Phaser.GameObjects.Arc | undefined {
   const reused = pool.free.pop();
   if (reused) {
+    // Pooled arcs keep their old radius; the caller may ask for another
+    // material or map scale.
+    reused.setRadius(radius);
     reused.setVisible(true).setActive(true);
     return reused;
   }
@@ -221,7 +225,7 @@ export function spawnWallImpactFx(
   if (now - pool.lastBurstMs < BURST_INTERVAL_MS) return false;
   pool.lastBurstMs = now;
 
-  const cy = y + IMPACT_OFFSET_Y;
+  const cy = y + worldDisplayPx(IMPACT_OFFSET_Y, scene.registry);
   spawnImpactFlash(scene, pool, x, cy, material, registerWorldDraw);
   spawnDebrisBurst(scene, pool, x, cy, material, registerWorldDraw);
   return true;
@@ -238,7 +242,7 @@ function spawnImpactFlash(
   const disc = acquireArc(
     scene,
     pool.discs,
-    FLASH_RADIUS_PX[material],
+    worldDisplayPx(FLASH_RADIUS_PX[material], scene.registry),
     FLASH_FILL,
     FLASH_ALPHA,
     DEFENSE_RENDER_DEPTH.impactFx,
@@ -262,7 +266,7 @@ function spawnImpactFlash(
   const core = acquireArc(
     scene,
     pool.cores,
-    CORE_RADIUS_PX,
+    worldDisplayPx(CORE_RADIUS_PX, scene.registry),
     0xfff4dc,
     CORE_ALPHA,
     DEFENSE_RENDER_DEPTH.impactFx,
@@ -302,21 +306,22 @@ function spawnDebrisBurst(
     const angle =
       baseAngleRad + Phaser.Math.FloatBetween(-spreadRad / 2, spreadRad / 2);
     const travel = Phaser.Math.FloatBetween(
-      DEBRIS_TRAVEL.min,
-      DEBRIS_TRAVEL.max,
+      worldDisplayPx(DEBRIS_TRAVEL.min, scene.registry),
+      worldDisplayPx(DEBRIS_TRAVEL.max, scene.registry),
     );
+    const actor = worldDisplayPx(1, scene.registry);
     piece
       .setPosition(x, y)
       .setFillStyle(look.colors[i % look.colors.length]!, 1)
       .setAlpha(1)
-      .setScale(1)
+      .setScale(actor)
       .setRotation(Phaser.Math.FloatBetween(0, Math.PI));
     scene.tweens.add({
       targets: piece,
       x: x + Math.cos(angle) * travel,
       y: y + Math.sin(angle) * travel,
       angle: Phaser.Math.Between(-220, 220),
-      scaleY: 0.4,
+      scaleY: 0.4 * actor,
       alpha: 0,
       duration: Phaser.Math.Between(DEBRIS_MS.min, DEBRIS_MS.max),
       ease: "Quad.easeOut",
@@ -350,7 +355,7 @@ export function spawnPlayerMeleeHitFx(
   const core = acquireArc(
     scene,
     pool.cores,
-    CORE_RADIUS_PX,
+    worldDisplayPx(CORE_RADIUS_PX, scene.registry),
     HIT_FLASH_FILL,
     CORE_ALPHA,
     DEFENSE_RENDER_DEPTH.impactFx,
@@ -383,20 +388,21 @@ export function spawnPlayerMeleeHitFx(
         HIT_SPARK_SPREAD_RAD / 2,
       );
     const travel = Phaser.Math.FloatBetween(
-      HIT_SPARK_TRAVEL.min,
-      HIT_SPARK_TRAVEL.max,
+      worldDisplayPx(HIT_SPARK_TRAVEL.min, scene.registry),
+      worldDisplayPx(HIT_SPARK_TRAVEL.max, scene.registry),
     );
+    const actor = worldDisplayPx(1, scene.registry);
     piece
       .setPosition(x, y)
       .setFillStyle(look.colors[i % look.colors.length]!, 1)
       .setAlpha(1)
-      .setScale(1)
+      .setScale(actor)
       .setRotation(angle);
     scene.tweens.add({
       targets: piece,
       x: x + Math.cos(angle) * travel,
       y: y + Math.sin(angle) * travel,
-      scaleX: 0.25,
+      scaleX: 0.25 * actor,
       alpha: 0,
       duration: Phaser.Math.Between(HIT_SPARK_MS.min, HIT_SPARK_MS.max),
       // Linear: easing out would burn the alpha off in the first frames.
@@ -420,7 +426,7 @@ export function spawnEnemySpawnFx(
   const ring = acquireArc(
     scene,
     pool.rings,
-    PUFF_RADIUS_PX,
+    worldDisplayPx(PUFF_RADIUS_PX, scene.registry),
     PUFF_FILL,
     PUFF_ALPHA,
     DEFENSE_RENDER_DEPTH.enemy - 0.5,
@@ -429,7 +435,7 @@ export function spawnEnemySpawnFx(
   if (ring) {
     ring
       .setPosition(x, y)
-      .setRadius(PUFF_RADIUS_PX)
+      .setRadius(worldDisplayPx(PUFF_RADIUS_PX, scene.registry))
       .setFillStyle(PUFF_FILL, PUFF_ALPHA)
       .setAlpha(1)
       .setScale(0.55);

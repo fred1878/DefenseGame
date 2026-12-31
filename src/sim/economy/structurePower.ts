@@ -1,4 +1,8 @@
-import { maxTier, structureCap } from "../../structures/placement";
+import {
+  maxAllowedLevelForType,
+  maxTier,
+  structureCap,
+} from "../../structures/placement";
 import {
   structureRebuildCost,
   structureRepairCost,
@@ -179,7 +183,9 @@ export function fortifyCandidates(
   }
   state.items.forEach((s, index) => {
     const def = cfg.types[s.typeId];
-    if (s.level >= Math.min(tier, def.levels.length)) return;
+    const toLevel = s.level + 1;
+    if (toLevel > Math.min(tier, def.levels.length)) return;
+    if (toLevel > maxAllowedLevelForType(cfg, s.typeId, rules)) return;
     out.push({
       kind: "upgrade",
       typeId: s.typeId,

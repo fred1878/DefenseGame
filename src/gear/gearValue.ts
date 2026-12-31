@@ -1,17 +1,17 @@
 /**
  * What a loadout is worth in a fight: one number to compare items by.
  *
- * A night is won on two things: the damage the player deals and the effective
- * HP the player keeps. Both read the game's own formulas
+ * A night is won on two things: the damage the player deals and the HP the
+ * player keeps, weighted as `HP_WEIGHT` sets. Both read the game's own formulas
  * (`effectivePlayerTuning`, `weaponHitDamage`, `armourReduction`), so a swap is
  * valued on what it does in a fight, not on how many rows of the compare table
  * turn green. One lower stat cannot make a stronger piece look weaker, and one
  * higher stat cannot save a weaker one.
  *
  * The score is the product of the two axes, so a percent of damage and a
- * percent of effective HP are worth the same share of it: a swap that gains 10%
- * of one and loses 10% of the other is a sidegrade, while a big gain on one side
- * beats a small loss on the other.
+ * percent of defence are worth the same share of it, with one exception: max HP
+ * counts at `HP_WEIGHT`, less than its percent gain (see there), so a bigger
+ * pool does not outvote the damage or the armour it is weighed against.
  *
  * Both weapon modes count. The player holds a melee weapon and a ranged one and
  * fights in one mode at a time, so the better mode leads and the other counts at
@@ -23,11 +23,17 @@
  * the general physical bonus on physical hits only, the class bonus, and the
  * crit roll. A gain split copies a share of the base hit as an element and is
  * scaled by that element's bonus, so +fire gear lifts a fire weapon hit. A
- * gen-3 splash lands on one other enemy within the affix's radius, not on the
- * target the swing is valued on, so the single-target score leaves it out. A
+ * gen-3 splash lands on one other enemy within the affix's radius and counts
+ * at `SPLASH_TARGET_WEIGHT`, because a second enemy is not always in reach. A
  * convert split moves a slice to an element and leaves the total unchanged in
  * the game (the moved slice takes no element bonus), so the score gives it no
  * extra damage.
+ *
+ * Damage-over-time procs on weapon hits are priced in offence too. Each proc
+ * keeps its own channel: a repeat hit refreshes it instead of stacking, takes
+ * `dotDamagePct`, and ticks with the proc type bonus (element and physical
+ * damage, not the weapon class bonus) and the crit roll. Slow and stun procs
+ * deal no damage and stay in utility.
  *
  * Riders and ramps count only where the live passes read them: the damage
  * rider pass reads element, class and physical damage, the defence rider pass
@@ -50,9 +56,13 @@
  * The same piece therefore gets the same value whatever spells the player
  * carries.
  *
- * The stats neither axis reads (lifesteal, speed, reach, procs) multiply the
- * score at a small weight. None of them wins a fight alone, so they break close
- * calls instead of outvoting the two axes.
+ * The stats neither axis reads (lifesteal, speed, reach, arc, procs, ally and
+ * bomb stats) multiply the score at a small weight. Reach and arc read the
+ * effective profile, so a weapon's own base reach and arc count beside the flat
+ * percent affixes; base weapon knockback is left out. None of them wins a fight
+ * alone, so they break close calls instead of outvoting the two axes. Ally and
+ * bomb stats use fixed shares because the score does not read the talent tree
+ * or the bomb bag.
  *
  * A change inside `VALUE_BAND_PCT` is a sidegrade, with one exception: a piece
  * that moves every compare row the same way has no trade-off to weigh, so the
@@ -79,7 +89,7 @@ import {
 export type GearValue = {
   /** Damage per second: the better weapon mode, crits included. */
   offence: number;
-  /** Effective HP: max HP kept, against the armour curve. */
+  /** Survivability: max HP at `HP_WEIGHT`, against the armour curve. */
   defence: number;
   /** Multiplier for the stats the two axes do not read. */
   utility: number;
@@ -96,6 +106,37 @@ const VALUE_BAND_PCT = 2;
  * (a pack at range, a boss up close), so it is worth half, not nothing.
  */
 const SECOND_MODE_WEIGHT = 0.5;
+
+/**
+ * Share of a gen-3 splash counted in offence. The splash lands on one other
+ * enemy within the affix's radius; a second enemy is in that radius about half
+ * the time, so the score counts half of it and no other crowd value.
+ */
+const SPLASH_TARGET_WEIGHT = 0.5;
+
+/**
+ * Shares used to price risen-ally stats without reading the talent tree. A
+ * typical roster adds about a quarter of the player's offence and takes about a
+ * tenth of its defence, so one point of an ally stat is worth that share of the
+ * matching player stat.
+ */
+const ALLY_OFFENCE_SHARE = 0.25;
+const ALLY_DEFENCE_SHARE = 0.1;
+
+/**
+ * Share of a fight's damage bombs add when carried. Bombs are limited
+ * consumables, so their stats are scaled by this share of the matching player
+ * stat and stay a small tie-breaker.
+ */
+const BOMB_SHARE = 0.1;
+
+/**
+ * Share of a max HP gain the score counts. A bigger pool is worth less than its
+ * percent gain: healing from potions, lifesteal and kill heals does not grow
+ * with the pool, and death only happens at zero HP. Max HP enters defence as
+ * `maxHp ** HP_WEIGHT`, so +15% max HP is worth +11.8%.
+ */
+const HP_WEIGHT = 0.8;
 
 /**
  * Share of a ramp's stack cap counted at an average moment in a fight. It is
@@ -207,12 +248,23 @@ const NAMED_SPELL_STAT_WEIGHT = 0.0015;
  * - Melee reach 0.002, melee arc 0.001: a swing covers arc × reach², so a point
  *   of reach adds 2% of area and a point of arc 1%. Both are paid at a tenth of
  *   that, because only an enemy at the edge of the swing turns into damage.
+ *   Read from the effective profile (weapon base × percent bonus) against the
+ *   bare-handed base, so a weapon's own reach and arc count too.
  * - Ranged range 0.001: a point of arc. A longer firing line adds no shot (no
  *   affix rolls it, only base implicits do).
  * - Knockback 0.001: a point of arc. It buys spacing, but pushes the next
- *   swing out of reach.
+ *   swing out of reach. Only the flat percent affix counts; a weapon's own base
+ *   knockback is left out.
  * - Projectile speed 0.0005: half a point of arc. The shot already lands, it
  *   only lands sooner.
+ * - Risen-ally stats: priced at `ALLY_OFFENCE_SHARE` or `ALLY_DEFENCE_SHARE` of
+ *   the matching player weight. An ally's attack speed only shortens windup
+ *   and recovery (76% of the melee cycle), so a point adds 0.76% ally damage.
+ *   Ally armour uses ~1% effective HP per point near 20 armour; ally armour
+ *   percent is a twentieth of that share per point.
+ * - Bomb stats: bombs add `BOMB_SHARE` of a fight's damage. Damage is 1% a
+ *   point of that share; radius adds 2% area, paid at a tenth; range and
+ *   knockback are a point of the matching player stat scaled by the share.
  */
 const UTILITY_POINT_WEIGHT = {
   moveSpeedPct: 0.005,
@@ -223,6 +275,18 @@ const UTILITY_POINT_WEIGHT = {
   knockbackPct: 0.001,
   flatDamageReduction: 0.02,
   lifestealPct: 0.008,
+  allyDamagePct: ALLY_OFFENCE_SHARE * 0.01,
+  allyAttackSpeedPct: ALLY_OFFENCE_SHARE * 0.0076,
+  allyFrostRiderPct: ALLY_OFFENCE_SHARE * 0.01,
+  allyLifeStealPct: ALLY_OFFENCE_SHARE * 0.008,
+  allyMaxHpPct: ALLY_DEFENCE_SHARE * 0.01,
+  allyArmour: ALLY_DEFENCE_SHARE * 0.01,
+  allyArmourPct: ALLY_DEFENCE_SHARE * 0.002,
+  allyFlatReduction: ALLY_DEFENCE_SHARE * 0.02,
+  bombDamagePct: BOMB_SHARE * 0.01,
+  bombRadiusPct: BOMB_SHARE * 0.002,
+  bombRangePct: BOMB_SHARE * 0.001,
+  bombKnockbackPct: BOMB_SHARE * 0.001,
 } as const;
 
 /** One swing / shot cycle in seconds, never 0. */
@@ -279,26 +343,32 @@ function expectedStats(stats: GearStats): GearStats {
 }
 
 /**
- * Damage multiplier one weapon hit of `type` takes from gear, on the game's
+ * Damage multiplier one hit of `type` takes from gear, on the game's
  * `gearDamageTypeMult`: the element bonus of that type, the general physical
- * bonus (physical hits only) and the weapon class bonus.
+ * bonus (physical hits only) and the weapon class bonus on a weapon-caused hit.
+ * A proc or splash lands with cause `proc`, so it takes no class bonus.
  */
-function typeMult(stats: GearStats, type: DamageType): number {
+function typeMult(
+  stats: GearStats,
+  type: DamageType,
+  cause: "weapon" | "proc" = "weapon",
+): number {
   const cls = damageClass(type);
   const pct =
     (stats.elementDamagePct[type] ?? 0) +
     (cls === "physical" ? stats.flat.damagePct : 0) +
-    (stats.classDamagePct[cls] ?? 0);
+    (cause === "weapon" ? (stats.classDamagePct[cls] ?? 0) : 0);
   return Math.max(0, 1 + pct / 100);
 }
 
 /**
- * Total damage of one landed weapon hit before crit: the hit itself plus every
- * gain copy. A gain copies a share of the base hit as an element and is
- * scaled by that element's own multiplier, matching the game's split plan. A
- * gen-3 splash is left out: the game lands it on one other enemy within the
- * affix's radius, and the score values one target. Convert rows move a slice
- * to an element without changing the total, so they add nothing here.
+ * Total damage of one landed weapon hit before crit: the hit itself, every
+ * gain copy and its gen-3 splash at `SPLASH_TARGET_WEIGHT`. A gain copies a
+ * share of the base hit as an element and is scaled by that element's own
+ * weapon multiplier, matching the game's split plan. A splash lands as a proc
+ * hit, so it takes the proc type bonus after the gain's weapon bonus. Convert
+ * rows move a slice to an element without changing the total, so they add
+ * nothing here.
  */
 function weaponHitTotal(
   hit: number,
@@ -309,9 +379,42 @@ function weaponHitTotal(
   for (const split of stats.splits) {
     if (split.kind !== "gain") continue;
     const pct = Math.max(0, Math.min(100, split.pct));
-    total += hit * (pct / 100) * typeMult(stats, split.to);
+    const gain = hit * (pct / 100) * typeMult(stats, split.to);
+    total += gain;
+    if (split.splashPct === undefined || split.radiusWu === undefined) continue;
+    const splashPct = Math.max(0, split.splashPct);
+    if (splashPct <= 0) continue;
+    total +=
+      gain *
+      (splashPct / 100) *
+      typeMult(stats, split.to, "proc") *
+      SPLASH_TARGET_WEIGHT;
   }
   return total;
+}
+
+/**
+ * Expected DPS the equipped damage-over-time procs add on weapon hits. Each
+ * proc keeps its own channel: a repeat hit refreshes it instead of stacking
+ * (`applyDot`), so its uptime over a window of `ms` is the chance that at
+ * least one hit in that window procs. The burn takes `dotDamagePct` once when
+ * applied, the proc type bonus on each tick, and the offence crit factor.
+ * Slow and stun procs deal no damage and are left to utility.
+ */
+function procDotDps(stats: GearStats, hitsPerSec: number): number {
+  const rawDotMult = 1 + stats.flat.dotDamagePct / 100;
+  const dotMult = rawDotMult > 0 ? rawDotMult : 1;
+  let dps = 0;
+  for (const proc of stats.procs) {
+    if (proc.kind !== "dot") continue;
+    const chance = Math.max(0, Math.min(1, proc.chancePct / 100));
+    if (chance <= 0 || proc.dps <= 0 || proc.ms <= 0) continue;
+    const windowHits = hitsPerSec * (proc.ms / 1000);
+    const uptime = 1 - (1 - chance) ** windowHits;
+    dps +=
+      proc.dps * dotMult * typeMult(stats, proc.damageType, "proc") * uptime;
+  }
+  return dps;
 }
 
 /**
@@ -323,8 +426,18 @@ function weaponHitTotal(
  * cooldown less again. Each other stat takes its own weight from
  * `UTILITY_POINT_WEIGHT`, and one proc, mechanic or active is a flat 2%. A
  * unique with no stats at all is therefore never valued at nothing.
+ *
+ * Reach and arc are read from the effective tuning against the
+ * bare-handed `base`: a weapon whose reach is 10% above the base profile is
+ * worth the same as a +10% melee reach affix, and its flat percent bonus is
+ * already inside the effective value. Knockback counts only its flat percent
+ * affix.
  */
-function utilityMult(stats: GearStats): number {
+function utilityMult(
+  stats: GearStats,
+  t: PlayerTuning,
+  base: PlayerTuning,
+): number {
   const f = stats.flat;
   const generalSpellPct =
     f.spellPowerPct +
@@ -340,13 +453,27 @@ function utilityMult(stats: GearStats): number {
   const w = UTILITY_POINT_WEIGHT;
   const offAxis =
     f.moveSpeedPct * w.moveSpeedPct +
-    f.meleeRangePct * w.meleeRangePct +
-    f.meleeArcPct * w.meleeArcPct +
+    (t.meleeStrikeRangeWu / base.meleeStrikeRangeWu - 1) *
+      100 *
+      w.meleeRangePct +
+    (t.meleeArcDeg / base.meleeArcDeg - 1) * 100 * w.meleeArcPct +
     f.rangedRangePct * w.rangedRangePct +
     f.projectileSpeedPct * w.projectileSpeedPct +
     f.knockbackPct * w.knockbackPct +
     f.flatDamageReduction * w.flatDamageReduction +
-    f.lifestealPct * w.lifestealPct;
+    f.lifestealPct * w.lifestealPct +
+    f.allyDamagePct * w.allyDamagePct +
+    f.allyAttackSpeedPct * w.allyAttackSpeedPct +
+    f.allyFrostRiderPct * w.allyFrostRiderPct +
+    f.allyLifeStealPct * w.allyLifeStealPct +
+    f.allyMaxHpPct * w.allyMaxHpPct +
+    f.allyArmour * w.allyArmour +
+    f.allyArmourPct * w.allyArmourPct +
+    f.allyFlatReduction * w.allyFlatReduction +
+    f.bombDamagePct * w.bombDamagePct +
+    f.bombRadiusPct * w.bombRadiusPct +
+    f.bombRangePct * w.bombRangePct +
+    f.bombKnockbackPct * w.bombKnockbackPct;
   const effects =
     stats.procs.length + stats.mechanics.length + stats.actives.length;
   return (
@@ -371,12 +498,22 @@ export function gearValue(
   const crit = 1 + (t.critChancePct / 100) * (t.critDamagePct / 100);
   const meleeType = stats.melee?.damageType ?? "impact";
   const rangedType = stats.ranged?.damageType ?? "impact";
+  const meleeCycle = cycleSec(
+    t.meleeWindupMs,
+    t.meleeActiveMs,
+    t.meleeRecoveryMs,
+  );
+  const rangedCycle = cycleSec(
+    t.rangedWindupMs,
+    t.rangedActiveMs,
+    t.rangedRecoveryMs,
+  );
   const meleeDps =
-    weaponHitTotal(t.meleeDamage, meleeType, stats) /
-    cycleSec(t.meleeWindupMs, t.meleeActiveMs, t.meleeRecoveryMs);
+    weaponHitTotal(t.meleeDamage, meleeType, stats) / meleeCycle +
+    procDotDps(stats, 1 / meleeCycle);
   const rangedDps =
-    weaponHitTotal(t.rangedDamage, rangedType, stats) /
-    cycleSec(t.rangedWindupMs, t.rangedActiveMs, t.rangedRecoveryMs);
+    weaponHitTotal(t.rangedDamage, rangedType, stats) / rangedCycle +
+    procDotDps(stats, 1 / rangedCycle);
   // The better mode leads; the other still counts, so a bow gain is not lost
   // behind a stronger sword (and the other way round).
   const offence =
@@ -384,8 +521,9 @@ export function gearValue(
       SECOND_MODE_WEIGHT * Math.min(meleeDps, rangedDps)) *
     crit;
   const defence =
-    t.maxHp / (1 - armourReduction(catalog, stats.flat.armour, armourNight));
-  const utility = utilityMult(stats);
+    t.maxHp ** HP_WEIGHT /
+    (1 - armourReduction(catalog, stats.flat.armour, armourNight));
+  const utility = utilityMult(stats, t, base);
   return {
     offence,
     defence,

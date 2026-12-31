@@ -35,6 +35,7 @@
     "src/scenes/defense/defenseSceneE2eHook.ts": "E2E factory registered by the scene harness; tests install and clear it",
     "src/scenes/defense/talentWeaponHits.ts": "flight list cleared by clearCrushingBlows() in tests and the Defense scene reset",
     "src/scenes/loading/GameAssetLoader.ts": "loader promise caches cleared by resetGameAssetLoaderForTests() in tests",
+    "src/core/loading/phaserLoaderHttpRetry.ts": "one-time LoaderPlugin.nextFile patch; installPhaserLoaderHttpRetry runs when Phaser is imported in gameMain and phaserHarness",
     "src/scenes/loading/lazyScenes.ts": "lazy scene promises cleared by resetLazyScenesForTests() in scene boot and tests",
     "src/structures/placement.ts": "memo keyed by the loaded map's placement and field arrays; recomputed when the map config replaces them",
     "src/talents/talentBoneChoir.ts": "cleared by resetAllyTalentState() in scene setup and tests",
@@ -43,6 +44,8 @@
     "src/ui/gearPanel/labelAtlas/cardFontAtlas.ts": "WeakMap metrics keyed by font data; loadingFaces tracks in-flight font loads",
     "src/ui/gearPanel/labelAtlas/labelFit.ts": "WeakMap memo keyed by per-test text objects",
     "src/ui/gearPanel/labelAtlas/labelPaint.ts": "WeakMap style cache keyed by per-test Text objects",
+    "src/ui/panels/AssetLoadToast.ts": "WeakMap of the active optional-asset toast per scene; keyed by per-test scene objects",
+    "src/ui/panels/FatalErrorPanel.ts": "WeakMap tracking open fatal panels per scene; entries keyed by per-test scene objects",
     "src/ui/panels/rosterLabels.ts": "WeakMaps keyed by per-test panel and text objects",
     "src/ui/panels/scrollListInput.ts": "WeakSet of per-test input objects",
     "src/ui/spellBarSort/spellBarParchment.ts": "WeakMap bake cache keyed by per-test scene objects"

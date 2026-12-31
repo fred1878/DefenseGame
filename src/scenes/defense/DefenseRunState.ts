@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import type { DefenseHitFeel } from "./DefenseHitFeel";
 import { NightTelemetry } from "../../combat/nightTelemetry";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
 import { SpellInputQueue } from "../../combat/rules/spellInputQueue";
@@ -11,6 +12,7 @@ import type { SpellHealChannelFx } from "../../combat/fx/SpellHealChannelFx";
 import type { SpellCastWindupFx } from "../../combat/fx/SpellCastWindupFx";
 import type { FrostArmorShellFx } from "../../combat/fx/FrostArmorShellFx";
 import { EnemyBurnFxController } from "../../combat/fx/EnemyBurnFx";
+import { EnemyBrittleFxController } from "../../combat/fx/EnemyBrittleFx";
 import { EnemyCurseFxController } from "../../combat/fx/EnemyCurseFx";
 import { EnemyIceRootFxController } from "../../combat/fx/EnemyIceRootFx";
 import { EnemyIceStunFxController } from "../../combat/fx/EnemyIceStunFx";
@@ -19,9 +21,14 @@ import type { SpellGroundZone } from "../../combat/rules/spellGroundZone";
 import type { SpellEnemyTarget } from "../../combat/rules/SpellEffects";
 import type { DefenseObstacleRect } from "../../config/defense";
 import type { DefenseStructures } from "./DefenseStructures";
+import type { DefenseWallDefenses } from "./DefenseWallDefenses";
 import type { WallBand } from "./WallBandArt";
 import type { EndlessRunSelection } from "../../core/defenseRunMode";
 import type { SaveGame } from "../../core/save/saveTypes";
+import {
+  NEUTRAL_NIGHT_MODS,
+  type NightBuffMods,
+} from "../../systems/applyNightBuffMods";
 import type { FocusTapFlash } from "../../debug/TouchInputDebugDraw";
 import type { VirtualStick } from "../../input/VirtualStick";
 import type { EnemyInstance } from "../../entities/Enemy";
@@ -32,6 +39,7 @@ import type {
 } from "../../entities/Projectile";
 import type { Player } from "../../entities/Player";
 import type { DefenseAllies } from "./DefenseAllies";
+import type { DefenseContractAllies } from "./DefenseContractAllies";
 import type { CastBar } from "../../ui/hud/CastBar";
 import type { SpellBar } from "../../ui/hud/SpellBar";
 import type { GroundTargetReticle } from "../../ui/hud/GroundTargetReticle";
@@ -43,8 +51,10 @@ import { DefenseNightEndHold } from "./DefenseNightEndHold";
 import type { DefensePlayerCombatHost } from "./DefensePlayerCombat";
 import type { DefenseGroundAimHost } from "./DefenseGroundAim";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
+import { CombatHostBase } from "../../combat/combatHost";
 import type { DefenseTotem } from "./DefenseSpellResolve";
 import type { SpellBlastFxDef } from "./DefensePlayerCombat";
+import type { NavGrid } from "../../pathfinding/grid";
 
 export type EnemyPathGoal = {
   targetKind: "wall" | "player";
@@ -64,6 +74,8 @@ export type IceWallExpiry = {
 export type DefenseServices = {
   wu: (atDefault2x: number) => number;
   enemyTargets: () => SpellEnemyTarget[];
+  /** Nav grid (rocks + standing solids) for player sight; absent in tests. */
+  sightGrid?: (() => NavGrid) | undefined;
   resolveStrikeMode: (auto: boolean) => "melee" | "ranged";
   flashNova: (
     x: number,
@@ -86,6 +98,7 @@ export type DefenseServices = {
  * the same fields directly.
  */
 export class DefenseRunState
+  extends CombatHostBase
   implements
     DefenseSpellDirectorHost,
     DefensePlayerCombatHost,
@@ -93,6 +106,8 @@ export class DefenseRunState
 {
   // Scene handles, assigned in DefenseScene.create().
   save!: SaveGame;
+  /** Modifiers from active `save.nightBuffs` for this defense night. */
+  nightMods: NightBuffMods = { ...NEUTRAL_NIGHT_MODS };
   player!: Player;
   stick!: VirtualStick;
   safe!: SafeInsets;
@@ -105,12 +120,21 @@ export class DefenseRunState
   obstacleBlockers: DefenseObstacleRect[] = [];
   /** Fortify structures for this run (null when the layout is empty). */
   structures: DefenseStructures | null = null;
+  /** Built-in wall defenses for this night (null in endless). */
+  wallDefenses: DefenseWallDefenses | null = null;
 
   // Combat entities.
   enemies: EnemyInstance[] = [];
   /** Bone Choir's risen roster (empty when the tree is not learned). */
   allies!: DefenseAllies;
-  /** Combat targets for the current frame (see `refreshDefenseEnemyTargets`). */
+  /** Contracted support allies (`save.allies`) fighting beside the hero. */
+  contractAllies!: DefenseContractAllies;
+  /**
+   * Living combat targets for the current frame (see
+   * `refreshDefenseEnemyTargets`): spells, shots, gear and talents read these.
+   * Line of sight is checked per use: targeting from the player, blasts from
+   * the blast center.
+   */
   enemyTargetCache: EnemyTarget[] = [];
   /** Target objects dropped by the last refresh, reused by the next one. */
   enemyTargetPool: EnemyTarget[] = [];
@@ -146,10 +170,15 @@ export class DefenseRunState
   endlessSelections: EndlessRunSelection[] | null = null;
   endlessInfiniteHp = false;
   wavePlannerMode = false;
+  reverseSiegeMode = false;
+  reverseSiegeActivityId: string | null = null;
   returnToTownBtn: TouchButtonHandle | null = null;
   leaveEndlessBtn: TouchButtonHandle | null = null;
   /** The campaign night-end card, while it is on screen (e2e panel taps). */
   nightSummary: NightLootSummaryPanel | null = null;
+
+  /** Hit feedback, including the melee-crit freeze, created on the night's first hit. */
+  hitFeel: DefenseHitFeel | null = null;
 
   // Spells.
   spellCaster = new SpellCastController();
@@ -168,6 +197,7 @@ export class DefenseRunState
   readonly enemyIceRootFx: EnemyIceRootFxController;
   readonly enemyIceStunFx: EnemyIceStunFxController;
   readonly enemyBurnFx: EnemyBurnFxController;
+  readonly enemyBrittleFx: EnemyBrittleFxController;
   readonly enemyCurseFx: EnemyCurseFxController;
   channelAreaStarted = false;
   shadowformEndsAt = 0;
@@ -188,27 +218,24 @@ export class DefenseRunState
   private pendingGroundCastId: string | null = null;
 
   // Services (see DefenseServices).
-  readonly wu: DefenseServices["wu"];
   readonly enemyTargets: DefenseServices["enemyTargets"];
+  readonly sightGrid?: (() => NavGrid) | undefined;
   readonly resolveStrikeMode: DefenseServices["resolveStrikeMode"];
   readonly flashNova: DefenseServices["flashNova"];
-  readonly timeNow: DefenseServices["timeNow"];
-  readonly delayedCall: DefenseServices["delayedCall"];
-  readonly registerWorldDraw: DefenseServices["registerWorldDraw"];
-  readonly maskWorldObject: DefenseServices["registerWorldDraw"];
   readonly beginSpellCast: DefenseServices["beginSpellCast"];
   private readonly onPendingGroundCastChanged: DefenseServices["onPendingGroundCastChanged"];
+  // wu, timeNow, delayedCall, registerWorldDraw, maskWorldObject inherited from CombatHostBase and assigned in constructor.
 
-  constructor(
-    readonly scene: Phaser.Scene,
-    services: DefenseServices,
-  ) {
+  constructor(scene: Phaser.Scene, services: DefenseServices) {
+    super(scene, null);
     this.enemyIceRootFx = new EnemyIceRootFxController(scene);
     this.enemyIceStunFx = new EnemyIceStunFxController(scene);
     this.enemyBurnFx = new EnemyBurnFxController(scene);
+    this.enemyBrittleFx = new EnemyBrittleFxController();
     this.enemyCurseFx = new EnemyCurseFxController(scene);
     this.wu = services.wu;
     this.enemyTargets = services.enemyTargets;
+    this.sightGrid = services.sightGrid;
     this.resolveStrikeMode = services.resolveStrikeMode;
     this.flashNova = services.flashNova;
     this.timeNow = services.timeNow;

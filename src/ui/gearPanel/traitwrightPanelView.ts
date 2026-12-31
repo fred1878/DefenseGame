@@ -4,6 +4,7 @@
  * so the rules read the same in tests as on screen.
  */
 import type { SaveGame } from "../../core/save/saveTypes";
+import { traitEffectSummary } from "../../gear/gearText";
 import { bagItems, isItemLocked } from "../../gear/inventory";
 import { resolveItem } from "../../gear/itemStats";
 import { itemInfoView, type ItemInfoView } from "../../gear/itemInfo";
@@ -19,7 +20,6 @@ import {
   type ImprintRefusal,
 } from "../../gear/traitSmith";
 import type { UiIconName } from "../icons/uiIcons";
-import { DG_THEME } from "../theme/dgTheme";
 import {
   itemDetailLines,
   itemSubline,
@@ -66,6 +66,8 @@ export function createTraitwrightState(): TraitwrightState {
 export type TraitwrightChipView = {
   id: string;
   label: string;
+  /** Generation and runtime rules, for the trait chips. */
+  summary: string;
   selected: boolean;
   /** The imprint would pass for the selected item right now. */
   ready: boolean;
@@ -100,7 +102,6 @@ export type TraitwrightView = {
   chips: TraitwrightChipView[];
   detail: DetailView;
   actions: TraitwrightAction[];
-  footnote: { text: string; color: string };
 };
 
 /** Why an imprint is refused, in the panel's words. */
@@ -136,22 +137,32 @@ export function imprintRefusalText(
   }
 }
 
-/** Why the panel will not act on the selected item, in the panel's words. */
-function refusalText(
-  catalog: GearCatalog,
-  selected: ItemInstance | undefined,
+function traitwrightActions(
+  lesson: ItemTraitDef | undefined,
   locked: boolean,
+  selectedTrait: ItemTraitDef | null,
   imprint: ImprintCheck | null,
-  trait: ItemTraitDef | null,
-): string | null {
-  if (!selected) return null;
-  // The imprint refusal wins: it explains the selected trait. The lock is the
-  // fallback for a piece that would otherwise act.
-  if (imprint && !imprint.ok && trait) {
-    return imprintRefusalText(catalog, imprint.reason, trait);
-  }
-  if (locked) return "Locked — hold it to unlock it in the gear bag.";
-  return null;
+): TraitwrightAction[] {
+  return [
+    {
+      id: "salvage",
+      label: lesson ? `Salvage · learn ${lesson.label}` : "Salvage",
+      style: "sell",
+      icon: "hammer",
+      enabled: !!lesson && !locked,
+    },
+    {
+      id: "imprint",
+      label: !selectedTrait
+        ? "Imprint"
+        : imprint?.ok
+          ? `Imprint ${selectedTrait.label} · ${imprint.cost}g`
+          : `Imprint ${selectedTrait.label}`,
+      style: "equip",
+      icon: "sparkles",
+      enabled: !!imprint?.ok,
+    },
+  ];
 }
 
 /** Bag tiles in display order: highest level first, or bag order. */
@@ -202,6 +213,7 @@ export function traitwrightView(
     .map((trait) => ({
       id: trait.id,
       label: trait.label,
+      summary: traitEffectSummary(trait),
       selected: trait.id === selectedTrait?.id,
       ready: selected
         ? checkImprint(catalog, save, selected, trait.id).ok
@@ -227,14 +239,6 @@ export function traitwrightView(
     detail.infoView = itemInfoView(catalog, resolved);
   }
 
-  const refusal = refusalText(
-    catalog,
-    selected,
-    locked,
-    imprint,
-    selectedTrait,
-  );
-
   return {
     subtitle: `${known.length} traits known · ${bag.length} in bag`,
     gold: `${save.gold}g`,
@@ -248,29 +252,6 @@ export function traitwrightView(
     traitPages,
     chips,
     detail,
-    actions: [
-      {
-        id: "salvage",
-        label: lesson ? `Salvage · learn ${lesson.label}` : "Salvage",
-        style: "sell",
-        icon: "hammer",
-        enabled: !!lesson && !locked,
-      },
-      {
-        id: "imprint",
-        label: !selectedTrait
-          ? "Imprint"
-          : imprint?.ok
-            ? `Imprint ${selectedTrait.label} · ${imprint.cost}g`
-            : `Imprint ${selectedTrait.label}`,
-        style: "equip",
-        icon: "sparkles",
-        enabled: !!imprint?.ok,
-      },
-    ],
-    footnote: {
-      text: state.note ?? refusal ?? "",
-      color: state.note ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
-    },
+    actions: traitwrightActions(lesson, locked, selectedTrait, imprint),
   };
 }

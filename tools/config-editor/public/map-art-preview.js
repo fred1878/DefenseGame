@@ -55,6 +55,19 @@
       key: "ground_night_corner_tracks_b",
       file: "night_corner_tracks_b_320.png",
     },
+    { key: "ground_town_street", file: "town_street_64.png" },
+    { key: "ground_town_street_b", file: "town_street_b_64.png" },
+    { key: "ground_town_street_c", file: "town_street_c_64.png" },
+    { key: "ground_town_street_d", file: "town_street_d_64.png" },
+    { key: "ground_town_street_edge", file: "town_street_edge_64.png" },
+    { key: "ground_town_street_edge_b", file: "town_street_edge_b_64.png" },
+    { key: "ground_town_street_edge_c", file: "town_street_edge_c_64.png" },
+    { key: "ground_town_street_edge_d", file: "town_street_edge_d_64.png" },
+    { key: "ground_town_plaza", file: "town_plaza_64.png" },
+    { key: "ground_town_plaza_b", file: "town_plaza_b_64.png" },
+    { key: "ground_town_plaza_c", file: "town_plaza_c_64.png" },
+    { key: "ground_town_plaza_d", file: "town_plaza_d_64.png" },
+    { key: "ground_town_street_awning", file: "town_street_awning_128.png" },
   ];
 
   const gateSets = ["wall_gate_night"];

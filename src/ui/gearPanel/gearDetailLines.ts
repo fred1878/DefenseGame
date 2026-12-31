@@ -122,17 +122,52 @@ function procLine(p: OnHitProc, tag: string): DetailLine {
 
 /** Base-modifier index where the trait modifiers start (they come last). */
 export function traitModifierStart(r: ResolvedItem): number {
-  return r.baseModifierCount - r.traitModifierSources.length;
+  return r.baseModifierCount - (r.traitModifierSources?.length ?? 0);
+}
+
+type TraitDetailLook = {
+  icon: UiIconName;
+  iconColor: string;
+  tagColor: string;
+};
+
+/** Gutter icon and tag ink so curse-family traits read differently on the card. */
+export function traitDetailPresentation(trait: ItemTraitDef): TraitDetailLook {
+  if (trait.effects.cannotUnequip) {
+    return {
+      icon: "lock",
+      iconColor: DG_THEME.rarityEpic,
+      tagColor: DG_THEME.rarityEpic,
+    };
+  }
+  if (trait.effects.onDeath === "destroy") {
+    return {
+      icon: "star",
+      iconColor: DG_THEME.accentCrimson,
+      tagColor: DG_THEME.accentCrimson,
+    };
+  }
+  if (trait.exclusiveGroup === "curse") {
+    return {
+      icon: "heart",
+      iconColor: DG_THEME.accentCrimson,
+      tagColor: DG_THEME.accentCrimson,
+    };
+  }
+  return {
+    icon: "sparkles",
+    iconColor: DG_THEME.accentGold,
+    tagColor: DG_THEME.accentGold,
+  };
 }
 
 /** A trait with no plain stats (generation rules or a mechanic), as one line. */
 function traitEffectLine(trait: ItemTraitDef): DetailLine {
+  const look = traitDetailPresentation(trait);
   return {
-    icon: "sparkles",
+    ...look,
     text: traitEffectSummary(trait) || trait.label,
-    iconColor: DG_THEME.accentGold,
     tag: trait.label,
-    tagColor: DG_THEME.accentGold,
   };
 }
 
@@ -312,7 +347,7 @@ export function setProgressDetailLines(
  * school cooldown and a spell cooldown keep separate keys even when their ids
  * match (`school:heal` vs `spell:heal`).
  */
-function statIdentity(m: StatModifier): string {
+export function statIdentity(m: StatModifier): string {
   if (m.stat === "elementDamagePct") return `${m.stat}:${m.element}`;
   if (m.stat === "classDamagePct") return `${m.stat}:${m.class}`;
   if (m.stat === "spellCooldownPct" && "school" in m) {
@@ -380,10 +415,12 @@ export function traitDetailLines(r: ResolvedItem): DetailLine[] {
     while (r.traitModifierSources[at] === trait.id) {
       const m = r.modifiers[next];
       if (m) {
+        const look = traitDetailPresentation(trait);
         lines.push({
           ...modifierLine(m, trait.label),
-          iconColor: DG_THEME.accentGold,
-          tagColor: DG_THEME.accentGold,
+          icon: look.icon,
+          iconColor: look.iconColor,
+          tagColor: look.tagColor,
         });
       }
       next += 1;

@@ -34,4 +34,18 @@ describe("fight report damage tally", () => {
     expect(source).toContain('k !== "impact"');
     expect(source).not.toMatch(/\bphysical\b/);
   });
+
+  it("carries the fight repeat and pairs enemy-grid variants by save and repeat", () => {
+    const source = readFileSync(
+      path.resolve(process.cwd(), "scripts/sim-fights.mjs"),
+      "utf8",
+    );
+    expect(source).toMatch(/\brep:\s*r\.rep\b/);
+    expect(source).toContain("fights.baselineWinsByFight(rows)");
+    expect(source).toContain("fights.variantPairs(rows, name, baseline)");
+    expect(source).toContain("fights.variantWinsByFight(rows)");
+    expect(source).not.toContain("function baselineWins");
+    expect(source).not.toContain("function variantPairs");
+    expect(source).not.toContain("function winsBySource");
+  });
 });

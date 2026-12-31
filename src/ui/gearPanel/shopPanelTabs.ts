@@ -1,12 +1,17 @@
 /**
- * Shop header, level belt inputs, filter chips and the grid section headings.
+ * Shop header, level belt inputs and filter chips.
  */
+import {
+  BLACKSMITH_REROLL_FLAG,
+  saveHasFlag,
+} from "../../core/save/dayTonightFlags";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { hasEnoughGold } from "../../core/economyPolicy";
-import { nextBlacksmithUnlock, shopLevel, shopTitle } from "../../gear/shops";
+import { blacksmithStockCount, shopTitle } from "../../gear/shops";
 import {
   entryMatches,
   GEAR_FILTERS,
+  INVENTORY_FILTERS,
   bagEntries,
   filteredBagEntries,
   shopEntries,
@@ -15,7 +20,7 @@ import {
   type GearPanelState,
   type PanelEntry,
 } from "./gearPanelLogic";
-import { plural, shopEconomyPolicy, shopUpgradeInfo } from "./shopPanelLogic";
+import { shopEconomyPolicy, shopUpgradeInfo } from "./shopPanelLogic";
 
 const FILTER_LABELS: Record<GearFilter, string> = {
   all: "All",
@@ -36,13 +41,16 @@ export function tabEntries(
 }
 
 /**
- * Chips for the active tab: every category, always, the way the mockup's
- * `.chips` row draws them. A fixed set holds each chip in the same slot from
- * one open to the next, whatever the night's stock (or the bag) happens to
- * carry; a category with nothing in it filters to the panel's own empty note.
+ * Chips for the active tab: the Buy tab shows every category (stock can hold
+ * consumables); the Sell tab and Inventory Gear tab show gear categories only,
+ * since their lists hold gear. A fixed set holds each chip in the same slot
+ * from one open to the next, whatever the night's stock (or the bag) happens
+ * to carry; a category with nothing in it filters to the panel's own empty
+ * note.
  */
 export function filterChips(state: GearPanelState): ChipView[] {
-  return GEAR_FILTERS.map((id) => ({
+  const filters = state.tab === "shop" ? GEAR_FILTERS : INVENTORY_FILTERS;
+  return filters.map((id) => ({
     id,
     label: FILTER_LABELS[id],
     active: id === state.filter,
@@ -92,7 +100,10 @@ export function shopHeader(
       cost: info.nextCost,
       reroll,
       canReroll:
-        reroll > 0 && hasEnoughGold(save, reroll, shopEconomyPolicy(ctx)),
+        (reroll > 0 && hasEnoughGold(save, reroll, shopEconomyPolicy(ctx))) ||
+        (shop.id === "blacksmith" &&
+          saveHasFlag(save, BLACKSMITH_REROLL_FLAG) &&
+          blacksmithStockCount(save, shop.ctx) > 0),
     },
     gold: `${save.gold}g`,
     buyCount: String(
@@ -100,48 +111,5 @@ export function shopHeader(
         .length,
     ),
     sellCount: `${filteredBagEntries(ctx, save, filterOn("bag")).length} in bag`,
-  };
-}
-
-/** `▲7` → 7: the size of a compare change, for picking the two biggest. */
-
-export type SectionView = { left: string; right: string };
-
-/** Grid section heading ("Forge stock · 12 items") and the "Coming soon" heading. */
-
-export function shopSections(
-  ctx: GearPanelContext,
-  save: SaveGame,
-  state: GearPanelState,
-  count: number,
-  /** Authored uniques in the listed stock: the pieces worth a reroll. */
-  uniques = 0,
-): { stock: SectionView; soon: SectionView } {
-  const shop = ctx.shop!;
-  const items = plural(count, "item");
-  const uniqueNote = uniques > 0 ? ` · ${plural(uniques, "unique")}` : "";
-  if (state.tab === "bag") {
-    return {
-      stock: {
-        left: "Your bag",
-        right: `${items} · sell for ${ctx.loot.sellBackPct}%`,
-      },
-      soon: { left: "", right: "" },
-    };
-  }
-  const level = shopLevel(save, shop.ctx, shop.id);
-  const next =
-    shop.id === "blacksmith"
-      ? nextBlacksmithUnlock(shop.ctx, save.night, level)
-      : null;
-  return {
-    stock: {
-      left: shop.id === "blacksmith" ? "Forge stock" : "Today's stock",
-      right: `${items}${uniqueNote}`,
-    },
-    soon: {
-      left: "Coming soon",
-      right: next === null ? "" : `More stock at night ${next}`,
-    },
   };
 }

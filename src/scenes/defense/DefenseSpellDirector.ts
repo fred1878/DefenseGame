@@ -14,6 +14,7 @@ import {
   type SpellMechanicType,
 } from "../../content/spells";
 import type { SaveGame } from "../../core/save/saveTypes";
+import type { NightBuffMods } from "../../systems/applyNightBuffMods";
 import { saveProgress } from "../../core/save/autoSave";
 import { pickAutoCastSpell } from "../../combat/rules/spellAutoCast";
 import { spellBlastRadiusWu } from "../../combat/rules/spellRadius";
@@ -31,6 +32,7 @@ import type { ConeOfFireIncinerateChannelFx } from "../../combat/fx/ConeOfFireIn
 import type { SpellHealChannelFx } from "../../combat/fx/SpellHealChannelFx";
 import type { SpellCastWindupFx } from "../../combat/fx/SpellCastWindupFx";
 import type { FrostArmorShellFx } from "../../combat/fx/FrostArmorShellFx";
+import type { EnemyBrittleFxController } from "../../combat/fx/EnemyBrittleFx";
 import type { EnemyBurnFxController } from "../../combat/fx/EnemyBurnFx";
 import type { EnemyCurseFxController } from "../../combat/fx/EnemyCurseFx";
 import type { EnemyIceRootFxController } from "../../combat/fx/EnemyIceRootFx";
@@ -47,6 +49,8 @@ import {
   spellUsesManualGroundAim,
 } from "../../content/spellTargeting";
 import type { DefenseObstacleRect } from "../../config/defense";
+import type { NavGrid } from "../../pathfinding/grid";
+import { clampPointToSight } from "./DefenseEnemyTargets";
 import type { EnemyInstance } from "../../entities/Enemy";
 import type { PlayerProjectile } from "../../entities/Projectile";
 import type { Player } from "../../entities/Player";
@@ -105,6 +109,8 @@ const SPELL_ECHO_DELAY_MS = 120;
 export type DefenseSpellDirectorHost = {
   scene: Phaser.Scene;
   save: SaveGame;
+  /** Active night buff modifiers; absent in hand-built test hosts. */
+  nightMods?: NightBuffMods | undefined;
   player: Player;
   enemies: EnemyInstance[];
   projectiles: PlayerProjectile[];
@@ -132,6 +138,7 @@ export type DefenseSpellDirectorHost = {
   enemyIceRootFx: EnemyIceRootFxController;
   enemyIceStunFx: EnemyIceStunFxController;
   enemyBurnFx: EnemyBurnFxController;
+  enemyBrittleFx: EnemyBrittleFxController;
   enemyCurseFx: EnemyCurseFxController;
   channelAreaStarted: boolean;
   shadowformEndsAt: number;
@@ -152,6 +159,8 @@ export type DefenseSpellDirectorHost = {
   }>;
   totems: DefenseTotem[];
   wu: (n: number) => number;
+  /** Nav grid (rocks + standing solids) for player sight; absent in tests. */
+  sightGrid?: (() => NavGrid) | undefined;
   enemyTargets: () => import("../../combat/rules/SpellEffects").SpellEnemyTarget[];
   resolveStrikeMode: (auto: boolean) => "melee" | "ranged";
   flashNova: (
@@ -172,6 +181,13 @@ export type DefenseSpellDirectorHost = {
   timeNow: () => number;
   delayedCall: (ms: number, fn: () => void) => void;
   maskWorldObject?: (go: Phaser.GameObjects.GameObject) => void;
+  /** Playfield bounds for blink / totem clamping; absent = the defense field. */
+  fieldBounds?: {
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
+  } | null;
 };
 
 export class DefenseSpellDirector {
@@ -285,7 +301,11 @@ export class DefenseSpellDirector {
     const def = spellById(spellId);
     if (!def) return;
     if (!this.prepareManualCastTargeting(def)) return;
-    if (!this.host.player.canAttack() || this.host.spellCaster.isChanneling()) {
+    if (
+      !this.host.player.canAttack() ||
+      this.host.spellCaster.isChanneling() ||
+      this.host.player.isDashing()
+    ) {
       this.host.spellInputQueue.enqueue(spellId);
       return;
     }
@@ -343,8 +363,15 @@ export class DefenseSpellDirector {
     const def = spellById(spellId);
     if (!def || this.host.spellCaster.isChanneling()) return;
     if (spellTargetMode(def) === "ground") {
-      this.host.spellChannelArea =
+      const aim =
         this.host.groundAim ?? defenseAutoCastGroundTarget(this.host, def);
+      this.host.spellChannelArea = clampPointToSight(
+        this.host.sightGrid?.(),
+        this.host.player.sprite.x,
+        this.host.player.sprite.y,
+        aim.x,
+        aim.y,
+      );
     } else if (def.mechanicType === "channeled_area") {
       const target = this.host.targeting.facingTarget("ranged", true);
       this.host.spellChannelArea = target
@@ -371,7 +398,10 @@ export class DefenseSpellDirector {
     this.host.channelAreaStarted = false;
     this.channelTicks.reset();
     if (begun === "windup" || begun === "channel") {
-      this.host.player.sprite.setVelocity(0, 0);
+      // A moving cast keeps the stick's velocity: the hero walks while the
+      // windup runs, and the stick never cancels it.
+      const movingCast = def.castWhileMoving === true;
+      if (!movingCast) this.host.player.sprite.setVelocity(0, 0);
       const target = this.host.targeting.facingTarget("ranged", true);
       if (target) this.host.player.faceToward(target.x, target.y);
       // The cast FX and the cast pose start here, not on the first frame that
@@ -380,6 +410,7 @@ export class DefenseSpellDirector {
       this.host.player.showSpellCast(
         phase,
         this.host.spellCaster.getCastPhaseMs(),
+        movingCast,
       );
       showDefenseCastStartFx(this.host, this, def, phase);
       return;
@@ -387,6 +418,7 @@ export class DefenseSpellDirector {
     // False, windup and channel all returned above, so only a definition is
     // left.
     this.aimDirectedSpellCast(def);
+    this.host.player.showInstantCast();
     this.resolveSpellEffect(begun);
     this.host.pendingGroundCast = null;
     if (!spellNeedsGroundAoeTelegraph(def)) {
@@ -464,7 +496,9 @@ export class DefenseSpellDirector {
    * ride the hit (see `gearDamageTypeMult`).
    */
   spellDamageMult(def?: SpellDefinition): number {
-    return gearSpellDamageMult(def);
+    return (
+      gearSpellDamageMult(def) * (this.host.nightMods?.spellDamageMult ?? 1)
+    );
   }
 
   resolveSpellEffect(def: SpellDefinition): void {

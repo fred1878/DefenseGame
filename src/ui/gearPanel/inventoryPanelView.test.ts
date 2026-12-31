@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { GearCatalog } from "../../gear/gearTypes";
 import { sellValue, resolveItem } from "../../gear/itemStats";
 import {
   inventoryPanelCtx as ctx,
@@ -7,7 +8,6 @@ import {
   panelLoot,
   panelSave,
 } from "../../test/gearPanelFixture";
-import { DG_THEME } from "../theme/dgTheme";
 import { createGearPanelState, type GearPanelState } from "./gearPanelLogic";
 import { inventoryView } from "./inventoryPanelView";
 
@@ -34,7 +34,7 @@ describe("inventoryView", () => {
       pages: 1,
       detail: null,
     });
-    expect(v.slots).toHaveLength(11);
+    expect(v.slots).toHaveLength(12);
     expect(v.slots.every((s) => s.tile === null && !s.selected)).toBe(true);
     expect(v.slots.every((s) => s.info === null)).toBe(true);
     expect(v.tiles).toHaveLength(21);
@@ -46,7 +46,19 @@ describe("inventoryView", () => {
     ]);
     // The sell-back rate is not repeated here; the Sell button labels carry
     // the real sale value.
-    expect(v.footnote.text).toBe("");
+    expect(v.chips.map((chip) => chip.id)).toEqual([
+      "all",
+      "weapons",
+      "armour",
+      "jewellery",
+    ]);
+    expect(v.chips.find((chip) => chip.active)?.id).toBe("all");
+    const filtered = inventoryView(
+      ctx,
+      panelSave(3, 77),
+      st({ filter: "weapons" }),
+    );
+    expect(filtered.chips.find((chip) => chip.active)?.id).toBe("weapons");
   });
 
   it("selects bag items with equip + real sell value", () => {
@@ -91,6 +103,37 @@ describe("inventoryView", () => {
     ]);
   });
 
+  it("compares a trinket against the unlocked relic slot", () => {
+    const catalog: GearCatalog = {
+      ...panelCatalog,
+      bases: {
+        ...panelCatalog.bases,
+        charm: {
+          id: "charm",
+          name: "Charm",
+          type: "trinket",
+          minItemLevel: 1,
+          price: 10,
+          modifiers: [],
+        },
+      },
+    };
+    const save = panelSave(2, 0, [owned(1, "charm"), owned(2, "charm")], {
+      trinket1: 1,
+    });
+    save.permanents = ["relic_slot"];
+    const view = inventoryView(
+      { catalog, loot: panelLoot },
+      save,
+      st({ selectedUid: 2, compareSlot: "relic" }),
+    );
+    expect(view.detail?.compareSlots).toEqual([
+      { slot: "trinket1", label: "Trinket 1", selected: false },
+      { slot: "trinket2", label: "Trinket 2", selected: false },
+      { slot: "relic", label: "Relic", selected: true },
+    ]);
+  });
+
   it("shows equipped items in slots with unequip", () => {
     const s = panelSave(
       9,
@@ -119,6 +162,36 @@ describe("inventoryView", () => {
     expect(v.detail?.compareTitle).toBe("If unequipped");
     expect(v.gearCount).toBe("0");
     expect(v.detail?.info).toEqual([`“${legendary!.note}”`]);
+  });
+
+  it("disables unequip for cursed gear", () => {
+    const catalog = {
+      ...panelCatalog,
+      traits: {
+        ...panelCatalog.traits,
+        cursed: {
+          id: "cursed",
+          label: "Cursed",
+          weight: 1,
+          minRarity: "common" as const,
+          stackable: true,
+          learnable: false,
+          pricePoints: 0,
+          effects: { cannotUnequip: true as const },
+        },
+      },
+    };
+    const cursedCtx = { ...ctx, catalog };
+    const s = panelSave(
+      1,
+      0,
+      [owned(1, "leather_cap", { traits: ["cursed"] })],
+      {
+        helm: 1,
+      },
+    );
+    const v = inventoryView(cursedCtx, s, st({ selectedUid: 1 }));
+    expect(v.actions[0]).toMatchObject({ id: "unequip", enabled: false });
   });
 
   it("locks a held item against selling", () => {
@@ -158,7 +231,7 @@ describe("inventoryView", () => {
     expect(none.bagLabel).toBe("Potions & bombs");
     expect(none.actions).toEqual([]);
     expect(none.detail).toBeNull();
-    expect(none.footnote.text).toBe("");
+    expect(none.chips).toEqual([]);
     const v = inventoryView(
       ctx,
       s,
@@ -168,9 +241,5 @@ describe("inventoryView", () => {
     expect(v.tiles[0]!.tile?.badge).toBe("×3");
     expect(v.detail?.name).toMatch(/Potion/);
     expect(v.detail?.rows).toEqual([]);
-    expect(inventoryView(ctx, s, st({ status: "Sold" })).footnote).toEqual({
-      text: "Sold",
-      color: DG_THEME.accentGoldBright,
-    });
   });
 });

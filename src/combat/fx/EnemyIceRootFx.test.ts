@@ -2,12 +2,13 @@ import Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
 import { EnemyIceRootFxController } from "./EnemyIceRootFx";
 import { EnemySpellStatusMap } from "../rules/enemySpellStatus";
-import { ICE_FX_ANIM, ICE_FX_ASSETS } from "../../content/iceFxAssets";
+import {
+  ICE_FX_ANIM,
+  ICE_FX_ASSETS,
+  ICE_FX_TEXTURE,
+} from "../../content/iceFxAssets";
 
 (Phaser as { BlendModes?: { ADD: number } }).BlendModes = { ADD: 1 };
-(
-  Phaser as { Animations?: { Events: { ANIMATION_COMPLETE: string } } }
-).Animations = { Events: { ANIMATION_COMPLETE: "animationcomplete" } };
 
 function mockScene() {
   const sprites: Array<{
@@ -20,6 +21,7 @@ function mockScene() {
     y: number;
   }> = [];
   const scene = {
+    registry: { get: () => undefined },
     textures: {
       exists: (key: string) => ICE_FX_ASSETS.some((entry) => entry.key === key),
     },
@@ -147,6 +149,20 @@ describe("EnemyIceRootFxController", () => {
 });
 
 describe("EnemyIceRootFx leftover branches", () => {
+  it("skips root FX and clears entries when a root texture is missing", () => {
+    const { scene, sprites } = mockScene();
+    scene.textures.exists = (key: string) => key !== ICE_FX_TEXTURE.rootEnding;
+    const fx = new EnemyIceRootFxController(scene);
+    const status = new EnemySpellStatusMap();
+    const enemy = {
+      id: "e1",
+      sprite: { x: 3, y: 7, active: true } as Phaser.Physics.Arcade.Sprite,
+    };
+    status.applyRoot("e1", 800);
+    fx.tick([enemy], status);
+    expect(sprites).toHaveLength(0);
+  });
+
   it("does not play ending when the leftover entry is not a hold", () => {
     const { scene, sprites } = mockScene();
     const fx = new EnemyIceRootFxController(scene);

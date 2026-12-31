@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import Phaser from "phaser";
 import type { TownScene } from "./TownScene";
-import { getSave } from "../core/registryKeys";
+import { getDataStore, getSave, setSave } from "../core/registryKeys";
+import type { DaySegment } from "../core/save/saveTypes";
+import { normalizeQuests } from "../core/data/normalizeQuests";
 import { TOWN_ISO_ATLAS } from "../content/townIsoAssets";
 import { uiPartKey } from "../content/uiParts";
 import { TOWN_NIGHT_COUNTER } from "../ui/hud/townHudLayout";
@@ -117,8 +119,27 @@ describe("TownScene (real Phaser, jsdom + canvas)", () => {
       ).toBe(true);
     }
     expect(Object.keys(town.e2eGetUiTapTargets())).toEqual(
-      expect.arrayContaining(["town-gear", "town-talents", "town-debug"]),
+      expect.arrayContaining([
+        "town-gear",
+        "town-talents",
+        "town-settings",
+        "town-debug",
+      ]),
     );
+  });
+
+  it("tapping Settings opens the sound panel and its Close button dismisses it", () => {
+    const settings = town.e2eGetUiTapTargets()["town-settings"];
+    if (!settings) throw new Error("no settings button");
+    h.tap(settings.x, settings.y);
+    h.step(2);
+    const close = town.e2eGetUiTapTargets()["settings-close-button"];
+    if (!close) throw new Error("no settings close button");
+    expect(blocksBaseLayerInput(town)).toBe(true);
+    h.tap(close.x, close.y);
+    h.step(2);
+    expect(town.e2eGetUiTapTargets()["settings-close-button"]).toBeUndefined();
+    expect(blocksBaseLayerInput(town)).toBe(false);
   });
 
   it("tapping the Gear header button opens the gear panel (modal blocks base input)", () => {
@@ -138,12 +159,110 @@ describe("TownScene (real Phaser, jsdom + canvas)", () => {
     const png = h.renderPng();
     // PNG signature + a frame with real art and text is far above a blank one.
     expect(png.subarray(1, 4).toString()).toBe("PNG");
-    expect(png.length).toBeGreaterThan(50_000);
+    const blank = document.createElement("canvas");
+    const frame = h.game.canvas;
+    blank.width = frame.width;
+    blank.height = frame.height;
+    const blankUrl = blank.toDataURL("image/png");
+    const blankPng = Buffer.from(
+      blankUrl.slice(blankUrl.indexOf(",") + 1),
+      "base64",
+    );
+    expect(png.length).toBeGreaterThan(blankPng.length * 5);
     const out = process.env.SCENE_SNAPSHOT_DIR;
     if (out) {
       const fs = await import("node:fs");
       fs.mkdirSync(out, { recursive: true });
       fs.writeFileSync(`${out}/town.png`, png);
     }
+  });
+
+  it("activates an available story quest when Town opens", async () => {
+    const store = getDataStore(town.registry);
+    const originalQuests = store.quests;
+    store.quests = normalizeQuests({
+      quests: [
+        {
+          id: "quest_story_test",
+          label: "Story Test",
+          giver: "gallows",
+          nightMin: 1,
+          expiresAtNight: 10,
+          prerequisiteQuestIds: [],
+          requiresFlags: [],
+          activate: "story",
+          steps: [
+            {
+              id: "s1",
+              kind: "collectFlag",
+              flagId: "quest_mark",
+              rewards: [],
+            },
+          ],
+        },
+      ],
+    });
+    const current = getSave(town.registry);
+    setSave(town.registry, {
+      ...current,
+      night: 3,
+      day: { segment: "morning", spent: [] },
+      quests: { progress: {} },
+    });
+    try {
+      town.scene.restart();
+      await h.stepUntil(
+        () =>
+          getSave(town.registry).quests?.progress.quest_story_test?.status ===
+          "active",
+        { maxFrames: 600 },
+      );
+      expect(getSave(town.registry).quests?.progress.quest_story_test).toEqual({
+        status: "active",
+        stepIndex: 0,
+        startedNight: 3,
+      });
+    } finally {
+      store.quests = originalQuests;
+    }
+  });
+
+  it("starts a committed reverse siege from the planner callback", () => {
+    const overlays = town as unknown as {
+      overlays: {
+        host: { onStartAdventure: () => void; onStartDefense: () => void };
+      };
+      save: ReturnType<typeof getSave>;
+    };
+    const current = getSave(town.registry);
+    const committed = {
+      ...current,
+      night: 6,
+      day: {
+        segment: "afternoon" as const,
+        spent: ["morning"] as DaySegment[],
+        activeRun: { activityId: "reverse_siege" },
+      },
+    };
+    setSave(town.registry, committed);
+    overlays.save = committed;
+    overlays.overlays.host.onStartDefense();
+    expect(town.scene.isActive()).toBe(true);
+
+    const noRun = {
+      ...committed,
+      day: {
+        segment: "afternoon" as const,
+        spent: ["morning"] as DaySegment[],
+      },
+    };
+    setSave(town.registry, noRun);
+    overlays.save = noRun;
+    overlays.overlays.host.onStartAdventure();
+    overlays.overlays.host.onStartDefense();
+    setSave(town.registry, committed);
+    overlays.save = committed;
+    overlays.overlays.host.onStartAdventure();
+    expect(town.scene.isActive()).toBe(true);
   });
 });

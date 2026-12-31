@@ -226,6 +226,85 @@ export function resolveBlinkLanding(
   return { x, y, moved };
 }
 
+/**
+ * Fraction of the segment from (fromX, fromY) to (toX, toY) that a circle of
+ * `playerRadius` can travel before it touches an obstacle. `1` = clear path.
+ * Walks the path in steps no wider than a quarter radius, then bisects the
+ * first blocked step so the stop point sits on the obstacle edge.
+ */
+function firstObstacleHitFraction(
+  fromX: number,
+  fromY: number,
+  toX: number,
+  toY: number,
+  playerRadius: number,
+  obstacles: readonly BlinkObstacleAabb[],
+  binarySearchIterations: number,
+): number {
+  const dx = toX - fromX;
+  const dy = toY - fromY;
+  const length = Math.hypot(dx, dy);
+  if (obstacles.length === 0 || length === 0) return 1;
+  const blocked = (t: number) => {
+    const x = fromX + dx * t;
+    const y = fromY + dy * t;
+    return obstacles.some((rect) =>
+      circleOverlapsObstacleAabb(x, y, playerRadius, rect),
+    );
+  };
+  const steps = Math.max(1, Math.ceil(length / Math.max(1, playerRadius / 4)));
+  let lo = 0;
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    if (!blocked(t)) {
+      lo = t;
+      continue;
+    }
+    let hi = t;
+    for (let n = 0; n < binarySearchIterations; n++) {
+      const mid = (lo + hi) / 2;
+      if (blocked(mid)) hi = mid;
+      else lo = mid;
+    }
+    return lo;
+  }
+  return 1;
+}
+
+/**
+ * Dash landing along `facingRad`. A dash is plain fast movement: it uses the
+ * same solid blockers as running, so it cannot cross an obstacle and stops in
+ * front of the first one on its path. Enemies do not stop a dash: a run shoves
+ * them aside, so the dash leaves them to the run collider too. The stop point
+ * stays inside `bounds`.
+ */
+export function resolveDashLanding(
+  fromX: number,
+  fromY: number,
+  facingRad: number,
+  distance: number,
+  bounds: BlinkPlayBounds,
+  playerRadius: number,
+  obstacles: readonly BlinkObstacleAabb[],
+  resolveTuning: BlinkLandingResolveTuning,
+): { x: number; y: number; moved: boolean } {
+  const ideal = blinkDestination(fromX, fromY, facingRad, distance, bounds);
+  const hitT = firstObstacleHitFraction(
+    fromX,
+    fromY,
+    ideal.x,
+    ideal.y,
+    playerRadius,
+    obstacles,
+    resolveTuning.binarySearchIterations,
+  );
+  const x = fromX + (ideal.x - fromX) * hitT;
+  const y = fromY + (ideal.y - fromY) * hitT;
+  const moved =
+    Math.hypot(x - fromX, y - fromY) > resolveTuning.partialMoveEpsilonPx;
+  return { x, y, moved };
+}
+
 export function clampGroundTarget(
   fromX: number,
   fromY: number,

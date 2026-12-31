@@ -13,10 +13,12 @@ import {
 } from "./enemySpriteSheets";
 import {
   assertFireBlastFxReady,
+  FIRE_BLAST_FX_ANIM,
   FIRE_BLAST_FX_TEXTURE,
 } from "./fireBlastFxAssets";
 import {
   assertFrostNovaFxReady,
+  FROST_NOVA_FX_ANIM,
   FROST_NOVA_FX_TEXTURE,
 } from "./frostNovaFxAssets";
 import {
@@ -27,7 +29,7 @@ import {
 import {
   PLAYER_ANIM_CLIPS,
   PLAYER_ANIM_SPEC,
-  PLAYER_SHEET_CELL,
+  PLAYER_SHEET_CELL_BY_CLIP,
   playPlayerAnim,
   playerClipTexture,
   registerPlayerSpriteSheetAnimations,
@@ -77,9 +79,7 @@ describe("spellBarPages branch closure", () => {
 describe("structureAssets branch closure", () => {
   it("treats a non-finite link mask as no links", () => {
     expect(wallConnectTexture("wall", 1, Number.NaN)).toBeNull();
-    expect(
-      wallConnectTexture("palisade", 2, Number.POSITIVE_INFINITY),
-    ).toBeNull();
+    expect(wallConnectTexture("wall", 2, Number.POSITIVE_INFINITY)).toBeNull();
   });
 });
 
@@ -99,7 +99,7 @@ describe("playerSpriteSheets branch closure", () => {
     const widths = Object.fromEntries(
       PLAYER_ANIM_CLIPS.map((clip) => [
         playerClipTexture(clip),
-        PLAYER_SHEET_CELL * PLAYER_ANIM_SPEC[clip].frames,
+        PLAYER_SHEET_CELL_BY_CLIP[clip] * PLAYER_ANIM_SPEC[clip].frames,
       ]),
     );
     const created: string[] = [];
@@ -123,7 +123,7 @@ describe("playerSpriteSheets branch closure", () => {
     const firstPass = created.length;
     registerPlayerSpriteSheetAnimations(scene);
 
-    expect(firstPass).toBe(PLAYER_ANIM_CLIPS.length * 4);
+    expect(firstPass).toBe(PLAYER_ANIM_CLIPS.length * 8);
     expect(created).toHaveLength(firstPass);
   });
 });
@@ -180,6 +180,14 @@ describe("fire and frost pack readiness branch closure", () => {
     );
   });
 
+  it("does not throw when fire blast pack is ready", () => {
+    const scene = fakeScene({
+      textures: [FIRE_BLAST_FX_TEXTURE.burst],
+      anims: [FIRE_BLAST_FX_ANIM.burst],
+    });
+    expect(() => assertFireBlastFxReady(asScene(scene), "test")).not.toThrow();
+  });
+
   it("reports a missing frost nova anim when exists returns undefined", () => {
     const scene = fakeScene();
     (scene.anims as unknown as { exists: () => undefined }).exists = () =>
@@ -187,6 +195,14 @@ describe("fire and frost pack readiness branch closure", () => {
     expect(() => assertFrostNovaFxReady(asScene(scene), "test")).toThrow(
       new RegExp(FROST_NOVA_FX_TEXTURE.burst),
     );
+  });
+
+  it("does not throw when frost nova pack is ready", () => {
+    const scene = fakeScene({
+      textures: [FROST_NOVA_FX_TEXTURE.burst],
+      anims: [FROST_NOVA_FX_ANIM.burst],
+    });
+    expect(() => assertFrostNovaFxReady(asScene(scene), "test")).not.toThrow();
   });
 });
 

@@ -62,6 +62,58 @@ import { normalizeConsumables } from "./normalizeConsumables";
 import { normalizeShops } from "./normalizeShops";
 import { normalizeStructures } from "./normalizeStructures";
 import { setStructuresConfig } from "../../structures/structuresConfig";
+import { normalizeDayActivities } from "./normalizeDayActivities";
+import {
+  normalizeAdventureMaps,
+  type AdventureMapsConfig,
+} from "./normalizeAdventureMaps";
+import {
+  HTTP_LOAD_STALL_MS as JSON_FETCH_STALL_MS,
+  fetchJsonWithHttpRetry,
+} from "../loading/httpRetry";
+import {
+  normalizeAdventureRoutes,
+  type AdventureRoutesConfig,
+} from "./normalizeAdventureRoutes";
+import {
+  normalizeAdventureEncounters,
+  type AdventureEncountersConfig,
+} from "./normalizeAdventureEncounters";
+import {
+  normalizeAdventureRandomEvents,
+  type AdventureRandomEventsConfig,
+} from "./normalizeAdventureRandomEvents";
+import {
+  normalizeDayRewardProfiles,
+  type DayRewardProfilesConfig,
+} from "./normalizeDayRewardProfiles";
+import { normalizeQuests, type QuestsConfig } from "./normalizeQuests";
+import {
+  normalizeNightBuffs,
+  type NightBuffsConfig,
+} from "./normalizeNightBuffs";
+import {
+  normalizeTownMaterials,
+  type TownMaterialsConfig,
+} from "./normalizeTownMaterials";
+import { normalizeAllies, type AlliesConfig } from "./normalizeAllies";
+import { normalizeDayShops, type DayShopsConfig } from "./normalizeDayShops";
+import {
+  normalizePermanents,
+  type PermanentsConfig,
+} from "./normalizePermanents";
+import {
+  normalizeDayDefenseEncounters,
+  type DayDefenseEncountersConfig,
+} from "./normalizeDayDefenseEncounters";
+import { setDayActivitiesConfig } from "../../content/dayActivitiesConfig";
+import { setQuestsConfig } from "../../content/questsConfig";
+import { setDayRewardProfilesConfig } from "../../content/dayRewardProfilesConfig";
+import { setNightBuffsConfig } from "../../content/nightBuffsConfig";
+import { setPermanentsConfig } from "../../content/permanentsConfig";
+import { setDayShopsConfig } from "../../content/dayShopsConfig";
+import { normalizeWallDefenses } from "./normalizeWallDefenses";
+import { setWallDefensesConfig } from "../../wallDefenses/wallDefensesConfig";
 import type { GearCatalog } from "../../gear/gearTypes";
 
 export type EnemyDef = {
@@ -131,6 +183,18 @@ export class DataStore {
   items!: GearCatalog;
   loot!: LootConfig;
   talents!: TalentCatalog;
+  adventureMaps!: AdventureMapsConfig;
+  adventureRoutes!: AdventureRoutesConfig;
+  adventureEncounters!: AdventureEncountersConfig;
+  adventureRandomEvents!: AdventureRandomEventsConfig;
+  dayRewardProfiles!: DayRewardProfilesConfig;
+  quests!: QuestsConfig;
+  nightBuffs!: NightBuffsConfig;
+  townMaterials!: TownMaterialsConfig;
+  allies!: AlliesConfig;
+  dayShops!: DayShopsConfig;
+  permanents!: PermanentsConfig;
+  dayDefenseEncounters!: DayDefenseEncountersConfig;
 
   defenseDataReady = false;
   private defenseDataPromise: Promise<void> | null = null;
@@ -151,6 +215,20 @@ export class DataStore {
       shopsFile,
       gameplayFile,
       structuresFile,
+      dayActivitiesFile,
+      dayDefenseEncountersFile,
+      adventureMapsFile,
+      adventureRoutesFile,
+      adventureEncountersFile,
+      adventureRandomEventsFile,
+      dayRewardProfilesFile,
+      questsFile,
+      nightBuffsFile,
+      townMaterialsFile,
+      alliesFile,
+      dayShopsFile,
+      permanentsFile,
+      wallDefensesFile,
     ] = await Promise.all([
       fetchJson<Record<string, BuildingDef>>(`${prefix}data/buildings.json`),
       fetchJson<Record<string, TownBuildingDef>>(
@@ -164,6 +242,20 @@ export class DataStore {
       fetchJson<unknown>(`${prefix}data/shops.json`),
       fetchJson<unknown>(`${prefix}data/gameplay.json`),
       fetchJson<unknown>(`${prefix}data/structures.json`),
+      fetchJson<unknown>(`${prefix}data/day_activities.json`),
+      fetchJson<unknown>(`${prefix}data/day_defense_encounters.json`),
+      fetchJson<unknown>(`${prefix}data/adventure-maps.json`),
+      fetchJson<unknown>(`${prefix}data/adventure_routes.json`),
+      fetchJson<unknown>(`${prefix}data/adventure_encounters.json`),
+      fetchJson<unknown>(`${prefix}data/adventure_random_events.json`),
+      fetchJson<unknown>(`${prefix}data/day_reward_profiles.json`),
+      fetchJson<unknown>(`${prefix}data/quests.json`),
+      fetchJson<unknown>(`${prefix}data/night_buffs.json`),
+      fetchJson<unknown>(`${prefix}data/town_materials.json`),
+      fetchJson<unknown>(`${prefix}data/allies.json`),
+      fetchJson<unknown>(`${prefix}data/day_shops.json`),
+      fetchJson<unknown>(`${prefix}data/permanents.json`),
+      fetchJson<unknown>(`${prefix}data/wall_defenses.json`),
     ]);
     applyGameplay(normalizeGameplay(gameplayFile));
     this.buildings = buildings;
@@ -179,6 +271,31 @@ export class DataStore {
     setConsumablesConfig(normalizeConsumables(consumablesFile));
     setShopsConfig(normalizeShops(shopsFile));
     setStructuresConfig(normalizeStructures(structuresFile));
+    setDayActivitiesConfig(normalizeDayActivities(dayActivitiesFile));
+    this.dayDefenseEncounters = normalizeDayDefenseEncounters(
+      dayDefenseEncountersFile,
+    );
+    this.adventureMaps = normalizeAdventureMaps(adventureMapsFile);
+    this.adventureRoutes = normalizeAdventureRoutes(adventureRoutesFile);
+    this.adventureEncounters = normalizeAdventureEncounters(
+      adventureEncountersFile,
+    );
+    this.adventureRandomEvents = normalizeAdventureRandomEvents(
+      adventureRandomEventsFile,
+    );
+    this.dayRewardProfiles = normalizeDayRewardProfiles(dayRewardProfilesFile);
+    setDayRewardProfilesConfig(this.dayRewardProfiles);
+    this.quests = normalizeQuests(questsFile);
+    setQuestsConfig(this.quests);
+    this.nightBuffs = normalizeNightBuffs(nightBuffsFile);
+    setNightBuffsConfig(this.nightBuffs);
+    this.townMaterials = normalizeTownMaterials(townMaterialsFile);
+    this.allies = normalizeAllies(alliesFile);
+    this.dayShops = normalizeDayShops(dayShopsFile);
+    setDayShopsConfig(this.dayShops);
+    this.permanents = normalizePermanents(permanentsFile);
+    setPermanentsConfig(this.permanents);
+    setWallDefensesConfig(normalizeWallDefenses(wallDefensesFile));
     this.talents = normalizeTalents(await talentsFile);
     setTalentCatalog(this.talents);
   }
@@ -259,6 +376,10 @@ export class DataStore {
   /** The map Boot applied: the `?map=` override or the file's default. */
   campaignDefenseMapId = "";
 
+  getDayDefenseEncounter(id: string) {
+    return this.dayDefenseEncounters?.encounters.find((row) => row.id === id);
+  }
+
   getWaveForNight(night: number): WaveDef | undefined {
     const direct = this.waves[String(night)];
     if (direct) return direct;
@@ -285,47 +406,8 @@ function requestedDefenseMapId(): string | undefined {
   return id || undefined;
 }
 
-/** A dropped request, a 429 or an edge 5xx gets two more tries before Boot gives up. */
-const JSON_FETCH_ATTEMPTS = 3;
-const JSON_FETCH_RETRY_MS = 250;
-/**
- * A request that never answers must not hang the load for the session. A tab
- * that went to sleep can keep its request pending with no error, and a night
- * start waits on this data. Each attempt is aborted at this age and retried.
- */
-export const JSON_FETCH_STALL_MS = 15_000;
-
-/** 4xx other than 429 means the file is really missing or blocked, so stop. */
-function isRetryableStatus(status: number): boolean {
-  return status === 429 || status >= 500;
-}
-
-function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+export { JSON_FETCH_STALL_MS };
 
 async function fetchJson<T>(url: string): Promise<T> {
-  let failure = new Error(`Failed to load ${url}`);
-  for (let attempt = 1; attempt <= JSON_FETCH_ATTEMPTS; attempt += 1) {
-    if (attempt > 1) await wait(JSON_FETCH_RETRY_MS * (attempt - 1));
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), JSON_FETCH_STALL_MS);
-    try {
-      const res = await fetch(url, { signal: controller.signal });
-      if (res.ok) return (await res.json()) as T;
-      failure = new Error(`Failed to load ${url}: ${res.status}`);
-      if (!isRetryableStatus(res.status)) break;
-    } catch (err) {
-      // Network drop, CORS, a truncated body or a request that never answered:
-      // worth one more try.
-      failure = controller.signal.aborted
-        ? new Error(`Timed out loading ${url}`)
-        : err instanceof Error
-          ? err
-          : new Error(`Failed to load ${url}`);
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-  throw failure;
+  return fetchJsonWithHttpRetry<T>(url);
 }

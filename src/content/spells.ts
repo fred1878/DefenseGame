@@ -30,6 +30,7 @@ export type SpellMechanicType =
   | "totem"
   | "buff"
   | "blink"
+  | "dash"
   | "instant_targeted"
   | "heal"
   | "shield";
@@ -46,6 +47,13 @@ export type SpellDefinition = {
   castMs?: number;
   /** Windup that a stick/aim change cannot cancel (Swing's 0.15 s cast). */
   castUninterruptible?: boolean;
+  /**
+   * Windup that keeps the hero moving: the stick does not cancel it, and a
+   * moving body walks (walk clip and `castMoveSpeedPct` speed) during it.
+   */
+  castWhileMoving?: boolean;
+  /** Move speed percent of the hero's normal speed while a moving cast walks. */
+  castMoveSpeedPct?: number;
   channelMs: number;
   channelTickMs?: number;
   targetMode?: SpellTargetMode;
@@ -73,6 +81,16 @@ export type SpellDefinition = {
   blinkPartialMoveEpsilonWu?: number;
   /** Distance (WU) the blink landing point is kept from the field edges. */
   blinkEdgeInsetWu?: number;
+  /** Attempted dash travel distance in WU. */
+  dashDistanceWu?: number;
+  /** Time in ms the hero glides to the dash landing point. */
+  dashDurationMs?: number;
+  /** Binary-search steps when sliding a partial dash away from blockers. */
+  dashResolveBinarySearchIterations?: number;
+  /** Minimum WU travel to treat a partial dash as having moved. */
+  dashPartialMoveEpsilonWu?: number;
+  /** WU the dash landing point is kept inside the field edges. */
+  dashEdgeInsetWu?: number;
   iceWallDistanceWu?: number;
   iceWallDurationMs?: number;
   /** Summoned totem lifetime in ms; it despawns once this has passed. */
@@ -158,10 +176,32 @@ export function getSpellCatalog(): readonly SpellDefinition[] {
 }
 
 export function createDefaultSpellBarSlots(): SpellId[] {
-  const castable = getSpellCatalog()
-    .filter((s) => s.castableInDefense)
+  const castable = getSpellCatalog().filter((s) => s.castableInDefense);
+  // Spammable (zero-cooldown) spells go after cooldown spells so auto-cast
+  // tries cooldowns first; shadow bolt stays last so it casts while moving.
+  const isSpammable = (s: SpellDefinition) => {
+    const dmg =
+      (s.baseDamage ?? 0) +
+      (s.burstDamage ?? 0) +
+      ((s.onHit?.dotDps ?? 0) * (s.onHit?.dotMs ?? 0)) / 1000;
+    if (dmg <= 0) return false;
+    return (
+      s.cooldownMs <= 150 || (s.channelMs > 0 && s.cooldownMs <= s.channelMs)
+    );
+  };
+  const starters = castable.slice(0, SPELL_BAR.slotCount);
+  const cooldowns = starters
+    .filter((s) => !isSpammable(s))
+    .sort((a, b) => b.cooldownMs - a.cooldownMs)
     .map((s) => s.id);
-  const slots: SpellId[] = castable.slice(0, SPELL_BAR.slotCount);
+  const spammable = starters
+    .filter(isSpammable)
+    .map((s) => s.id)
+    .sort((a, b) => (a === "shadow_bolt" ? 1 : b === "shadow_bolt" ? -1 : 0));
+  const slots: SpellId[] = [...cooldowns, ...spammable].slice(
+    0,
+    SPELL_BAR.slotCount,
+  );
   while (slots.length < SPELL_BAR.slotCount) slots.push("");
   return slots;
 }

@@ -19,8 +19,8 @@ vi.mock("../input/inputTuning", () => ({
 }));
 
 vi.mock("./loading/GameAssetLoader", () => ({
-  isTownReachableReady: () => false,
-  ensureTownReachableReady: () => Promise.reject(new Error("offline")),
+  isFortifyReady: () => false,
+  ensureFortifyReady: () => Promise.reject(new Error("offline")),
 }));
 
 vi.mock("../ui/panels/FatalErrorPanel", () => ({
@@ -54,6 +54,7 @@ describe("FortifyScene load failure", () => {
         isActive: () => true,
       },
       game: {},
+      events: { once: vi.fn() },
     });
 
     scene.create();

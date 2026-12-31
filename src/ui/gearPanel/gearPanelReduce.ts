@@ -16,16 +16,30 @@ import {
   toggleItemLock,
   unequipSlot,
 } from "../../gear/inventory";
+import type { EquipSlot } from "../../gear/gearTypes";
 import { resolveItem, sellValue } from "../../gear/itemStats";
+import {
+  buyEquipSlotBlockedSuffix,
+  itemUnequipBlockedMessage,
+  slotEquipBlockedMessage,
+} from "../../gear/gearText";
+import { itemCannotUnequip, unequipLockTrait } from "../../gear/traits";
 import type { SaveGame } from "../../core/save/saveTypes";
 import {
   buyOffer,
   ensureShopStock,
   fillTraderRequest,
+  rerollBlacksmith,
   rerollTrader,
   shopOffers,
 } from "../../gear/shops";
+import { getQuestsConfig } from "../../content/questsConfig";
+import { advanceTraderWantQuests } from "../../systems/questRules";
 import { upgradeShop } from "../../systems/townBuildingMenu";
+import {
+  bagCapacityWithPermanents,
+  relicSlotUnlocked,
+} from "../../systems/permanents";
 import { clampPage } from "./gearPanelActions";
 import { filteredBagEntries, selectedItem } from "./gearPanelEntries";
 import type {
@@ -37,7 +51,6 @@ import type {
 const cleared = (state: GearPanelState): GearPanelState => ({
   ...state,
   page: 0,
-  codexGroup: "all",
   selectedOffer: null,
   selectedUid: null,
   selectedConsumable: null,
@@ -124,11 +137,14 @@ function reduceGearPanelNav(
           status: "",
         },
       };
-    case "page":
+    case "page": {
+      const next = clamp(save, { ...state, page: state.page + cmd.delta });
       return {
         save,
-        state: clamp(save, { ...state, page: state.page + cmd.delta }),
+        state:
+          state.view === "uniques" ? { ...next, codexPage: next.page } : next,
       };
+    }
     case "sort": {
       const sort = nextSortMode(state.sort);
       return {
@@ -153,10 +169,26 @@ function reduceGearPanelNav(
     case "codexGroup":
       return {
         save,
-        state: { ...state, codexGroup: cmd.group, page: 0, status: "" },
+        state: {
+          ...state,
+          codexGroup: cmd.group,
+          page: 0,
+          codexPage: 0,
+          status: "",
+        },
       };
-    case "view":
-      return { save, state: { ...cleared(state), view: cmd.view } };
+    case "view": {
+      const next = clamp(save, {
+        ...cleared(state),
+        view: cmd.view,
+        page: cmd.view === "uniques" ? state.codexPage : 0,
+      });
+      return {
+        save,
+        state:
+          cmd.view === "uniques" ? { ...next, codexPage: next.page } : next,
+      };
+    }
     case "tab":
       // A chip narrows the tab it was tapped on, and each tab comes back the
       // way it was left: Buy keeps its own filter and sort, Sell its own.
@@ -244,55 +276,116 @@ function reduceSellAll(
   };
 }
 
+export function equipBlockedStatus(
+  ctx: GearPanelContext,
+  gear: SaveGame["gear"],
+  target: EquipSlot | undefined,
+): string {
+  const worn = target ? findItem(gear, gear.equipped[target]!) : undefined;
+  const lock = worn ? unequipLockTrait(ctx.catalog, worn) : undefined;
+  if (worn && lock) {
+    const name = resolveItem(ctx.catalog, worn)?.name ?? "That piece";
+    return slotEquipBlockedMessage(name, lock.label);
+  }
+  return "Cannot equip there";
+}
+
+function reduceBagEquip({
+  ctx,
+  save,
+  state,
+  sel,
+  clamp,
+}: GearPanelReduceFrame): GearPanelReduceResult {
+  if (!sel)
+    return { save, state: { ...state, status: "Pick a bag item first" } };
+  if (equippedSlotOf(save.gear, sel.item.uid))
+    return {
+      save,
+      state: { ...state, status: `${sel.name} is already worn` },
+    };
+  const item = findItem(save.gear, sel.item.uid)!;
+  const unlocked = relicSlotUnlocked(save);
+  const target = equipTargetSlot(
+    ctx.catalog,
+    save.gear,
+    item,
+    state.compareSlot,
+    unlocked,
+  );
+  const gear = equipItem(
+    ctx.catalog,
+    save.gear,
+    sel.item.uid,
+    target,
+    unlocked,
+  );
+  if (gear === save.gear) {
+    return {
+      save,
+      state: {
+        ...state,
+        status: equipBlockedStatus(ctx, save.gear, target),
+      },
+    };
+  }
+  const next = { ...save, gear };
+  return {
+    save: next,
+    state: clamp(next, { ...state, status: `Equipped ${sel.name}` }),
+  };
+}
+
+function reduceBagUnequip({
+  ctx,
+  save,
+  state,
+  sel,
+}: GearPanelReduceFrame): GearPanelReduceResult {
+  if (!sel) return { save, state: { ...state, status: "Pick an item first" } };
+  const slot = equippedSlotOf(save.gear, sel.item.uid);
+  if (!slot)
+    return {
+      save,
+      state: { ...state, status: "Only a worn item comes off" },
+    };
+  const lock = unequipLockTrait(ctx.catalog, sel.item);
+  if (lock) {
+    return {
+      save,
+      state: {
+        ...state,
+        status: itemUnequipBlockedMessage(sel.name, lock.label),
+      },
+    };
+  }
+  if (
+    bagItems(save.gear).length >=
+    bagCapacityWithPermanents(ctx.loot.inventoryCapacity, save)
+  ) {
+    return {
+      save,
+      state: { ...state, status: "Bag is full — sell something first" },
+    };
+  }
+  const next = { ...save, gear: unequipSlot(save.gear, slot) };
+  return {
+    save: next,
+    state: { ...state, status: `Unequipped ${sel.name}` },
+  };
+}
+
 /** Equip, unequip and sell the selected item. */
 function reduceGearPanelBag(
-  { ctx, save, state, sel, clamp }: GearPanelReduceFrame,
+  frame: GearPanelReduceFrame,
   cmd: BagCommand,
 ): GearPanelReduceResult {
+  const { ctx, save, state, sel, clamp } = frame;
   switch (cmd.type) {
-    case "equip": {
-      if (!sel)
-        return { save, state: { ...state, status: "Pick a bag item first" } };
-      if (equippedSlotOf(save.gear, sel.item.uid))
-        return {
-          save,
-          state: { ...state, status: `${sel.name} is already worn` },
-        };
-      const item = findItem(save.gear, sel.item.uid)!;
-      const target = equipTargetSlot(
-        ctx.catalog,
-        save.gear,
-        item,
-        state.compareSlot,
-      );
-      const gear = equipItem(ctx.catalog, save.gear, sel.item.uid, target);
-      const next = { ...save, gear };
-      return {
-        save: next,
-        state: clamp(next, { ...state, status: `Equipped ${sel.name}` }),
-      };
-    }
-    case "unequip": {
-      if (!sel)
-        return { save, state: { ...state, status: "Pick an item first" } };
-      const slot = equippedSlotOf(save.gear, sel.item.uid);
-      if (!slot)
-        return {
-          save,
-          state: { ...state, status: "Only a worn item comes off" },
-        };
-      if (bagItems(save.gear).length >= ctx.loot.inventoryCapacity) {
-        return {
-          save,
-          state: { ...state, status: "Bag is full — sell something first" },
-        };
-      }
-      const next = { ...save, gear: unequipSlot(save.gear, slot) };
-      return {
-        save: next,
-        state: { ...state, status: `Unequipped ${sel.name}` },
-      };
-    }
+    case "equip":
+      return reduceBagEquip(frame);
+    case "unequip":
+      return reduceBagUnequip(frame);
     case "sell": {
       if (!sel)
         return { save, state: { ...state, status: "Pick a bag item first" } };
@@ -334,6 +427,19 @@ function reduceGearPanelBag(
   }
 }
 
+/** True when a just-bought item could not auto-equip because the slot is cursed. */
+export function buyEquipBlockedByCurse(
+  ctx: GearPanelContext,
+  gear: SaveGame["gear"],
+  target: EquipSlot | undefined,
+): boolean {
+  if (!target) return false;
+  const uid = gear.equipped[target];
+  if (uid === undefined) return false;
+  const occupant = findItem(gear, uid);
+  return occupant !== undefined && itemCannotUnequip(ctx.catalog, occupant);
+}
+
 /** Buy the selected offer, optionally equipping a bought item. */
 function reduceGearPanelBuy(
   { ctx, save, state, clamp }: GearPanelReduceFrame,
@@ -359,14 +465,23 @@ function reduceGearPanelBuy(
     // addItem gives the new item the save's nextUid.
     const uid = save.gear.nextUid;
     const bought = findItem(next.gear, uid)!;
+    const unlocked = relicSlotUnlocked(next);
     const target = equipTargetSlot(
       ctx.catalog,
       next.gear,
       bought,
       state.compareSlot,
+      unlocked,
     );
-    next = { ...next, gear: equipItem(ctx.catalog, next.gear, uid, target) };
-    status = `${r.message} and equipped it`;
+    const gearAfter = equipItem(ctx.catalog, next.gear, uid, target, unlocked);
+    if (gearAfter !== next.gear) {
+      next = { ...next, gear: gearAfter };
+      status = `${r.message} and equipped it`;
+    } else if (buyEquipBlockedByCurse(ctx, next.gear, target)) {
+      const worn = findItem(next.gear, next.gear.equipped[target!]!)!;
+      const label = unequipLockTrait(ctx.catalog, worn)!.label;
+      status = `${r.message} — ${buyEquipSlotBlockedSuffix(label)}`;
+    }
   }
   const offers = shopOffers(next, ctx.shop.ctx, ctx.shop.id);
   // A limited row bought out is spliced from the list: drop the selection.
@@ -383,6 +498,31 @@ function reduceGearPanelBuy(
 }
 
 /** Shop purchases, upgrades, trader rerolls and requests. */
+function reduceShopReroll(frame: GearPanelReduceFrame): GearPanelReduceResult {
+  const { ctx, save, state, clamp } = frame;
+  if (ctx.shop?.id !== "trader" && ctx.shop?.id !== "blacksmith") {
+    return { save, state: { ...state, status: "Only the trader rerolls" } };
+  }
+  const r =
+    ctx.shop.id === "blacksmith"
+      ? rerollBlacksmith(save, ctx.shop.ctx, ctx.shop.rng ?? gameplayRandom)
+      : rerollTrader(
+          save,
+          ctx.shop.ctx,
+          ctx.shop.rng ?? gameplayRandom,
+          ctx.registry && debugEconomyPolicy(ctx.registry),
+        );
+  return {
+    save: r.save,
+    state: clamp(r.save, {
+      ...state,
+      selectedOffer: null,
+      page: 0,
+      status: r.message,
+    }),
+  };
+}
+
 function reduceGearPanelShop(
   frame: GearPanelReduceFrame,
   cmd: ShopCommand,
@@ -422,35 +562,20 @@ function reduceGearPanelShop(
         }),
       };
     }
-    case "reroll": {
-      if (ctx.shop?.id !== "trader") {
-        return { save, state: { ...state, status: "Only the trader rerolls" } };
-      }
-      const r = rerollTrader(
-        save,
-        ctx.shop.ctx,
-        ctx.shop.rng ?? gameplayRandom,
-        ctx.registry && debugEconomyPolicy(ctx.registry),
-      );
-      return {
-        save: r.save,
-        state: clamp(r.save, {
-          ...state,
-          selectedOffer: null,
-          page: 0,
-          status: r.message,
-        }),
-      };
-    }
+    case "reroll":
+      return reduceShopReroll(frame);
     case "fillRequest": {
       if (ctx.shop?.id !== "trader") return { save, state };
       if (state.selectedOffer === null) {
         return { save, state: { ...state, status: "Pick a request first" } };
       }
       const r = fillTraderRequest(save, ctx.shop.ctx, state.selectedOffer);
+      const saveAfterQuest = r.ok
+        ? advanceTraderWantQuests(r.save, getQuestsConfig())
+        : r.save;
       return {
-        save: r.save,
-        state: clamp(r.save, {
+        save: saveAfterQuest,
+        state: clamp(saveAfterQuest, {
           ...state,
           selectedOffer: r.ok ? null : state.selectedOffer,
           status: r.message,
