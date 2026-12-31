@@ -1,0 +1,18 @@
+{
+  "generatedBy": "tools/street-press-art/build.mjs procedural tiles",
+  "tiles": [
+    "town_lane_64.png",
+    "town_lane_b_64.png",
+    "town_lane_c_64.png",
+    "town_lane_d_64.png",
+    "town_lane_yard_64.png",
+    "town_lane_yard_b_64.png",
+    "town_lane_yard_c_64.png",
+    "town_lane_yard_d_64.png",
+    "town_lane_edge_64.png",
+    "town_lane_edge_b_64.png",
+    "town_lane_edge_c_64.png",
+    "town_lane_edge_d_64.png",
+    "town_lane_awning_128.png"
+  ]
+}
