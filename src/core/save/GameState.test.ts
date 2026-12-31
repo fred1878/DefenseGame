@@ -91,6 +91,20 @@ describe("GameState", () => {
     );
   });
 
+  it("loads old saves without a squad order as Follow", () => {
+    const legacy = createNewSave();
+    expect(normalizeSave(legacy).allySquadOrder).toBeUndefined();
+    expect(
+      normalizeSave({ ...legacy, allySquadOrder: "hold" }).allySquadOrder,
+    ).toBe("hold");
+    expect(
+      normalizeSave({
+        ...legacy,
+        allySquadOrder: "nope" as never,
+      }).allySquadOrder,
+    ).toBeUndefined();
+  });
+
   it("creates a valid starting save", () => {
     const save = createNewSave();
     expect(save.night).toBe(1);

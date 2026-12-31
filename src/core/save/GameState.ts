@@ -19,6 +19,10 @@ import {
 } from "../../structures/saveDefense";
 import { clearTonightFlags } from "./dayTonightFlags";
 import { createDefaultSaveDebug, normalizeSaveDebug } from "./saveDebug";
+import {
+  DEFAULT_ALLY_SQUAD_ORDER,
+  normalizeAllySquadOrder,
+} from "./allySquadOrder";
 import type {
   AdventureResult,
   DaySegment,
@@ -135,6 +139,7 @@ function migrateSave(
     day: rawDay,
     caps: rawCaps,
     wallDefenseChoices: rawChoices,
+    allySquadOrder: rawOrder,
     ...rest
   } = save;
   const day = normalizeSaveDay(rawDay);
@@ -169,6 +174,9 @@ function migrateSave(
     defense: normalizeSaveDefense(save.defense),
     spellBar,
     debug: normalizeSaveDebug(save.debug),
+    ...(normalizeAllySquadOrder(rawOrder) === DEFAULT_ALLY_SQUAD_ORDER
+      ? {}
+      : { allySquadOrder: normalizeAllySquadOrder(rawOrder) }),
   });
 }
 

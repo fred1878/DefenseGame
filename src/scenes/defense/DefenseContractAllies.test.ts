@@ -801,4 +801,80 @@ describe("DefenseContractAllies", () => {
     allies.tick(16);
     expect(applySlow).not.toHaveBeenCalled();
   });
+
+  it("applies Follow by default and Hold posts the hero's spot", () => {
+    const { allies, player } = setUp();
+    allies.spawnNight(
+      [{ allyId: "militia-captain", nightsLeft: 1 }],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    expect(allies.currentOrder()).toBe("follow");
+    expect(allies.currentHoldPost()).toBeNull();
+    allies.setSquadOrder("hold");
+    expect(allies.currentOrder()).toBe("hold");
+    expect(allies.currentHoldPost()).toEqual({ x: player.x, y: player.y });
+    allies.setSquadOrder("charge");
+    expect(allies.currentHoldPost()).toBeNull();
+    allies.setSquadOrder("hold");
+    player.x += 12;
+    allies.setSquadOrder("hold");
+    expect(allies.currentHoldPost()?.x).toBe(player.x);
+    (allies as unknown as { holdPost: null }).holdPost = null;
+    allies.tick(16);
+    expect(allies.currentHoldPost()).toEqual({ x: player.x, y: player.y });
+    (allies as unknown as { holdPost: null }).holdPost = null;
+    (allies as unknown as { syncHoldMarker: () => void }).syncHoldMarker();
+    allies.clear();
+  });
+
+  it("returns Hold allies to the post and skips heal patients outside the leash", () => {
+    const { allies, player, enemies } = setUp();
+    allies.spawnNight(
+      [
+        { allyId: "militia-captain", nightsLeft: 1 },
+        { allyId: "chapel-medic", nightsLeft: 1 },
+      ],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    allies.setSquadOrder("hold");
+    const tank = allies
+      .livingAllies()
+      .find((ally) => ally.spec.role === "tank")!;
+    const healer = allies
+      .livingAllies()
+      .find((ally) => ally.spec.role === "healer")!;
+    tank.sprite.x = player.x;
+    tank.sprite.y = player.y + 400;
+    player.x = 80;
+    player.y = 80;
+    player.damageable.hp = 20;
+    healer.sprite.x = 500;
+    healer.sprite.y = 500;
+    enemies.push(makeEnemy("far", 500, 900));
+    const tankY = tank.sprite.y;
+    allies.tick(50);
+    expect(tank.sprite.y).toBeLessThan(tankY);
+    expect(
+      Math.hypot(healer.sprite.x - 500, healer.sprite.y - 500),
+    ).toBeLessThan(80);
+    allies.clear();
+  });
+
+  it("reads a saved Hold order when the night spawns", () => {
+    const { host } = setUp();
+    const allies = new DefenseContractAllies({
+      ...host,
+      squadOrder: () => "hold",
+    });
+    allies.spawnNight(
+      [{ allyId: "militia-captain", nightsLeft: 1 }],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    expect(allies.currentOrder()).toBe("hold");
+    expect(allies.currentHoldPost()).not.toBeNull();
+    allies.clear();
+  });
 });

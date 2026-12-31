@@ -14,6 +14,8 @@ import {
   defenseSceneE2eForceWinNight,
   defenseSceneE2eFrostArmorState,
   defenseSceneE2ePrimeBrittleTalent,
+  defenseSceneE2eAllySquadOrder,
+  defenseSceneE2eContractAllyPositions,
   defenseSceneE2eGetUiTapTargets,
   defenseSceneE2eHasLeaveEndlessButton,
   defenseSceneE2eIsTouchButtonPressed,
@@ -745,7 +747,11 @@ describe("tap targets", () => {
       debugBtn: { container: hitContainer(70, 80, 40, 20) },
       potionBtn: { container: hitContainer(90, 100, 40, 20) },
       bombBtn: { container: hitContainer(110, 120, 40, 20) },
+      squadOrderBtn: { btn: { container: hitContainer(130, 140, 40, 20) } },
     });
+    (
+      scene.squadOrderBtn!.btn.container as unknown as { visible: boolean }
+    ).visible = true;
     spell.visible = true;
     scene.run.spellBar.e2eSlotTapCenters = () => [{ index: 0, x: 15, y: 25 }];
     scene.run.nightSummary = {
@@ -770,6 +776,7 @@ describe("tap targets", () => {
         "defense-debug",
         "defense-potion",
         "defense-bomb",
+        "defense-squad-order",
         "report-target",
         "defense-return-to-town",
         "defense-leave-endless",
@@ -790,6 +797,7 @@ describe("tap targets", () => {
       debugBtn: { container: noHitContainer() },
       potionBtn: undefined,
       bombBtn: undefined,
+      squadOrderBtn: null,
     });
     scene.run.nightSummary = undefined as never;
     scene.run.returnToTownBtn = null;
@@ -803,6 +811,8 @@ describe("tap targets", () => {
     potion.visible = true;
     const bomb = hitContainer(0, 0, 10, 10);
     bomb.visible = false;
+    const squad = noHitContainer();
+    squad.visible = true;
     Object.assign(scene, {
       attackButton: noHitContainer(),
       modeToggle: { container: noHitContainer() },
@@ -810,6 +820,7 @@ describe("tap targets", () => {
       debugBtn: { container: noHitContainer() },
       potionBtn: { container: potion },
       bombBtn: { container: bomb },
+      squadOrderBtn: { btn: { container: squad } },
     });
     scene.run.nightSummary = {
       e2eTapTargets: (out: Record<string, { x: number; y: number }>) => {
@@ -1026,6 +1037,26 @@ describe("preview helpers", () => {
       /combat\.melee/,
     );
     expect(mocks.showEnemyMeleeSwipe).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads contract ally positions and the current squad order", () => {
+    const scene = makeScene();
+    expect(defenseSceneE2eContractAllyPositions(scene)).toEqual([]);
+    expect(defenseSceneE2eAllySquadOrder(scene)).toBe("follow");
+    scene.run.contractAllies = {
+      livingAllies: () => [
+        {
+          allyId: "militia-captain",
+          spec: { role: "tank" },
+          sprite: { x: 11, y: 22 },
+        },
+      ],
+      currentOrder: () => "hold",
+    } as never;
+    expect(defenseSceneE2eContractAllyPositions(scene)).toEqual([
+      { allyId: "militia-captain", role: "tank", x: 11, y: 22 },
+    ]);
+    expect(defenseSceneE2eAllySquadOrder(scene)).toBe("hold");
   });
 
   it("uses the shadow bolt fallback frame size when the asset entry is absent", () => {

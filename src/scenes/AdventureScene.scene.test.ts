@@ -1311,8 +1311,18 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
             Math.floor(ally.damageable.hp),
           ]);
           expect(adv.e2eLivingAllyNames()).toEqual(["Captain Thess"]);
+          expect(adv.e2eContractAllyPositions()).toEqual([
+            expect.objectContaining({
+              allyId: "militia-captain",
+              role: "tank",
+            }),
+          ]);
+          expect(adv.e2eAllySquadOrder()).toBe("follow");
           expect(stage.allyBodies()).toHaveLength(1);
           h().step(2);
+          tapAdventure(adv, "adventure-squad-order");
+          h().step(2);
+          expect(adv.e2eAllySquadOrder()).toBe("hold");
           const plate = stage.allyNameplates.plates.get(ally.id);
           expect(plate).toBeDefined();
           expect(plate!.lastDisplayName).toBe("Captain Thess");

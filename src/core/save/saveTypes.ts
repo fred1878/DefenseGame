@@ -9,6 +9,7 @@ import type {
 } from "../../structures/structureTypes";
 import type { SaveTalents } from "../../talents/talentTypes";
 import type { WallDefenseId } from "../../wallDefenses/wallDefenseTypes";
+import type { AllySquadOrder } from "./allySquadOrder";
 
 /**
  * v2: gear (items + equipped slots) added; `player.weaponId` removed.
@@ -99,6 +100,11 @@ export type SaveGame = {
     /** Optional lane override from `night_watch_briefing`. */
     spawnLane?: "north" | "south";
   }>;
+  /**
+   * Last chosen contract-ally squad order. Older saves omit it and load as
+   * Follow. Follow itself is omitted so a fresh run stays compact.
+   */
+  allySquadOrder?: AllySquadOrder;
   /** One-time unlock ids (`permanents.json`). */
   permanents?: string[];
   /**

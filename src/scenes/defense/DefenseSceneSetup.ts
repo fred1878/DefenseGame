@@ -32,7 +32,13 @@ import { northWallAttackY } from "../../config";
 import { defenseWallFieldSign } from "../../config/defense";
 import { playerTuning } from "../../config/player";
 import type { DataStore } from "../../core/data/DataStore";
-import { getDataStore, getSave } from "../../core/registryKeys";
+import { getDataStore, getSave, setSave } from "../../core/registryKeys";
+import {
+  cycleAllySquadOrderOnSave,
+  normalizeAllySquadOrder,
+  writeAllySquadOrder,
+} from "../../core/save/allySquadOrder";
+import { saveProgress } from "../../core/save/autoSave";
 import { applyPixelRenderDebugSettings } from "../../core/render/pixelRenderDebug";
 import { DEBUG_MENU_CLOSE } from "../../debug/debugMenuLifecycle";
 import { isE2EEnabled } from "../../e2e/e2eMode";
@@ -471,6 +477,15 @@ function buildNightHud(
     setAutoAttackEnabled: (on) => {
       scene.run.autoAttackEnabled = on;
     },
+    getSquadOrder: () => normalizeAllySquadOrder(scene.run.save.allySquadOrder),
+    onCycleSquadOrder: () => {
+      const next = cycleAllySquadOrderOnSave(scene.run.save);
+      const live = getSave(scene.registry);
+      writeAllySquadOrder(live, next);
+      setSave(scene.registry, live);
+      saveProgress(live);
+      scene.run.contractAllies?.setSquadOrder(next);
+    },
   });
   scene.run.safe = hud.safe;
   scene.run.spellCaster = hud.spellCaster;
@@ -618,6 +633,7 @@ function raiseNightAllies(
       scene.run.enemySpellStatus.applySlow(id, pct, ms, { raw: true }),
     onAllyDeathAt: (x, y) => scene.run.allies?.raiseBoneWall(x, y),
     threatFieldSign: () => defenseWallFieldSign(),
+    squadOrder: () => normalizeAllySquadOrder(scene.run.save.allySquadOrder),
   });
   const contracts = scene.run.save.allies;
   if (

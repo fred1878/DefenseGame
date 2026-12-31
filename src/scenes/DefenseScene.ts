@@ -72,6 +72,8 @@ import { setPlayerDamagedEnemySink } from "../combat/rules/allyAggro";
 
 import { DefenseAllyNameplates } from "./defense/DefenseAllyNameplates";
 import type { AllyReviveButton } from "../ui/hud/AllyReviveButton";
+import type { AllySquadOrderButton } from "../ui/hud/AllySquadOrderButton";
+import { normalizeAllySquadOrder } from "../core/save/allySquadOrder";
 import { dotDamageMult } from "../combat/rules/dotDamage";
 import { COMBAT_FX_TEXTURE } from "../content/assets";
 import {
@@ -233,6 +235,8 @@ export class DefenseScene extends Phaser.Scene {
   private consumables: DefenseConsumables | null = null;
   /** Gravecall's charge button (null until the node is learned). */
   private reviveBtn: AllyReviveButton | null = null;
+  /** Contract-ally order cycle; hidden until a contract ally is alive. */
+  squadOrderBtn: AllySquadOrderButton | null = null;
   private hudSetChromeVisible: ((visible: boolean) => void) | null = null;
   private hudSetGroundAim: ((spellId: string | null) => void) | null = null;
   /** @internal Surface read by `DefenseSceneSetup`. */
@@ -484,6 +488,7 @@ export class DefenseScene extends Phaser.Scene {
         this.topHud = build.topHud;
         this.talentBuffBar = build.talentBuffBar;
         this.reviveBtn = build.reviveBtn;
+        this.squadOrderBtn = build.squadOrderBtn;
         this.minimap = build.minimap;
         this.attackButton = build.attackButton;
         this.modeToggle = build.modeToggle;
@@ -559,6 +564,10 @@ export class DefenseScene extends Phaser.Scene {
     }
     this.consumables?.update(this.time.now);
     this.reviveBtn?.refresh(this.run.allies.reviveState());
+    this.squadOrderBtn?.refresh({
+      visible: this.run.contractAllies.aliveCount() > 0,
+      order: normalizeAllySquadOrder(this.run.save.allySquadOrder),
+    });
     this.updateTalentTimeStop(this.time.now);
     this.updateTalentStutter(this.time.now);
     this.updateTalentSlowTrail(this.time.now);
