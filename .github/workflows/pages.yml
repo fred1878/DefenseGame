@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  checks: read
   pages: write
   id-token: write
 
@@ -22,13 +23,22 @@ jobs:
       artifact_id: ${{ steps.upload.outputs.artifact_id }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --include=dev
       - run: npm run typecheck
-      - run: npm run test
+      - name: Decide whether CI already ran unit tests
+        id: test_gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci-pages-test-gate.mjs
+      - name: Unit tests (Vitest)
+        if: steps.test_gate.outputs.skip_tests != 'true'
+        run: npm run test
       - name: Production build
         run: npm run build
         env:

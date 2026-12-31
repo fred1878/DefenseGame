@@ -10,6 +10,8 @@ const base = (): SaveGame => {
   const save = createNewSave();
   save.night = 5;
   save.gold = 100;
+  // A fixed seed keeps two base() saves equal across a millisecond tick.
+  save.runSeed = 4242;
   return save;
 };
 
@@ -253,9 +255,11 @@ describe("applyDayRewards", () => {
     ).toEqual([
       { allyId: "militia-captain", nightsLeft: 2, spawnLane: "north" },
     ]);
+    const noAllies = base();
+    const expected = structuredClone(noAllies);
     expect(
-      applyDayRewards(base(), [{ kind: "allySpawnLane", lane: "south" }]),
-    ).toEqual(base());
+      applyDayRewards(noAllies, [{ kind: "allySpawnLane", lane: "south" }]),
+    ).toEqual(expected);
   });
 
   it("skips rewards whose required permanent is not owned", () => {

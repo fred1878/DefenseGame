@@ -37,8 +37,17 @@ const FIGHT_TASKS = "sweep|refit|regimes|report|perturb|arms|enemy-power";
 // of names it can produce. Add a row here before a new artifact is uploaded.
 const ARTIFACT_POLICY = [
   { name: "github-pages", ceiling: 1 },
-  { name: "scene-snapshots", ceiling: 3 },
+  {
+    name: `scene-snapshots-shard-\${{ matrix.shard_index }}`,
+    pattern: /^scene-snapshots-shard-[0-9]+$/,
+    ceiling: 3,
+  },
   { name: "vitest-coverage", ceiling: 3 },
+  {
+    name: `vitest-blob-\${{ matrix.shard_index }}`,
+    pattern: /^vitest-blob-[0-9]+$/,
+    ceiling: 1,
+  },
   {
     name: `\${{ steps.report.outputs.name }}`,
     pattern: /^playwright-report-shard-[0-9]+$/,

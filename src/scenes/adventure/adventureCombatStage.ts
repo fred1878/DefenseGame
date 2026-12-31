@@ -80,6 +80,7 @@ import type { EnemyDef } from "../../core/data/DataStore";
 import type { AdventureMapDef } from "../../core/data/normalizeAdventureMaps";
 import type { AlliesConfig } from "../../core/data/normalizeAllies";
 import type { SaveGame } from "../../core/save/saveTypes";
+import { normalizeAllySquadOrder } from "../../core/save/allySquadOrder";
 import { debugZeroSpellCooldown } from "../../debug/debugCombat";
 import type { EnemyInstance } from "../../entities/Enemy";
 import { spawnEnemy, updateEnemySpriteFacing } from "../../entities/Enemy";
@@ -144,6 +145,7 @@ import {
   type EnemyTarget,
 } from "../defense/DefenseEnemyTargets";
 import { DefenseTargeting } from "../defense/DefenseTargeting";
+import { CurrentTargetRing } from "../defense/CurrentTargetRing";
 import type { DefenseTotem } from "../defense/DefenseSpellResolve";
 import { applyPlayerDebuffsFromList } from "../defense/defensePlayerDebuffs";
 import { syncShadowformRuntime } from "../defense/DefenseSceneLifecycle";
@@ -241,6 +243,7 @@ export class AdventureCombatStage
   readonly playerStatus = new PlayerStatusMap();
   readonly targeting: DefenseTargeting;
   readonly targetIndicator: TargetIndicator;
+  private readonly currentTargetRing: CurrentTargetRing;
   readonly spellBar: SpellBar;
   readonly castBar: CastBar;
   readonly groundReticle: GroundTargetReticle;
@@ -352,7 +355,10 @@ export class AdventureCombatStage
     scene.physics.world.setBounds(world.x, world.y, world.w, world.h);
     const start = this.layout.playerStart;
     this.player = new Player(scene, start.x, start.y, playerHp);
-    this.player.sprite.body!.immovable = true;
+    // Starts movable so props push the hero out; the player/enemy collider
+    // marks it immovable during enemy separation (see below).
+    const playerBody = this.player.sprite.body as Phaser.Physics.Arcade.Body;
+    playerBody.immovable = false;
     this.player.damageable.onDamaged = (_amount, hit: DamageHit) => {
       flashSpriteTint(scene, this.player.sprite, hit.type);
     };
@@ -389,6 +395,7 @@ export class AdventureCombatStage
       }),
       applySlow: (id, pct, ms) =>
         this.enemySpellStatus.applySlow(id, pct, ms, { raw: true }),
+      squadOrder: () => normalizeAllySquadOrder(this.save.allySquadOrder),
     });
     this.obstacleGroup = scene.physics.add.staticGroup();
     for (const prop of this.obstacleBlockers) {
@@ -398,9 +405,30 @@ export class AdventureCombatStage
       scene.physics.add.existing(zone, true);
       this.obstacleGroup.add(zone);
     }
-    scene.physics.add.collider(this.player.sprite, this.enemyGroup);
+    // The crowd may press on the hero but must never shove it: run enemy
+    // separation with the player body marked immovable so only the enemy moves
+    // out. The move step clears the flag every frame before prop collision.
+    scene.physics.add.collider(
+      this.player.sprite,
+      this.enemyGroup,
+      undefined,
+      () => {
+        playerBody.immovable = true;
+        return true;
+      },
+    );
     scene.physics.add.collider(this.enemyGroup, this.enemyGroup);
-    scene.physics.add.collider(this.player.sprite, this.obstacleGroup);
+    // Props are static (immovable), so the hero must be movable to be pushed
+    // out even when an enemy touched it earlier in the same physics step.
+    scene.physics.add.collider(
+      this.player.sprite,
+      this.obstacleGroup,
+      undefined,
+      () => {
+        playerBody.immovable = false;
+        return true;
+      },
+    );
     scene.physics.add.collider(this.enemyGroup, this.obstacleGroup);
     this.stick = new VirtualStick(scene);
 
@@ -418,6 +446,11 @@ export class AdventureCombatStage
       safe: { top: 0, right: 0, bottom: 0, left: 0 },
       wu: this.wu,
     });
+    this.currentTargetRing = new CurrentTargetRing(
+      scene,
+      this.targeting,
+      () => this.player.damageable.alive,
+    );
     this.castBar = new CastBar(scene);
     this.groundReticle = new GroundTargetReticle(scene);
     this.spellCaster = new SpellCastController({
@@ -595,7 +628,7 @@ export class AdventureCombatStage
   }
 
   /** Spawn one real Enemy entity for a runner spawn descriptor. */
-  spawn(spawn: EncounterEnemySpawn, def: EnemyDef): void {
+  spawn(spawn: EncounterEnemySpawn, def: EnemyDef, hp?: number): void {
     const pos = this.layout.enemySpawn(spawn.slot, spawn.spawnZone);
     const spawnDef = spawn.maxHp === def.hp ? def : { ...def, hp: spawn.maxHp };
     let enemy!: EnemyInstance;
@@ -612,8 +645,18 @@ export class AdventureCombatStage
     enemy.damageable.onDamaged = (_amount, hit: DamageHit) => {
       flashSpriteTint(this.scene, enemy.sprite, hit.type);
     };
+    if (hp !== undefined) {
+      enemy.damageable.hp = Math.min(enemy.damageable.maxHp, Math.max(1, hp));
+    }
     this.enemyGroup.add(enemy.sprite);
     this.enemies.push(enemy);
+  }
+
+  /** Current HP of every living encounter enemy, keyed by its spawn id. */
+  livingSpawnHp(): { id: string; hp: number }[] {
+    return this.enemies
+      .filter((enemy) => enemy.damageable.alive)
+      .map((enemy) => ({ id: enemy.id, hp: enemy.damageable.hp }));
   }
 
   /** Tap the Attack control: face the nearest living enemy and start a swing. */
@@ -685,6 +728,10 @@ export class AdventureCombatStage
         gearNotePlayerMotion(now, Math.hypot(dir.x, dir.y) > 0.01);
       },
       move: () => {
+        // Enemy separation marks the body immovable; reset it before this
+        // frame's movement and prop collision (mirrors DefenseFrameTick).
+        (this.player.sprite.body as Phaser.Physics.Arcade.Body).immovable =
+          false;
         const shadowUp = shadowformActive(this.shadowformEndsAt, now);
         if (this.spellCaster.isChanneling()) {
           this.player.showSpellCast(
@@ -1311,6 +1358,7 @@ export class AdventureCombatStage
     this.boneWalls.clear();
     this.obstacleGroup.destroy(true, true);
     this.targetIndicator.destroy();
+    this.currentTargetRing.destroy();
     this.groundReticle.destroy();
     this.castBar.destroy();
     this.spellBar.destroy();

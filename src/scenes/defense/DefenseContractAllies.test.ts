@@ -289,30 +289,48 @@ describe("DefenseContractAllies", () => {
     });
     expect(living[0]!.sprite.x).toBe(player.x);
     expect(living[0]!.sprite.y).toBe(player.y - 120);
-    expect(living[1]!.sprite.x).toBe(player.x + 44);
-    expect(living[1]!.sprite.y).toBe(player.y + 30);
-    expect(living[1]!.damageable.maxHp).toBe(40);
+
+    allies.clear();
+    allies.spawnNight(
+      [{ allyId: "militia-captain", nightsLeft: 1, spawnLane: "south" }],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    expect(allies.livingAllies()[0]!.sprite.y).toBe(player.y + 120);
+    allies.clear();
+    allies.spawnNight(
+      [
+        { allyId: "militia-captain", nightsLeft: 3 },
+        { allyId: "south-guard", nightsLeft: 1 },
+      ],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    const respawned = allies.livingAllies();
+    expect(respawned[1]!.sprite.x).toBe(player.x + 44);
+    expect(respawned[1]!.sprite.y).toBe(player.y + 30);
+    expect(respawned[1]!.damageable.maxHp).toBe(40);
     expect(allies.targetableAllies()).toHaveLength(2);
   });
 
   it("follows the hero within the standoff and clamps to the field", () => {
     const { allies, host, player, sprites } = setUp();
     allies.spawnNight(
-      [{ allyId: "militia-captain", nightsLeft: 1 }],
+      [{ allyId: "chapel-medic", nightsLeft: 1 }],
       ALLIES_CFG,
       ENEMY_DEFS,
     );
     const ally = allies.livingAllies()[0]!;
-    // Inside the 60wu standoff: no movement (and clear of the hero body).
-    ally.sprite.x = player.x + 50;
-    ally.sprite.y = player.y;
+    // On the rear anchor: no chase into open ground without threats.
+    ally.sprite.x = player.x;
+    ally.sprite.y = player.y - 90;
     allies.tick(100);
-    expect(ally.sprite.x).toBe(player.x + 50);
-    expect(ally.sprite.y).toBe(player.y);
+    expect(Math.abs(ally.sprite.x - player.x)).toBeLessThan(48);
+    expect(ally.sprite.y).toBeLessThanOrEqual(player.y);
 
-    // Outside it: walks toward the hero and flips toward the move.
+    // Outside the anchor band: walks back toward the hero.
     ally.sprite.x = player.x + 200;
-    ally.sprite.y = player.y;
+    ally.sprite.y = player.y + 200;
     // A zero-length tick plans but does not move the body.
     allies.tick(0);
     expect(ally.sprite.x).toBe(player.x + 200);
@@ -438,7 +456,7 @@ describe("DefenseContractAllies", () => {
   });
 
   it("takes damage, dies without touching its contract and clears cleanly", () => {
-    const { allies } = setUp();
+    const { allies, scene } = setUp();
     const contracts = [{ allyId: "militia-captain", nightsLeft: 2 }];
     allies.spawnNight(contracts, ALLIES_CFG, ENEMY_DEFS);
     const ally = allies.livingAllies()[0]!;
@@ -452,6 +470,9 @@ describe("DefenseContractAllies", () => {
     expect(allies.livingAllies()).toHaveLength(0);
     expect(allies.aliveCount()).toBe(0);
     expect(contracts).toEqual([{ allyId: "militia-captain", nightsLeft: 2 }]);
+    const fade = scene.tweenConfigs.at(-1);
+    expect(fade?.duration).toBe(220);
+    (fade?.onComplete as (() => void) | undefined)?.();
     expect((ally.sprite as unknown as { destroyed: boolean }).destroyed).toBe(
       true,
     );
@@ -469,6 +490,35 @@ describe("DefenseContractAllies", () => {
     expect(allies.livingAllies()).toHaveLength(1);
     allies.clear();
     expect(allies.livingAllies()).toHaveLength(0);
+  });
+
+  it("peels a tank onto an enemy threatening the healer", () => {
+    const { allies, enemies, player } = setUp();
+    allies.spawnNight(
+      [
+        { allyId: "militia-captain", nightsLeft: 1 },
+        { allyId: "chapel-medic", nightsLeft: 1 },
+      ],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    const tank = allies
+      .livingAllies()
+      .find((a) => a.allyId === "militia-captain")!;
+    const medic = allies
+      .livingAllies()
+      .find((a) => a.allyId === "chapel-medic")!;
+    tank.sprite.x = player.x + 180;
+    tank.sprite.y = player.y;
+    medic.sprite.x = player.x - 40;
+    medic.sprite.y = player.y - 80;
+    enemies.push(
+      makeEnemy("on-hero", player.x + 16, player.y),
+      makeEnemy("on-medic", medic.sprite.x, medic.sprite.y + 20),
+    );
+    const xBefore = tank.sprite.x;
+    allies.tick(120);
+    expect(tank.sprite.x).toBeLessThan(xBefore);
   });
 
   it("lets a tank intercept the enemy closest to the hero", () => {
@@ -604,6 +654,133 @@ describe("DefenseContractAllies", () => {
     expect(player.damageable.hp).toBe(10);
   });
 
+  it("kites a support when an enemy enters retreat range", () => {
+    const { allies, enemies, player } = setUp();
+    allies.spawnNight(
+      [{ allyId: "chapel-medic", nightsLeft: 1 }],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    const medic = allies.livingAllies()[0]!;
+    medic.sprite.x = player.x;
+    medic.sprite.y = player.y - 20;
+    enemies.push(makeEnemy("close", player.x, player.y + 70));
+    const yBefore = medic.sprite.y;
+    allies.tick(150);
+    expect(medic.sprite.y).toBeLessThan(yBefore);
+  });
+
+  it("holds a healer in place while a wounded ally is already in heal range", () => {
+    const { allies, player } = setUp();
+    allies.spawnNight(
+      [{ allyId: "chapel-medic", nightsLeft: 1 }],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    const medic = allies.livingAllies()[0]!;
+    medic.sprite.x = player.x;
+    medic.sprite.y = player.y - 70;
+    player.damageable.hp = 30;
+    allies.tick(120);
+    expect(
+      Math.hypot(medic.sprite.x - player.x, medic.sprite.y - player.y),
+    ).toBeLessThan(160);
+    expect(player.damageable.hp).toBeGreaterThan(30);
+  });
+
+  it("walks a healer toward a wounded ally outside heal range", () => {
+    const { allies, player } = setUp();
+    allies.spawnNight(
+      [{ allyId: "chapel-medic", nightsLeft: 1 }],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    const medic = allies.livingAllies()[0]!;
+    medic.sprite.x = player.x - 200;
+    medic.sprite.y = player.y;
+    player.damageable.hp = 25;
+    allies.tick(800);
+    expect(medic.sprite.x).toBeGreaterThan(player.x - 200);
+    expect(
+      Math.hypot(medic.sprite.x - player.x, medic.sprite.y - player.y),
+    ).toBeLessThan(190);
+  });
+
+  it("keeps a healer behind the hero instead of chasing distant enemies", () => {
+    const { allies, enemies, player } = setUp();
+    allies.spawnNight(
+      [{ allyId: "chapel-medic", nightsLeft: 1 }],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    const medic = allies.livingAllies()[0]!;
+    medic.sprite.x = player.x;
+    medic.sprite.y = player.y - 40;
+    const prey = makeEnemy("south", player.x + 40, player.y + 260);
+    enemies.push(prey);
+    expect(allies.dispositionFor(medic)).toBe("idle_follow");
+    const yBefore = medic.sprite.y;
+    allies.tick(200);
+    expect(medic.sprite.y).toBeLessThanOrEqual(yBefore + 4);
+    expect(
+      Math.hypot(
+        prey.sprite.x - medic.sprite.x,
+        prey.sprite.y - medic.sprite.y,
+      ),
+    ).toBeGreaterThan(200);
+  });
+
+  it("survival: supports stay farther from the front than with legacy chase AI", () => {
+    const { allies, enemies, player } = setUp();
+    allies.spawnNight(
+      [
+        { allyId: "militia-captain", nightsLeft: 1 },
+        { allyId: "chapel-medic", nightsLeft: 1 },
+      ],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    const tank = allies
+      .livingAllies()
+      .find((a) => a.allyId === "militia-captain")!;
+    const medic = allies
+      .livingAllies()
+      .find((a) => a.allyId === "chapel-medic")!;
+    tank.sprite.x = player.x;
+    tank.sprite.y = player.y + 40;
+    medic.sprite.x = player.x - 20;
+    medic.sprite.y = player.y - 60;
+    enemies.push(makeEnemy("wave", player.x, player.y + 220));
+    for (let i = 0; i < 30; i++) allies.tick(100);
+    const frontDist = Math.hypot(
+      enemies[0]!.sprite.x - tank.sprite.x,
+      enemies[0]!.sprite.y - tank.sprite.y,
+    );
+    const medicDist = Math.hypot(
+      enemies[0]!.sprite.x - medic.sprite.x,
+      enemies[0]!.sprite.y - medic.sprite.y,
+    );
+    expect(frontDist).toBeLessThan(medicDist);
+    expect(medic.sprite.y).toBeLessThan(tank.sprite.y);
+    expect(medic.damageable.alive).toBe(true);
+  });
+
+  it("has a tank step toward the threat when no enemy is in intercept range", () => {
+    const { allies, enemies, player } = setUp();
+    allies.spawnNight(
+      [{ allyId: "militia-captain", nightsLeft: 1 }],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    const tank = allies.livingAllies()[0]!;
+    tank.sprite.x = player.x;
+    tank.sprite.y = player.y - 80;
+    enemies.push(makeEnemy("far", player.x, player.y + 400));
+    const yBefore = tank.sprite.y;
+    allies.tick(250);
+    expect(tank.sprite.y).toBeGreaterThan(yBefore);
+  });
+
   it("retires the oldest snare when the trapper is at the cap", () => {
     const { allies, enemies, player, applySlow } = setUp();
     allies.spawnNight(
@@ -623,5 +800,81 @@ describe("DefenseContractAllies", () => {
     enemies[0]!.sprite.x = player.x + 20;
     allies.tick(16);
     expect(applySlow).not.toHaveBeenCalled();
+  });
+
+  it("applies Follow by default and Hold posts the hero's spot", () => {
+    const { allies, player } = setUp();
+    allies.spawnNight(
+      [{ allyId: "militia-captain", nightsLeft: 1 }],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    expect(allies.currentOrder()).toBe("follow");
+    expect(allies.currentHoldPost()).toBeNull();
+    allies.setSquadOrder("hold");
+    expect(allies.currentOrder()).toBe("hold");
+    expect(allies.currentHoldPost()).toEqual({ x: player.x, y: player.y });
+    allies.setSquadOrder("charge");
+    expect(allies.currentHoldPost()).toBeNull();
+    allies.setSquadOrder("hold");
+    player.x += 12;
+    allies.setSquadOrder("hold");
+    expect(allies.currentHoldPost()?.x).toBe(player.x);
+    (allies as unknown as { holdPost: null }).holdPost = null;
+    allies.tick(16);
+    expect(allies.currentHoldPost()).toEqual({ x: player.x, y: player.y });
+    (allies as unknown as { holdPost: null }).holdPost = null;
+    (allies as unknown as { syncHoldMarker: () => void }).syncHoldMarker();
+    allies.clear();
+  });
+
+  it("returns Hold allies to the post and skips heal patients outside the leash", () => {
+    const { allies, player, enemies } = setUp();
+    allies.spawnNight(
+      [
+        { allyId: "militia-captain", nightsLeft: 1 },
+        { allyId: "chapel-medic", nightsLeft: 1 },
+      ],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    allies.setSquadOrder("hold");
+    const tank = allies
+      .livingAllies()
+      .find((ally) => ally.spec.role === "tank")!;
+    const healer = allies
+      .livingAllies()
+      .find((ally) => ally.spec.role === "healer")!;
+    tank.sprite.x = player.x;
+    tank.sprite.y = player.y + 400;
+    player.x = 80;
+    player.y = 80;
+    player.damageable.hp = 20;
+    healer.sprite.x = 500;
+    healer.sprite.y = 500;
+    enemies.push(makeEnemy("far", 500, 900));
+    const tankY = tank.sprite.y;
+    allies.tick(50);
+    expect(tank.sprite.y).toBeLessThan(tankY);
+    expect(
+      Math.hypot(healer.sprite.x - 500, healer.sprite.y - 500),
+    ).toBeLessThan(80);
+    allies.clear();
+  });
+
+  it("reads a saved Hold order when the night spawns", () => {
+    const { host } = setUp();
+    const allies = new DefenseContractAllies({
+      ...host,
+      squadOrder: () => "hold",
+    });
+    allies.spawnNight(
+      [{ allyId: "militia-captain", nightsLeft: 1 }],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    expect(allies.currentOrder()).toBe("hold");
+    expect(allies.currentHoldPost()).not.toBeNull();
+    allies.clear();
   });
 });

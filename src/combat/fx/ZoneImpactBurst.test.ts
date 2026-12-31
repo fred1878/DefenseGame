@@ -11,6 +11,7 @@ type TweenConfig = {
 
 function makeScene() {
   const gfx = {
+    scene: { registry: { get: () => undefined } },
     setDepth: vi.fn(),
     clear: vi.fn(),
     fillStyle: vi.fn(),
@@ -23,6 +24,7 @@ function makeScene() {
   gfx.setDepth.mockReturnValue(gfx);
   const tweens: TweenConfig[] = [];
   const scene = {
+    registry: { get: () => undefined },
     add: { graphics: vi.fn(() => gfx) },
     tweens: { add: vi.fn((config: TweenConfig) => tweens.push(config)) },
   } as unknown as import("phaser").Scene;

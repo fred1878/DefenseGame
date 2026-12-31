@@ -80,6 +80,10 @@ import {
   registerPlayerSpriteSheetAnimations,
 } from "../../content/playerSpriteSheets";
 import {
+  CONTRACT_ALLY_SPRITE_SHEET_ASSETS,
+  registerContractAllySpriteSheetAnimations,
+} from "../../content/contractAllySprites";
+import {
   MELEE_FX_ASSETS,
   MELEE_FX_ROOT,
   registerMeleeFxAnimations,
@@ -124,6 +128,10 @@ import {
   type AssetLoadToastKind,
   showAssetLoadToast,
 } from "../../ui/panels/AssetLoadToast";
+import {
+  applyDegradableAssetPlaceholder,
+  isDegradableAssetKey,
+} from "../../core/loading/degradableAssets";
 
 const ASSET_ROOT = "assets";
 /** Field art a night start needs (sprites, sheets, terrain, fonts). */
@@ -431,6 +439,17 @@ export function queueDefenseBootAssets(
       frameHeight,
     });
   }
+  for (const {
+    key,
+    file,
+    frameWidth,
+    frameHeight,
+  } of CONTRACT_ALLY_SPRITE_SHEET_ASSETS) {
+    loader.spritesheet(key, bustAssetUrl(`${ASSET_ROOT}/${file}`), {
+      frameWidth,
+      frameHeight,
+    });
+  }
   for (const { key, file, enemyId } of ENEMY_SPRITE_ASSETS) {
     loader.image(
       key,
@@ -626,6 +645,28 @@ export const SCENE_STATUS_DESTROYED = 9;
 function hasStopped(scene: Phaser.Scene): boolean {
   const { status } = scene.sys.settings;
   return status === SCENE_STATUS_SHUTDOWN || status === SCENE_STATUS_DESTROYED;
+}
+
+/** A failed broken-wall clip becomes a blank sheet instead of failing the batch. */
+function settleDegradableLoadError(
+  scene: Phaser.Scene,
+  fileKey: string,
+  own: Map<string, number> | null,
+  ownRemaining: number,
+  settle: (outcome: BatchOutcome) => void,
+): number {
+  applyDegradableAssetPlaceholder(scene, fileKey);
+  configurePixelArtTexture(scene, fileKey);
+  if (!own) {
+    settle({ ok: true });
+    return ownRemaining;
+  }
+  const left = own.get(fileKey)!;
+  if (left <= 1) own.delete(fileKey);
+  else own.set(fileKey, left - 1);
+  const remaining = ownRemaining - 1;
+  if (remaining === 0) settle({ ok: true });
+  return remaining;
 }
 
 /**
@@ -858,6 +899,20 @@ export function runQueuedLoader(
     // or effect must not fail the field art loading beside it.
     const onFileLoadError = (file: { key: string }): void => {
       if (own && !own.has(file.key)) return;
+      if (
+        !options.optionalKind &&
+        isDegradableAssetKey(file.key) &&
+        !scene.textures.exists(file.key)
+      ) {
+        ownRemaining = settleDegradableLoadError(
+          scene,
+          file.key,
+          own,
+          ownRemaining,
+          settle,
+        );
+        return;
+      }
       const error = new AssetLoadError(
         `Failed to load asset: ${file.key}`,
         file.key,
@@ -1078,6 +1133,7 @@ export function ensureDefenseAssetsLoaded(scene: Phaser.Scene): Promise<void> {
     .then(() => {
       registerEnemySpriteSheetAnimations(scene);
       registerPlayerSpriteSheetAnimations(scene);
+      registerContractAllySpriteSheetAnimations(scene);
       scene.game.registry.set(DEFENSE_ASSETS_READY_KEY, true);
     })
     .catch((err) => {

@@ -35,6 +35,7 @@
     "src/scenes/defense/defenseSceneE2eHook.ts": "E2E factory registered by the scene harness; tests install and clear it",
     "src/scenes/defense/talentWeaponHits.ts": "flight list cleared by clearCrushingBlows() in tests and the Defense scene reset",
     "src/scenes/loading/GameAssetLoader.ts": "loader promise caches cleared by resetGameAssetLoaderForTests() in tests",
+    "src/core/loading/phaserLoaderHttpRetry.ts": "one-time LoaderPlugin.nextFile patch; installPhaserLoaderHttpRetry runs when Phaser is imported in gameMain and phaserHarness",
     "src/scenes/loading/lazyScenes.ts": "lazy scene promises cleared by resetLazyScenesForTests() in scene boot and tests",
     "src/structures/placement.ts": "memo keyed by the loaded map's placement and field arrays; recomputed when the map config replaces them",
     "src/talents/talentBoneChoir.ts": "cleared by resetAllyTalentState() in scene setup and tests",

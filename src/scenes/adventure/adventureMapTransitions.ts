@@ -10,52 +10,58 @@ import type { AdventureEncounterController } from "./adventureEncounterControlle
 import { adventureMapLayout } from "./adventureLayout";
 import type { AdventureWorldRect } from "./adventureWorld";
 
+/** State carried across a walk-through transition between linked maps. */
 export type AdventureTransitionCarryover = {
-  /** Named entry point in the destination map's `entries`. */
   entryKey?: string | undefined;
-  /** Preserved player HP across the map transition. */
   playerHp: number;
-  /** Preserved encounter controller (objective progress, kills, loot, timer). */
   encounter: AdventureEncounterController;
-  /** Map IDs visited so far in this outing. */
   visitedMaps: string[];
 };
 
 export type AdventureSceneInitData = AdventureBootstrapOk & {
-  transition?: AdventureTransitionCarryover | undefined;
+  transition?: AdventureTransitionCarryover;
 };
 
-export type ExitWorldRect = {
+export type AdventureExitWorldRect = {
   x: number;
   y: number;
   w: number;
   h: number;
 };
 
-/** Convert a normalised map exit trigger into world pixel coordinates. */
+export type AdventureExitsHandle = {
+  refresh: (counts: ReadonlyMap<string, number>) => void;
+};
+
+export type DrawAdventureExitsOptions = {
+  allMaps?: readonly AdventureMapDef[];
+  initialCounts?: ReadonlyMap<string, number>;
+};
+
+/** World-space rectangle of one walk-through exit trigger. */
 export function exitWorldRect(
   world: AdventureWorldRect,
   exit: AdventureExitDef,
-): ExitWorldRect {
+): AdventureExitWorldRect {
   return {
     x: world.x + exit.x * world.w,
     y: world.y + exit.y * world.h,
-    w: Math.max(44, exit.w * world.w),
-    h: Math.max(44, exit.h * world.h),
+    w: Math.max(40, exit.w * world.w),
+    h: Math.max(40, exit.h * world.h),
   };
 }
 
-/** Return the first exit zone containing `pos`, or null. */
+/** First exit whose trigger rect contains `point`, or null. */
 export function findTriggeredExit(
   map: AdventureMapDef,
   world: AdventureWorldRect,
-  pos: { x: number; y: number },
+  point: { x: number; y: number },
 ): AdventureExitDef | null {
   for (const exit of map.exits ?? []) {
     const rect = exitWorldRect(world, exit);
     if (
-      Math.abs(pos.x - rect.x) <= rect.w / 2 &&
-      Math.abs(pos.y - rect.y) <= rect.h / 2
+      Math.abs(point.x - rect.x) <= rect.w / 2 &&
+      Math.abs(point.y - rect.y) <= rect.h / 2
     ) {
       return exit;
     }
@@ -63,7 +69,7 @@ export function findTriggeredExit(
   return null;
 }
 
-/** Resolve spawn position for a named entry key, falling back to playerStart. */
+/** Spawn position for `entryKey` on `map`, falling back to `playerStart`. */
 export function resolveEntryPosition(
   map: AdventureMapDef,
   world: AdventureWorldRect,
@@ -79,6 +85,76 @@ export function resolveEntryPosition(
   return adventureMapLayout(map).playerStart;
 }
 
+/** Short display name for the compact linked-map objective summary on 540px screens. */
+export function shortLinkedMapLabel(label: string): string {
+  const trimmed = label.trim();
+  if (trimmed.length <= 12) return trimmed;
+  const parts = trimmed.split(/\s+/);
+  return parts[parts.length - 1]!;
+}
+
+/**
+ * Compact suffix listing undefeated enemies on linked maps other than
+ * `currentMapId`, e.g. `"Jetty 3 left · Slip 1 left"`. Empty string when
+ * no other map has remaining enemies.
+ */
+export function linkedMapRemainingSummary(
+  currentMapId: string,
+  counts: ReadonlyMap<string, number>,
+  labelLookup: (mapId: string) => string | undefined,
+): string {
+  const parts: string[] = [];
+  for (const [mapId, count] of counts) {
+    if (mapId === currentMapId || count <= 0) continue;
+    const rawLabel = labelLookup(mapId) ?? mapId;
+    parts.push(`${shortLinkedMapLabel(rawLabel)} ${count} left`);
+  }
+  return parts.join(" · ");
+}
+
+/**
+ * Total undefeated enemies reachable by walking through `exitToMapId` from
+ * `fromMapId` without looping back through `fromMapId`. In a 3-map chain
+ * (Gate ⇄ Forum ⇄ Reliquary), standing in Gate shows enemies left in both
+ * Forum and Reliquary on the exit to Forum.
+ */
+export function reachableRemainingForExit(
+  fromMapId: string,
+  exitToMapId: string,
+  allMaps: readonly AdventureMapDef[],
+  counts: ReadonlyMap<string, number>,
+): number {
+  if (allMaps.length === 0) return counts.get(exitToMapId) ?? 0;
+  const byId = new Map<string, AdventureMapDef>();
+  for (const m of allMaps) byId.set(m.id, m);
+  const visited = new Set<string>([fromMapId, exitToMapId]);
+  const queue: string[] = [exitToMapId];
+  let total = 0;
+  while (queue.length > 0) {
+    const id = queue.shift()!;
+    total += counts.get(id) ?? 0;
+    const def = byId.get(id);
+    for (const next of def?.exits ?? []) {
+      if (!visited.has(next.toMap)) {
+        visited.add(next.toMap);
+        queue.push(next.toMap);
+      }
+    }
+  }
+  return total;
+}
+
+/** Format one exit marker's label with an optional remaining-enemy count. */
+export function formatExitLabel(
+  arrow: string,
+  targetName: string,
+  remaining: number,
+): string {
+  return remaining > 0
+    ? `${arrow} ${targetName} (${remaining})`
+    : `${arrow} ${targetName}`;
+}
+
 function exitArrowGlyph(exit: AdventureExitDef): string {
   const dx = exit.x - 0.5;
   const dy = exit.y - 0.5;
@@ -92,10 +168,23 @@ export function drawAdventureExits(
   map: AdventureMapDef,
   world: AdventureWorldRect,
   labelLookup: (mapId: string) => string | undefined,
-): void {
+  options?: DrawAdventureExitsOptions,
+): AdventureExitsHandle {
   const exits = map.exits ?? [];
-  if (exits.length === 0) return;
-  const g = scene.add.graphics().setDepth(2.4);
+  if (exits.length === 0) return { refresh: () => undefined };
+  const allMaps = options?.allMaps ?? [];
+  const g = scene.add.graphics().setDepth(20.3);
+  const pills = scene.add.graphics().setDepth(20.35);
+
+  const entries: Array<{
+    exit: AdventureExitDef;
+    rect: AdventureExitWorldRect;
+    arrow: string;
+    targetName: string;
+    text: Phaser.GameObjects.Text;
+    lastRemaining: number;
+  }> = [];
+
   for (const exit of exits) {
     const rect = exitWorldRect(world, exit);
     const rx = rect.x - rect.w / 2;
@@ -119,11 +208,19 @@ export function drawAdventureExits(
 
     const arrow = exitArrowGlyph(exit);
     const targetName = exit.label ?? labelLookup(exit.toMap) ?? exit.toMap;
+    const initialRemaining = options?.initialCounts
+      ? reachableRemainingForExit(
+          map.id,
+          exit.toMap,
+          allMaps,
+          options.initialCounts,
+        )
+      : 0;
     const text = scene.add
       .text(
         rect.x,
         rect.y,
-        `${arrow} ${targetName}`,
+        formatExitLabel(arrow, targetName, initialRemaining),
         uiTextStyle(scene, {
           fontSize: "12px",
           color: PALETTE_CSS.amber200,
@@ -131,16 +228,65 @@ export function drawAdventureExits(
         }),
       )
       .setOrigin(0.5)
-      .setDepth(2.6);
-    const padX = 8;
-    const pillW = text.width + padX * 2;
-    const pillH = text.height + 6;
-    g.fillStyle(0x0d1612, 0.84).fillRoundedRect(
-      rect.x - pillW / 2,
-      rect.y - pillH / 2,
-      pillW,
-      pillH,
-      6,
-    );
+      .setDepth(20.4);
+    entries.push({
+      exit,
+      rect,
+      arrow,
+      targetName,
+      text,
+      lastRemaining: initialRemaining,
+    });
   }
+
+  const drawPills = (): void => {
+    pills.clear?.();
+    const padX = 8;
+    for (const item of entries) {
+      const pillW = item.text.width + padX * 2;
+      const pillH = item.text.height + 6;
+      pills
+        .fillStyle(0x0d1612, 0.86)
+        .fillRoundedRect(
+          item.rect.x - pillW / 2,
+          item.rect.y - pillH / 2,
+          pillW,
+          pillH,
+          6,
+        );
+      if (item.lastRemaining > 0) {
+        pills
+          .lineStyle(1.5, 0xf2c166, 0.9)
+          .strokeRoundedRect(
+            item.rect.x - pillW / 2,
+            item.rect.y - pillH / 2,
+            pillW,
+            pillH,
+            6,
+          );
+      }
+    }
+  };
+  drawPills();
+
+  const refresh = (counts: ReadonlyMap<string, number>): void => {
+    let changed = false;
+    for (const item of entries) {
+      const remaining = reachableRemainingForExit(
+        map.id,
+        item.exit.toMap,
+        allMaps,
+        counts,
+      );
+      if (remaining === item.lastRemaining) continue;
+      item.lastRemaining = remaining;
+      item.text.setText(
+        formatExitLabel(item.arrow, item.targetName, remaining),
+      );
+      changed = true;
+    }
+    if (changed) drawPills();
+  };
+
+  return { refresh };
 }

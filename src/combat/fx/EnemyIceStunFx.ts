@@ -7,6 +7,7 @@ import {
 } from "../../content/combatPvfxAssets";
 import type { EnemySpellStatusMap } from "../rules/enemySpellStatus";
 import { fxTextureGuard } from "../../content/fxGuard";
+import { worldDisplayPx } from "../../config/worldScale";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.enemyCombatFx;
 /** Strong ice-blue stun tint (deep freeze). */
@@ -129,7 +130,10 @@ export class EnemyIceStunFxController {
       .setDepth(DEPTH)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAlpha(0.9)
-      .setDisplaySize(STUN_FX_DISPLAY_W, STUN_FX_DISPLAY_H)
+      .setDisplaySize(
+        worldDisplayPx(STUN_FX_DISPLAY_W, this.scene.registry),
+        worldDisplayPx(STUN_FX_DISPLAY_H, this.scene.registry),
+      )
       .play(PVFX_ANIM.iceShatterStunLoop);
     registerWorldDraw?.(sprite);
     this.entries.set(enemyId, { sprite, mode: "loop", tinted: true });
@@ -152,7 +156,10 @@ export class EnemyIceStunFxController {
       .setDepth(DEPTH)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAlpha(0.9)
-      .setDisplaySize(STUN_FX_DISPLAY_W, STUN_FX_DISPLAY_H)
+      .setDisplaySize(
+        worldDisplayPx(STUN_FX_DISPLAY_W, this.scene.registry),
+        worldDisplayPx(STUN_FX_DISPLAY_H, this.scene.registry),
+      )
       .play(PVFX_ANIM.iceShatterRelease);
     registerWorldDraw?.(sprite);
     this.entries.set(enemyId, { sprite, mode: "release", tinted: false });

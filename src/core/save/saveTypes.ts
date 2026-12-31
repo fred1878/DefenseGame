@@ -9,6 +9,7 @@ import type {
 } from "../../structures/structureTypes";
 import type { SaveTalents } from "../../talents/talentTypes";
 import type { WallDefenseId } from "../../wallDefenses/wallDefenseTypes";
+import type { AllySquadOrder } from "./allySquadOrder";
 
 /**
  * v2: gear (items + equipped slots) added; `player.weaponId` removed.
@@ -23,7 +24,7 @@ import type { WallDefenseId } from "../../wallDefenses/wallDefenseTypes";
  * Bump this and add a `SAVE_MIGRATIONS` step (with a fixture) for any save
  * change that cannot be read as-is.
  */
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 export type SaveSpellBar = {
   /** One spell id per slot; empty string = unassigned (8 slots, 4×2 grid) */
@@ -99,6 +100,11 @@ export type SaveGame = {
     /** Optional lane override from `night_watch_briefing`. */
     spawnLane?: "north" | "south";
   }>;
+  /**
+   * Last chosen contract-ally squad order. Older saves omit it and load as
+   * Follow. Follow itself is omitted so a fresh run stays compact.
+   */
+  allySquadOrder?: AllySquadOrder;
   /** One-time unlock ids (`permanents.json`). */
   permanents?: string[];
   /**

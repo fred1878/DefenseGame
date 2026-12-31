@@ -574,11 +574,30 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
         // Walk toward the archers until one lands a hit: on a half-scale map
         // the hero moves at half speed and the enemies shoot from half the
         // range, so a fixed walk time would stop short of their reach.
+        // Props block the hero now, so start right of the rocks that sit
+        // straight above the spawn, leaving a clear path north.
+        const walker = stage as unknown as {
+          player: {
+            sprite: {
+              body: { reset: (x: number, y: number) => void; y: number };
+            };
+          };
+        };
+        const archerSprite = (
+          stage as unknown as {
+            enemies: Array<{ sprite: { x: number; y: number } }>;
+          }
+        ).enemies[0]!.sprite;
+        walker.player.sprite.body.reset(
+          archerSprite.x + 20,
+          archerSprite.y + 120,
+        );
         const hurt = () => {
           const hp = findText(adv, /^HP \d+\/\d+$/);
           return hp !== null && hp.text !== "HP 1000/1000";
         };
-        stage.stick.setE2eOverride(0, -1);
+        adv.e2eSetAutoAttackEnabled(false);
+        stage.stick.setE2eOverride(0, 0);
         await h().stepUntil(hurt, { maxFrames: 1800 });
         stage.stick.setE2eOverride(0, 0);
         await h().stepUntil(() => stage.enemyProjectiles.length === 0, {
@@ -1292,8 +1311,18 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
             Math.floor(ally.damageable.hp),
           ]);
           expect(adv.e2eLivingAllyNames()).toEqual(["Captain Thess"]);
+          expect(adv.e2eContractAllyPositions()).toEqual([
+            expect.objectContaining({
+              allyId: "militia-captain",
+              role: "tank",
+            }),
+          ]);
+          expect(adv.e2eAllySquadOrder()).toBe("follow");
           expect(stage.allyBodies()).toHaveLength(1);
           h().step(2);
+          tapAdventure(adv, "adventure-squad-order");
+          h().step(2);
+          expect(adv.e2eAllySquadOrder()).toBe("hold");
           const plate = stage.allyNameplates.plates.get(ally.id);
           expect(plate).toBeDefined();
           expect(plate!.lastDisplayName).toBe("Captain Thess");
@@ -1659,5 +1688,191 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
       maxFrames: 600,
     });
     expect(finalStage.boneWalls.living()).toHaveLength(0);
+  });
+
+  it("restores undefeated enemies with their HP after a linked-map round trip", async () => {
+    const store = getDataStore(town.registry);
+    const jetty = store.adventureMaps.maps.find(
+      (m) => m.id === "adv-smuggler-jetty",
+    )!;
+    const enc = store.adventureEncounters.encounters.find(
+      (e) => e.adventureMapId === jetty.id,
+    )!;
+    town.scene.start("Adventure", {
+      ok: true,
+      activityId: "mist_hunt",
+      activity: {
+        id: "mist_hunt",
+        label: "Mist hunt",
+        kind: "adventure" as const,
+        durationSegments: 1,
+        adventureMapId: jetty.id,
+        encounterId: enc.id,
+      },
+      map: jetty,
+      encounter: enc,
+      playerHp: 1000,
+      route: null,
+    });
+    type SceneAccess = {
+      boot: { map: { id: string; exits: Array<{ x: number; y: number }> } };
+      stage: {
+        layout: { world: { x: number; y: number; w: number; h: number } };
+        player: {
+          sprite: {
+            setPosition: (x: number, y: number) => void;
+            body: { reset: (x: number, y: number) => void };
+          };
+        };
+        enemies: Array<{
+          id: string;
+          damageable: { hp: number; alive: boolean };
+        }>;
+      };
+      encounter: { objectiveLabel: () => string; status: string };
+    };
+    const current = () =>
+      h().game.scene.getScene("Adventure") as unknown as SceneAccess;
+    const waitMap = async (id: string) => {
+      await h().stepUntil(
+        () => {
+          const cur = h().game.scene.getScene("Adventure") as unknown as {
+            sys?: { isActive: () => boolean };
+            boot?: { map?: { id: string } };
+          };
+          return Boolean(cur?.sys?.isActive() && cur?.boot?.map?.id === id);
+        },
+        { maxFrames: 400 },
+      );
+      h().step(70);
+    };
+    const stepToExit = (exitIdx: number) => {
+      const s = current();
+      const w = s.stage.layout.world;
+      const ex = s.boot.map.exits[exitIdx]!;
+      const x = w.x + ex.x * w.w;
+      const y = w.y + ex.y * w.h;
+      s.stage.player.sprite.setPosition(x, y);
+      s.stage.player.sprite.body.reset(x, y);
+    };
+
+    await waitForScene<AdventureScene>(h(), "Adventure");
+    await waitMap(jetty.id);
+    const start = current();
+    const before = start.stage.enemies.filter((e) => e.damageable.alive);
+    expect(before.length).toBeGreaterThan(0);
+    before[0]!.damageable.hp = 3;
+    const ids = before.map((e) => e.id).sort();
+
+    // Jetty west exit -> Undercroft Slip.
+    stepToExit(0);
+    await waitMap("adv-smuggler-tunnels");
+    expect(current().stage.enemies.filter((e) => e.damageable.alive)).toEqual(
+      [],
+    );
+
+    // Slip north exit -> back to the jetty.
+    stepToExit(1);
+    await waitMap(jetty.id);
+    const back = current();
+    const restored = back.stage.enemies.filter((e) => e.damageable.alive);
+    expect(restored.map((e) => e.id).sort()).toEqual(ids);
+    expect(restored.find((e) => e.id === before[0]!.id)!.damageable.hp).toBe(3);
+    expect(back.encounter.status).toBe("running");
+
+    h().game.scene.getScene("Adventure").scene.start("Town");
+    await h().stepUntil(() => h().game.scene.isActive("Town"), {
+      maxFrames: 600,
+    });
+  });
+
+  it("stops the adventure hero at prop edges", async () => {
+    stageCommittedMistHunt(1000);
+    const adv = await enterMistHunt();
+    adv.e2eSetAutoAttackEnabled(false);
+    const stage = (adv as unknown as { stage: AdventureCombatStage }).stage;
+    const priv = stage as unknown as {
+      obstacleBlockers: Array<{ x: number; y: number; w: number; h: number }>;
+      enemies: Array<{
+        sprite: { setPosition: (x: number, y: number) => void };
+      }>;
+      player: {
+        sprite: {
+          x: number;
+          y: number;
+          setPosition: (x: number, y: number) => void;
+          body: {
+            reset: (x: number, y: number) => void;
+            left: number;
+            right: number;
+            top: number;
+            bottom: number;
+            immovable: boolean;
+          };
+        };
+      };
+      stick: { setE2eOverride: (x: number, y: number) => void };
+    };
+    for (const e of priv.enemies) e.sprite.setPosition(-5000, -5000);
+    const prop = priv.obstacleBlockers
+      .slice()
+      .sort((a, b) => b.w * b.h - a.w * a.h)[0]!;
+    const x = prop.x - prop.w / 2 - 60;
+    priv.player.sprite.setPosition(x, prop.y);
+    priv.player.sprite.body.reset(x, prop.y);
+    priv.stick.setE2eOverride(1, 0);
+    h().step(120);
+    priv.stick.setE2eOverride(0, 0);
+    const b = priv.player.sprite.body;
+    const overlaps =
+      b.right > prop.x - prop.w / 2 + 2 &&
+      b.left < prop.x + prop.w / 2 - 2 &&
+      b.bottom > prop.y - prop.h / 2 + 2 &&
+      b.top < prop.y + prop.h / 2 - 2;
+    expect(overlaps).toBe(false);
+    expect(priv.player.sprite.x).toBeGreaterThan(x + 5);
+
+    // Enemy contact marks the hero immovable so the crowd cannot shove it,
+    // and the next frame's move step clears the flag again.
+    const toucher = priv as unknown as {
+      enemies: Array<{
+        sprite: {
+          x: number;
+          y: number;
+          setPosition: (x: number, y: number) => void;
+          body?: { reset: (x: number, y: number) => void };
+        };
+      }>;
+    };
+    const foe = toucher.enemies[0]!;
+    foe.sprite.setPosition(priv.player.sprite.x, priv.player.sprite.y);
+    foe.sprite.body?.reset(priv.player.sprite.x, priv.player.sprite.y);
+    // Step away from the prop first so only enemy contact decides the flag.
+    const clear = prop.x;
+    priv.player.sprite.setPosition(clear, prop.y + prop.h / 2 + 80);
+    priv.player.sprite.body.reset(clear, prop.y + prop.h / 2 + 80);
+    h().step(2);
+    for (let i = 0; i < 5; i++) {
+      const pb = priv.player.sprite.body as unknown as {
+        center: { x: number; y: number };
+      };
+      const fb = foe.sprite.body as unknown as {
+        center: { x: number; y: number };
+        reset: (x: number, y: number) => void;
+      };
+      // Body.reset takes the body's top-left, so offset by the body centre.
+      fb.reset(
+        pb.center.x - (fb.center.x - foe.sprite.x),
+        pb.center.y - (fb.center.y - foe.sprite.y),
+      );
+      h().step(1);
+    }
+    foe.sprite.setPosition(-5000, -5000);
+    foe.sprite.body?.reset(-5000, -5000);
+    h().step(2);
+    tapText(h(), adv, "Flee");
+    await h().stepUntil(() => h().game.scene.isActive("Town"), {
+      maxFrames: 600,
+    });
   });
 });

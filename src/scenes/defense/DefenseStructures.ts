@@ -819,7 +819,27 @@ export class DefenseStructures {
     if (entry.runtime.typeId === "powder_keg") this.blast(entry.runtime, 1);
     else this.spawnSmoke(entry.runtime);
     if (isWallTileType(entry.runtime.typeId)) this.syncWallConnections();
-    if (entry.runtime.solid) onSolidDestroyed(entry.runtime);
+    if (entry.runtime.solid) {
+      onSolidDestroyed(entry.runtime);
+      this.breakMountedSpikes(entry.runtime.uid);
+    }
+  }
+
+  /**
+   * A solid structure fell: the spike traps mounted on it break with it. They
+   * become ruins (smoke puff), so the night end saves them as ruins.
+   */
+  private breakMountedSpikes(anchorUid: string): void {
+    for (const r of this.runtimes) {
+      if (r.typeId !== "spike_trap" || r.anchorUid !== anchorUid || !r.alive) {
+        continue;
+      }
+      const spike = this.entries.get(r.uid)!;
+      r.alive = false;
+      r.hp = 0;
+      this.showRuin(spike);
+      this.spawnSmoke(r);
+    }
   }
 }
 

@@ -1,5 +1,6 @@
 import { UI_FONT_FAMILY } from "../../ui/layout/uiTextStyle";
 import type Phaser from "phaser";
+import { worldDisplayPx } from "../../config/worldScale";
 import { tuning } from "../../tuning/gameTuning";
 import {
   DEFENSE_RENDER_DEPTH,
@@ -235,6 +236,8 @@ export class DefenseConsumables {
       return;
     }
     const sprite = scene.add.image(from.x, from.y, texture).setDepth(900);
+    const actor = worldDisplayPx(1, scene.registry);
+    sprite.setScale(sprite.scaleX * actor, sprite.scaleY * actor);
     this.host.registerWorldDraw(sprite);
     scene.tweens.add({
       targets: sprite,

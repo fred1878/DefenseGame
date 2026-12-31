@@ -15,6 +15,7 @@ describe("DefenseSpellDirector cast interrupt cleanup", () => {
       "destroySpellGroundAoeTelegraph",
     );
     const gfx = {
+      scene: { registry: { get: () => undefined } },
       setDepth: vi.fn(),
       clear: vi.fn(),
       lineStyle: vi.fn(),

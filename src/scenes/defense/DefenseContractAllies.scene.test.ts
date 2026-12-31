@@ -12,7 +12,8 @@ import {
   seedMathRandom,
   type TownBoot,
 } from "../../test/scene/townBoot";
-import { startNightFromTown } from "../../test/scene/sceneFlow";
+import { startNightFromTown, tapDefense } from "../../test/scene/sceneFlow";
+import { getSave } from "../../core/registryKeys";
 
 describe("Contract allies in a live night (real Phaser)", () => {
   let boot: TownBoot;
@@ -48,6 +49,12 @@ describe("Contract allies in a live night (real Phaser)", () => {
       "Nell Wire",
     ]);
     expect(living[0]!.damageable.alive).toBe(true);
+    expect(living[0]!.sprite.texture.key).toMatch(
+      /^contract_ally_militia_captain_(idle|walk|attack)$/,
+    );
+    expect(living[1]!.sprite.texture.key).toMatch(
+      /^contract_ally_snare_setter_(idle|walk|attack)$/,
+    );
     await boot.h.stepUntil(
       () =>
         defense.run.enemies.some(
@@ -62,6 +69,13 @@ describe("Contract allies in a live night (real Phaser)", () => {
         defense.run.enemySpellStatus.isSlowed(enemy.id),
       ),
     ).toBe(true);
+    const hero = defense.run.player.sprite;
+    const tank = living.find((ally) => ally.allyId === "militia-captain")!;
+    const trapper = living.find((ally) => ally.allyId === "snare-setter")!;
+    boot.h.step(90);
+    expect(trapper.damageable.alive).toBe(true);
+    expect(tank.sprite.y).toBeGreaterThan(trapper.sprite.y);
+    expect(tank.sprite.y).toBeGreaterThan(hero.y - 40);
     e2e.killAllEnemies();
     boot.h.step(10);
     expect(living[0]!.sprite.active).toBe(true);
@@ -106,5 +120,27 @@ describe("Contract allies in a live night (real Phaser)", () => {
     } finally {
       setTalentAbilities(previous);
     }
+  });
+
+  it("cycles the squad order from the HUD and saves the choice", () => {
+    boot.h.step(2);
+    expect(defense.squadOrderBtn?.btn.container.visible).toBe(true);
+    expect(e2e.allySquadOrder()).toBe("follow");
+    expect(e2e.contractAllyPositions().length).toBeGreaterThan(0);
+    tapDefense(boot.h, defense, "defense-squad-order");
+    boot.h.step(2);
+    expect(e2e.allySquadOrder()).toBe("hold");
+    expect(defense.run.contractAllies.currentHoldPost()).not.toBeNull();
+    expect(getSave(defense.registry).allySquadOrder).toBe("hold");
+    tapDefense(boot.h, defense, "defense-squad-order");
+    boot.h.step(2);
+    expect(e2e.allySquadOrder()).toBe("charge");
+    tapDefense(boot.h, defense, "defense-squad-order");
+    boot.h.step(2);
+    expect(e2e.allySquadOrder()).toBe("regroup");
+    tapDefense(boot.h, defense, "defense-squad-order");
+    boot.h.step(2);
+    expect(e2e.allySquadOrder()).toBe("follow");
+    expect(getSave(defense.registry).allySquadOrder).toBeUndefined();
   });
 });

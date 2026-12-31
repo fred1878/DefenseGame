@@ -201,9 +201,10 @@ describe("runs get a throw-away full-HP copy", () => {
   it("traps and kegs start with full charges", () => {
     const [x] = freeTiles(8, 1) as [number];
     const out = fullHpStructures(cfg(), [
+      { typeId: "palisade", tileX: x, tileY: 7, level: 1 },
       { typeId: "spike_trap", tileX: x, tileY: 8, level: 2 },
     ]);
-    expect(out[0]!.charges).toBe(cfg().types.spike_trap.levels[1]!.charges);
+    expect(out[1]!.charges).toBe(cfg().types.spike_trap.levels[1]!.charges);
   });
 });
 
@@ -316,5 +317,53 @@ describe("layouts edge cases", () => {
     ]);
     expect(findLayout(edited, madeId)?.structures).toHaveLength(1);
     expect(findLayout(edited, otherId)?.structures).toHaveLength(0);
+  });
+});
+
+describe("wall-mounted spikes in layouts", () => {
+  it("sanitizes layout spikes after the solids, dropping unmounted ones", () => {
+    const [x] = freeTiles(12, 1) as [number];
+    const out = sanitizeLayoutStructures(cfg(), [
+      { typeId: "spike_trap", tileX: x, tileY: 13, level: 1 },
+      { typeId: "palisade", tileX: x, tileY: 12, level: 1 },
+      { typeId: "spike_trap", tileX: 8, tileY: 15, level: 1 },
+    ]);
+    expect(out.map((s) => s.typeId)).toEqual(["palisade", "spike_trap"]);
+    expect(out[1]).toMatchObject({ tileX: x, tileY: 13 });
+  });
+
+  it("full-HP copies drop spikes that touch no solid structure", () => {
+    const out = fullHpStructures(cfg(), [
+      { typeId: "spike_trap", tileX: 6, tileY: 12, level: 1 },
+    ]);
+    expect(out).toEqual([]);
+  });
+
+  it("sandbox edits rename spike anchors with their walls", () => {
+    const [x] = freeTiles(12, 1) as [number];
+    const base = createNewSave();
+    const save: SaveGame = {
+      ...base,
+      buildings: { ...base.buildings, yard: 3 },
+      defense: {
+        structures: [],
+        layouts: [
+          {
+            id: "l1",
+            name: "Mounted",
+            structures: [
+              { typeId: "palisade", tileX: x, tileY: 12, level: 1 },
+              { typeId: "spike_trap", tileX: x, tileY: 13, level: 1 },
+            ],
+          },
+        ],
+      },
+    };
+    const edit = sandboxEditSave(cfg(), save, "l1");
+    const [w, t] = edit.defense.structures;
+    expect(w?.uid).toBe("s1");
+    expect(t).toMatchObject({ uid: "s2", anchorUid: "s1" });
+    const plain = sandboxEditSave(cfg(), save, "gone");
+    expect(plain.defense.structures).toEqual([]);
   });
 });

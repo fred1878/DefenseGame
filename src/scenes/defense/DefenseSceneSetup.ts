@@ -29,9 +29,16 @@ import {
 import { setSpellVampSink } from "../../combat/rules/spellVamp";
 import { talentLifestealScale } from "../../combat/rules/talentHooks";
 import { northWallAttackY } from "../../config";
+import { defenseWallFieldSign } from "../../config/defense";
 import { playerTuning } from "../../config/player";
 import type { DataStore } from "../../core/data/DataStore";
-import { getDataStore, getSave } from "../../core/registryKeys";
+import { getDataStore, getSave, setSave } from "../../core/registryKeys";
+import {
+  cycleAllySquadOrderOnSave,
+  normalizeAllySquadOrder,
+  writeAllySquadOrder,
+} from "../../core/save/allySquadOrder";
+import { saveProgress } from "../../core/save/autoSave";
 import { applyPixelRenderDebugSettings } from "../../core/render/pixelRenderDebug";
 import { DEBUG_MENU_CLOSE } from "../../debug/debugMenuLifecycle";
 import { isE2EEnabled } from "../../e2e/e2eMode";
@@ -106,6 +113,7 @@ import { DefenseSpellDirector } from "./DefenseSpellDirector";
 import { createRunStructures } from "./DefenseStructures";
 import { DefenseWallDefenses } from "./DefenseWallDefenses";
 import { DefenseTargeting } from "./DefenseTargeting";
+import { CurrentTargetRing } from "./CurrentTargetRing";
 import { fireTurretShot } from "./DefenseTurretShots";
 import {
   bindPlayerObstacleCorrection,
@@ -469,6 +477,15 @@ function buildNightHud(
     setAutoAttackEnabled: (on) => {
       scene.run.autoAttackEnabled = on;
     },
+    getSquadOrder: () => normalizeAllySquadOrder(scene.run.save.allySquadOrder),
+    onCycleSquadOrder: () => {
+      const next = cycleAllySquadOrderOnSave(scene.run.save);
+      const live = getSave(scene.registry);
+      writeAllySquadOrder(live, next);
+      setSave(scene.registry, live);
+      saveProgress(live);
+      scene.run.contractAllies?.setSquadOrder(next);
+    },
   });
   scene.run.safe = hud.safe;
   scene.run.spellCaster = hud.spellCaster;
@@ -615,6 +632,8 @@ function raiseNightAllies(
     applySlow: (id, pct, ms) =>
       scene.run.enemySpellStatus.applySlow(id, pct, ms, { raw: true }),
     onAllyDeathAt: (x, y) => scene.run.allies?.raiseBoneWall(x, y),
+    threatFieldSign: () => defenseWallFieldSign(),
+    squadOrder: () => normalizeAllySquadOrder(scene.run.save.allySquadOrder),
   });
   const contracts = scene.run.save.allies;
   if (
@@ -709,6 +728,12 @@ function createCombatServices(
     safe: scene.run.safe,
     wu: (n) => scene.wu(n),
   });
+  const currentTargetRing = new CurrentTargetRing(
+    scene,
+    scene.run.targeting,
+    () => scene.run.playerCanAct && scene.run.player.damageable.alive,
+  );
+  world.registerWorldDraw(currentTargetRing.worldGraphics());
   scene.run.groundReticle = new GroundTargetReticle(scene);
   world.registerWorldDraw(scene.run.groundReticle.worldGraphics());
   const spellDirector = new DefenseSpellDirector(scene.run);

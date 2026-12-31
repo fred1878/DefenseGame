@@ -28,6 +28,9 @@ export type DefenseSceneE2eDelegate = Phaser.Scene & {
   readonly debugBtn: TouchButtonHandle;
   readonly potionBtn?: TouchButtonHandle | undefined;
   readonly bombBtn?: TouchButtonHandle | undefined;
+  readonly squadOrderBtn?: {
+    btn: TouchButtonHandle;
+  } | null;
   readonly minimapLayout: ReturnType<typeof defenseMinimapLayout>;
 
   spawnEnemyAt(

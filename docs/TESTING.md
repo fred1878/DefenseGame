@@ -30,6 +30,8 @@ Agents and low-resource VMs: run **`npm run setup -- --with-tsc-biome --with-cov
 | `npm run test` | Vitest unit + integration (`src/**/*.test.ts`, excluding the advisory economy-sim suite), plus real-Phaser scene tests (`src/**/*.scene.test.ts`, project `scenes`) |
 | `npm run test:sim` | The economy simulator's own suite (`src/sim/**/*.test.ts`, config `vitest.sim.config.ts`). **Advisory, never part of `verify`** — see below |
 | `npm run test:coverage` | Vitest with `@vitest/coverage-v8` (HTML under `coverage/`). **This is CI's gate** — `npm test` and `npm run verify` do not run it |
+| `npm run test:coverage:shard` | One Vitest shard with blob reporter + coverage (CI `verify-vitest` jobs; pass `-- --shard=i/N`) |
+| `npm run test:coverage:merge` | Merge CI blob reports from `.vitest/blob/` and enforce coverage thresholds (CI `verify` job) |
 | `npm run build:e2e` | Production bundle with `VITE_E2E=true` (test hooks enabled) |
 | `npm run test:e2e` | Playwright browser suites (`e2e/`) |
 
@@ -41,7 +43,7 @@ The **`e2e`** shards **do not wait for `verify`**: they need `changes` plus the 
 |-----|--------|
 | `changes` | Path filter + (on `main` only) conflict-merge detection → `run_e2e` |
 | `static` | `typecheck` + `lint` only. The gate the e2e shards wait on |
-| `verify` | Always: `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity` (PR: changed files only), `check:data`, `check:artifacts`, `check:shared-state`, `check:coverage-ignores`, `test:coverage`, `check:coverage`, `test:isolation -- --seed 4242`, `perf:menus:check` (headless menu build counters against `scripts/data/menu-build-baseline.json`; see `docs/MENU_PERF.md`), then the production `build:app` (Vite build without a second `tsc`, `VITE_BUILD_ID=<sha>`) |
+| `verify` | Aggregator (required check name): merges three parallel `verify-vitest` shards (`test:coverage:shard` + blob reports), then `check:coverage`, `perf:menus:check`, and `build:app`. Parallel siblings: `verify-preflight` (`check:data`, `check:artifacts`), `verify-checks` (typecheck, lint, knip, atlas, arch/complexity gates), `verify-isolation` (`test:isolation -- --seed 4242`), and `verify-vitest` (matrix `1/3`–`3/3`) |
 | `e2e` | Starts after `static`, in parallel with `verify`. When `run_e2e`: each shard runs `build:app` with `VITE_E2E=true` for its own `dist`, then Playwright (Chromium). Otherwise one skip step (job still green). |
 
 **When Playwright runs**

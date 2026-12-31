@@ -184,7 +184,8 @@ export async function waitForTapTargets(
  * missing. A timeout now says whether the target never appeared or kept
  * moving, with its last position.
  */
-export async function tapGameButton(
+/** In-page wait for a tap target to sit still (two matching rounded reads). */
+export async function resolveSettledTapTarget(
   page: Page,
   testId: string,
   {
@@ -218,9 +219,6 @@ export async function tapGameButton(
         last = pt;
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
-      // Only reuse the last point while the button is still on screen. A
-      // vanished target means the scene changed; tapping those coords would
-      // hit whatever Town control now sits there (Adventure Attack overlaps Gear).
       const live = read();
       if (tapLast && live) {
         return { pt: live, seen: true, last: live };
@@ -236,7 +234,6 @@ export async function tapGameButton(
     if (!live) {
       throw new Error(`tap target "${testId}" vanished before the canvas tap`);
     }
-    await tapCanvas(page, live.x, live.y);
     return live;
   }
   if (!res.seen) {
@@ -248,4 +245,14 @@ export async function tapGameButton(
   throw new Error(
     `tap target "${testId}" did not settle after ${timeout} ms (last seen${where})`,
   );
+}
+
+export async function tapGameButton(
+  page: Page,
+  testId: string,
+  options: { timeout?: number; tapLastIfUnsettled?: boolean } = {},
+): Promise<{ x: number; y: number }> {
+  const live = await resolveSettledTapTarget(page, testId, options);
+  await tapCanvas(page, live.x, live.y);
+  return live;
 }

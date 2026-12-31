@@ -56,6 +56,10 @@ describe("gearPanelLogic lists", () => {
     expect(pageSize(ctx)).toBe(BAG_TILES_PER_PAGE);
     expect(pageSize(smith)).toBe(SHOP_CARDS_PER_PAGE);
     expect(pageSize(smith)).not.toBe(BAG_TILES_PER_PAGE);
+    expect(pageSize({ ...smith, shopBandTop: 500 })).toBe(4);
+    expect(pageSize({ ...smith, shopInterior: true })).toBe(
+      SHOP_CARDS_PER_PAGE,
+    );
 
     const save = panelSave(1, 0, [
       owned(1, "cap"),

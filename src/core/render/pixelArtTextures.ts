@@ -36,6 +36,7 @@ import {
 } from "../../content/structureAssets";
 import { ENEMY_SPRITE_SHEET_ASSETS } from "../../content/enemySpriteSheets";
 import { PLAYER_SPRITE_SHEET_ASSETS } from "../../content/playerSpriteSheets";
+import { CONTRACT_ALLY_SPRITE_SHEET_ASSETS } from "../../content/contractAllySprites";
 export type WorldTextureFilterMode = "nearest" | "linear" | "hybrid";
 
 export const DEBUG_WORLD_TEXTURE_FILTER_KEY = "debugWorldTextureFilter";
@@ -56,6 +57,7 @@ const GAME_SPRITE_KEYS = [
   ...ALLY_SPRITE_ASSETS.map((a) => a.key),
   ...ENEMY_SPRITE_SHEET_ASSETS.map((a) => a.key),
   ...PLAYER_SPRITE_SHEET_ASSETS.map((a) => a.key),
+  ...CONTRACT_ALLY_SPRITE_SHEET_ASSETS.map((a) => a.key),
   ...COMBAT_FX_ASSETS.map((a) => a.key),
   ...SPELL_FX_ASSETS.map((a) => a.key),
   ...SPELL_ICON_ASSETS.map((a) => a.key),
