@@ -4,6 +4,7 @@ import { createEmptyGear } from "../../gear/saveGear";
 import type { SaveGear, StatBonus } from "../../gear/gearTypes";
 import {
   calibrationOffset,
+  calibrationSteepness,
   combinedPressureRatio,
   consumableBoost,
   crowdTargets,
@@ -1379,6 +1380,82 @@ describe("power", () => {
     // An unmeasured strategy has only the night offset.
     expect(calibrationOffset(model, 7, "unknown")).toBeCloseTo(0.5);
     expect(calibrationOffset(model, 8, "unknown")).toBe(0);
+  });
+
+  it("steepens the frost-caster log-odds and leaves the others alone", () => {
+    // Only frost-caster carries a steepness; fire and lightning stay at 1.
+    expect(Object.keys(DEFAULT_POWER_MODEL.strategySteepness)).toEqual([
+      "frost-caster",
+    ]);
+    expect(DEFAULT_POWER_MODEL.strategySteepness["frost-caster"]).toBe(1.35);
+    expect(DEFAULT_POWER_MODEL.strategyOffsets["fire-caster"]).toBe(-1.707);
+    expect(DEFAULT_POWER_MODEL.strategyOffsets["frost-caster"]).toBe(-2.622);
+    expect(DEFAULT_POWER_MODEL.strategyOffsets["lightning-caster"]).toBe(
+      -2.102,
+    );
+    const model = {
+      ...DEFAULT_POWER_MODEL,
+      nightOffsets: { "1": 0.25 },
+      strategyOffsets: {
+        "fire-caster": -1.707,
+        "frost-caster": -2.622,
+        "lightning-caster": -2.102,
+        "spell-caster": -1.003,
+      },
+      strategySteepness: { "frost-caster": 1.35 },
+    };
+    expect(calibrationSteepness(model, "frost-caster")).toBe(1.35);
+    // A bar or school suffix falls back to its base strategy.
+    expect(calibrationSteepness(model, "frost-caster/fire")).toBe(1.35);
+    expect(calibrationSteepness(model, "fire-caster")).toBe(1);
+    expect(calibrationSteepness(model, "lightning-caster")).toBe(1);
+    expect(calibrationSteepness(model, "spell-caster")).toBe(1);
+    expect(calibrationSteepness(model, "ranged")).toBe(1);
+    expect(calibrationSteepness(model, "unknown")).toBe(1);
+    expect(calibrationSteepness(model)).toBe(1);
+    // The steepness scales the whole log-odds: power ratio and offset.
+    const p = playerPower(data.catalog, createEmptyGear());
+    const frost = nightPressure(
+      p,
+      night,
+      100,
+      model,
+      undefined,
+      "frost-caster",
+    );
+    const fire = nightPressure(p, night, 100, model, undefined, "fire-caster");
+    const spell = nightPressure(
+      p,
+      night,
+      100,
+      model,
+      undefined,
+      "spell-caster",
+    );
+    expect(frost.winChance).toBeCloseTo(
+      winChance(
+        frost.powerRatio,
+        model.steepness * 1.35,
+        calibrationOffset(model, night.night, "frost-caster") * 1.35,
+      ),
+      10,
+    );
+    expect(fire.winChance).toBeCloseTo(
+      winChance(
+        fire.powerRatio,
+        model.steepness,
+        calibrationOffset(model, night.night, "fire-caster"),
+      ),
+      10,
+    );
+    expect(spell.winChance).toBeCloseTo(
+      winChance(
+        spell.powerRatio,
+        model.steepness,
+        calibrationOffset(model, night.night, "spell-caster"),
+      ),
+      10,
+    );
   });
 
   it("multiplies offence, defence and wall without a wall cap", () => {

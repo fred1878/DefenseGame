@@ -308,6 +308,9 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   // gear-first and walls-first were refitted level-only with ridge 1 on the
   // tuned fit8 + hold8 corpora (1,985 fights) and checked held out on
   // diverse-fresh; no-spend, ranged and kairos keep their earlier offsets.
+  // On 31 Dec 2026 the four caster offsets were replaced with the values from
+  // #1042: frost-caster -2.622 at its 1.35 steepness, fire-caster -1.707,
+  // lightning-caster -2.102 and spell-caster -1.003.
   // Earlier night offsets came from sweep 51476234240 alone; earlier strategy
   // offsets came from sweep 51352990644 and the caster fits. See
   // docs/ECONOMY_SIM.md, "Global survival-weight fit and holdout" and "Night
@@ -342,14 +345,14 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   },
   strategyOffsets: {
     destruction: -0.49,
-    "fire-caster": -1.675,
-    "frost-caster": -2.11,
+    "fire-caster": -1.707,
+    "frost-caster": -2.622,
     "gear-first": -0.557,
     kairos: 2.606,
-    "lightning-caster": -2.165,
+    "lightning-caster": -2.102,
     "no-spend": 0.2,
     ranged: -1.172,
-    "spell-caster": -2.074,
+    "spell-caster": -1.003,
     survivor: -1.291,
     tank: -0.738,
     "walls-first": -1.532,
