@@ -1674,14 +1674,15 @@ caster corpora the model scores 57.7% predicted vs 55.0% real on `casterfit`
 `sim-output/fit-casters-out.txt` and the rescore in
 `sim-output/score-tuned-guardrail.txt`.
 
-Current caster offsets (31 December 2026, #1042). The shipped model uses the
+Caster offsets from #1042 (31 December 2026). Later replaced by the
+halfway joint refit below; the model at that point used the
 caster offsets from that PR instead of the refit above, whose table and scores
 are kept as a record of that run: `fire-caster` −1.707, `frost-caster` −2.622,
 `lightning-caster` −2.102 and `spell-caster` −1.003. `frost-caster` keeps its
 steepness of 1.35; the other strategies use 1. `nightPressure` and
 `resolveNightStages` both apply the strategy steepness to the whole log-odds,
 and `fitCalibrationOffsets` scales its gradient by the same steepness. The
-fixed-seed bands below were re-recorded on these offsets (see
+fixed-seed bands below were re-recorded on those offsets in #1092 (see
 "Fixed-seed bands").
 
 Tank and survivor offsets. Both offsets were refitted level-only at ridge 1 on
@@ -1753,6 +1754,117 @@ The full refit output is in `sim-output/refit-six-diverse-applied.txt` (the
 script `sim-output/refit-six-diverse.mjs` fits the six offsets and scores
 `fit8`, `hold8`, `diverse-fresh`, `tank-survivor-fresh`, `seed3-diverse` and
 `seed2-diverse`).
+
+### Halfway joint refit (31 December 2026)
+
+All 12 strategy offsets and all 25 night offsets now ship as one set: the
+midpoint between the previous shipped values and a joint fit with
+`fitCalibrationOffsets` (night ridge 4, strategy ridge 1, minimum night 1,
+calibration only), rounded to three decimals. The earlier paragraphs record
+the calibration history. The steepnesses are unchanged: global 1,
+`frost-caster` 1.35, every other strategy 1. In-sample, frost's best steepness
+was about 1.35–1.40 (fire 0.9, lightning 1.15, spell 0.5, the edge of the
+grid). Fitting caster steepness together with caster offsets gave
+cross-validated log loss 0.4031, against 0.4024 for caster offsets alone.
+
+Data. The fit used two real-fight corpora from 28 December 2026:
+`seed2-caster` (run 52237468188, 500 fights) and `seed2-diverse` (run
+52237485314, 1,000 fights). Eight timed-out fights were removed, leaving 1,492
+valid fights over nights 1–25, 120–125 per strategy. The economy sim draws its
+wins from the model itself, so its new recording was used to measure campaign
+impact rather than to fit the model. The repo's leave-one-night-out check
+selected night ridge 4 (0.4223), almost tied with ridge 2 (0.4224) and ridge 1
+(0.4232).
+
+| Strategy | Before | Joint fit, ridge 4 | Shipped halfway |
+|---|---:|---:|---:|
+| fire-caster | −1.707 | −1.865 | −1.786 |
+| frost-caster | −2.622 | −2.232 | −2.427 |
+| lightning-caster | −2.102 | −2.348 | −2.225 |
+| spell-caster | −1.003 | −1.884 | −1.444 |
+| destruction | −0.490 | 0.056 | −0.217 |
+| gear-first | −0.557 | −0.427 | −0.492 |
+| kairos | 2.606 | 1.637 | 2.122 |
+| no-spend | 0.200 | −0.451 | −0.125 |
+| ranged | −1.172 | −1.235 | −1.203 |
+| survivor | −1.291 | −0.222 | −0.756 |
+| tank | −0.738 | 0.161 | −0.288 |
+| walls-first | −1.532 | −1.035 | −1.284 |
+
+| Night | Before | Joint fit, ridge 4 | Shipped halfway |
+|---|---:|---:|---:|
+| 1 | 1.081 | 0.009 | 0.545 |
+| 2 | 0.853 | 0.058 | 0.455 |
+| 3 | 2.595 | 0.951 | 1.773 |
+| 4 | 2.862 | 0.954 | 1.908 |
+| 5 | 2.179 | 0.545 | 1.362 |
+| 6 | 0.111 | 0.118 | 0.114 |
+| 7 | 1.884 | 1.539 | 1.712 |
+| 8 | −0.308 | −0.185 | −0.247 |
+| 9 | −1.419 | −1.079 | −1.249 |
+| 10 | −0.383 | 0.074 | −0.155 |
+| 11 | −0.715 | −0.728 | −0.722 |
+| 12 | −0.655 | −0.422 | −0.539 |
+| 13 | −1.072 | −0.678 | −0.875 |
+| 14 | −1.447 | −0.683 | −1.065 |
+| 15 | −0.408 | 0.039 | −0.185 |
+| 16 | −0.684 | 0.235 | −0.224 |
+| 17 | −1.718 | −0.693 | −1.206 |
+| 18 | −1.450 | −0.191 | −0.820 |
+| 19 | −0.037 | −0.031 | −0.034 |
+| 20 | −0.347 | 0.246 | −0.050 |
+| 21 | −0.008 | −0.133 | −0.070 |
+| 22 | −0.753 | −0.298 | −0.526 |
+| 23 | −1.292 | −0.386 | −0.839 |
+| 24 | −0.829 | −1.021 | −0.925 |
+| 25 | −1.216 | −0.700 | −0.958 |
+
+Held-out log loss. Five-fold cross-validation fitted each fold on the other
+four. The fresh check played 96 fights on the 31 December game with fight seed
+3: all 12 strategies, nights 5, 9, 11, 12, 13, 16, 20 and 24, at p25.
+
+| Model | 5-fold CV (1,492) | Fresh fights (96) | Fresh Brier |
+|---|---:|---:|---:|
+| Previous shipped model | 0.4042 | 0.4673 | 0.1504 |
+| Pre-#1042 caster offsets, frost steepness 1.35 | 0.4007 | 0.4511 | 0.1429 |
+| Level-only, four casters | 0.4024 | 0.4465 | 0.1411 |
+| Level-only, all strategies | 0.3848 | 0.4397 | 0.1355 |
+| Full joint fit, night ridge 1 | 0.3810 | 0.3773 | 0.1137 |
+| Full joint fit, night ridge 4 | 0.3857 | 0.3861 | 0.1185 |
+| Halfway to joint fit, night ridge 4 | 0.3818 | 0.4094 | 0.1269 |
+
+The halfway change lowers cross-validated log loss by 0.0225 (paired 95% CI
+0.0132–0.0295) and fresh-fight log loss by 0.0579 (95% CI 0.0233–0.0929). On
+the fitting corpus the overall predicted win rate moves from 75.3% to 77.5%
+against 78.0% real; on the fresh fights from 59.1% to 61.4% against 62.5%
+real. The full joint fit at night ridge 1 scored better on the small fresh
+set, but the halfway set was better in cross-validation and moves tank and
+survivor less.
+
+Remaining misses. The previous model captured the average of nights 11–13
+(50.4% predicted, 51.4% real; fresh fights 40.3% against 41.7%), but not each
+strategy: fire-caster 51.3% predicted against 20% real, lightning-caster 42.0%
+against 26.7%, walls-first 40.1% against 13.3%, destruction 27.7% against
+73.3% and survivor 58.7% against 100%. 82 of the 87 losses on those nights
+were player deaths. The halfway set predicts 53.1% there and does not fix the
+strategy-specific errors. It improves night 5 (91.5% → 84.7%, real 78.3%) and
+nights 16–18 (63.7% → 72.7%, real 78.7%); night 24 remains too optimistic
+(83.6% → 82.3%, real 74.1%).
+
+Caveats:
+
+- Each strategy has only about 120–125 fights, and the 28 December corpora
+  overlap with data used by earlier refits. The later `fit8`, `hold8` and
+  `tank-survivor-fresh` corpora were not available for this fit.
+- `seed2-diverse` is easier for tank and survivor than `tank-survivor-fresh`,
+  which set their previous offsets (see above). Those two offsets move back up
+  here and should be confirmed on new campaigns.
+- The fresh 96 fights reused saved builds from the fitting corpus with another
+  fight seed, are all p25, and have only 8 fights per strategy. Destruction
+  and walls-first each won only 37.5% of them, while the level-only fit raises
+  both.
+- The other 19 economy strategies have no strategy offset of their own, but
+  the changed night offsets affect them too.
 
 ### The `crowdControl` 0
 

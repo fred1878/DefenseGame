@@ -1382,25 +1382,73 @@ describe("power", () => {
     expect(calibrationOffset(model, 8, "unknown")).toBe(0);
   });
 
+  it("ships the halfway joint refit of night and strategy offsets", () => {
+    expect(DEFAULT_POWER_MODEL.nightOffsets).toEqual({
+      "1": 0.545,
+      "2": 0.455,
+      "3": 1.773,
+      "4": 1.908,
+      "5": 1.362,
+      "6": 0.114,
+      "7": 1.712,
+      "8": -0.247,
+      "9": -1.249,
+      "10": -0.155,
+      "11": -0.722,
+      "12": -0.539,
+      "13": -0.875,
+      "14": -1.065,
+      "15": -0.185,
+      "16": -0.224,
+      "17": -1.206,
+      "18": -0.82,
+      "19": -0.034,
+      "20": -0.05,
+      "21": -0.07,
+      "22": -0.526,
+      "23": -0.839,
+      "24": -0.925,
+      "25": -0.958,
+    });
+    expect(DEFAULT_POWER_MODEL.strategyOffsets).toEqual({
+      "fire-caster": -1.786,
+      "frost-caster": -2.427,
+      "lightning-caster": -2.225,
+      "spell-caster": -1.444,
+      destruction: -0.217,
+      "gear-first": -0.492,
+      kairos: 2.122,
+      "no-spend": -0.125,
+      ranged: -1.203,
+      survivor: -0.756,
+      tank: -0.288,
+      "walls-first": -1.284,
+    });
+    expect(DEFAULT_POWER_MODEL.steepness).toBe(1);
+    expect(DEFAULT_POWER_MODEL.strategySteepness).toEqual({
+      "frost-caster": 1.35,
+    });
+  });
+
   it("steepens the frost-caster log-odds and leaves the others alone", () => {
     // Only frost-caster carries a steepness; fire and lightning stay at 1.
     expect(Object.keys(DEFAULT_POWER_MODEL.strategySteepness)).toEqual([
       "frost-caster",
     ]);
     expect(DEFAULT_POWER_MODEL.strategySteepness["frost-caster"]).toBe(1.35);
-    expect(DEFAULT_POWER_MODEL.strategyOffsets["fire-caster"]).toBe(-1.707);
-    expect(DEFAULT_POWER_MODEL.strategyOffsets["frost-caster"]).toBe(-2.622);
+    expect(DEFAULT_POWER_MODEL.strategyOffsets["fire-caster"]).toBe(-1.786);
+    expect(DEFAULT_POWER_MODEL.strategyOffsets["frost-caster"]).toBe(-2.427);
     expect(DEFAULT_POWER_MODEL.strategyOffsets["lightning-caster"]).toBe(
-      -2.102,
+      -2.225,
     );
     const model = {
       ...DEFAULT_POWER_MODEL,
       nightOffsets: { "1": 0.25 },
       strategyOffsets: {
-        "fire-caster": -1.707,
-        "frost-caster": -2.622,
-        "lightning-caster": -2.102,
-        "spell-caster": -1.003,
+        "fire-caster": -1.786,
+        "frost-caster": -2.427,
+        "lightning-caster": -2.225,
+        "spell-caster": -1.444,
       },
       strategySteepness: { "frost-caster": 1.35 },
     };
