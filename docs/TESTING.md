@@ -299,7 +299,7 @@ Parallel PR e2e jobs are unchanged (no repo-wide queue); only per-spec file para
 | Spec / test | Why local |
 |-------------|-----------|
 | `obstacle-bump-metrics.spec.ts` | Writes metrics JSON for human review |
-| `obstacle-*-capture.spec.ts`, `obstacle-v2-visual-proof.spec.ts` | Visual capture / proof overlays. Copies go to `E2E_ARTIFACT_DIR` (default `/opt/cursor/artifacts`) only when that folder is writable (`e2e/helpers/artifacts.ts`); the assertions run either way. |
+| `obstacle-above-entities-capture.spec.ts`, `obstacle-sprite-y6-capture.spec.ts`, `unbuildable-capture.spec.ts`, `obstacle-v2-visual-proof.spec.ts` | Visual capture / proof overlays. Copies go to `E2E_ARTIFACT_DIR` (default `/opt/cursor/artifacts`) only when that folder is writable (`e2e/helpers/artifacts.ts`); the assertions run either way. `obstacle-bump-capture.spec.ts` is a CI spec (stick-push separation) and is weighted in `e2e/shard-weights.json`. |
 | `defense-play-area-viewport.spec.ts` | Overlaps HUD layout probes |
 | `spellbar-textures.spec.ts` | Asset audit; boot already checks combat FX in smoke |
 | `town-spell-panel-layout.spec.ts`, `town-spell-panel-drag.spec.ts` | Redundant with tap-toggle behavior |

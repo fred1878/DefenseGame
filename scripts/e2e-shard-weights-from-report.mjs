@@ -150,21 +150,25 @@ const files = Object.fromEntries(
   }),
 );
 
-// Capture / manual-only specs never run in CI (grepInvert @manual).
+// Manual-only specs never run in CI (grepInvert @manual, or skipped unless a
+// capture env var is set). `obstacle-bump-capture.spec.ts` is a real CI spec
+// despite the filename, so it keeps its measured weight.
+const MANUAL_ONLY = new Set([
+  "e2e/fps.spec.ts",
+  "e2e/defense-play-area-viewport.spec.ts",
+  "e2e/obstacle-above-entities-capture.spec.ts",
+  "e2e/obstacle-bump-metrics.spec.ts",
+  "e2e/obstacle-sprite-y6-capture.spec.ts",
+  "e2e/obstacle-v2-visual-proof.spec.ts",
+  "e2e/spellbar-textures.spec.ts",
+  "e2e/town-spell-panel-drag.spec.ts",
+  "e2e/town-spell-panel-layout.spec.ts",
+  "e2e/ui-pass.spec.ts",
+  "e2e/unbuildable-capture.spec.ts",
+  "e2e/win-model.spec.ts",
+]);
 for (const spec of allSpecs) {
-  if (
-    spec.includes("-capture") ||
-    spec === "e2e/fps.spec.ts" ||
-    spec === "e2e/defense-play-area-viewport.spec.ts" ||
-    spec === "e2e/obstacle-bump-metrics.spec.ts" ||
-    spec === "e2e/spellbar-textures.spec.ts" ||
-    spec === "e2e/town-spell-panel-drag.spec.ts" ||
-    spec === "e2e/town-spell-panel-layout.spec.ts" ||
-    spec === "e2e/ui-pass.spec.ts" ||
-    spec === "e2e/win-model.spec.ts"
-  ) {
-    files[spec] = 0;
-  }
+  if (MANUAL_ONLY.has(spec)) files[spec] = 0;
 }
 
 const missing = allSpecs.filter((s) => files[s] === null);
