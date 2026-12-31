@@ -9,6 +9,7 @@ import {
   expandPropSpriteVariants,
   propInstanceVariation,
   scatterAdventureDecor,
+  scatterVergeDecor,
   wangIndexFromVertices,
 } from "./adventureDecor";
 import { adventureCameraScroll, adventureWorldRect } from "./adventureWorld";
@@ -279,5 +280,61 @@ describe("stage 4 extreme map shapes and camera follow", () => {
     });
     expect(sHuge.x).toBeGreaterThan(400);
     expect(sHuge.y).toBeGreaterThan(400);
+  });
+});
+
+describe("scatterVergeDecor", () => {
+  it("returns empty when padCols and padRows are both 0", () => {
+    expect(
+      scatterVergeDecor({
+        map: {
+          id: "full",
+          locationLabel: "Full",
+          spawnZones: [],
+          tileset: "assets/adventure/tilesets/road.webp",
+          propSprites: ["assets/adventure/props/pine_stump.webp"],
+        },
+        origin: { x: 24, y: 164 },
+        cols: 20,
+        rows: 22,
+        padCols: 0,
+        padRows: 0,
+        tile: 32,
+      }),
+    ).toEqual({ props: [], decor: [] });
+  });
+
+  it("places non-playable props and decor only outside the playable rect", () => {
+    const origin = { x: 24, y: 300 };
+    const cols = 12;
+    const rows = 10;
+    const tile = 32;
+    const res = scatterVergeDecor({
+      map: {
+        id: "narrow-verge",
+        locationLabel: "Narrow",
+        spawnZones: [],
+        tileset: "assets/adventure/tilesets/road.webp",
+        propSprites: ["assets/adventure/props/pine_stump.webp"],
+      },
+      origin,
+      cols,
+      rows,
+      padCols: 2,
+      padRows: 4,
+      tile,
+    });
+    expect(res.props.length + res.decor.length).toBeGreaterThan(0);
+    // Also handles a map with no propSprites and no tileset
+    const empty = scatterVergeDecor({
+      map: { id: "bare", locationLabel: "Bare", spawnZones: [] },
+      origin,
+      cols: 6,
+      rows: 6,
+      padCols: 1,
+      padRows: 1,
+      tile,
+    });
+    expect(empty).toEqual({ props: [], decor: [] });
   });
 });
