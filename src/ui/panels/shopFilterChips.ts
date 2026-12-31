@@ -15,7 +15,7 @@ export const SHOP_CHIP_ROW_MID = SHOP_CHIP_Y + SHOP_CHIP_H / 2;
 /** Category chip label size (All, Weapons, …). */
 const CHIP_FACE = 13;
 /** Pad either side of a chip's caps, inside its 2px edge. */
-const CHIP_PAD_X = 4;
+const CHIP_PAD_X = 5;
 /** Left edge of the first chip. */
 const CHIP_X = 16;
 /** Air between two chips. */

@@ -22,7 +22,7 @@ function chipRowRight(labels: readonly string[]): number {
   ctx.font = `700 13px "${CHIP_FONT}"`;
   let x = 16;
   for (const label of labels) {
-    x += ctx.measureText(label).width + 8 + 4;
+    x += ctx.measureText(label).width + 10 + 4;
   }
   return x - 4;
 }
