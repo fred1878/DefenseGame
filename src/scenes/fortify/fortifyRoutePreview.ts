@@ -31,6 +31,7 @@ import {
 } from "../../structures/structureTypes";
 import { tuning } from "../../tuning/gameTuning";
 import { defenseObstacleBlockerRects } from "../../world/defenseObstacleBlocker";
+import type { FortifyRouteMode } from "./fortifyRouteMode";
 
 /** Synthetic uid used when the hovered/dragged ghost is the structure being breached. */
 export const GHOST_BREACH_UID = "__ghost__";
@@ -371,4 +372,18 @@ export function formatRoutePreviewSummary(
     parts.push(`${n} trap${n > 1 ? "s" : ""} on path`);
   }
   return `${prefix}: ${parts.join(" · ")}`;
+}
+
+/** Footer hints for the chosen mode; placement feedback remains in every mode. */
+export function routePreviewHints(
+  preview: FortifyRoutePreview,
+  mode: FortifyRouteMode,
+  hint: string,
+  validGhost: boolean,
+): { hint: string; routeHint: string } {
+  if (mode !== "on") return { hint, routeHint: "" };
+  return {
+    hint: preview.isGhostPreview && validGhost ? "" : hint,
+    routeHint: formatRoutePreviewSummary(preview),
+  };
 }

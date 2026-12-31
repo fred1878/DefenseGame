@@ -36,10 +36,14 @@ import {
   paintGhost,
   paintRangePreview,
 } from "./fortify/fortifyFieldPaint";
-import { paintRoutePreview } from "./fortify/fortifyRoutePaint";
+import { renderRoutePreview } from "./fortify/fortifyRoutePaint";
 import {
-  computeFortifyRoutePreview,
-  formatRoutePreviewSummary,
+  cycleFortifyRouteMode,
+  readFortifyRouteMode,
+  type FortifyRouteMode,
+} from "./fortify/fortifyRouteMode";
+import {
+  routePreviewHints,
   type FortifyRoutePreview,
   type RoutePreviewGhost,
 } from "./fortify/fortifyRoutePreview";
@@ -117,6 +121,7 @@ export class FortifyScene extends Phaser.Scene {
   private ghostLabel: Phaser.GameObjects.Text | null = null;
   /** Overlay kinds from the last draw (e2e). */
   private lastOverlay: OverlayTile[] = [];
+  private routeMode: FortifyRouteMode = "on";
   private lastRoute: FortifyRoutePreview = {
     lanes: [],
     detourPct: 0,
@@ -189,6 +194,7 @@ export class FortifyScene extends Phaser.Scene {
   private build(): void {
     const reg = this.registry;
     const cfg = getStructuresConfig();
+    this.routeMode = readFortifyRouteMode(this);
     this.realSave = this.launch.getSave();
     this.sandboxId = null;
     this.layouts = null;
@@ -235,6 +241,7 @@ export class FortifyScene extends Phaser.Scene {
         onRebuild: this.guard("main", () => this.rebuild()),
         onUpgrade: this.guard("main", () => this.upgrade()),
         onToggleMode: this.guard("main", () => this.toggleMode()),
+        onCycleRoute: this.guard("main", () => this.cycleRoute()),
         onLayouts: this.guard("main", () => this.openLayouts()),
         onCopyBase: this.guard("main", () => this.copyBase()),
         onClearLayout: this.guard("main", () => this.clearLayout()),
@@ -651,6 +658,12 @@ export class FortifyScene extends Phaser.Scene {
     );
   }
 
+  private cycleRoute(): void {
+    this.routeMode = cycleFortifyRouteMode(this);
+    this.drawOverlay();
+    this.ui?.update(this.view());
+  }
+
   /** Repaint the field overlay, structure art and UI from the controller. */
   private refresh(): void {
     this.syncArt();
@@ -659,15 +672,18 @@ export class FortifyScene extends Phaser.Scene {
   }
 
   private view(): FortifyUiView {
-    const routeHint = formatRoutePreviewSummary(this.lastRoute);
-    const showPreviewHint =
-      this.lastRoute.isGhostPreview && this.ghostVerdict() === null;
+    const hints = routePreviewHints(
+      this.lastRoute,
+      this.routeMode,
+      this.hint,
+      this.ghostVerdict() === null,
+    );
     return fortifyUiView({
       ctl: this.ctl,
       registry: this.registry,
       sandbox: this.sandboxName(),
-      hint: showPreviewHint ? "" : this.hint,
-      routeHint,
+      ...hints,
+      routeMode: this.routeMode,
     });
   }
 
@@ -737,22 +753,17 @@ export class FortifyScene extends Phaser.Scene {
 
   /** Predicted enemy routes + mounted spike highlights on the world layer. */
   private drawRoutePreview(g: Phaser.GameObjects.Graphics): void {
-    const cfg = getStructuresConfig();
-    const structures = this.ctl.save.defense.structures;
-    const ghost = this.previewGhost();
-    const routeInput = {
-      cfg,
-      registry: this.registry,
-      structures,
-      movingUid: this.ctl.movingUid,
-      ghost,
-    };
-    this.lastRoute = computeFortifyRoutePreview(routeInput);
-    paintRoutePreview(g, {
-      registry: this.registry,
-      preview: this.lastRoute,
-      structures,
-    });
+    this.lastRoute = renderRoutePreview(
+      g,
+      {
+        cfg: getStructuresConfig(),
+        registry: this.registry,
+        structures: this.ctl.save.defense.structures,
+        movingUid: this.ctl.movingUid,
+        ghost: this.previewGhost(),
+      },
+      this.routeMode,
+    );
   }
 
   /** What a tap on the ghost tile would do: null when it would build there. */
