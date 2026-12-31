@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { adventureAllySpawnSpots } from "./adventureAllySpawn";
 import { CombatHostBase } from "../../combat/combatHost";
 import { runCombatTickOrder } from "../../combat/combatTickOrder";
 import {
@@ -610,7 +611,37 @@ export class AdventureCombatStage
       alliesCfg,
       enemyDefs,
     );
+    this.placeAlliesNearHero();
     this.syncAllyNameplates();
+  }
+
+  /** Move freshly spawned contract allies beside or behind the hero. */
+  private placeAlliesNearHero(): void {
+    const allies = this.contractAllies.livingAllies();
+    if (allies.length === 0) return;
+    const world = this.layout.world;
+    const radius = this.wu(24);
+    const spots = adventureAllySpawnSpots(
+      { x: this.player.sprite.x, y: this.player.sprite.y },
+      allies.length,
+      this.wu,
+      this.obstacleBlockers,
+      {
+        minX: world.x,
+        maxX: world.x + world.w,
+        minY: world.y,
+        maxY: world.y + world.h,
+      },
+      radius,
+    );
+    allies.forEach((ally, index) => {
+      const spot = spots[index]!;
+      ally.sprite.setPosition(spot.x, spot.y);
+      (ally.sprite.body as Phaser.Physics.Arcade.Body | null)?.reset(
+        spot.x,
+        spot.y,
+      );
+    });
   }
 
   // --- Stage surface --------------------------------------------------------
