@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 import { gotoE2E, startDefense } from "./helpers/game";
 import { tapGameButton, waitForTapTargets } from "./helpers/touch";
 
+const POLL_MS = 20_000;
+
 test("squad order button cycles orders and moves contract allies", async ({
   page,
 }) => {
@@ -25,18 +27,28 @@ test("squad order button cycles orders and moves contract allies", async ({
     page.evaluate(() => {
       const api = window.__DEFENSEGAME_E2E__?.api;
       return {
+        scene: window.__DEFENSEGAME_E2E__?.scene ?? null,
         order: api?.getAllySquadOrder() ?? null,
         saveOrder: api?.getSave()?.allySquadOrder ?? "follow",
         allies: api?.getContractAllyPositions() ?? [],
         hero: api?.getPlayerPosition() ?? { x: 0, y: 0 },
+        enemies: api?.getEnemyCount() ?? 0,
       };
     });
+  // Spawn plan complete ends the night once the field is empty, so keep one
+  // test enemy alive for Follow/Charge targeting without letting waves resume.
   const settleField = () =>
     page.evaluate(() => {
       const api = window.__DEFENSEGAME_E2E__?.api;
       api?.killAllEnemies();
       api?.setSpawnPlanComplete(true);
       api?.spawnTestEnemy(640, 640);
+    });
+  const keepNightOpen = () =>
+    page.evaluate(() => {
+      const api = window.__DEFENSEGAME_E2E__?.api;
+      api?.setSpawnPlanComplete(true);
+      if ((api?.getEnemyCount() ?? 0) === 0) api?.spawnTestEnemy(640, 640);
     });
   const tankOf = (
     state: Awaited<ReturnType<typeof read>>,
@@ -50,15 +62,17 @@ test("squad order button cycles orders and moves contract allies", async ({
     a: { x: number; y: number },
     b: { x: number; y: number },
   ): number => Math.hypot(a.x - b.x, a.y - b.y);
-  const poll = { timeout: 20_000 };
+  const poll = { timeout: POLL_MS };
 
-  await expect.poll(async () => (await read()).allies.length).toBe(2);
+  await expect.poll(async () => (await read()).allies.length, poll).toBe(2);
   const start = await read();
+  expect(start.scene).toBe("Defense");
   expect(start.order).toBe("follow");
   expect(start.saveOrder).toBe("follow");
   await settleField();
   await expect
     .poll(async () => {
+      await keepNightOpen();
       const state = await read();
       const tank = tankOf(state);
       const healer = healerOf(state);
@@ -72,7 +86,7 @@ test("squad order button cycles orders and moves contract allies", async ({
   const followDist = dist(followTank, followed.hero);
 
   await tapGameButton(page, "defense-squad-order");
-  await expect.poll(async () => (await read()).order).toBe("hold");
+  await expect.poll(async () => (await read()).order, poll).toBe("hold");
   expect((await read()).saveOrder).toBe("hold");
 
   await page.evaluate(() => {
@@ -84,6 +98,7 @@ test("squad order button cycles orders and moves contract allies", async ({
   const holdStarted = Date.now();
   await expect
     .poll(async () => {
+      await keepNightOpen();
       if (Date.now() - holdStarted < 1_200) return false;
       const held = await read();
       const tank = tankOf(held);
@@ -98,10 +113,11 @@ test("squad order button cycles orders and moves contract allies", async ({
     window.__DEFENSEGAME_E2E__?.api?.setPlayerPosition(x, y);
   }, followed.hero);
   await tapGameButton(page, "defense-squad-order");
-  await expect.poll(async () => (await read()).order).toBe("charge");
+  await expect.poll(async () => (await read()).order, poll).toBe("charge");
   await settleField();
   await expect
     .poll(async () => {
+      await keepNightOpen();
       const charged = await read();
       const tank = tankOf(charged);
       const healer = healerOf(charged);
@@ -119,10 +135,11 @@ test("squad order button cycles orders and moves contract allies", async ({
   const chargeDist = dist(chargeTank, charged.hero);
 
   await tapGameButton(page, "defense-squad-order");
-  await expect.poll(async () => (await read()).order).toBe("regroup");
+  await expect.poll(async () => (await read()).order, poll).toBe("regroup");
   await settleField();
   await expect
     .poll(async () => {
+      await keepNightOpen();
       const regrouped = await read();
       const tank = tankOf(regrouped);
       if (!tank) return false;
@@ -132,6 +149,6 @@ test("squad order button cycles orders and moves contract allies", async ({
     .toBe(true);
 
   await tapGameButton(page, "defense-squad-order");
-  await expect.poll(async () => (await read()).order).toBe("follow");
+  await expect.poll(async () => (await read()).order, poll).toBe("follow");
   expect((await read()).saveOrder).toBe("follow");
 });

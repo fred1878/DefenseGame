@@ -170,44 +170,62 @@ async function tapAttackOrEnded(page: Page): Promise<"ended" | "ok"> {
   }
 }
 
-async function waitForAdventureUiChange(
+/** Snapshot of combat/UI that an Attack tap is expected to change. */
+async function readAdventureCombatSignature(
   page: Page,
   objectiveTapIds: string[],
-  timeoutMs = 45_000,
-): Promise<void> {
-  const signature = await page.evaluate((objIds) => {
+): Promise<string> {
+  return page.evaluate((objIds) => {
     const api = window.__DEFENSEGAME_E2E__?.api;
     const targets = api?.getUiTapTargets() ?? {};
-    const objs = objIds.some((id) => targets[id] != null);
+    const hps = api?.getLivingEnemyHps?.() ?? [];
     return JSON.stringify({
+      ended: api?.getSave()?.day?.activeRun == null,
       continue: targets["adventure-travel-continue"] != null,
       attack: targets["adventure-attack"] != null,
-      objs,
-      enemies: api?.getLivingEnemyHps?.().length ?? 0,
+      objs: objIds.some((id) => targets[id] != null),
+      enemies: hps.length,
+      hps,
     });
   }, objectiveTapIds);
+}
 
-  await expect
-    .poll(
-      async () =>
-        page.evaluate(
-          ({ objIds, before }) => {
-            const api = window.__DEFENSEGAME_E2E__?.api;
-            if (api?.getSave()?.day?.activeRun == null) return "done";
-            const targets = api.getUiTapTargets();
-            const now = JSON.stringify({
-              continue: targets["adventure-travel-continue"] != null,
-              attack: targets["adventure-attack"] != null,
-              objs: objIds.some((id) => targets[id] != null),
-              enemies: api.getLivingEnemyHps?.().length ?? 0,
-            });
-            return now !== before ? "changed" : "wait";
-          },
-          { objIds: objectiveTapIds, before: signature },
-        ),
-      { timeout: timeoutMs },
-    )
-    .toBe("changed");
+const ATTACK_RETRY_MS = 1_500;
+
+/**
+ * After an Attack tap, wait until combat or the HUD moves. The baseline is
+ * captured *before* the tap so an immediate hit is not missed, and enemy HP
+ * counts even when the swing did not kill. A tap during a swing is rejected,
+ * so Attack is retried about every 1.5s while the button is still up.
+ */
+async function waitForAdventureAttackProgress(
+  page: Page,
+  objectiveTapIds: string[],
+  before: string,
+  timeoutMs = 45_000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  let nextRetryAt = Date.now() + ATTACK_RETRY_MS;
+  while (Date.now() < deadline) {
+    const now = await readAdventureCombatSignature(page, objectiveTapIds);
+    if (now !== before) return;
+    const ended = await page.evaluate(
+      () => window.__DEFENSEGAME_E2E__?.api?.getSave()?.day?.activeRun == null,
+    );
+    if (ended) return;
+    if (Date.now() >= nextRetryAt) {
+      const attackUp = await page.evaluate(() => {
+        const targets =
+          window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {};
+        return targets["adventure-attack"] != null;
+      });
+      if (attackUp) {
+        if ((await tapAttackOrEnded(page)) === "ended") return;
+      }
+      nextRetryAt = Date.now() + ATTACK_RETRY_MS;
+    }
+    await page.waitForTimeout(50);
+  }
 }
 
 type AdventureHudState = {
@@ -253,16 +271,14 @@ async function advanceAdventureRun(
     return "loop";
   }
   if (state.attack) {
+    const before = await readAdventureCombatSignature(page, objectiveTapIds);
     if ((await tapAttackOrEnded(page)) === "ended") return "run-ended";
-    try {
-      await waitForAdventureUiChange(
-        page,
-        objectiveTapIds,
-        Math.min(45_000, deadline - Date.now()),
-      );
-    } catch {
-      // Combat can finish without a visible HUD delta; the outer loop rechecks.
-    }
+    await waitForAdventureAttackProgress(
+      page,
+      objectiveTapIds,
+      before,
+      Math.min(45_000, Math.max(0, deadline - Date.now())),
+    );
     return "loop";
   }
   await page.waitForTimeout(100);

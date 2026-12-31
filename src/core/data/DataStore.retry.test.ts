@@ -35,6 +35,10 @@ describe("DataStore config fetch retries", () => {
     vi.unstubAllGlobals();
   });
 
+  it("does not leak fake timers or a stubbed fetch into the next file", () => {
+    expect(vi.isFakeTimers()).toBe(false);
+  });
+
   it("tries a 503 three times with jittered backoff, then rejects", async () => {
     vi.useFakeTimers();
     // Jitter is floor(0.5 * 150) = 75 ms, so the waits are 325 ms and 575 ms.

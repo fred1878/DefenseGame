@@ -1,7 +1,7 @@
 import { tuning } from "../../tuning/gameTuning";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { SPELL_ICON_ASSETS, spellIconTextureKey } from "../../content/assets";
 import { deriveGroundTapAutoCastSpellIds } from "../../content/spellGroundTapCast";
 import { DAMAGE_NUMBER_KINDS } from "../../config/damageNumbers";
@@ -38,6 +38,12 @@ function rewardLootTableIds(
 }
 
 describe("public data fixtures", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
   it("enemies.json rows include required hp, speed, damage, and weight", () => {
     const enemies = readJson("enemies.json") as Record<
       string,

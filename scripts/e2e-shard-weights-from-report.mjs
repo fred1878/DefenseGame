@@ -20,8 +20,8 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const specDir = join(root, "e2e");
 
-const LOG_LINE =
-  /› e2e\/([a-z0-9_.-]+\.spec\.ts):\d+:\d+[^()]*\((\d+(?:\.\d+)?)(m|s)\)/;
+const LOG_SPEC = /› e2e\/([a-z0-9_.-]+\.spec\.ts):\d+:\d+/;
+const LOG_DURATION = /\((\d+(?:\.\d+)?)(m|s)\)\s*$/;
 
 function fail(message) {
   console.error(`e2e-shard-weights-from-report: ${message}`);
@@ -73,10 +73,11 @@ function fromCiLog(text) {
     if (plain.includes("✘")) continue;
     const zAt = plain.indexOf("Z ");
     const body = zAt >= 0 ? plain.slice(zAt + 2) : plain;
-    const m = body.match(LOG_LINE);
-    if (!m) continue;
-    const key = `e2e/${m[1]}`;
-    perFile.set(key, (perFile.get(key) ?? 0) + parseDuration(m[2], m[3]));
+    const spec = body.match(LOG_SPEC);
+    const dur = body.match(LOG_DURATION);
+    if (!spec || !dur) continue;
+    const key = `e2e/${spec[1]}`;
+    perFile.set(key, (perFile.get(key) ?? 0) + parseDuration(dur[1], dur[2]));
   }
   return perFile;
 }
