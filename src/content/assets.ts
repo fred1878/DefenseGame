@@ -137,6 +137,21 @@ export const GROUND_TOWN_PLAZA_C_TEXTURE = "ground_town_plaza_c";
 export const GROUND_TOWN_PLAZA_D_TEXTURE = "ground_town_plaza_d";
 export const GROUND_TOWN_STREET_AWNING_TEXTURE = "ground_town_street_awning";
 
+/** Daytime lantern lane (street press). tools/street-press-art/build.mjs. */
+export const GROUND_TOWN_LANE_TEXTURE = "ground_town_lane";
+export const GROUND_TOWN_LANE_B_TEXTURE = "ground_town_lane_b";
+export const GROUND_TOWN_LANE_C_TEXTURE = "ground_town_lane_c";
+export const GROUND_TOWN_LANE_D_TEXTURE = "ground_town_lane_d";
+export const GROUND_TOWN_LANE_EDGE_TEXTURE = "ground_town_lane_edge";
+export const GROUND_TOWN_LANE_EDGE_B_TEXTURE = "ground_town_lane_edge_b";
+export const GROUND_TOWN_LANE_EDGE_C_TEXTURE = "ground_town_lane_edge_c";
+export const GROUND_TOWN_LANE_EDGE_D_TEXTURE = "ground_town_lane_edge_d";
+export const GROUND_TOWN_LANE_YARD_TEXTURE = "ground_town_lane_yard";
+export const GROUND_TOWN_LANE_YARD_B_TEXTURE = "ground_town_lane_yard_b";
+export const GROUND_TOWN_LANE_YARD_C_TEXTURE = "ground_town_lane_yard_c";
+export const GROUND_TOWN_LANE_YARD_D_TEXTURE = "ground_town_lane_yard_d";
+export const GROUND_TOWN_LANE_AWNING_TEXTURE = "ground_town_lane_awning";
+
 export const GROUND_TILE_SIZE = 64;
 
 /** Ground tiles loaded in Boot; `GROUND_TILE_TEXTURE` is the fallback floor. */
@@ -203,6 +218,22 @@ export const GROUND_TILE_ASSETS = [
     key: GROUND_TOWN_STREET_AWNING_TEXTURE,
     file: "town_street_awning_128.png",
   },
+  { key: GROUND_TOWN_LANE_TEXTURE, file: "town_lane_64.png" },
+  { key: GROUND_TOWN_LANE_B_TEXTURE, file: "town_lane_b_64.png" },
+  { key: GROUND_TOWN_LANE_C_TEXTURE, file: "town_lane_c_64.png" },
+  { key: GROUND_TOWN_LANE_D_TEXTURE, file: "town_lane_d_64.png" },
+  { key: GROUND_TOWN_LANE_EDGE_TEXTURE, file: "town_lane_edge_64.png" },
+  { key: GROUND_TOWN_LANE_EDGE_B_TEXTURE, file: "town_lane_edge_b_64.png" },
+  { key: GROUND_TOWN_LANE_EDGE_C_TEXTURE, file: "town_lane_edge_c_64.png" },
+  { key: GROUND_TOWN_LANE_EDGE_D_TEXTURE, file: "town_lane_edge_d_64.png" },
+  { key: GROUND_TOWN_LANE_YARD_TEXTURE, file: "town_lane_yard_64.png" },
+  { key: GROUND_TOWN_LANE_YARD_B_TEXTURE, file: "town_lane_yard_b_64.png" },
+  { key: GROUND_TOWN_LANE_YARD_C_TEXTURE, file: "town_lane_yard_c_64.png" },
+  { key: GROUND_TOWN_LANE_YARD_D_TEXTURE, file: "town_lane_yard_d_64.png" },
+  {
+    key: GROUND_TOWN_LANE_AWNING_TEXTURE,
+    file: "town_lane_awning_128.png",
+  },
 ] as const;
 
 /** Expected image size for ground keys that are ruts or decals, not 64 px tiles. */
@@ -218,6 +249,7 @@ export const GROUND_TILE_KEY_SIZES: Partial<
   [GROUND_NIGHT_ROAD_CORNER_B_TEXTURE]: [128, 128],
   [GROUND_NIGHT_CORNER_TRACKS_B_TEXTURE]: [320, 320],
   [GROUND_TOWN_STREET_AWNING_TEXTURE]: [128, 128],
+  [GROUND_TOWN_LANE_AWNING_TEXTURE]: [128, 128],
 };
 
 export type GroundTextureKey = (typeof GROUND_TILE_ASSETS)[number]["key"];

@@ -11,6 +11,7 @@ import { getGearCatalog } from "../gear/gearCatalog";
 import type { GearCatalog } from "../gear/gearTypes";
 import { getLootConfig, type LootConfig } from "../gear/loot";
 import type { CampaignNightLossReason } from "./nightEndMessaging";
+import { reverseSiegePlacePhrase } from "../content/reverseSiegePlaces";
 import { applyDayRewardsDetailed } from "./dayRewards";
 import { unlockedPermanentLine } from "./permanents";
 import { advanceActivityQuests, EMPTY_QUESTS } from "./questRules";
@@ -52,9 +53,10 @@ function carryReverseSiegeSave(save: SaveGame, playerHp: number): SaveGame {
 }
 
 function reverseSiegeHeadline(input: ResolveReverseSiegeEndInput): string {
+  const place = reverseSiegePlacePhrase(input.activityId);
   if (input.quit) return "Left the street.";
-  if (input.won) return "Raid repelled — the market street holds.";
-  if (input.lossReason === "player") return "You fell on the market street.";
+  if (input.won) return `Raid repelled — the ${place} holds.`;
+  if (input.lossReason === "player") return `You fell on the ${place}.`;
   return "The raid broke through — you were driven back.";
 }
 
