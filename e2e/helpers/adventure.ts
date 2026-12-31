@@ -156,6 +156,7 @@ async function tapAttackOrEnded(page: Page): Promise<"ended" | "ok"> {
     if (
       (await tapAdventureButton(page, "adventure-attack", {
         tapLastIfUnsettled: true,
+        timeoutMs: 4_000,
       })) === "run-ended"
     ) {
       return "ended";
@@ -166,6 +167,13 @@ async function tapAttackOrEnded(page: Page): Promise<"ended" | "ok"> {
       () => window.__DEFENSEGAME_E2E__?.api?.getSave()?.day?.activeRun == null,
     );
     if (ended) return "ended";
+    // The Attack control can vanish for a swing. The outer loop retries.
+    if (
+      err instanceof Error &&
+      /never appeared|did not settle|vanished/.test(err.message)
+    ) {
+      return "ok";
+    }
     throw err;
   }
 }
@@ -237,9 +245,17 @@ type AdventureHudState = {
 async function readAdventureHudState(page: Page): Promise<AdventureHudState> {
   return page.evaluate(() => {
     const s = window.__DEFENSEGAME_E2E__;
-    const targets = s?.api?.getUiTapTargets() ?? {};
+    const api = s?.api;
+    const targets = api?.getUiTapTargets() ?? {};
+    const runActive = api?.getSave()?.day?.activeRun != null;
     return {
-      adventure: s?.scene === "Adventure",
+      // Town can stay published under an outing, so the run and HUD decide.
+      adventure:
+        s?.scene === "Adventure" ||
+        runActive ||
+        targets["adventure-attack"] != null ||
+        targets["adventure-travel-continue"] != null ||
+        targets["adventure-flee"] != null,
       continue: targets["adventure-travel-continue"] != null,
       attack: targets["adventure-attack"] != null,
     };
@@ -263,6 +279,7 @@ async function advanceAdventureRun(
     if (
       (await tapAdventureButton(page, "adventure-travel-continue", {
         tapLastIfUnsettled: true,
+        timeoutMs: 8_000,
       })) === "run-ended"
     ) {
       return "run-ended";
