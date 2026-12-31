@@ -1681,7 +1681,7 @@ are kept as a record of that run: `fire-caster` −1.707, `frost-caster` −2.62
 steepness of 1.35; the other strategies use 1. `nightPressure` and
 `resolveNightStages` both apply the strategy steepness to the whole log-odds,
 and `fitCalibrationOffsets` scales its gradient by the same steepness. The
-fixed-seed bands below were recorded on the earlier refit (see
+fixed-seed bands below were re-recorded on these offsets (see
 "Fixed-seed bands").
 
 Tank and survivor offsets. Both offsets were refitted level-only at ridge 1 on
@@ -2504,6 +2504,16 @@ npm run sim:economy -- --runs 60 --seed 1 --quiet --jobs 8 --out sim-output/band
   --write-bands docs/sim-baselines/economy.json \
   --band-seeds $(seq -s, -f sim-output/seeds/s%g 2 20)
 ```
+
+Re-recorded on **31 December 2026** after #1042 set the caster offsets to
+frost −2.622, fire −1.707, lightning −2.102 and spell −1.003, with the same
+31 strategies, seed **1**, 60 runs, 25 nights and reseeds **2–20** for the
+tolerances. Against the earlier 31 December bands below, only the four casters'
+seed-1 values changed: spell-caster's median nights played fell 36 → 31 and
+losses 11 → 6, frost-caster's rose 28 → 31 and 3 → 6, and lightning-caster's
+fell 32 → 31 and 7 → 6; fire-caster stayed at 29 nights and 4 losses. Across
+all strategies the mean nights played fell 30.81 → 30.71, mean losses
+5.81 → 5.71, mean earned gold 25,073 → 25,026 and mean deficit 20.88% → 20.67%.
 
 Last fitted on **31 December 2026** on the shipped tuned power model
 (move-cast bar budget, refitted caster and tank/survivor offsets, destruction /
