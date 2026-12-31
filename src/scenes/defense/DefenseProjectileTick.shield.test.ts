@@ -170,3 +170,33 @@ describe("shield bearer blocks player shots", () => {
     expect(destroy).toHaveBeenCalled();
   });
 });
+
+describe("shield block flash actor scale", () => {
+  it.each([
+    { scale: 0.5, blockRadiusWu: 20, expected: 10 },
+    { scale: 0.75, blockRadiusWu: 20, expected: 15 },
+    { scale: 1, blockRadiusWu: 20, expected: 20 },
+    { scale: 0.5, blockRadiusWu: 2, expected: 3 },
+    { scale: 0.75, blockRadiusWu: 2, expected: 4.5 },
+    { scale: 1, blockRadiusWu: 2, expected: 6 },
+  ])(
+    "draws a $blockRadiusWu WU shield flash at scale $scale",
+    ({ scale, blockRadiusWu, expected }) => {
+      const { target } = bearer(60);
+      (
+        target.enemy as unknown as {
+          combatTuning: { shield: { blockRadiusWu: number } };
+        }
+      ).combatTuning.shield.blockRadiusWu = blockRadiusWu;
+      const { p } = shot(60, 0);
+      const host = mockHost([p], [target]);
+      host.wu = (n: number) => n * scale;
+
+      tickDefenseProjectiles(host, 16);
+
+      expect(host.flashNova).toHaveBeenCalledWith(60, 0, expected, {
+        blastTextureKey: expect.any(String),
+      });
+    },
+  );
+});

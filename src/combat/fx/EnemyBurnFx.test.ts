@@ -18,6 +18,7 @@ function mockScene() {
     y?: number;
   }> = [];
   const scene = {
+    registry: { get: () => undefined },
     time: { now: 0 },
     textures: {
       exists: (key: string) =>
@@ -95,6 +96,7 @@ describe("EnemyBurnFxController", () => {
 
   it("throws when burn starts but art is missing", () => {
     const scene = {
+      registry: { get: () => undefined },
       textures: { exists: () => false },
       anims: { exists: () => false },
       add: { sprite: vi.fn() },

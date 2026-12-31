@@ -14,7 +14,6 @@ export {
   type ShopHeaderView,
   filterChips,
   shopHeader,
-  shopSections,
 } from "./shopPanelTabs";
 export {
   type DetailView,

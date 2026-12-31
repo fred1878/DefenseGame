@@ -7,6 +7,7 @@ import {
 } from "../../content/iceFxAssets";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
 import { fxTextureGuard } from "../../content/fxGuard";
+import { worldDisplayPx } from "../../config/worldScale";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.obstacleBlock;
 
@@ -28,8 +29,8 @@ function playIceWallSegmentSurfaceFx(
       y: worldY,
       depth: DEPTH + 0.5,
       alpha: ICE_FX_ROOT_ALPHA,
-      width: ICE_FX_ROOT_DISPLAY_PX,
-      height: ICE_FX_ROOT_DISPLAY_PX,
+      width: worldDisplayPx(ICE_FX_ROOT_DISPLAY_PX, scene.registry),
+      height: worldDisplayPx(ICE_FX_ROOT_DISPLAY_PX, scene.registry),
     },
     registerWorldDraw,
   );

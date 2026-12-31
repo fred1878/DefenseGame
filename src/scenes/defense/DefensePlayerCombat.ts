@@ -89,7 +89,7 @@ export class DefensePlayerCombat {
     scene.tweens.add({
       targets: sprite,
       alpha: 0,
-      scale: scaleEnd,
+      scale: scaleEnd * adventureActorScale(scene.registry),
       duration: durationMs,
       ease: "Quad.easeOut",
       onComplete: () => sprite.destroy(),

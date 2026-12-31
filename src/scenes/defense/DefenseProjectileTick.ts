@@ -288,7 +288,7 @@ function blockPlayerProjectile(
   if (p.iceBoltFx) destroyIceBoltProjectileFx(p);
   if (p.pvfxFlightFx) destroyPvfxProjectileFx(p);
   p.sprite.destroy();
-  host.flashNova(x, y, Math.max(6, shield.blockRadiusWu), {
+  host.flashNova(x, y, host.wu(Math.max(6, shield.blockRadiusWu)), {
     blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave,
   });
 }
@@ -464,7 +464,8 @@ function detonateStructureShot(
       }),
     );
   }
-  host.flashNova(detonation.x, detonation.y, detonation.radiusWu, {
+  // Structure shots store the blast radius in world units, unlike spell shots.
+  host.flashNova(detonation.x, detonation.y, radiusPx, {
     blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave,
   });
 }

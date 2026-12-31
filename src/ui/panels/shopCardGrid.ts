@@ -4,8 +4,8 @@ import { type Card, createCard } from "../gearPanel/gearPanelChrome";
 import type { ShopCardView } from "../gearPanel/shopPanelView";
 import type { ShopSkin } from "../theme/shopTheme";
 
-/** First row of the grid: the taller slips still leave four rows above the item sheet. */
-const GRID_TOP = 214;
+/** First row of the grid: chips, sort and page arrows share the row above. */
+const GRID_TOP = 196;
 const ROW_PITCH = 136;
 const COLS_X = [16, 278] as const;
 

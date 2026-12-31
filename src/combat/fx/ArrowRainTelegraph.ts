@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
+import { worldDisplayPx } from "../../config/worldScale";
 
 export type ArrowRainTelegraphPalette = {
   fill: number;
@@ -94,7 +95,11 @@ export function updateArrowRainTelegraph(
   const strokeColor = scaleTelegraphRgb(pal.stroke, colorScale);
 
   telegraph.gfx.clear();
-  telegraph.gfx.lineStyle(3, strokeColor, strokeAlpha);
+  telegraph.gfx.lineStyle(
+    3 * worldDisplayPx(1, telegraph.gfx.scene.registry),
+    strokeColor,
+    strokeAlpha,
+  );
   telegraph.gfx.fillStyle(fillColor, fillAlpha);
   telegraph.gfx.strokeCircle(telegraph.zoneX, telegraph.zoneY, r);
   telegraph.gfx.fillCircle(telegraph.zoneX, telegraph.zoneY, r);
@@ -102,7 +107,7 @@ export function updateArrowRainTelegraph(
   if (!raining) {
     const inner = r * (0.35 + t * 0.45);
     telegraph.gfx.lineStyle(
-      2,
+      worldDisplayPx(2, telegraph.gfx.scene.registry),
       scaleTelegraphRgb(pal.inner, TELEGRAPH_WINDUP_COLOR_SCALE),
       0.25 + t * 0.35,
     );
