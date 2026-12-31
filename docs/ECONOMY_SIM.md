@@ -2617,6 +2617,16 @@ npm run sim:economy -- --runs 60 --seed 1 --quiet --jobs 8 --out sim-output/band
   --band-seeds $(seq -s, -f sim-output/seeds/s%g 2 20)
 ```
 
+Re-recorded on **31 December 2026** after the halfway joint refit (see
+"Halfway joint refit (31 December 2026)"), with the same 31 strategies, seed
+**1**, 60 runs, 25 nights and reseeds **2–20** for the tolerances. Against the
+#1092 bands, seed-1 values changed for all 31 strategies, and 126 metrics were
+outside the previous bands. Median nights played: frost-caster 31 → 29,
+spell-caster 31 → 32, lightning-caster 31 → 32, fire-caster unchanged at 29,
+and no-spend 69 → 83. No-spend's finished share fell 76.7% → 70%. Across all
+strategies the mean nights played fell 30.71 → 30.65, mean losses 5.71 → 5.65,
+mean earned gold 25,026 → 24,847 and mean deficit 20.67% → 19.96%.
+
 Re-recorded on **31 December 2026** after #1042 set the caster offsets to
 frost −2.622, fire −1.707, lightning −2.102 and spell −1.003, with the same
 31 strategies, seed **1**, 60 runs, 25 nights and reseeds **2–20** for the
