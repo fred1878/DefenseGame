@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { playUiSfx, type UiSfx } from "../../audio/uiSfx";
 import { GAME } from "../../config";
 import { structureBodyTexture } from "../../content/structureAssets";
 import type {
@@ -156,6 +157,11 @@ export class FortifyUi {
     registerUi: (go: Phaser.GameObjects.GameObject) => void,
   ) {
     const { height } = GAME;
+    playUiSfx(scene, "panelOpen");
+    const sfx = (id: UiSfx, fn: () => void) => () => {
+      playUiSfx(this.scene, id);
+      fn();
+    };
     this.root = scene.add.container(0, 0).setDepth(200).setScrollFactor(0);
     registerUi(this.root);
     this.kit = new DgKit(scene, this.root);
@@ -174,7 +180,10 @@ export class FortifyUi {
       );
     }
 
-    this.head = kit.header("Fortify", () => handlers.onClose());
+    this.head = kit.header(
+      "Fortify",
+      sfx("panelClose", () => handlers.onClose()),
+    );
     this.tabs = kit.tabs([
       { label: "Base", icon: "shield", onTap: () => this.pickMode(false) },
       { label: "Sandbox", icon: "sparkles", onTap: () => this.pickMode(true) },
@@ -208,7 +217,7 @@ export class FortifyUi {
       "",
       "neutral",
       null,
-      () => handlers.onSpendStone(),
+      sfx("click", () => handlers.onSpendStone()),
       { size: 11 },
     );
     this.mortarCapBtn = kit.button(
@@ -219,7 +228,7 @@ export class FortifyUi {
       "",
       "neutral",
       null,
-      () => handlers.onSpendMortar(),
+      sfx("click", () => handlers.onSpendMortar()),
       { size: 11 },
     );
     this.resinCapBtn = kit.button(
@@ -230,7 +239,7 @@ export class FortifyUi {
       "",
       "neutral",
       null,
-      () => handlers.onSpendResin(),
+      sfx("click", () => handlers.onSpendResin()),
       { size: 11 },
     );
     // Canvas: a wrapped, centre-aligned hint line (no wrap or align on a BitmapText).
@@ -301,7 +310,7 @@ export class FortifyUi {
       "Done",
       "neutral",
       null,
-      () => handlers.onDone(),
+      sfx("click", () => handlers.onDone()),
       { size: 14 },
     );
     this.repairOneBtn = kit.button(
@@ -357,7 +366,7 @@ export class FortifyUi {
       "Copy base",
       "neutral",
       "refresh",
-      () => handlers.onCopyBase(),
+      sfx("click", () => handlers.onCopyBase()),
       { size: 14 },
     );
     this.clearBtn = kit.button(
@@ -368,14 +377,16 @@ export class FortifyUi {
       "Clear",
       "sell",
       "close",
-      () => handlers.onClearLayout(),
+      sfx("click", () => handlers.onClearLayout()),
       { size: 14 },
     );
     kit.whenTitleFontReady(() => undefined);
   }
 
   private pickMode(sandbox: boolean): void {
-    if (sandbox !== this.sandbox) this.handlers.onToggleMode();
+    if (sandbox === this.sandbox) return;
+    playUiSfx(this.scene, "tab");
+    this.handlers.onToggleMode();
   }
 
   /** Tap targets for e2e (screen centres). */
@@ -608,9 +619,10 @@ export class FortifyUi {
         ring.strokeRoundedRect(x - 2, y - 2, CARD_W + 4, CARD_H + 4, 12);
         this.paletteLayer.add(ring);
       }
-      const tap = kit.tap(x, y, CARD_W, CARD_H, () =>
-        this.handlers.onArm(entry.armed ? null : entry.typeId),
-      );
+      const tap = kit.tap(x, y, CARD_W, CARD_H, () => {
+        playUiSfx(this.scene, "click");
+        this.handlers.onArm(entry.armed ? null : entry.typeId);
+      });
       this.paletteCards.push({ typeId: entry.typeId, tap });
     });
   }

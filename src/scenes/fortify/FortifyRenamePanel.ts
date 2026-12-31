@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { playUiSfx } from "../../audio/uiSfx";
 import { GAME } from "../../config";
 import { DgKit, type Tap } from "../../ui/gearPanel/dgPanelKit";
 import { DG_THEME, hexToInt } from "../../ui/theme/dgTheme";
@@ -110,6 +111,7 @@ export class FortifyRenamePanel {
     };
     act("rename:cancel", "Cancel", 0, "neutral", () => handlers.onCancel());
     act("rename:clear", "Clear", 1, "sell", () => {
+      playUiSfx(scene, "click");
       this.text = "";
       this.upper = true;
       this.paint();
@@ -186,6 +188,10 @@ export class FortifyRenamePanel {
         onTap: () => void,
         w = kw,
       ): void => {
+        const tapKey = (): void => {
+          playUiSfx(this.scene, "click");
+          onTap();
+        };
         kit.box(x, y, w, KEY_H, {
           fill: DG_THEME.buttonNeutral,
           stroke: DG_THEME.borderSteel,
@@ -199,7 +205,7 @@ export class FortifyRenamePanel {
           originX: 0.5,
           originY: 0.5,
         });
-        const tap = kit.tap(x, y, w, KEY_H, onTap);
+        const tap = kit.tap(x, y, w, KEY_H, tapKey);
         this.keyTaps.push({ id, tap });
         x += w + KEY_GAP;
       };
@@ -240,7 +246,10 @@ export class FortifyRenamePanel {
     this.keyLayer.add(line);
     this.keyTaps.push({
       id: "rename:space",
-      tap: kit.tap(PAD, spaceY, sw, KEY_H, () => this.type(" ")),
+      tap: kit.tap(PAD, spaceY, sw, KEY_H, () => {
+        playUiSfx(this.scene, "click");
+        this.type(" ");
+      }),
     });
   }
 

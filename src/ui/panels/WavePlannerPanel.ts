@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { playUiSfx } from "../../audio/uiSfx";
 import type { DataStore, WaveGroup } from "../../core/data/DataStore";
 import { listPlayableDefenseEnemyIds } from "../../systems/endlessEnemyRoster";
 import {
@@ -45,7 +46,7 @@ export class WavePlannerPanel extends RosterPanelBase {
     onDismiss?: () => void,
     onEditLayout?: () => void,
   ) {
-    super(store, onDismiss);
+    super(scene, store, onDismiss);
     this.onStart = onStart;
 
     const enemyIds = listPlayableDefenseEnemyIds(store);
@@ -64,6 +65,7 @@ export class WavePlannerPanel extends RosterPanelBase {
         onBumpField: (enemyId, field, delta) =>
           this.bumpField(enemyId, field, delta),
         onGroupLayoutChanged: () => {
+          playUiSfx(scene, "tab");
           scroll.applyScroll(scroll.scrollY);
           this.refreshSelection();
         },
@@ -154,6 +156,7 @@ export class WavePlannerPanel extends RosterPanelBase {
   }
 
   private bumpField(enemyId: string, field: NumField, delta: number): void {
+    playUiSfx(this.scene, "click");
     if (field === "count") {
       const next = clampWavePlannerCount(
         (this.counts.get(enemyId) ?? WAVE_PLANNER_COUNT_MIN) + delta,

@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { playUiSfx } from "../../audio/uiSfx";
 import type { DataStore } from "../../core/data/DataStore";
 import type { ModalPanel } from "../../input/modalBackdrop";
 import { sumChallengeRating } from "../../systems/challengeRating";
@@ -29,9 +30,14 @@ export abstract class RosterPanelBase {
   protected startBtn: ReturnType<typeof createTouchButton> | null = null;
   protected closeBtn: ReturnType<typeof createTouchButton> | null = null;
 
-  constructor(store: DataStore, onDismiss?: () => void) {
+  constructor(
+    protected readonly scene: Phaser.Scene,
+    store: DataStore,
+    onDismiss?: () => void,
+  ) {
     this.store = store;
     this.onDismiss = onDismiss;
+    playUiSfx(scene, "panelOpen");
   }
 
   /** Selected ids in insertion order. */
@@ -64,6 +70,7 @@ export abstract class RosterPanelBase {
   }
 
   protected toggleSelect(enemyId: string): void {
+    playUiSfx(this.scene, "click");
     if (this.selectedIds.has(enemyId)) {
       this.selectedIds.delete(enemyId);
     } else {
@@ -91,6 +98,7 @@ export abstract class RosterPanelBase {
   close(): void {
     if (this.tornDown || this.closed) return;
     this.closed = true;
+    playUiSfx(this.scene, "panelClose");
     this.modal.suspend();
     this.onDismiss?.();
   }
@@ -100,6 +108,7 @@ export abstract class RosterPanelBase {
     if (this.tornDown) throw new Error("RosterPanel.reopen after destroy");
     if (!this.closed) return;
     this.closed = false;
+    playUiSfx(this.scene, "panelOpen");
     this.modal.resume();
     this.refreshStartButton();
     this.refreshChallengeRating();
@@ -120,6 +129,9 @@ export abstract class RosterPanelBase {
     if (this.startBtn?.container.active) this.startBtn.container.destroy();
     if (this.closeBtn?.container.active) this.closeBtn.container.destroy();
     if (this.root.active) this.root.destroy();
-    if (wasOpen) this.onDismiss?.();
+    if (wasOpen) {
+      playUiSfx(this.scene, "panelClose");
+      this.onDismiss?.();
+    }
   }
 }

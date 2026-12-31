@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { playUiSfx } from "../../audio/uiSfx";
+import { playPanelSfx } from "../gearPanel/panelSfx";
 import { GAME } from "../../config";
 import { readActiveSaveSlot } from "../../core/save/activeSlot";
 import { saveFailure, saveFailureMessage } from "../../core/save/saveHealth";
@@ -191,9 +192,10 @@ export class SaveMenuPanel {
           letterSpacing: 1,
         },
       );
-      const tap = kit.tap(x, cy - l.rowH / 2, l.rowW, l.rowH, () =>
-        this.dispatch({ type: "select", index: slot.index }),
-      );
+      const tap = kit.tap(x, cy - l.rowH / 2, l.rowW, l.rowH, () => {
+        playPanelSfx(this.kit.scene, "click");
+        this.dispatch({ type: "select", index: slot.index });
+      });
       this.rows.push({
         index: slot.index,
         bg,
@@ -254,6 +256,7 @@ export class SaveMenuPanel {
     const { state, effect } = reduceSaveMenu(this.state, command);
     this.state = state;
     if (effect.type === "write") {
+      playPanelSfx(this.kit.scene, "equip");
       const result = writeSaveSlot(effect.index, this.getSave());
       this.state = applyWriteResult(
         this.state,
@@ -262,6 +265,7 @@ export class SaveMenuPanel {
         saveFailureMessage(saveFailure()) ?? undefined,
       );
     } else if (effect.type === "delete") {
+      playPanelSfx(this.kit.scene, "sell");
       deleteSaveSlot(effect.index);
       this.state = applyDeleteResult(this.state, effect.index);
     } else if (effect.type === "startNew" || effect.type === "deleteActive") {
@@ -276,8 +280,11 @@ export class SaveMenuPanel {
         this.destroy();
         return;
       }
+      playPanelSfx(this.kit.scene, "error");
       this.state = createSaveMenuState(listSaveSlots(), readActiveSaveSlot());
       this.state.status = "That save is no longer available.";
+    } else {
+      playPanelSfx(this.kit.scene, "click");
     }
     this.refresh();
   }
