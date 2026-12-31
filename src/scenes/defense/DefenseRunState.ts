@@ -177,7 +177,7 @@ export class DefenseRunState
   /** The campaign night-end card, while it is on screen (e2e panel taps). */
   nightSummary: NightLootSummaryPanel | null = null;
 
-  /** Render-only hit feedback, created on the night's first hit. */
+  /** Hit feedback, including the melee-crit freeze, created on the night's first hit. */
   hitFeel: DefenseHitFeel | null = null;
 
   // Spells.

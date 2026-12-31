@@ -36,8 +36,8 @@ function events() {
         (map.get(name) ?? []).filter((l) => l.fn !== fn),
       );
     },
-    emit(name: string): void {
-      for (const l of [...(map.get(name) ?? [])]) l.fn.call(l.ctx);
+    emit(name: string, ...args: unknown[]): void {
+      for (const l of [...(map.get(name) ?? [])]) l.fn.call(l.ctx, ...args);
     },
     count(name: string): number {
       return (map.get(name) ?? []).length;
@@ -126,6 +126,151 @@ function setup() {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+it("pauses gameplay tweens but leaves hit flashes and UI tweens running", () => {
+  vi.stubGlobal("window", {
+    location: { href: "http://localhost/?hitStop=1", search: "?hitStop=1" },
+  });
+  const t = setup();
+  const gameplay = {
+    paused: false,
+    targets: [{ scrollFactorX: 1 }],
+    pause() {
+      this.paused = true;
+    },
+    resume() {
+      this.paused = false;
+    },
+  };
+  const flash = {
+    paused: false,
+    hitFeelLive: true,
+    targets: [{}],
+    pause() {
+      this.paused = true;
+    },
+    resume() {
+      this.paused = false;
+    },
+  };
+  const ui = {
+    paused: false,
+    targets: [{ scrollFactorX: 0 }],
+    pause() {
+      this.paused = true;
+    },
+    resume() {
+      this.paused = false;
+    },
+  };
+  const already = {
+    paused: true,
+    targets: [{ scrollFactorX: 1 }],
+    pause() {
+      this.paused = true;
+    },
+    resume() {
+      this.paused = false;
+    },
+  };
+  Object.assign(t.scene, {
+    tweens: { getTweens: () => [gameplay, flash, ui, already] },
+    time: { now: 0, paused: false },
+    physics: {
+      world: {
+        isPaused: false,
+        pause() {
+          this.isPaused = true;
+        },
+        resume() {
+          this.isPaused = false;
+        },
+      },
+    },
+    anims: { globalTimeScale: 1 },
+  });
+  t.hit(t.a, 10, true);
+  expect(t.fx.frozen).toBe(true);
+  expect(gameplay.paused).toBe(true);
+  expect(flash.paused).toBe(false);
+  expect(ui.paused).toBe(false);
+  t.fx.noteFrozenUpdate();
+  t.scene.events.emit("preupdate", 0, 30);
+  t.scene.events.emit("preupdate", 0, 40);
+  expect(t.fx.frozen).toBe(false);
+  expect(gameplay.paused).toBe(false);
+  expect(already.paused).toBe(true);
+  vi.unstubAllGlobals();
+});
+
+it("does not start a full freeze when hit-stop is disabled, and restores a paused physics world", () => {
+  vi.stubGlobal("window", {
+    location: { href: "http://localhost/?hitStop=1", search: "?hitStop=1" },
+  });
+  const off = setup();
+  setHitStopEnabled(off.phaserScene, false);
+  Object.assign(off.scene, {
+    tweens: { getTweens: () => [] },
+    time: { now: 0, paused: false },
+    physics: {
+      world: {
+        isPaused: false,
+        pause() {
+          this.isPaused = true;
+        },
+        resume() {
+          this.isPaused = false;
+        },
+      },
+    },
+    anims: { globalTimeScale: 1 },
+  });
+  off.hit(off.a, 10, true);
+  expect(off.fx.frozen).toBe(false);
+
+  const t = setup();
+  const loose = {
+    paused: false,
+    pause() {
+      this.paused = true;
+    },
+    resume() {
+      this.paused = false;
+    },
+  };
+  const world = {
+    isPaused: true,
+    pause() {
+      this.isPaused = true;
+    },
+    resume() {
+      this.isPaused = false;
+    },
+  };
+  Object.assign(t.scene, {
+    tweens: { getTweens: () => [loose] },
+    time: { now: 5, paused: false },
+    physics: { world },
+    anims: { globalTimeScale: 1 },
+  });
+  t.hit(t.a, 10, true);
+  expect(t.fx.frozen).toBe(true);
+  expect(loose.paused).toBe(true);
+  t.fx.noteFrozenUpdate();
+  t.scene.events.emit("preupdate", 0, 80);
+  expect(t.fx.frozen).toBe(false);
+  expect(world.isPaused).toBe(true);
+  expect(loose.paused).toBe(false);
+  vi.unstubAllGlobals();
+});
+
+it("ignores clock and update notes after destroy, and notes only while frozen", () => {
+  const t = setup();
+  t.fx.noteFrozenUpdate();
+  t.fx.destroy();
+  t.fx.applyGameplayClock();
+  expect(t.fx.destroyed).toBe(true);
 });
 
 describe("DefenseHitFeel", () => {

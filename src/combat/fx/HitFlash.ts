@@ -119,5 +119,7 @@ export function flashSpriteTint(
     },
     onComplete: () => finishFlash(sprite),
   });
+  // Hit-stop freezes gameplay tweens but lets the hit flash keep fading.
+  (tween as unknown as { hitFeelLive?: boolean }).hitFeelLive = true;
   sprite.setData(TIMER_KEY, tween);
 }

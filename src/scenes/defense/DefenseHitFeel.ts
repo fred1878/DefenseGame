@@ -12,6 +12,8 @@ import {
   isHitStopEnabled,
   prefersReducedMotion,
 } from "../../core/render/hitFeelSettings";
+import { isE2EEnabled } from "../../e2e/e2eMode";
+import { setHitStopClockOffsetMs } from "../../combat/fx/hitStopClock";
 import type { EnemyInstance } from "../../entities/Enemy";
 
 type Point = { x: number; y: number };
@@ -39,6 +41,19 @@ type Stop = {
   player: Snapshot;
 };
 
+type TweenLike = Phaser.Tweens.Tween & {
+  paused: boolean;
+  hitFeelLive?: boolean;
+  targets?: unknown[];
+};
+
+type HeldSystems = {
+  clockPaused: boolean;
+  physicsPaused: boolean;
+  animScale: number;
+  tweens: TweenLike[];
+};
+
 export type HitFeelWorld = {
   enemies: readonly EnemyInstance[];
   player: { sprite: Phaser.Physics.Arcade.Sprite };
@@ -55,9 +70,12 @@ function snapshot(sprite: Phaser.Physics.Arcade.Sprite, id = ""): Snapshot {
 }
 
 /**
- * Render-only hit feedback for Defense. Positions and animation frames are
- * swapped just before the scene draws and put back immediately afterwards, so
- * the simulation, physics, input and pathing always read the real values.
+ * Hit feedback for Defense. Flinch offsets are swapped onto sprites just
+ * before the scene draws and put back immediately afterwards.
+ * A player melee crit also freezes gameplay for 60 ms: the Defense update,
+ * physics, the scene clock, sprite animations and gameplay tweens. Damage
+ * numbers and hit flashes keep animating, and UI tweens stay live.
+ * Frozen time is removed from the gameplay clock so play does not catch up.
  * Creates no display objects and no timers.
  */
 export class DefenseHitFeel {
@@ -65,12 +83,22 @@ export class DefenseHitFeel {
   private readonly restore: Array<() => void> = [];
   private stop: Stop | null = null;
   private disposed = false;
+  /** Systems paused by the current full-game freeze, restored on resume. */
+  private held: HeldSystems | null = null;
+  /** Completed freeze time, excluded from the gameplay clock. */
+  private frozenMs = 0;
+  private frozenUpdates = 0;
+  /** Freeze age from frame deltas, so a paused wall clock cannot hold it. */
+  private frozenAgeMs = 0;
+  /** Gameplay time captured when the current freeze began. */
+  private holdAt = 0;
 
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly world: HitFeelWorld,
     private readonly clock: () => number = () => performance.now(),
   ) {
+    scene.events.on("preupdate", this.beforeUpdate, this);
     scene.events.on("prerender", this.beforeRender, this);
     scene.events.on("render", this.afterRender, this);
     scene.events.on("pause", this.clear, this);
@@ -81,6 +109,101 @@ export class DefenseHitFeel {
 
   get destroyed(): boolean {
     return this.disposed;
+  }
+
+  /** True while gameplay is held by a hit-stop. */
+  get frozen(): boolean {
+    return this.held !== null;
+  }
+
+  /**
+   * Hold the gameplay clock back by the time spent frozen, so buffs, gear and
+   * cooldowns measured against scene.time.now do not lose the frozen time.
+   * Phaser rewrites time.now every frame, so this runs once per update.
+   */
+  applyGameplayClock(): void {
+    if (this.disposed) return;
+    const raw = this.scene.time.now;
+    // Anchor the offset to the scene clock itself. Wall time and the smoothed
+    // scene clock drift apart by a few ms, which made gameplay time step back.
+    const offset = this.held ? raw - this.holdAt : this.frozenMs;
+    this.frozenMs = offset;
+    setHitStopClockOffsetMs(this.scene.registry, Math.max(0, offset));
+    if (offset !== 0) this.scene.time.now = raw - offset;
+  }
+
+  /** Count a skipped gameplay update so a slow frame still shows the freeze. */
+  noteFrozenUpdate(): void {
+    if (this.held) this.frozenUpdates += 1;
+  }
+
+  private hitStopAllowed(): boolean {
+    if (!isHitStopEnabled(this.scene) || prefersReducedMotion()) return false;
+    return true;
+  }
+
+  private fullFreezeAllowed(): boolean {
+    // Callers already require hitStopAllowed(). E2E and Vitest stay unfrozen
+    // unless the page opts in with hitStop=1.
+    return !((isE2EEnabled() || inVitest()) && !hitStopOptIn());
+  }
+
+  private beforeUpdate(_time: number, delta = 0): void {
+    if (!this.held) return;
+    this.frozenAgeMs += Math.max(0, delta);
+    const stop = this.stop;
+    const elapsed = this.frozenAgeMs;
+    const done =
+      !stop ||
+      !this.hitStopAllowed() ||
+      (elapsed >= HIT_FEEL.hitStopMs && this.frozenUpdates > 0) ||
+      elapsed >= 250;
+    if (done) {
+      this.releaseFreeze();
+      this.stop = null;
+    }
+  }
+
+  private holdFreeze(): void {
+    const scene = this.scene;
+    const tweens: TweenLike[] = [];
+    for (const tween of scene.tweens.getTweens() as TweenLike[]) {
+      if (tween.paused || tween.hitFeelLive) continue;
+      const targets = tween.targets || [];
+      const ui =
+        targets.length > 0 &&
+        targets.every(
+          (t: unknown) => (t as { scrollFactorX?: number }).scrollFactorX === 0,
+        );
+      if (ui) continue;
+      tween.pause();
+      tweens.push(tween);
+    }
+    this.held = {
+      clockPaused: scene.time.paused,
+      physicsPaused: scene.physics.world.isPaused,
+      animScale: scene.anims.globalTimeScale,
+      tweens,
+    };
+    this.frozenUpdates = 0;
+    this.frozenAgeMs = 0;
+    scene.time.paused = true;
+    scene.physics.world.pause();
+    scene.anims.globalTimeScale = 0;
+  }
+
+  private releaseFreeze(): void {
+    const held = this.held;
+    if (!held) return;
+    this.held = null;
+    // The next update anchors frozenMs to the scene clock.
+    const scene = this.scene;
+    scene.time.paused = held.clockPaused;
+    if (!held.physicsPaused) scene.physics.world.resume();
+    scene.anims.globalTimeScale = held.animScale;
+    for (const tween of held.tweens) {
+      tween.resume();
+    }
   }
 
   onEnemyHit(
@@ -97,7 +220,7 @@ export class DefenseHitFeel {
 
     if (
       impact.hitStop &&
-      isHitStopEnabled(this.scene) &&
+      this.hitStopAllowed() &&
       this.scene.cameras.main.worldView.contains(enemy.sprite.x, enemy.sprite.y)
     ) {
       // No cooldown: a crit starts a new stop as soon as the previous one ends.
@@ -146,6 +269,10 @@ export class DefenseHitFeel {
       enemies,
       player: snapshot(this.world.player.sprite),
     };
+    if (this.fullFreezeAllowed()) {
+      this.holdAt = this.scene.time.now;
+      this.holdFreeze();
+    }
   }
 
   /** The hit-stop draws at least one frame, even when the frame rate dips. */
@@ -159,6 +286,7 @@ export class DefenseHitFeel {
     ) {
       return stop;
     }
+    this.releaseFreeze();
     this.stop = null;
     return null;
   }
@@ -167,6 +295,7 @@ export class DefenseHitFeel {
     this.afterRender();
     const now = this.clock();
     if (prefersReducedMotion()) {
+      this.releaseFreeze();
       this.stop = null;
       this.flinches.clear();
       return;
@@ -258,6 +387,7 @@ export class DefenseHitFeel {
   private clear(): void {
     this.afterRender();
     this.flinches.clear();
+    this.releaseFreeze();
     this.stop = null;
   }
 
@@ -266,11 +396,25 @@ export class DefenseHitFeel {
     this.disposed = true;
     this.clear();
     const events = this.scene.events;
+    events.off("preupdate", this.beforeUpdate, this);
     events.off("prerender", this.beforeRender, this);
+    setHitStopClockOffsetMs(this.scene.registry, 0);
     events.off("render", this.afterRender, this);
     events.off("pause", this.clear, this);
     events.off("sleep", this.clear, this);
     events.off("shutdown", this.destroy, this);
     events.off("destroy", this.destroy, this);
+  }
+}
+
+function inVitest(): boolean {
+  return typeof process !== "undefined" && process.env?.VITEST === "true";
+}
+
+function hitStopOptIn(): boolean {
+  try {
+    return new URLSearchParams(window.location.search).get("hitStop") === "1";
+  } catch {
+    return false;
   }
 }

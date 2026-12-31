@@ -312,7 +312,7 @@ Arcane uses the *Arcane Blurple* palette ([color-hex palette 1031263](https://ww
   "stroke": "#1c0039",
   "strokeThickness": 4,
   "fontSize": 18,
-  "critFontSize": 32,
+  "critFontSize": 26,
   "motion": {
     "durationMs": 840,
     "fadeStartT": 0.45,
@@ -336,9 +336,11 @@ The first block is the `hit-flash.json` entry (`tint` is `0x9e56ff`); the second
 
 ### Hit feel in the Defense scene
 
-Crit numbers are golden orange with a dark blue outline and are larger (32, against 18 for a normal hit), with a 1.9× pop that settles over at least 180 ms. Direct hits amplified by a curse or Brittle are lime and size 25; a crit keeps its crit styling, and incoming damage to the player keeps its red number.
+Crit numbers are golden orange with a dark blue outline and are larger (26, against 18 for a normal hit), with a 1.9× pop that settles over at least 180 ms. Direct hits amplified by a curse or Brittle are lime and size 22; a crit keeps its crit styling, and incoming damage to the player keeps its red number.
 
-The Defense scene adds render-only feedback in `src/scenes/defense/DefenseHitFeel.ts`. Direct hits make a surviving enemy's sprite flinch away from the hero and ease back over 150 ms. The hero's own melee weapon crits hold the drawn positions and animation frames of the hero and enemies for 60 ms, with no cooldown between freezes. Crits that land during a freeze share it and do not extend it. Pausing, sleeping or shutting down the scene clears the effect. Spells, ranged attacks, procs and damage over time do not freeze the battlefield, and burn, lingering and channel ticks also cause no flinch. Everything is restored right after rendering, so movement, physics and the simulation are unchanged. Hit-stop can be turned off in Settings → Combat; the device's reduced-motion preference disables these motion effects.
+Damage numbers spread apart to avoid overlapping one another, and they may overlap HP bars, nameplates and sprites. Each label reserves the area covered by its remaining rise, waves, jitter and pop. The label is measured again whenever its text or size changes. Before camera clamping, a label moves at most one unscaled label width sideways, one label height up or half a label height down from its natural spawn spot. Labels of visible targets are then clamped to the camera. Within that range the label takes the nearest free spot; if none is free, it takes the spot with the least total overlap area, breaking ties by nearest and then upward. Layout never removes, hides or merges a live damage number. The usual aggregation of recent hits on the same target with the same kind and crit status still applies.
+
+The Defense scene adds hit feedback in `src/scenes/defense/DefenseHitFeel.ts`. Direct hits make a surviving enemy's sprite flinch away from the hero and ease back over 150 ms. The hero's own melee weapon crits freeze Defense gameplay for 60 ms: the scene update, physics, the scene clock, sprite animations and gameplay tweens. The frozen time is removed from the gameplay clock, so nothing catches up or jumps when play resumes. Damage numbers and hit flashes keep animating, and UI tweens and input stay live. There is no cooldown between freezes. Crits that land during a freeze share it and do not extend it. Pausing, sleeping or shutting down the scene clears the effect. Spells, ranged attacks, procs and damage over time do not freeze the battlefield, and burn, lingering and channel ticks also cause no flinch. Under ?e2e=1, and in Vitest, the full freeze stays off unless the page also sets hitStop=1. Hit-stop can be turned off in Settings → Combat; the device's reduced-motion preference disables these motion effects.
 
 ## 4. Data model
 

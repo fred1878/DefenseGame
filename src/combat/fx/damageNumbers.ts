@@ -110,6 +110,9 @@ export type ActiveDamageNumber = {
   spawnedAtMs: number;
   lastHitAtMs: number;
   seed: number;
+  /** Layout offset so this label misses other live damage numbers. */
+  layoutDx?: number;
+  layoutDy?: number;
 };
 
 export type DamageNumberState = {
@@ -390,8 +393,8 @@ export function damageNumberPose(
   const t =
     motion.durationMs <= 0 ? 1 : Math.min(1, elapsed / motion.durationMs);
   const rise = t * (2 - t); // ease-out quad
-  let x = entry.startX + motion.driftX * rise;
-  let y = entry.startY + motion.driftY * rise;
+  let x = entry.startX + (entry.layoutDx ?? 0) + motion.driftX * rise;
+  let y = entry.startY + (entry.layoutDy ?? 0) + motion.driftY * rise;
   if (motion.waveAmp && motion.waveHz) {
     x +=
       motion.waveAmp * Math.sin((elapsed / 1000) * motion.waveHz * Math.PI * 2);
