@@ -172,6 +172,23 @@ describe("compare rows with no timing", () => {
 });
 
 describe("item info rows the card rarely shows", () => {
+  it("suffixes implicit percent stats in the rolled row", () => {
+    const cat: GearCatalog = {
+      ...catalog,
+      subtypes: {
+        ...catalog.subtypes,
+        sword: {
+          ...catalog.subtypes.sword!,
+          implicit: { stat: "critChancePct", min: 1, max: 10 },
+        },
+      },
+    };
+    const r = resolveItem(cat, inst(1, "blade", { implicit: 5 }))!;
+    const view = itemInfoView(cat, r!);
+    const implicit = view.sections.find((s) => s.title === "Implicit")!;
+    expect(implicit.fields.find((f) => f.label === "rolled")!.value).toBe("5%");
+  });
+
   it("prints a trait's exclusive group", () => {
     const r = resolveItem(catalog, inst(1, "cap"))!;
     const view = itemInfoView(catalog, {

@@ -45,6 +45,45 @@ describe("resolveBreachAttack", () => {
     }
   });
 
+  it("scales structure hits from the spawned wall damage", () => {
+    const noted: number[] = [];
+    const v: BreachStructuresView = {
+      solids: [wall],
+      get: (uid) => (uid === wall.uid ? wall : undefined),
+      breachInfo: () => ({
+        threshold: 0,
+        dps: 10,
+        hitDamage: 20,
+        wallDamage: 10,
+      }),
+      beginTick: () => {},
+      noteAttacker: (_uid, dps) => noted.push(dps),
+      endTick: () => {},
+      damage: () => false,
+      sapperTurretTargets: () => [],
+    };
+    const weakened = enemy(80, "idle");
+    weakened.combatTuning.wall.damage = 8;
+    expect(resolveBreachAttack(v, weakened, "wall", 0, 0, 16)).toMatchObject({
+      hitDamage: 16,
+    });
+    expect(noted).toEqual([8]);
+
+    const same = enemy(80, "idle");
+    same.combatTuning.wall.damage = 10;
+    expect(resolveBreachAttack(v, same, "wall", 0, 0, 16)?.hitDamage).toBe(20);
+
+    const zero = enemy(80, "idle");
+    zero.combatTuning.wall.damage = 4;
+    v.breachInfo = () => ({
+      threshold: 0,
+      dps: 10,
+      hitDamage: 20,
+      wallDamage: 0,
+    });
+    expect(resolveBreachAttack(v, zero, "wall", 0, 0, 16)?.hitDamage).toBe(20);
+  });
+
   it("B3: a stall target is released only once the enemy is well away", () => {
     const { v } = view();
     const e = enemy(40, "idle");

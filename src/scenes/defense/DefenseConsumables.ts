@@ -1,5 +1,6 @@
 import { UI_FONT_FAMILY } from "../../ui/layout/uiTextStyle";
 import type Phaser from "phaser";
+import { worldDisplayPx } from "../../config/worldScale";
 import { tuning } from "../../tuning/gameTuning";
 import {
   DEFENSE_RENDER_DEPTH,
@@ -33,6 +34,8 @@ import {
 } from "../../gear/gearRuntime";
 import { talentCombatAbilities } from "../../talents/talentCombat";
 import type { TouchButtonHandle } from "../../ui/touch/touchButton";
+import type { NavGrid } from "../../pathfinding/grid";
+import { solidBlocks, targetsInSight } from "./DefenseEnemyTargets";
 
 type EnemyTarget = Parameters<typeof applySpellBlastAt>[4][number];
 
@@ -43,6 +46,8 @@ export type DefenseConsumablesHost = {
   potionBtn: TouchButtonHandle;
   bombBtn: TouchButtonHandle;
   enemyTargets: () => EnemyTarget[];
+  /** Nav grid (rocks + standing solids) for sight checks; absent in tests. */
+  sightGrid?: (() => NavGrid) | undefined;
   focusEnemyId: () => string | null;
   enemySpellStatus: () => EnemySpellStatusMap;
   wu: (n: number) => number;
@@ -175,7 +180,13 @@ export class DefenseConsumables {
         blastKnockbackWu: bomb.knockbackWu * gearBombKnockbackMult(),
       };
       const from = { x: h.player.sprite.x, y: h.player.sprite.y };
-      const targets = h.enemyTargets();
+      // Only a body in the player's line of sight can be the bomb's target.
+      const targets = targetsInSight(
+        h.sightGrid?.(),
+        from.x,
+        from.y,
+        h.enemyTargets(),
+      );
       const target = pickBombTarget(
         from,
         targets,
@@ -196,6 +207,9 @@ export class DefenseConsumables {
           h.enemyTargets(),
           gearSpellDamageMult(blast) * gearBombDamageMult() * empoweredMul,
           h.enemySpellStatus(),
+          undefined,
+          // The landing point is the blast center for cover.
+          (x0, y0, x1, y1) => solidBlocks(h.sightGrid?.(), x0, y0, x1, y1),
         );
         h.flashNova(landing.x, landing.y, h.wu(radiusWu), {
           blastTextureKey: bomb.blast,
@@ -222,6 +236,8 @@ export class DefenseConsumables {
       return;
     }
     const sprite = scene.add.image(from.x, from.y, texture).setDepth(900);
+    const actor = worldDisplayPx(1, scene.registry);
+    sprite.setScale(sprite.scaleX * actor, sprite.scaleY * actor);
     this.host.registerWorldDraw(sprite);
     scene.tweens.add({
       targets: sprite,

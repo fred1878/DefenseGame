@@ -132,7 +132,7 @@ goes through the same path. Trader cold is ≈2× Blacksmith cold (557 vs 283 ms
 `shopCards` (`src/ui/gearPanel/shopPanelView.ts` L211–231) builds full card
 views including `itemInfoView` for every entry on every page, then slices one
 page; `shopEntries` is recomputed by `shopHeader`, `filterChips`,
-`lockedCards`, `shopCards` and `shopSections` on each refresh. Small today
+`lockedCards` and `shopCards` on each refresh. Small today
 (single-digit ms), grows with stock / bag size.
 
 Also seen: the roster list is masked with a filter mask

@@ -86,5 +86,12 @@ describe("frostArmorDefense", () => {
     });
     frostArmorMitigateMelee(50);
     expect(applySpellBlastAt).toHaveBeenCalled();
+    const blocker = vi.mocked(applySpellBlastAt).mock.calls.at(-1)?.[8] as (
+      x0: number,
+      y0: number,
+      x1: number,
+      y1: number,
+    ) => boolean;
+    expect(blocker(0, 0, 10, 0)).toBe(false);
   });
 });

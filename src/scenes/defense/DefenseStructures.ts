@@ -55,7 +55,11 @@ import {
   structureNavRects,
 } from "../../structures/structureRuntime";
 import { createDefenseObstacleCollider } from "../../world/defenseObstacleBlocker";
-import type { NavStructureRect } from "../../pathfinding/grid";
+import {
+  pointRectDistance,
+  type NavGrid,
+  type NavStructureRect,
+} from "../../pathfinding/grid";
 import {
   createNavBreach,
   hpBucket,
@@ -581,6 +585,55 @@ export class DefenseStructures {
     }));
   }
 
+  /**
+   * Standing solid structure whose footprint cells include a grid cell. Used
+   * for enemy shots: the first solid cell a shot enters names what it hit.
+   * Among overlapping footprints the nearest to the hit point wins.
+   */
+  private solidAtCell(
+    grid: NavGrid,
+    col: number,
+    row: number,
+    x: number,
+    y: number,
+  ): StructureRuntime | undefined {
+    let best: StructureRuntime | undefined;
+    let bestDist = Number.POSITIVE_INFINITY;
+    for (const r of this.solids) {
+      if (!r.alive) continue;
+      const { rect } = r;
+      const c0 = Math.floor((rect.x - rect.w / 2 - grid.minX) / grid.cellSize);
+      const c1 = Math.floor((rect.x + rect.w / 2 - grid.minX) / grid.cellSize);
+      const r0 = Math.floor((rect.y - rect.h / 2 - grid.minY) / grid.cellSize);
+      const r1 = Math.floor((rect.y + rect.h / 2 - grid.minY) / grid.cellSize);
+      if (col < c0 || col > c1 || row < r0 || row > r1) continue;
+      const d = pointRectDistance(x, y, rect);
+      if (d < bestDist) {
+        bestDist = d;
+        best = r;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * An enemy shot stopped in a solid grid cell: hurt the structure that owns
+   * the cell. False when the cell is rock or empty.
+   */
+  damageSolidInCell(
+    grid: NavGrid,
+    col: number,
+    row: number,
+    x: number,
+    y: number,
+    amount: number,
+  ): boolean {
+    const solid = this.solidAtCell(grid, col, row, x, y);
+    if (!solid) return false;
+    this.damage(solid.uid, amount);
+    return true;
+  }
+
   /** Damage a structure; true when it was destroyed by this hit. */
   damage(uid: string, amount: number): boolean {
     const entry = this.entries.get(uid);
@@ -766,7 +819,27 @@ export class DefenseStructures {
     if (entry.runtime.typeId === "powder_keg") this.blast(entry.runtime, 1);
     else this.spawnSmoke(entry.runtime);
     if (isWallTileType(entry.runtime.typeId)) this.syncWallConnections();
-    if (entry.runtime.solid) onSolidDestroyed(entry.runtime);
+    if (entry.runtime.solid) {
+      onSolidDestroyed(entry.runtime);
+      this.breakMountedSpikes(entry.runtime.uid);
+    }
+  }
+
+  /**
+   * A solid structure fell: the spike traps mounted on it break with it. They
+   * become ruins (smoke puff), so the night end saves them as ruins.
+   */
+  private breakMountedSpikes(anchorUid: string): void {
+    for (const r of this.runtimes) {
+      if (r.typeId !== "spike_trap" || r.anchorUid !== anchorUid || !r.alive) {
+        continue;
+      }
+      const spike = this.entries.get(r.uid)!;
+      r.alive = false;
+      r.hp = 0;
+      this.showRuin(spike);
+      this.spawnSmoke(r);
+    }
   }
 }
 
@@ -775,14 +848,22 @@ export type RunStructuresInput = Omit<
   "runtimes" | "persists"
 > & {
   save: SaveGame;
-  setup: Pick<DefenseRunSetup, "endless" | "wavePlanner" | "layout">;
+  setup: Pick<
+    DefenseRunSetup,
+    "endless" | "wavePlanner" | "layout" | "reverseSiege"
+  >;
 };
 
 /** Structures a run starts with: the saved base layout on a campaign night. */
 export function placedStructuresForRun(
-  setup: Pick<DefenseRunSetup, "endless" | "wavePlanner" | "layout">,
+  setup: Pick<
+    DefenseRunSetup,
+    "endless" | "wavePlanner" | "layout" | "reverseSiege"
+  >,
   save: SaveGame,
 ): readonly PlacedStructure[] {
+  // Town-street reverse siege is an open market, not the night fort.
+  if (setup.reverseSiege) return [];
   if (setup.endless || setup.wavePlanner) {
     // Debug modes: the chosen layout as a throw-away full-HP copy (never persisted).
     return resolveRunLayout(getStructuresConfig(), save, setup.layout)
@@ -793,9 +874,9 @@ export function placedStructuresForRun(
 
 /** Only the real campaign night writes structure state back to the save. */
 export function structuresPersist(
-  setup: Pick<DefenseRunSetup, "endless" | "wavePlanner">,
+  setup: Pick<DefenseRunSetup, "endless" | "wavePlanner" | "reverseSiege">,
 ): boolean {
-  return !setup.endless && !setup.wavePlanner;
+  return !setup.endless && !setup.wavePlanner && !setup.reverseSiege;
 }
 
 /** Create the run's structures, or null when there are none. */

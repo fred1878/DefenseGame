@@ -7,6 +7,11 @@ import { normalizeAdventureRandomEvents } from "./normalizeAdventureRandomEvents
 import { normalizeAdventureRoutes } from "./normalizeAdventureRoutes";
 import { normalizeAllies } from "./normalizeAllies";
 import { normalizeDayActivities } from "./normalizeDayActivities";
+import { normalizeDayDefenseEncounters } from "./normalizeDayDefenseEncounters";
+import {
+  normalizeDefenseMaps,
+  type DefenseMapsFileInput,
+} from "./normalizeDefenseMaps";
 import { normalizeDayRewardProfiles } from "./normalizeDayRewardProfiles";
 import { normalizeDayShops } from "./normalizeDayShops";
 import { normalizeNightBuffs } from "./normalizeNightBuffs";
@@ -27,11 +32,14 @@ describe("shipped daytime stub files", () => {
       id: "adv-mist-grove",
       locationLabel: "Morrow Copse",
       spawnZones: ["north_thicket"],
-      zonePositions: { north_thicket: { x: 0.5, y: 0.12 } },
-      playerStart: { x: 0.16, y: 0.86 },
       ground: "#14231b",
       accent: "#3f6b52",
-      artImage: "assets/adventure/mist_hunt_map.jpg",
+      artImage: "assets/adventure/mist_hunt_map.webp",
+      tileset: "assets/adventure/tilesets/forest.webp",
+      propSprites: [
+        "assets/adventure/props/mossy_boulder.webp",
+        "assets/adventure/props/pine_stump.webp",
+      ],
     });
     expect(
       maps.maps.find((m) => m.id === "adv-mist-grove")?.props,
@@ -57,12 +65,55 @@ describe("shipped daytime stub files", () => {
     const events = normalizeAdventureRandomEvents(
       shipped("adventure_random_events.json"),
     );
+    expect(
+      normalizeAdventureRandomEvents({
+        events: [{ id: "trap_cache", activityId: "mist_hunt" }],
+      }).events[0],
+    ).toMatchObject({ kind: "cache" });
+    expect(
+      normalizeAdventureRandomEvents({
+        events: [{ id: "grave_shrine", activityId: "mist_hunt" }],
+      }).events[0],
+    ).toMatchObject({ kind: "shrine" });
+    expect(
+      normalizeAdventureRandomEvents({
+        events: [{ id: "pine_ambush", activityId: "mist_hunt" }],
+      }).events[0],
+    ).toMatchObject({ kind: "ambush" });
+    expect(() =>
+      normalizeAdventureRandomEvents({
+        events: [{ id: "x", activityId: "mist_hunt", kind: "nope" }],
+      }),
+    ).toThrow();
     expect(events.events).toEqual(
       expect.arrayContaining([
-        { id: "ambush", activityId: "mist_hunt" },
-        { id: "shrine_choice", activityId: "mist_hunt" },
-        { id: "quarry_ambush", activityId: "quarry_run" },
-        { id: "refugee_ambush", activityId: "refugee_column" },
+        {
+          id: "ambush",
+          activityId: "mist_hunt",
+          kind: "ambush",
+          enemyId: "skirmisher",
+          count: 2,
+        },
+        {
+          id: "shrine_choice",
+          activityId: "mist_hunt",
+          kind: "shrine",
+          buffId: "wall_repair_boost",
+        },
+        {
+          id: "quarry_ambush",
+          activityId: "quarry_run",
+          kind: "ambush",
+          enemyId: "grunt",
+          count: 2,
+        },
+        {
+          id: "refugee_ambush",
+          activityId: "refugee_column",
+          kind: "ambush",
+          enemyId: "skirmisher",
+          count: 2,
+        },
       ]),
     );
 
@@ -78,6 +129,25 @@ describe("shipped daytime stub files", () => {
       "quest_courier_lost",
       "quest_talent_lecture",
       "quest_pilgrimage_relic",
+      "quest_memorial_name",
+      "quest_beacon_kindling",
+      "quest_caravan_rights",
+      "quest_churchyard_tags",
+      "quest_refugee_escort",
+      "quest_barrow_witness",
+      "quest_well_patron",
+      "quest_trader_intro_want",
+      "quest_smuggler_debt",
+      "quest_first_oath",
+      "quest_duel_champion",
+      "quest_quarry_charter",
+      "quest_clinic_sample",
+      "quest_hive_fumigation",
+      "quest_lost_hamlet_deed",
+      "quest_siege_drill",
+      "quest_elite_hunter",
+      "quest_scout_network",
+      "quest_street_raids",
     ]);
 
     const buffs = normalizeNightBuffs(shipped("night_buffs.json"));
@@ -92,7 +162,18 @@ describe("shipped daytime stub files", () => {
     ]);
 
     const allies = normalizeAllies(shipped("allies.json"));
-    expect(allies.allies.map((a) => a.id)).toEqual(["militia-captain"]);
+    expect(allies.allies.map((a) => a.id)).toEqual([
+      "militia-captain",
+      "chapel-medic",
+      "snare-setter",
+      "squire",
+    ]);
+    expect(allies.allies.map((a) => a.role)).toEqual([
+      "tank",
+      "healer",
+      "trapper",
+      "tank",
+    ]);
 
     const shops = normalizeDayShops(shipped("day_shops.json"));
     expect(shops.shops.map((s) => s.id)).toContain("shop-itinerant");
@@ -101,10 +182,14 @@ describe("shipped daytime stub files", () => {
     expect(permanents.permanents.map((p) => p.id)).toContain("relic_slot");
 
     const activities = normalizeDayActivities(shipped("day_activities.json"));
-    const granted = activities.activities.flatMap((a) =>
-      a.rewards.flatMap((r) =>
-        r.kind === "permanentUpgrade" && r.upgradeId ? [r.upgradeId] : [],
+    const questsForPermanents = normalizeQuests(shipped("quests.json"));
+    const granted = [
+      ...activities.activities.flatMap((a) => a.rewards),
+      ...questsForPermanents.quests.flatMap((quest) =>
+        quest.steps.flatMap((step) => step.rewards),
       ),
+    ].flatMap((r) =>
+      r.kind === "permanentUpgrade" && r.upgradeId ? [r.upgradeId] : [],
     );
     expect([...new Set(granted)].sort()).toEqual(
       permanents.permanents.map((p) => p.id).sort(),
@@ -174,7 +259,9 @@ describe("normalizeAdventureMaps", () => {
           props: [{ x: 0.5, y: 0.5, w: 0.1, h: 0.2 }],
           ground: "#102030",
           accent: "#A0B0C0",
-          artImage: "assets/adventure/full.jpg",
+          artImage: "assets/adventure/full.webp",
+          tileset: "assets/adventure/tilesets/forest.webp",
+          propSprites: ["assets/adventure/props/mossy_boulder.webp"],
         },
       ],
     });
@@ -187,7 +274,9 @@ describe("normalizeAdventureMaps", () => {
       props: [{ x: 0.5, y: 0.5, w: 0.1, h: 0.2 }],
       ground: "#102030",
       accent: "#A0B0C0",
-      artImage: "assets/adventure/full.jpg",
+      artImage: "assets/adventure/full.webp",
+      tileset: "assets/adventure/tilesets/forest.webp",
+      propSprites: ["assets/adventure/props/mossy_boulder.webp"],
     });
   });
 
@@ -486,6 +575,22 @@ describe("normalizeQuests", () => {
         },
       ]),
     ).toThrow(/A deliverItem step needs itemId/);
+    expect(() =>
+      run([
+        {
+          ...base,
+          steps: [{ id: "s1", kind: "deliverMaterial", rewards: [] }],
+        },
+      ]),
+    ).toThrow(/A deliverMaterial step needs materialId and qty/);
+    expect(() =>
+      run([
+        {
+          ...base,
+          steps: [{ id: "s1", kind: "collectFlag", rewards: [] }],
+        },
+      ]),
+    ).toThrow(/A collectFlag step needs flagId/);
   });
 
   it("keeps itemId on deliverItem steps", () => {
@@ -569,6 +674,78 @@ describe("shipped adventure route activities", () => {
   });
 });
 
+describe("shipped defense day activities", () => {
+  it("points every defense row at a shipped map and encounter", () => {
+    const activities = normalizeDayActivities(shipped("day_activities.json"));
+    const maps = normalizeDefenseMaps(
+      shipped("defense-maps.json") as DefenseMapsFileInput,
+    );
+    const encounters = normalizeDayDefenseEncounters(
+      shipped("day_defense_encounters.json"),
+    );
+    const mapIds = new Set(maps.maps.map((map) => map.id));
+    const encounterIds = new Set(encounters.encounters.map((row) => row.id));
+    const defense = activities.activities.filter(
+      (row) => row.kind === "defense",
+    );
+    expect(defense.map((row) => row.id)).toEqual(
+      expect.arrayContaining(["reverse_siege", "reverse_siege_press"]),
+    );
+    for (const activity of defense) {
+      expect(activity.defenseMapId, activity.id).toBeDefined();
+      expect(activity.defenseEncounterId, activity.id).toBeDefined();
+      expect(
+        mapIds.has(activity.defenseMapId!),
+        `${activity.id} uses unknown map ${activity.defenseMapId}`,
+      ).toBe(true);
+      expect(
+        encounterIds.has(activity.defenseEncounterId!),
+        `${activity.id} uses unknown encounter ${activity.defenseEncounterId}`,
+      ).toBe(true);
+      const map = maps.maps.find((row) => row.id === activity.defenseMapId);
+      expect(map?.gameplay?.noWall, activity.id).toBe(true);
+    }
+    const raid = activities.activities.find(
+      (row) => row.id === "reverse_siege",
+    );
+    expect(raid).toMatchObject({
+      kind: "defense",
+      label: "Reverse siege (L)",
+      segments: ["afternoon"],
+      durationSegments: 2,
+      mapSize: "medium",
+      defenseMapId: "town-market-street",
+      defenseEncounterId: "reverse_siege_raid",
+    });
+    expect(raid?.rewards.length).toBeGreaterThan(0);
+    const press = activities.activities.find(
+      (row) => row.id === "reverse_siege_press",
+    );
+    expect(press).toMatchObject({
+      kind: "defense",
+      label: "Street press (XL)",
+      segments: ["afternoon"],
+      durationSegments: 2,
+      nightMin: 10,
+      mapSize: "large",
+      defenseMapId: "town-lantern-lane",
+      defenseEncounterId: "reverse_siege_press",
+    });
+    expect(press?.rewards.length).toBeGreaterThan(0);
+    const pressWave = encounters.encounters.find(
+      (row) => row.id === "reverse_siege_press",
+    );
+    const raidWave = encounters.encounters.find(
+      (row) => row.id === "reverse_siege_raid",
+    );
+    const bodyCount = (groups: { count: number }[] | undefined) =>
+      (groups ?? []).reduce((sum, group) => sum + group.count, 0);
+    expect(bodyCount(pressWave?.wave.groups)).toBeGreaterThan(
+      bodyCount(raidWave?.wave.groups),
+    );
+  });
+});
+
 describe("shipped single-map activities", () => {
   it("points every single-map activity at a shipped map with an encounter", () => {
     const maps = normalizeAdventureMaps(shipped("adventure-maps.json"));
@@ -599,7 +776,7 @@ describe("shipped single-map activities", () => {
     const expected = [
       ["heartwood_cutting", "adv-pine-edge", "morning", 1, "small", 3, 14],
       ["grave_plot_survey", "adv-churchyard", "morning", 1, "tiny", 8, 18],
-      ["quarry_run", "adv-quarry-pit", "afternoon", 2, "medium", 5, 14],
+      ["quarry_run", "adv-quarry-pit", "afternoon", 2, "medium", 5, 16],
       ["duelling_pit", "adv-pit-circle", "afternoon", 1, "tiny", 10, 22],
       [
         "witching_hour_delve",
@@ -657,10 +834,23 @@ describe("shipped adventure map layouts and encounters", () => {
     );
     for (const map of maps.maps) {
       expect(map.artImage, map.id).toMatch(
-        /^assets\/adventure\/[a-z0-9_]+\.jpg$/,
+        /^assets\/adventure\/[a-z0-9_]+\.webp$/,
       );
       const file = path.join(process.cwd(), "public", map.artImage!);
       expect(existsSync(file), `${map.id}: ${map.artImage}`).toBe(true);
+      expect(map.tileset, map.id).toMatch(
+        /^assets\/adventure\/tilesets\/[a-z0-9_]+\.webp$/,
+      );
+      const tsFile = path.join(process.cwd(), "public", map.tileset!);
+      expect(existsSync(tsFile), `${map.id}: ${map.tileset}`).toBe(true);
+      expect(map.propSprites?.length, map.id).toBeGreaterThan(0);
+      for (const prop of map.propSprites ?? []) {
+        expect(prop, map.id).toMatch(
+          /^assets\/adventure\/props\/[a-z0-9_]+\.webp$/,
+        );
+        const propFile = path.join(process.cwd(), "public", prop);
+        expect(existsSync(propFile), `${map.id}: ${prop}`).toBe(true);
+      }
     }
   });
 
@@ -726,5 +916,79 @@ describe("normalizeDayShops", () => {
         { kind: "consumable", id: "healing_potion", qty: 2 },
       ],
     });
+  });
+});
+
+describe("adventure map size and trails", () => {
+  const base = {
+    id: "adv-fixture",
+    locationLabel: "Fixture",
+    spawnZones: ["north"],
+  };
+  it("preserves layout coordinates from the supplied map", () => {
+    const layout = {
+      zonePositions: { north: { x: 0.7, y: 0.2 } },
+      playerStart: { x: 0.2, y: 0.8 },
+    };
+    const maps = normalizeAdventureMaps({
+      maps: [
+        {
+          ...base,
+          zonePositions: layout.zonePositions,
+          playerStart: layout.playerStart,
+        },
+      ],
+    });
+    expect(maps.maps[0]).toMatchObject(layout);
+  });
+  it("accepts tile size and trail polylines", () => {
+    const maps = normalizeAdventureMaps({
+      maps: [
+        {
+          ...base,
+          size: { cols: 20, rows: 24 },
+          trails: [
+            [
+              { x: 0.1, y: 0.8 },
+              { x: 0.5, y: 0.2 },
+            ],
+          ],
+        },
+      ],
+    });
+    expect(maps.maps[0]?.size).toEqual({ cols: 20, rows: 24 });
+    expect(maps.maps[0]?.trails?.[0]).toHaveLength(2);
+  });
+  it("rejects invalid sizes and short trails", () => {
+    expect(() =>
+      normalizeAdventureMaps({
+        maps: [{ ...base, size: { cols: 4, rows: 20 } }],
+      }),
+    ).toThrow(/tile size/);
+    expect(() =>
+      normalizeAdventureMaps({
+        maps: [{ ...base, size: { cols: 20.5, rows: 20 } }],
+      }),
+    ).toThrow(/tile size/);
+    expect(() =>
+      normalizeAdventureMaps({
+        maps: [{ ...base, size: { cols: 100, rows: 20 } }],
+      }),
+    ).toThrow(/tile size/);
+    expect(() =>
+      normalizeAdventureMaps({
+        maps: [{ ...base, size: { cols: 20, rows: 4 } }],
+      }),
+    ).toThrow(/tile size/);
+    expect(() =>
+      normalizeAdventureMaps({
+        maps: [{ ...base, size: { cols: 20, rows: 100 } }],
+      }),
+    ).toThrow(/tile size/);
+    expect(() =>
+      normalizeAdventureMaps({
+        maps: [{ ...base, trails: [[{ x: 0.2, y: 0.2 }]] }],
+      }),
+    ).toThrow(/at least two/);
   });
 });

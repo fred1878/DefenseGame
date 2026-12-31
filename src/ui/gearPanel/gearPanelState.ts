@@ -1,3 +1,4 @@
+import { GAME } from "../../config/game";
 import type { ItemSortMode } from "../../gear/inventory";
 import type { LootConfig } from "../../gear/loot";
 import type { CodexGroup } from "../../gear/uniqueCodex";
@@ -12,6 +13,8 @@ import type { ShopContext, ShopId } from "../../gear/shops";
  * there is one page size for a shop.
  */
 export const SHOP_CARDS_PER_PAGE = 8;
+/** Legacy squeezed interiors keep two rows so the lower sheet still fits. */
+export const SHOP_INTERIOR_CARDS_PER_PAGE = 4;
 
 /** Inventory bag grid: 7 × 3 tiles per page. */
 export const BAG_TILES_PER_PAGE = 21;
@@ -109,7 +112,19 @@ export type GearPanelContext = {
     buildings?: Readonly<Record<string, BuildingDef>>;
     rng?: Rng;
   };
+  /** Town shop interior: the room art stays behind the shop chrome. */
+  shopInterior?: boolean;
+  /** Legacy squeeze: shop chrome starts below this art band. */
+  shopBandTop?: number;
 };
+
+/** True when the shop is drawn over a town interior still. */
+export function isShopInterior(ctx: {
+  shopInterior?: boolean;
+  shopBandTop?: number;
+}): boolean {
+  return !!ctx.shopInterior || (ctx.shopBandTop ?? 0) > 0;
+}
 
 /** The filter and sort each tab was last left on. */
 type TabChoices = {
@@ -180,4 +195,15 @@ export function createGearPanelState(
     sellAllArmed: false,
     status: "",
   };
+}
+
+/** Canvas-local Y inside a shop root that was shifted below an interior art band. */
+export function shopPanelLayoutY(y: number, bandTop = 0): number {
+  if (bandTop <= 0) return y;
+  const shopPaneH = GAME.height - bandTop;
+  if (y <= shopPaneH) return y;
+  // Pin foot controls to the pane foot instead of sliding them by the band
+  // height (that left the action bar on top of the card grid).
+  const fromFoot = GAME.height - y;
+  return Math.max(0, shopPaneH - fromFoot);
 }

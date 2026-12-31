@@ -24,6 +24,17 @@ export type OverlayRoot = {
   modal: ModalPanel;
 };
 
+export type OverlayRootOptions = {
+  /**
+   * Town shop interior: keep the room art visible behind the shop chrome.
+   */
+  shopInterior?: boolean;
+  /**
+   * When set, the shop sheet lives below this line (legacy squeezed interiors).
+   */
+  shopBandTop?: number;
+};
+
 /** Mockup `.screen` gradient stops: warm near-black, darker below the turn. */
 const BACKDROP = { top: 0x1b1511, mid: 0x0f0c0a, bottom: 0x0a0807 } as const;
 const BACKDROP_TURN = 0.45;
@@ -83,18 +94,61 @@ export function createOverlayRoot(
   scene: Phaser.Scene,
   token: InputModalityToken = INPUT_MODALITY.townGear,
   skin?: ShopSkin,
+  options?: OverlayRootOptions,
 ): OverlayRoot {
+  const bandTop = options?.shopBandTop ?? 0;
+  const interior = !!options?.shopInterior || bandTop > 0;
   const modal = openModalPanel(scene, {
     token,
     dimColor: 0x0c0a09,
-    dimAlpha: 1,
-    // The gradient below is opaque and full-screen.
-    occludesWorld: true,
+    dimAlpha: interior ? 0 : 1,
+    occludesWorld: !interior,
   });
   const root = modal.root;
   const lease = modal.lease;
   const grad = scene.add.graphics();
-  paintBackdrop(grad, 0, GAME.height, skin);
+  if (interior) {
+    if (bandTop > 0) root.setY(bandTop);
+    paintInteriorWash(grad, GAME.height - bandTop, skin, bandTop === 0);
+  } else {
+    paintBackdrop(grad, 0, GAME.height, skin);
+  }
   root.add(grad);
-  return { root, kit: new DgKit(scene, root, skin), lease, modal };
+  return {
+    root,
+    kit: new DgKit(scene, root, skin, { screenSpaceTapCenter: interior }),
+    lease,
+    modal,
+  };
+}
+
+/**
+ * Interior shops keep the room visible: a light veil over the still.
+ */
+export function paintInteriorWash(
+  g: Phaser.GameObjects.Graphics,
+  paneH: number,
+  skin?: ShopSkin,
+  fullScreen = false,
+): void {
+  const ground = skin ? hexToInt(skin.ground) : BACKDROP.bottom;
+  if (fullScreen) {
+    // A light veil keeps the room readable while the shop plates sit on it.
+    g.fillStyle(ground, 0.18);
+    g.fillRect(0, 0, GAME.width, paneH);
+    return;
+  }
+  const headerH = Math.min(214, paneH);
+  g.fillStyle(ground, 1);
+  g.fillRect(0, 0, GAME.width, headerH);
+  const gridBottom = Math.min(488, paneH);
+  if (gridBottom > headerH) {
+    g.fillStyle(ground, 0.22);
+    g.fillRect(0, headerH, GAME.width, gridBottom - headerH);
+  }
+  const footTop = Math.min(620, paneH);
+  if (paneH > footTop) {
+    g.fillStyle(ground, 0.42);
+    g.fillRect(0, footTop, GAME.width, paneH - footTop);
+  }
 }

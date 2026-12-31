@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { playUiSfx } from "../../audio/uiSfx";
 import { GAME } from "../../config";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import {
@@ -121,6 +122,7 @@ export class LayoutPicker {
       save,
       readLayoutPick(this.scene.registry, save),
     );
+    playUiSfx(this.scene, "click");
     setLayoutPick(this.scene.registry, next);
     this.button.setLabel(layoutPickLabel(save, next));
   }

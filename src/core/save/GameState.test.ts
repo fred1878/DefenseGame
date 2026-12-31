@@ -11,6 +11,7 @@ import { createUniqueItem } from "../../gear/itemGen";
 import { SAVE_VERSION, type SaveGame } from "./saveTypes";
 import { saveStorageKey } from "./storageKeys";
 import {
+  applyAdventureResultDetailed,
   applyEndlessRunExit,
   applyNightResult,
   createNewSave,
@@ -88,6 +89,20 @@ describe("GameState", () => {
       tuningMoveSpeed,
       expect.objectContaining({ lockMeleeAim: false }),
     );
+  });
+
+  it("loads old saves without a squad order as Follow", () => {
+    const legacy = createNewSave();
+    expect(normalizeSave(legacy).allySquadOrder).toBeUndefined();
+    expect(
+      normalizeSave({ ...legacy, allySquadOrder: "hold" }).allySquadOrder,
+    ).toBe("hold");
+    expect(
+      normalizeSave({
+        ...legacy,
+        allySquadOrder: "nope" as never,
+      }).allySquadOrder,
+    ).toBeUndefined();
   });
 
   it("creates a valid starting save", () => {
@@ -582,6 +597,26 @@ describe("GameState daytime calendar", () => {
       },
     } as unknown as SaveGame);
     expect(five.day?.activeRun).toEqual({ activityId: "hunt" });
+
+    const six = normalizeSave({
+      ...base,
+      day: {
+        segment: "morning",
+        spent: [],
+        activeRun: {
+          activityId: "hunt",
+          randomEventRolled: true,
+          randomEventId: "ambush",
+          randomEventLeg: 1.8,
+        },
+      },
+    } as unknown as SaveGame);
+    expect(six.day?.activeRun).toEqual({
+      activityId: "hunt",
+      randomEventRolled: true,
+      randomEventId: "ambush",
+      randomEventLeg: 1,
+    });
   });
 
   it("a won night starts a fresh morning and keeps activeRun and cooldown anchors", () => {
@@ -647,6 +682,71 @@ describe("GameState daytime calendar", () => {
       night: 2,
     });
     expect(lost.day).toBe(save.day);
+    expect(lost.flags).toContain("night_lost");
+    const lostAgain = applyNightResult(lost, {
+      won: false,
+      goldEarned: 0,
+      wallDamage: 0,
+      night: 2,
+    });
+    expect(
+      lostAgain.flags.filter((flag) => flag === "night_lost"),
+    ).toHaveLength(1);
+    const recovered = applyNightResult(lostAgain, {
+      won: true,
+      goldEarned: 10,
+      wallDamage: 0,
+      night: 2,
+    });
+    expect(recovered.flags).not.toContain("night_lost");
+  });
+
+  it("clears tonight activity flags when the night resolves", () => {
+    const save = {
+      ...createNewSave(),
+      flags: ["fortify_repair_discount_50", "scout_intel"],
+    };
+    const won = applyNightResult(save, {
+      won: true,
+      goldEarned: 0,
+      wallDamage: 0,
+      night: 1,
+    });
+    expect(won.flags).toEqual(["scout_intel"]);
+  });
+
+  it("advances a route leg when the day has no active run yet", () => {
+    const save = {
+      ...createNewSave(),
+      day: { segment: "morning" as const, spent: ["morning" as const] },
+    };
+    const next = applyAdventureResultDetailed(save, {
+      activityId: "hunt",
+      won: true,
+      nextRouteLeg: 1,
+    });
+    expect(next.save.day?.activeRun).toEqual({
+      activityId: "hunt",
+      routeLeg: 1,
+    });
+  });
+
+  it("keeps tonight activity flags after a lost night", () => {
+    const save = {
+      ...createNewSave(),
+      flags: ["fortify_repair_discount_50", "scout_intel"],
+    };
+    const lost = applyNightResult(save, {
+      won: false,
+      goldEarned: 0,
+      wallDamage: 0,
+      night: 1,
+    });
+    expect(lost.flags).toEqual([
+      "fortify_repair_discount_50",
+      "scout_intel",
+      "night_lost",
+    ]);
   });
 });
 

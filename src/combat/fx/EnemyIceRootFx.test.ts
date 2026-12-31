@@ -9,9 +9,6 @@ import {
 } from "../../content/iceFxAssets";
 
 (Phaser as { BlendModes?: { ADD: number } }).BlendModes = { ADD: 1 };
-(
-  Phaser as { Animations?: { Events: { ANIMATION_COMPLETE: string } } }
-).Animations = { Events: { ANIMATION_COMPLETE: "animationcomplete" } };
 
 function mockScene() {
   const sprites: Array<{
@@ -24,6 +21,7 @@ function mockScene() {
     y: number;
   }> = [];
   const scene = {
+    registry: { get: () => undefined },
     textures: {
       exists: (key: string) => ICE_FX_ASSETS.some((entry) => entry.key === key),
     },

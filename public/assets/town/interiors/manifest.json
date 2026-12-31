@@ -1,0 +1,11 @@
+{
+  "generatedBy": "tools/town-building-interiors/build.mjs",
+  "size": {
+    "width": 540,
+    "height": 1200
+  },
+  "shops": {
+    "blacksmith": "blacksmith.webp",
+    "trader": "trader.webp"
+  }
+}

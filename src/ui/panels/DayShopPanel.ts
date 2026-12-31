@@ -79,7 +79,7 @@ export class DayShopPanel {
     this.lease = o.lease;
     const kit = this.kit;
 
-    const head = kit.header(hooks.shop.title, () => this.close(), "coins");
+    const head = kit.header(hooks.shop.title, () => this.close());
     this.gold = head.gold;
     this.closeTap = head.close;
     kit.label(

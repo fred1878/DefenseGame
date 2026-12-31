@@ -6,10 +6,17 @@ import {
   structureCapBonus,
   trapChargeRepairDiscountPct,
 } from "../systems/materialCaps";
+import { yardDiscountedCost } from "../systems/permanents";
+import {
+  attachedSpikeUids,
+  canMountSpike,
+  pickSpikeAnchor,
+} from "./spikeMount";
 import {
   maxAllowedLevelForType,
   maxTier,
   yardLevelForStructureTier,
+  type PlacementError,
   type PlacementRules,
   placementErrorText,
   structureCap,
@@ -59,8 +66,10 @@ export function isFortifyOpen(save: SaveGame): boolean {
 export function structureBuildCost(
   cfg: StructuresConfig,
   typeId: StructureTypeId,
+  save?: SaveGame,
 ): number {
-  return levelStats(cfg.types[typeId], 1).cost;
+  const cost = levelStats(cfg.types[typeId], 1).cost;
+  return save ? yardDiscountedCost(save, cost) : cost;
 }
 
 /** Total gold put into a structure (build + upgrades up to its level). */
@@ -156,7 +165,7 @@ export function placeStructure(
     level: 1,
   });
   if (error) return fail(save, placementErrorText(error));
-  const cost = structureBuildCost(cfg, typeId);
+  const cost = structureBuildCost(cfg, typeId, save);
   if (!hasEnoughGold(save, cost, policy)) {
     return fail(save, `Need ${cost}g (have ${save.gold}g)`);
   }
@@ -169,6 +178,15 @@ export function placeStructure(
     level: 1,
     ...freshStats(cfg.types[typeId], 1),
   };
+  if (typeId === "spike_trap") {
+    // validatePlacement already refused a spike with no wall beside it.
+    placed.anchorUid = pickSpikeAnchor(
+      cfg,
+      save.defense.structures,
+      tileX,
+      tileY,
+    )!;
+  }
   const next = withStructures(save, [...save.defense.structures, placed]);
   return {
     ok: true,
@@ -178,23 +196,38 @@ export function placeStructure(
   };
 }
 
-/** Sell a structure (see `structureSellRefund`). */
+/**
+ * Sell a structure (see `structureSellRefund`). Selling a solid structure
+ * also sells the spike traps mounted on it, each at its own sell refund, so
+ * no spike is left without its wall.
+ */
 export function sellStructure(
   cfg: StructuresConfig,
   save: SaveGame,
   uid: string,
 ): StructureEconomyResult {
-  const target = save.defense.structures.find((s) => s.uid === uid);
+  const all = save.defense.structures;
+  const target = all.find((s) => s.uid === uid);
   if (!target) return fail(save, "Nothing there");
-  const refund = structureSellRefund(cfg, target);
+  const attached = new Set(attachedSpikeUids(all, uid));
+  const refund =
+    structureSellRefund(cfg, target) +
+    all
+      .filter((s) => attached.has(s.uid))
+      .reduce((sum, s) => sum + structureSellRefund(cfg, s), 0);
   const next = withStructures(
     save,
-    save.defense.structures.filter((s) => s.uid !== uid),
+    all.filter((s) => s.uid !== uid && !attached.has(s.uid)),
   );
+  const sold = refund > 0 ? `Sold for ${refund}g` : "Cleared";
+  const n = attached.size;
   return {
     ok: true,
     save: { ...next, gold: save.gold + refund },
-    message: refund > 0 ? `Sold for ${refund}g` : "Cleared",
+    message:
+      n > 0
+        ? `${sold} (with ${n} mounted spike trap${n > 1 ? "s" : ""})`
+        : sold,
   };
 }
 
@@ -207,9 +240,66 @@ export function moveStructure(
   tileY: number,
   rules: PlacementRules = baseRules(save),
 ): StructureEconomyResult {
-  const target = save.defense.structures.find((s) => s.uid === uid);
-  if (!target) return fail(save, "Nothing there");
-  const others = save.defense.structures.filter((s) => s.uid !== uid);
+  const error = moveProblem(cfg, save, uid, tileX, tileY, rules);
+  if (error) return fail(save, placementErrorText(error));
+  if (!save.defense.structures.some((s) => s.uid === uid)) {
+    return fail(save, "Nothing there");
+  }
+  const all = save.defense.structures;
+  const target = all.find((s) => s.uid === uid)!;
+  const dx = tileX - target.tileX;
+  const dy = tileY - target.tileY;
+  const attached = new Set(attachedSpikeUids(all, uid));
+  let moved = all.map((s) => {
+    if (s.uid === uid) return { ...s, tileX, tileY };
+    if (attached.has(s.uid)) {
+      return { ...s, tileX: s.tileX + dx, tileY: s.tileY + dy };
+    }
+    return s;
+  });
+  if (target.typeId === "spike_trap") {
+    const anchor = pickSpikeAnchor(
+      cfg,
+      moved.filter((s) => s.uid !== uid),
+      tileX,
+      tileY,
+    );
+    moved = moved.map((s) => {
+      if (s.uid !== uid) return s;
+      const { anchorUid: _old, ...rest } = s;
+      // The move was validated, so the new tile touches a standing wall.
+      return { ...rest, anchorUid: anchor! };
+    });
+  }
+  return {
+    ok: true,
+    save: withStructures(save, moved),
+    message:
+      attached.size > 0
+        ? `Moved with ${attached.size} mounted spike trap${attached.size > 1 ? "s" : ""}`
+        : "Moved",
+  };
+}
+
+/**
+ * Why a structure cannot move to `(tileX, tileY)`, as player-facing text, or
+ * null when it can. A solid structure takes its mounted spike traps with it,
+ * so each spike's destination must be free too.
+ */
+export function moveProblem(
+  cfg: StructuresConfig,
+  save: SaveGame,
+  uid: string,
+  tileX: number,
+  tileY: number,
+  rules: PlacementRules = baseRules(save),
+): PlacementError | null {
+  const all = save.defense.structures;
+  const target = all.find((s) => s.uid === uid);
+  if (!target) return null;
+  const attached = new Set(attachedSpikeUids(all, uid));
+  const group = new Set([uid, ...attached]);
+  const others = all.filter((s) => !group.has(s.uid));
   const error = validatePlacement(cfg, rules, others, {
     typeId: target.typeId,
     tileX,
@@ -219,11 +309,25 @@ export function moveStructure(
       maxAllowedLevelForType(cfg, target.typeId, rules),
     ),
   });
-  if (error) return fail(save, placementErrorText(error));
-  const moved = save.defense.structures.map((s) =>
-    s.uid === uid ? { ...s, tileX, tileY } : s,
-  );
-  return { ok: true, save: withStructures(save, moved), message: "Moved" };
+  if (error) return error;
+  const dx = tileX - target.tileX;
+  const dy = tileY - target.tileY;
+  const landed: PlacedStructure[] = [{ ...target, tileX, tileY }];
+  for (const spike of all.filter((s) => attached.has(s.uid))) {
+    const problem = validatePlacement(cfg, rules, [...others, ...landed], {
+      typeId: spike.typeId,
+      tileX: spike.tileX + dx,
+      tileY: spike.tileY + dy,
+      level: spike.level,
+    });
+    // The spike stays mounted on the moved anchor, so only terrain and
+    // overlap can refuse it; its own mounting check sees the moved anchor.
+    if (problem && problem !== "needsWall") {
+      return "spikeFollow";
+    }
+    landed.push({ ...spike, tileX: spike.tileX + dx, tileY: spike.tileY + dy });
+  }
+  return null;
 }
 
 /** How many more structures the base layout can take. */
@@ -403,6 +507,12 @@ export function rebuildStructure(
   const target = save.defense.structures.find((s) => s.uid === uid);
   if (!target) return fail(save, "Nothing there");
   if (target.ruined !== true) return fail(save, "Not a ruin");
+  if (
+    target.typeId === "spike_trap" &&
+    !canMountSpike(cfg, save.defense.structures, target.tileX, target.tileY)
+  ) {
+    return fail(save, placementErrorText("needsWall"));
+  }
   const cost = structureRebuildCost(
     cfg,
     target,
@@ -413,10 +523,21 @@ export function rebuildStructure(
   }
   const def = cfg.types[target.typeId];
   const { ruined: _ruined, ...rest } = target;
-  const rebuilt: PlacedStructure = {
+  let rebuilt: PlacedStructure = {
     ...rest,
     ...freshStats(def, target.level),
   };
+  if (target.typeId === "spike_trap") {
+    const { anchorUid: _old, ...bare } = rebuilt;
+    const anchor = pickSpikeAnchor(
+      cfg,
+      save.defense.structures,
+      target.tileX,
+      target.tileY,
+    );
+    // Checked above: a standing wall touches the ruin.
+    rebuilt = { ...bare, anchorUid: anchor! };
+  }
   const structures = save.defense.structures.map((s) =>
     s.uid === uid ? rebuilt : s,
   );
@@ -466,7 +587,7 @@ export function structureUpgradeQuote(
   } else if (rules.yardLevel < need) {
     blocked = `Needs Yard L${need}`;
   }
-  return { cost: next.cost, toLevel, blocked };
+  return { cost: yardDiscountedCost(save, next.cost), toLevel, blocked };
 }
 
 /**

@@ -460,7 +460,19 @@ describe("DataStore.loadTownBoot", () => {
     ]);
     expect(store.defenseDataReady).toBe(false);
     expect(Object.keys(store.enemies)).toHaveLength(0);
+    expect(store.getDayDefenseEncounter("reverse_siege_raid")?.id).toBe(
+      "reverse_siege_raid",
+    );
+    expect(store.getDayDefenseEncounter("reverse_siege_press")?.id).toBe(
+      "reverse_siege_press",
+    );
+    expect(store.getDayDefenseEncounter("missing")).toBeUndefined();
     vi.unstubAllGlobals();
+  });
+
+  it("returns no day defense encounter before town boot", () => {
+    const store = new DataStore();
+    expect(store.getDayDefenseEncounter("reverse_siege_raid")).toBeUndefined();
   });
 
   it("rejects a malformed daytime stub file at Boot", async () => {
@@ -561,7 +573,8 @@ describe("DataStore wave lookup and prefetch", () => {
           return new Response("busy", { status: 503 });
         }
         const url = String(input);
-        const name = url.slice(url.lastIndexOf("/") + 1);
+        const leaf = url.slice(url.lastIndexOf("/") + 1);
+        const name = leaf.split("?")[0] ?? leaf;
         return new Response(readFileSync(path.join(dataDir, name), "utf8"));
       }),
     );

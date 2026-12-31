@@ -1,3 +1,4 @@
+import { adventureActorScale } from "../../config/worldScale";
 import { playerTuning } from "../../config/player";
 import { tuning } from "../../tuning/gameTuning";
 import {
@@ -88,7 +89,7 @@ export class DefensePlayerCombat {
     scene.tweens.add({
       targets: sprite,
       alpha: 0,
-      scale: scaleEnd,
+      scale: scaleEnd * adventureActorScale(scene.registry),
       duration: durationMs,
       ease: "Quad.easeOut",
       onComplete: () => sprite.destroy(),
@@ -143,6 +144,7 @@ export class DefensePlayerCombat {
     let bestMelee: number | null = null;
     for (const e of this.host.enemies) {
       if (!e.damageable.alive) continue;
+      if (this.host.targeting.canSeeEnemy?.(e) === false) continue;
       const d = Phaser.Math.Distance.Between(px, py, e.sprite.x, e.sprite.y);
       if (d > this.host.wu(playerTuning().autoAttackMeleeRange)) continue;
       if (bestMelee === null || d < bestMelee) bestMelee = d;
@@ -198,7 +200,8 @@ export class DefensePlayerCombat {
       player.sprite.x,
       player.sprite.y,
       angle,
-      playerTuning().projectileSpeedWu,
+      playerTuning().projectileSpeedWu *
+        adventureActorScale(this.host.scene.registry),
       damage,
       this.host.wu(playerTuning().rangedMaxRangeWu),
       id,

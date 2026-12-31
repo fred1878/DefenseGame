@@ -66,6 +66,18 @@ describe("evaluateNightEnd", () => {
       evaluateNightEnd({ ...base, spawnPlanComplete: false, livingEnemies: 0 }),
     ).toBe(false);
   });
+
+  it("ignores wall loss when the map has no wall objective", () => {
+    expect(
+      evaluateNightEnd({
+        ...base,
+        wallHp: 0,
+        spawnPlanComplete: true,
+        livingEnemies: 0,
+        ignoreWallLoss: true,
+      }),
+    ).toEqual({ won: true });
+  });
 });
 
 describe("evaluateEndlessEnd", () => {
@@ -148,7 +160,9 @@ describe("night-end save rules", () => {
         prerequisiteQuestIds: [],
         requiresFlags: [],
         activate: "side",
-        steps: [{ id: "s1", kind: "collectFlag", rewards: [] }],
+        steps: [
+          { id: "s1", kind: "collectFlag", flagId: "quest_mark", rewards: [] },
+        ],
       },
     ],
   });

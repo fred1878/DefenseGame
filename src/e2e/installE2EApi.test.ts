@@ -5,6 +5,7 @@ import { SPELL_BAR } from "../config";
 import { applyPlayerTuning } from "../config/player";
 import { spellIconTextureKey } from "../content/assets";
 import { E2E_FLAME_RING_VERTICAL_STRETCH_KEY } from "../combat/fx/FireNovaRingFx";
+import { HERO_ANIMATION_OVERLAY_KEY } from "../debug/heroAnimationOverlayState";
 import { getE2EState, publishE2E } from "./e2eGlobal";
 import { buildApi } from "./installE2EApi";
 
@@ -33,6 +34,8 @@ const E2E_METHODS = [
   "attackMode",
   "livingEnemyHps",
   "livingEnemyPositions",
+  "contractAllyPositions",
+  "allySquadOrder",
   "setAttackMode",
   "enemyCount",
   "setManualReturn",
@@ -92,6 +95,10 @@ function defenseFns(): Record<(typeof E2E_METHODS)[number], Fn> {
   fns.attackMode.mockReturnValue("melee");
   fns.livingEnemyHps.mockReturnValue([8, 3]);
   fns.livingEnemyPositions.mockReturnValue([{ x: 1, y: 2, hp: 8 }]);
+  fns.contractAllyPositions.mockReturnValue([
+    { allyId: "chapel-medic", role: "healer", x: 3, y: 4 },
+  ]);
+  fns.allySquadOrder.mockReturnValue("charge");
   fns.enemyCount.mockReturnValue(2);
   fns.nightEnded.mockReturnValue(false);
   fns.hasReturnButton.mockReturnValue(false);
@@ -276,6 +283,10 @@ function makeGame(opts: {
     e2eLivingEnemyHps: vi.fn(() => [12, 5]),
     e2eLivingAllyHps: vi.fn(() => [250, 120]),
     e2eLivingAllyNames: vi.fn(() => ["Captain Thess", "South Guard"]),
+    e2eContractAllyPositions: vi.fn(() => [
+      { allyId: "militia-captain", role: "tank", x: 10, y: 20 },
+    ]),
+    e2eAllySquadOrder: vi.fn(() => "hold"),
     e2eAutoAttackEnabled: vi.fn(() => true),
     e2eSetAutoAttackEnabled: vi.fn(),
   };
@@ -375,6 +386,8 @@ describe("buildApi", () => {
     api.resolvePlayerObstacleOverlap();
     api.setShowEnemyPaths(true);
     api.setShowHitboxes(true);
+    api.setHeroAnimationOverlay(true);
+    expect(game.registryMap.has(HERO_ANIMATION_OVERLAY_KEY)).toBe(false);
     api.damageFirstLivingEnemy(2);
     api.previewHolyFx("flash");
     api.previewBlinkFx("depart");
@@ -386,6 +399,8 @@ describe("buildApi", () => {
     expect(api.getLivingEnemyHps()).toEqual([]);
     expect(api.getAdventureAllyHps()).toEqual([]);
     expect(api.getAdventureAllyNames()).toEqual([]);
+    expect(api.getContractAllyPositions()).toEqual([]);
+    expect(api.getAllySquadOrder()).toBeNull();
     expect(api.getLivingEnemyPositions()).toEqual([]);
     api.resetCombatTally();
     expect(api.getCombatTally()).toEqual({});
@@ -536,6 +551,10 @@ describe("buildApi", () => {
     api.setShowEnemyPaths(true);
     api.setShowHitboxes(true);
     api.setShowTouchInput(true);
+    api.setHeroAnimationOverlay(true);
+    expect(game.registryMap.get(HERO_ANIMATION_OVERLAY_KEY)).toBe(true);
+    api.setHeroAnimationOverlay(false);
+    expect(game.registryMap.has(HERO_ANIMATION_OVERLAY_KEY)).toBe(false);
     api.damageFirstLivingEnemy(7);
     api.previewHolyFx("channel");
     api.showcaseEnemyMeleeSwipe("grunt", 12);
@@ -613,6 +632,10 @@ describe("buildApi", () => {
     expect(api.isWavePlannerDefense()).toBe(true);
     expect(api.getDefenseHalfWidth()).toBeGreaterThan(0);
     expect(api.getDefenseHalfHeight()).toBeGreaterThan(0);
+    expect(api.getContractAllyPositions()).toEqual([
+      { allyId: "chapel-medic", role: "healer", x: 3, y: 4 },
+    ]);
+    expect(api.getAllySquadOrder()).toBe("charge");
     expect(game.registryMap.get("e2eManualReturn")).toBe(true);
     expect(game.registryMap.get("e2eGodMode")).toBeUndefined();
     api.setGodMode(true);
@@ -752,6 +775,10 @@ describe("buildApi", () => {
       "Captain Thess",
       "South Guard",
     ]);
+    expect(api.getContractAllyPositions()).toEqual([
+      { allyId: "militia-captain", role: "tank", x: 10, y: 20 },
+    ]);
+    expect(api.getAllySquadOrder()).toBe("hold");
     expect(api.getAutoAttackEnabled()).toBe(true);
     api.setAutoAttackEnabled(false);
     expect(game.adventure.e2eSetAutoAttackEnabled).toHaveBeenCalledWith(false);

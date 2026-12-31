@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import { playUiSfx } from "../../audio/uiSfx";
 import type { SaveGame } from "../../core/save/saveTypes";
+import { nextBlacksmithUnlock, shopLevel } from "../../gear/shops";
 import type { ModalPanel } from "../../input/modalBackdrop";
 import { ACTION_BAND } from "../gearPanel/actionBand";
 import type { CardLabel } from "../gearPanel/cardLabelAtlas";
@@ -23,6 +24,7 @@ import {
   pageSize,
   visibleRows,
 } from "../gearPanel/gearPanelLogic";
+import { isShopInterior, shopPanelLayoutY } from "../gearPanel/gearPanelState";
 import { dispatchGearPanelCommand } from "../gearPanel/panelDispatch";
 import {
   createItemInfoOverlay,
@@ -49,7 +51,6 @@ import {
   shopCards,
   shopDetail,
   shopHeader,
-  shopSections,
 } from "../gearPanel/shopPanelView";
 import {
   createShopUpgradeSheet,
@@ -58,7 +59,12 @@ import {
 import { shopSkin, type ShopSkin } from "../theme/shopTheme";
 import { addTapTarget, type E2eTapTargets } from "./panelE2E";
 import { ShopCardGrid } from "./shopCardGrid";
-import { ShopFilterChips } from "./shopFilterChips";
+import {
+  SHOP_CHIP_ROW_MID,
+  SHOP_PAGER_NEXT_X,
+  SHOP_PAGER_PREV_X,
+  ShopFilterChips,
+} from "./shopFilterChips";
 import { ShopLevelBelt } from "./shopLevelBelt";
 
 const DETAIL_TOP = 760;
@@ -78,7 +84,7 @@ const HEAD_FACE = 14;
  *
  * The header carries the mockup's level belt — the rank, what the next level
  * costs, and a stall's reroll — while the bar at the foot keeps the card's own
- * actions. The filter row and the slip grid live in their own modules.
+ * actions. The filter row, page arrows and the slip grid live in their own modules.
  */
 export class ShopPanel {
   private readonly kit: DgKit;
@@ -92,6 +98,8 @@ export class ShopPanel {
   /** Category chips and the sort control, under the tab belt. */
   private readonly chipRow: ShopFilterChips;
   private readonly stockLabel: ReturnType<DgKit["section"]>;
+  /** Backing for the empty-list note, so it stays readable on the room art. */
+  private readonly emptyPlate: ReturnType<DgKit["box"]>;
   private readonly pager: ReturnType<DgKit["pager"]>;
   /** The page's slips, built up to its own count and then reused. */
   private readonly grid: ShopCardGrid;
@@ -118,16 +126,25 @@ export class ShopPanel {
     this.state = createGearPanelState("shop");
     this.skin = shopSkin(ctx.shop.id);
     const skin = this.skin;
-    const o = createOverlayRoot(scene, undefined, skin);
+    const overlayOpts = isShopInterior(ctx)
+      ? {
+          shopInterior: true,
+          ...(ctx.shopBandTop === undefined
+            ? {}
+            : { shopBandTop: ctx.shopBandTop }),
+        }
+      : undefined;
+    const o = createOverlayRoot(scene, undefined, skin, overlayOpts);
     playUiSfx(scene, "panelOpen");
     this.kit = o.kit;
     this.modal = o.modal;
     const kit = this.kit;
+    const bandTop = ctx.shopBandTop ?? 0;
+    const ly = (y: number) => shopPanelLayoutY(y, bandTop);
 
     const head = kit.header(
       shopHeader(ctx, getSave(), this.state).title,
       () => this.close(),
-      ctx.shop.id === "blacksmith" ? "hammer" : "coins",
       { belt: true },
     );
     this.goldText = head.gold;
@@ -168,31 +185,44 @@ export class ShopPanel {
       sort: () => this.dispatch({ type: "sort" }),
     });
 
-    this.stockLabel = kit.section(198, HEAD_FACE);
-    this.pager = kit.pager(442, 506, 198, (delta) =>
-      this.dispatch({ type: "page", delta }),
+    // Built before the note so the plate stays behind the sentence.
+    this.emptyPlate = kit.box(24, ly(292), 492, 36, {
+      fill: skin.plate,
+      stroke: skin.plateEdge,
+      strokeWidth: 2,
+      radius: 0,
+    });
+    this.emptyPlate.g.setVisible(false);
+    this.stockLabel = kit.section(ly(210), HEAD_FACE);
+    this.stockLabel.right.setColor(skin.ink);
+    this.pager = kit.pager(
+      SHOP_PAGER_PREV_X,
+      SHOP_PAGER_NEXT_X,
+      SHOP_CHIP_ROW_MID,
+      (delta) => this.dispatch({ type: "page", delta }),
     );
 
     // A wide item's card grows over the stock grid to show all of its compare
     // rows; its minimise button gives the grid back.
     this.detail = createDetailBox(
       kit,
-      DETAIL_TOP,
-      ACTION_BAND.detailBottom,
+      bandTop > 0 ? 488 : DETAIL_TOP,
+      bandTop > 0 ? 612 : ly(ACTION_BAND.detailBottom),
       (view) => this.itemInfo.open(view),
       skin,
       (slot) => this.dispatch({ type: "compareSlot", slot }),
+      bandTop === 0,
     );
     this.actionBar = createActionBar(
       kit,
-      ACTION_BAND.actionY,
+      ly(ACTION_BAND.actionY),
       ACTION_BAND.actionH,
       (id) => this.onAction(id),
       3,
     );
     this.codexToast = createCodexToast(kit, {
       x: 70,
-      y: 1076,
+      y: ly(1076),
       w: 400,
       h: 40,
     });
@@ -350,7 +380,7 @@ export class ShopPanel {
       String(traderRequests(ctx, save).length),
     ]);
 
-    this.chipRow.layout(wants ? [] : filterChips(st));
+    this.chipRow.layout(wants ? [] : filterChips(st), st.sort);
 
     // The page decides which slips get their compare band: only the cards on
     // screen pay for walking the equipped gear (or the bag, on a request).
@@ -380,15 +410,15 @@ export class ShopPanel {
       : lockedCards(ctx, save, st, Math.max(0, this.perPage - shown.length));
     this.grid.show([...shown, ...locked]);
 
-    // The heading names how many of the listed pieces are uniques, so a player
-    // can tell at a glance whether gold is worth spending on a reroll.
-    const uniques =
-      entries?.filter((e) => e.kind === "item" && e.item.unique).length ?? 0;
-    const sec = wants
-      ? { stock: { left: "Trader wants", right: `${all.length} today` } }
-      : shopSections(ctx, save, st, all.length, uniques);
-    this.layoutHeading(sec.stock, page, pages);
-    if (all.length === 0) this.stockLabel.right.setText(this.emptyNote(wants));
+    // Locked slips still fill the grid when a filter has no stock, so the
+    // empty note is only for a grid with nothing on it.
+    const gridEmpty = shown.length === 0 && locked.length === 0;
+    this.layoutHeading(
+      gridEmpty ? this.emptyNote(wants) : "",
+      this.unlockHint(locked.length),
+      page,
+      pages,
+    );
 
     this.showDetail(save, st);
     this.actionBar.show(
@@ -396,24 +426,48 @@ export class ShopPanel {
     );
   }
 
-  /** Grid heading: the section, how much it holds, the sort and the page. */
+  /** Empty-list note, next unlock, and the page arrows. Stock counts stay off the grid. */
   private layoutHeading(
-    stock: { left: string; right: string },
+    empty: string,
+    hint: string,
     page: number,
     pages: number,
   ): void {
-    const sortNote =
-      this.state.sort === "slot" ? "" : ` · by ${this.state.sort}`;
-    const paged = pages > 1;
-    this.stockLabel.left.setText(stock.left.toUpperCase());
+    this.stockLabel.left
+      .setText(hint)
+      .setVisible(hint.length > 0)
+      .setPosition(16, this.unlockHintY());
+    const showEmpty = empty.length > 0;
+    this.emptyPlate.g.setVisible(showEmpty);
     this.stockLabel.right
-      .setText(
-        paged
-          ? `${stock.right}${sortNote} · ${page + 1}/${pages}`
-          : `${stock.right}${sortNote}`,
-      )
-      .setPosition(paged ? 408 : 524, 198);
+      .setText(empty)
+      .setVisible(showEmpty)
+      .setOrigin(0.5, 0.5)
+      .setPosition(270, shopPanelLayoutY(310, this.ctx.shopBandTop ?? 0));
     this.pager.set(page, pages);
+  }
+
+  /**
+   * Next forge unlock, when this page has no locked slip to say it.
+   * A full page of stock leaves no slot for those slips.
+   */
+  private unlockHint(lockedCount: number): string {
+    const shop = this.ctx.shop;
+    if (shop?.id !== "blacksmith" || this.state.tab !== "shop") return "";
+    if (lockedCount > 0) return "";
+    const save = this.getSave();
+    const next = nextBlacksmithUnlock(
+      shop.ctx,
+      save.night,
+      shopLevel(save, shop.ctx, "blacksmith"),
+    );
+    return next === null ? "" : `More stock at night ${next}`;
+  }
+
+  /** Just above the detail card, below the last grid row. */
+  private unlockHintY(): number {
+    const detailTop = (this.ctx.shopBandTop ?? 0) > 0 ? 488 : DETAIL_TOP;
+    return detailTop - 14;
   }
 
   /** What the heading says in place of a count when there is nothing to list. */
@@ -437,6 +491,7 @@ export class ShopPanel {
       detail.idle ? null : detail,
       detail.idle ? detail.subline : "",
     );
+    if (isShopInterior(this.ctx)) this.detail.setShown(!detail.idle);
   }
 
   /** True while the panel is on screen (closed panels stay built for reuse). */

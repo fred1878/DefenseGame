@@ -33,3 +33,8 @@ export function e2eManualReturnFromQuery(): boolean {
 export function e2eCampaignWavesFromQuery(): boolean {
   return pageQueryParam("campaignWaves") === "1";
 }
+
+/** When set, `?e2e=1&heroAnim=1` turns on the hero animation debug overlay. */
+export function e2eHeroAnimationOverlayFromQuery(): boolean {
+  return pageQueryParam("heroAnim") === "1";
+}

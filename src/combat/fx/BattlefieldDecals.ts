@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
+import { worldDisplayPx } from "../../config/worldScale";
 
 /**
  * Permanent ground scars where an enemy area attack landed.
@@ -77,7 +78,10 @@ export function stampBattlefieldDecal(
   const decal: BattlefieldDecal = {
     x,
     y,
-    radiusPx: Math.max(5, blastRadiusPx * DECAL_RADIUS_SHARE),
+    radiusPx: Math.max(
+      worldDisplayPx(5, scene.registry),
+      blastRadiusPx * DECAL_RADIUS_SHARE,
+    ),
     seed: decalSeed(x, y, field.decals.length),
   };
   field.decals.push(decal);
@@ -115,6 +119,7 @@ function drawDecal(
 ): void {
   const rand = mulberry32(decal.seed);
   const { x, y, radiusPx: r } = decal;
+  const actor = worldDisplayPx(1, gfx.scene.registry);
 
   // Opaque enough to stay a burnt patch on green grass, not a grey haze.
   gfx.fillStyle(ASH_BROWN, 0.36);
@@ -131,7 +136,7 @@ function drawDecal(
   }
 
   // A small scar keeps a larger share in char, so the cracks sit on burnt ground.
-  const small = 1 - clamp01((r - 20) / 40);
+  const small = 1 - clamp01((r / actor - 20) / 40);
   gfx.fillStyle(CORE_CHAR, 0.6);
   fillBlob(gfx, x, y, r * (0.62 + small * 0.08), rand);
 
@@ -139,7 +144,7 @@ function drawDecal(
   // A small scar gets slightly brighter cracks, but they stay short: a long
   // bright line on a small patch reads as a spider leg, not a crack.
   gfx.lineStyle(
-    2,
+    2 * actor,
     mixColor(CRACK_ASH, CRACK_LIGHT, small * 0.6),
     0.45 + small * 0.1,
   );
@@ -168,7 +173,7 @@ function drawDecal(
     gfx.fillCircle(
       x + Math.cos(angle) * dist,
       y + Math.sin(angle) * dist,
-      1 + rand() * 1.6,
+      (1 + rand() * 1.6) * actor,
     );
   }
 }

@@ -68,6 +68,10 @@ import {
   type AdventureMapsConfig,
 } from "./normalizeAdventureMaps";
 import {
+  HTTP_LOAD_STALL_MS as JSON_FETCH_STALL_MS,
+  fetchJsonWithHttpRetry,
+} from "../loading/httpRetry";
+import {
   normalizeAdventureRoutes,
   type AdventureRoutesConfig,
 } from "./normalizeAdventureRoutes";
@@ -98,7 +102,13 @@ import {
   normalizePermanents,
   type PermanentsConfig,
 } from "./normalizePermanents";
+import {
+  normalizeDayDefenseEncounters,
+  type DayDefenseEncountersConfig,
+} from "./normalizeDayDefenseEncounters";
 import { setDayActivitiesConfig } from "../../content/dayActivitiesConfig";
+import { setQuestsConfig } from "../../content/questsConfig";
+import { setDayRewardProfilesConfig } from "../../content/dayRewardProfilesConfig";
 import { setNightBuffsConfig } from "../../content/nightBuffsConfig";
 import { setPermanentsConfig } from "../../content/permanentsConfig";
 import { setDayShopsConfig } from "../../content/dayShopsConfig";
@@ -184,6 +194,7 @@ export class DataStore {
   allies!: AlliesConfig;
   dayShops!: DayShopsConfig;
   permanents!: PermanentsConfig;
+  dayDefenseEncounters!: DayDefenseEncountersConfig;
 
   defenseDataReady = false;
   private defenseDataPromise: Promise<void> | null = null;
@@ -205,6 +216,7 @@ export class DataStore {
       gameplayFile,
       structuresFile,
       dayActivitiesFile,
+      dayDefenseEncountersFile,
       adventureMapsFile,
       adventureRoutesFile,
       adventureEncountersFile,
@@ -231,6 +243,7 @@ export class DataStore {
       fetchJson<unknown>(`${prefix}data/gameplay.json`),
       fetchJson<unknown>(`${prefix}data/structures.json`),
       fetchJson<unknown>(`${prefix}data/day_activities.json`),
+      fetchJson<unknown>(`${prefix}data/day_defense_encounters.json`),
       fetchJson<unknown>(`${prefix}data/adventure-maps.json`),
       fetchJson<unknown>(`${prefix}data/adventure_routes.json`),
       fetchJson<unknown>(`${prefix}data/adventure_encounters.json`),
@@ -259,6 +272,9 @@ export class DataStore {
     setShopsConfig(normalizeShops(shopsFile));
     setStructuresConfig(normalizeStructures(structuresFile));
     setDayActivitiesConfig(normalizeDayActivities(dayActivitiesFile));
+    this.dayDefenseEncounters = normalizeDayDefenseEncounters(
+      dayDefenseEncountersFile,
+    );
     this.adventureMaps = normalizeAdventureMaps(adventureMapsFile);
     this.adventureRoutes = normalizeAdventureRoutes(adventureRoutesFile);
     this.adventureEncounters = normalizeAdventureEncounters(
@@ -268,7 +284,9 @@ export class DataStore {
       adventureRandomEventsFile,
     );
     this.dayRewardProfiles = normalizeDayRewardProfiles(dayRewardProfilesFile);
+    setDayRewardProfilesConfig(this.dayRewardProfiles);
     this.quests = normalizeQuests(questsFile);
+    setQuestsConfig(this.quests);
     this.nightBuffs = normalizeNightBuffs(nightBuffsFile);
     setNightBuffsConfig(this.nightBuffs);
     this.townMaterials = normalizeTownMaterials(townMaterialsFile);
@@ -358,6 +376,10 @@ export class DataStore {
   /** The map Boot applied: the `?map=` override or the file's default. */
   campaignDefenseMapId = "";
 
+  getDayDefenseEncounter(id: string) {
+    return this.dayDefenseEncounters?.encounters.find((row) => row.id === id);
+  }
+
   getWaveForNight(night: number): WaveDef | undefined {
     const direct = this.waves[String(night)];
     if (direct) return direct;
@@ -384,90 +406,8 @@ function requestedDefenseMapId(): string | undefined {
   return id || undefined;
 }
 
-/** A dropped request, a 429 or an edge 5xx gets two more tries before Boot gives up. */
-const JSON_FETCH_ATTEMPTS = 3;
-const JSON_FETCH_RETRY_MS = 250;
-/** Random spread added to the fallback wait so many clients do not retry together. */
-const JSON_FETCH_RETRY_JITTER_MS = 150;
-/** Longest Retry-After wait; a header asking for minutes must not hold Boot. */
-const JSON_FETCH_MAX_RETRY_AFTER_MS = 10_000;
-/**
- * A request that never answers must not hang the load for the session. A tab
- * that went to sleep can keep its request pending with no error, and a night
- * start waits on this data. Each attempt is aborted at this age and retried.
- */
-export const JSON_FETCH_STALL_MS = 15_000;
-
-/** 4xx other than 429 means the file is really missing or blocked, so stop. */
-function isRetryableStatus(status: number): boolean {
-  return status === 429 || status >= 500;
-}
-
-function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/** The Retry-After header value, or null when the response has no headers. */
-function retryAfterHeader(res: Response): string | null {
-  const headers = res.headers as Headers | undefined;
-  return headers ? headers.get("retry-after") : null;
-}
-
-/** Parse a Retry-After value (delay-seconds or HTTP-date) into milliseconds. */
-function parseRetryAfterMs(value: string | null, now: number): number | null {
-  if (value === null) return null;
-  const trimmed = value.trim();
-  if (/^\d+$/.test(trimmed)) return Number(trimmed) * 1000;
-  const at = Date.parse(trimmed);
-  if (Number.isNaN(at)) return null;
-  return Math.max(0, at - now);
-}
-
-/**
- * Wait before the next attempt: the server's Retry-After when it sends one
- * (capped), else a growing backoff with random jitter.
- */
-function retryDelayMs(attempt: number, res?: Response): number {
-  if (res) {
-    const retryAfter = parseRetryAfterMs(retryAfterHeader(res), Date.now());
-    if (retryAfter !== null) {
-      return Math.min(retryAfter, JSON_FETCH_MAX_RETRY_AFTER_MS);
-    }
-  }
-  return (
-    JSON_FETCH_RETRY_MS * attempt +
-    Math.floor(Math.random() * JSON_FETCH_RETRY_JITTER_MS)
-  );
-}
+export { JSON_FETCH_STALL_MS };
 
 async function fetchJson<T>(url: string): Promise<T> {
-  let failure = new Error(`Failed to load ${url}`);
-  let delayMs = 0;
-  for (let attempt = 1; attempt <= JSON_FETCH_ATTEMPTS; attempt += 1) {
-    if (attempt > 1) await wait(delayMs);
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), JSON_FETCH_STALL_MS);
-    let retryable = false;
-    try {
-      const res = await fetch(url, { signal: controller.signal });
-      if (res.ok) return (await res.json()) as T;
-      failure = new Error(`Failed to load ${url}: ${res.status}`);
-      retryable = isRetryableStatus(res.status);
-      if (retryable) delayMs = retryDelayMs(attempt, res);
-    } catch (err) {
-      // Network drop, CORS, a truncated body or a request that never answered:
-      // worth one more try.
-      failure = controller.signal.aborted
-        ? new Error(`Timed out loading ${url}`)
-        : err instanceof Error
-          ? err
-          : new Error(`Failed to load ${url}`);
-      retryable = true;
-      delayMs = retryDelayMs(attempt);
-    } finally {
-      clearTimeout(timer);
-    }
-    if (!retryable) break;
-  }
-  throw failure;
+  return fetchJsonWithHttpRetry<T>(url);
 }

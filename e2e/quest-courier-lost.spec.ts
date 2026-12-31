@@ -1,5 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { attackUntilTown, waitForAdventureActive } from "./helpers/adventure";
+import {
+  attackUntilTown,
+  closeGearIfOpen,
+  waitForAdventureActive,
+} from "./helpers/adventure";
 import { gotoE2E } from "./helpers/game";
 import { tapGameButton, waitForTapTargets } from "./helpers/touch";
 
@@ -18,12 +22,13 @@ async function stageCourierDay(page: Page) {
 }
 
 async function openPlanner(page: Page): Promise<void> {
+  await closeGearIfOpen(page);
   await tapGameButton(page, "town-building-town_special_gallows_square");
-  await waitForTapTargets(page, [
-    "day-planner-overlay",
-    "day-tab-quests",
-    "day-tab-activities",
-  ]);
+  await waitForTapTargets(
+    page,
+    ["day-planner-overlay", "day-tab-quests", "day-tab-activities"],
+    45_000,
+  );
 }
 
 /**

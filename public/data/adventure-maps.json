@@ -3,339 +3,2990 @@
     {
       "id": "adv-mist-grove",
       "locationLabel": "Morrow Copse",
-      "spawnZones": ["north_thicket"],
-      "zonePositions": { "north_thicket": { "x": 0.5, "y": 0.12 } },
-      "playerStart": { "x": 0.16, "y": 0.86 },
+      "spawnZones": [
+        "north_thicket"
+      ],
+      "zonePositions": {
+        "north_thicket": {
+          "x": 0.78,
+          "y": 0.14
+        }
+      },
+      "playerStart": {
+        "x": 0.18,
+        "y": 0.88
+      },
       "props": [
-        { "x": 0.6, "y": 0.45, "w": 0.12, "h": 0.08 },
-        { "x": 0.3, "y": 0.58, "w": 0.1, "h": 0.07 },
-        { "x": 0.75, "y": 0.72, "w": 0.11, "h": 0.07 }
+        {
+          "x": 0.42,
+          "y": 0.62,
+          "w": 0.12,
+          "h": 0.08
+        },
+        {
+          "x": 0.62,
+          "y": 0.4,
+          "w": 0.1,
+          "h": 0.08
+        },
+        {
+          "x": 0.3,
+          "y": 0.34,
+          "w": 0.11,
+          "h": 0.07
+        }
       ],
       "ground": "#14231b",
       "accent": "#3f6b52",
-      "artImage": "assets/adventure/mist_hunt_map.jpg"
+      "artImage": "assets/adventure/mist_hunt_map.webp",
+      "tileset": "assets/adventure/tilesets/forest.webp",
+      "propSprites": [
+        "assets/adventure/props/mossy_boulder.webp",
+        "assets/adventure/props/pine_stump.webp"
+      ],
+      "size": {
+        "cols": 18,
+        "rows": 24
+      },
+      "trails": [
+        [
+          {
+            "x": 0.18,
+            "y": 0.88
+          },
+          {
+            "x": 0.34,
+            "y": 0.7
+          },
+          {
+            "x": 0.22,
+            "y": 0.52
+          },
+          {
+            "x": 0.48,
+            "y": 0.4
+          },
+          {
+            "x": 0.7,
+            "y": 0.3
+          },
+          {
+            "x": 0.78,
+            "y": 0.14
+          }
+        ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/ancient_oak_tree.webp",
+          "x": 0.78,
+          "y": 0.56,
+          "w": 148,
+          "h": 148,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/forest_pond.webp",
+          "x": 0.24,
+          "y": 0.34,
+          "w": 136,
+          "h": 106,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/fallen_log.webp",
+          "x": 0.72,
+          "y": 0.84,
+          "w": 124,
+          "h": 72,
+          "solid": true
+        }
+      ],
+      "actorScale": 0.5
     },
     {
       "id": "adv-pine-edge",
       "locationLabel": "Lantern Pine Ridge",
-      "spawnZones": ["pine_track"],
-      "zonePositions": { "pine_track": { "x": 0.55, "y": 0.13 } },
-      "playerStart": { "x": 0.16, "y": 0.86 },
+      "spawnZones": [
+        "pine_track"
+      ],
+      "zonePositions": {
+        "pine_track": {
+          "x": 0.48,
+          "y": 0.22
+        }
+      },
+      "playerStart": {
+        "x": 0.5,
+        "y": 0.92
+      },
       "props": [
-        { "x": 0.38, "y": 0.42, "w": 0.1, "h": 0.08 },
-        { "x": 0.7, "y": 0.5, "w": 0.12, "h": 0.08 },
-        { "x": 0.55, "y": 0.72, "w": 0.1, "h": 0.06 }
+        {
+          "x": 0.28,
+          "y": 0.7,
+          "w": 0.12,
+          "h": 0.07
+        },
+        {
+          "x": 0.74,
+          "y": 0.52,
+          "w": 0.12,
+          "h": 0.07
+        },
+        {
+          "x": 0.3,
+          "y": 0.3,
+          "w": 0.11,
+          "h": 0.07
+        }
       ],
       "ground": "#122018",
       "accent": "#4d7a5a",
-      "artImage": "assets/adventure/pine_edge_map.jpg"
+      "artImage": "assets/adventure/pine_edge_map.webp",
+      "tileset": "assets/adventure/tilesets/forest.webp",
+      "propSprites": [
+        "assets/adventure/props/pine_stump.webp",
+        "assets/adventure/props/mossy_boulder.webp"
+      ],
+      "size": {
+        "cols": 16,
+        "rows": 38
+      },
+      "trails": [
+        [
+          {
+            "x": 0.5,
+            "y": 0.92
+          },
+          {
+            "x": 0.28,
+            "y": 0.76
+          },
+          {
+            "x": 0.72,
+            "y": 0.6
+          },
+          {
+            "x": 0.3,
+            "y": 0.42
+          },
+          {
+            "x": 0.68,
+            "y": 0.26
+          },
+          {
+            "x": 0.48,
+            "y": 0.22
+          }
+        ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/ancient_oak_tree.webp",
+          "x": 0.78,
+          "y": 0.28,
+          "w": 144,
+          "h": 144,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/lantern_post_shrine.webp",
+          "x": 0.22,
+          "y": 0.52,
+          "w": 88,
+          "h": 116,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/fallen_log.webp",
+          "x": 0.74,
+          "y": 0.76,
+          "w": 128,
+          "h": 72,
+          "solid": true
+        }
+      ],
+      "actorScale": 0.5
     },
     {
       "id": "adv-churchyard",
       "locationLabel": "Saint Vey's Outer Yard",
-      "spawnZones": ["yard_shadow"],
-      "zonePositions": { "yard_shadow": { "x": 0.6, "y": 0.14 } },
-      "playerStart": { "x": 0.16, "y": 0.86 },
+      "spawnZones": [
+        "yard_shadow"
+      ],
+      "zonePositions": {
+        "yard_shadow": {
+          "x": 0.5,
+          "y": 0.16
+        }
+      },
+      "playerStart": {
+        "x": 0.5,
+        "y": 0.9
+      },
       "props": [
-        { "x": 0.38, "y": 0.55, "w": 0.1, "h": 0.12 },
-        { "x": 0.72, "y": 0.62, "w": 0.1, "h": 0.1 }
+        {
+          "x": 0.28,
+          "y": 0.62,
+          "w": 0.09,
+          "h": 0.12
+        },
+        {
+          "x": 0.72,
+          "y": 0.62,
+          "w": 0.09,
+          "h": 0.12
+        },
+        {
+          "x": 0.28,
+          "y": 0.38,
+          "w": 0.09,
+          "h": 0.11
+        },
+        {
+          "x": 0.72,
+          "y": 0.38,
+          "w": 0.09,
+          "h": 0.11
+        }
       ],
       "ground": "#1c1c22",
       "accent": "#6b6b7a",
-      "artImage": "assets/adventure/churchyard_map.jpg"
+      "artImage": "assets/adventure/churchyard_map.webp",
+      "tileset": "assets/adventure/tilesets/churchyard.webp",
+      "propSprites": [
+        "assets/adventure/props/gravestone.webp",
+        "assets/adventure/props/crypt_pillar.webp"
+      ],
+      "size": {
+        "cols": 15,
+        "rows": 18
+      },
+      "trails": [
+        [
+          {
+            "x": 0.5,
+            "y": 0.9
+          },
+          {
+            "x": 0.5,
+            "y": 0.62
+          },
+          {
+            "x": 0.5,
+            "y": 0.38
+          },
+          {
+            "x": 0.5,
+            "y": 0.16
+          }
+        ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/gothic_mausoleum.webp",
+          "x": 0.22,
+          "y": 0.32,
+          "w": 128,
+          "h": 128,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/ruined_chapel_wall.webp",
+          "x": 0.8,
+          "y": 0.64,
+          "w": 136,
+          "h": 98,
+          "solid": true
+        }
+      ],
+      "actorScale": 0.75
     },
     {
       "id": "adv-west-path",
       "locationLabel": "West Debt Road",
-      "spawnZones": ["west_road_ambush"],
-      "zonePositions": { "west_road_ambush": { "x": 0.55, "y": 0.13 } },
-      "playerStart": { "x": 0.15, "y": 0.87 },
+      "spawnZones": [
+        "west_road_ambush"
+      ],
+      "zonePositions": {
+        "west_road_ambush": {
+          "x": 0.62,
+          "y": 0.48
+        }
+      },
+      "playerStart": {
+        "x": 0.08,
+        "y": 0.52
+      },
       "props": [
-        { "x": 0.35, "y": 0.46, "w": 0.12, "h": 0.07 },
-        { "x": 0.7, "y": 0.6, "w": 0.12, "h": 0.07 },
-        { "x": 0.5, "y": 0.74, "w": 0.1, "h": 0.06 }
+        {
+          "x": 0.3,
+          "y": 0.28,
+          "w": 0.08,
+          "h": 0.1
+        },
+        {
+          "x": 0.55,
+          "y": 0.74,
+          "w": 0.08,
+          "h": 0.1
+        },
+        {
+          "x": 0.74,
+          "y": 0.26,
+          "w": 0.08,
+          "h": 0.09
+        }
       ],
       "ground": "#1b1d14",
       "accent": "#7a6a45",
-      "artImage": "assets/adventure/west_debt_road_map.jpg"
+      "artImage": "assets/adventure/west_debt_road_map.webp",
+      "tileset": "assets/adventure/tilesets/road.webp",
+      "propSprites": [
+        "assets/adventure/props/wagon_wreck.webp",
+        "assets/adventure/props/mossy_boulder.webp",
+        "assets/adventure/props/pine_stump.webp"
+      ],
+      "size": {
+        "cols": 72,
+        "rows": 12
+      },
+      "trails": [
+        [
+          {
+            "x": 0.04,
+            "y": 0.55
+          },
+          {
+            "x": 0.22,
+            "y": 0.42
+          },
+          {
+            "x": 0.44,
+            "y": 0.6
+          },
+          {
+            "x": 0.68,
+            "y": 0.44
+          },
+          {
+            "x": 0.95,
+            "y": 0.52
+          }
+        ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/ancient_oak_tree.webp",
+          "x": 0.16,
+          "y": 0.16,
+          "w": 124,
+          "h": 124,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/overturned_coach.webp",
+          "x": 0.36,
+          "y": 0.2,
+          "w": 144,
+          "h": 98,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/roadside_gallows_sign.webp",
+          "x": 0.54,
+          "y": 0.84,
+          "w": 84,
+          "h": 108,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/fallen_log.webp",
+          "x": 0.78,
+          "y": 0.82,
+          "w": 128,
+          "h": 72,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/ancient_oak_tree.webp",
+          "x": 0.88,
+          "y": 0.18,
+          "w": 128,
+          "h": 128,
+          "solid": true
+        }
+      ],
+      "actorScale": 0.5
     },
     {
       "id": "adv-shanty-culvert",
       "locationLabel": "Shanty Culvert",
-      "spawnZones": ["culvert_ambush"],
-      "zonePositions": { "culvert_ambush": { "x": 0.58, "y": 0.12 } },
-      "playerStart": { "x": 0.16, "y": 0.86 },
+      "spawnZones": [
+        "culvert_ambush"
+      ],
+      "zonePositions": {
+        "culvert_ambush": {
+          "x": 0.52,
+          "y": 0.1
+        }
+      },
+      "playerStart": {
+        "x": 0.5,
+        "y": 0.92
+      },
       "props": [
-        { "x": 0.36, "y": 0.5, "w": 0.1, "h": 0.08 },
-        { "x": 0.73, "y": 0.68, "w": 0.12, "h": 0.07 }
+        {
+          "x": 0.22,
+          "y": 0.62,
+          "w": 0.12,
+          "h": 0.08
+        },
+        {
+          "x": 0.8,
+          "y": 0.46,
+          "w": 0.12,
+          "h": 0.08
+        },
+        {
+          "x": 0.22,
+          "y": 0.28,
+          "w": 0.11,
+          "h": 0.08
+        }
       ],
       "ground": "#171a1e",
       "accent": "#5f6b78",
-      "artImage": "assets/adventure/shanty_culvert_map.jpg"
+      "artImage": "assets/adventure/shanty_culvert_map.webp",
+      "tileset": "assets/adventure/tilesets/stone_underground.webp",
+      "propSprites": [
+        "assets/adventure/props/smuggler_crates.webp",
+        "assets/adventure/props/ruin_masonry.webp"
+      ],
+      "size": {
+        "cols": 12,
+        "rows": 56
+      },
+      "trails": [
+        [
+          {
+            "x": 0.5,
+            "y": 0.95
+          },
+          {
+            "x": 0.62,
+            "y": 0.7
+          },
+          {
+            "x": 0.36,
+            "y": 0.46
+          },
+          {
+            "x": 0.56,
+            "y": 0.22
+          },
+          {
+            "x": 0.5,
+            "y": 0.07
+          }
+        ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/shanty_timber_house.webp",
+          "x": 0.16,
+          "y": 0.76,
+          "w": 118,
+          "h": 106,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/iron_culvert_grate.webp",
+          "x": 0.82,
+          "y": 0.54,
+          "w": 106,
+          "h": 94,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/shanty_timber_house.webp",
+          "x": 0.84,
+          "y": 0.3,
+          "w": 118,
+          "h": 106,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/iron_culvert_grate.webp",
+          "x": 0.18,
+          "y": 0.14,
+          "w": 106,
+          "h": 94,
+          "solid": true
+        }
+      ]
     },
     {
       "id": "adv-trade-road-02",
       "locationLabel": "Salt Ell Road (west bend)",
-      "spawnZones": ["salt_ell_ambush"],
-      "zonePositions": { "salt_ell_ambush": { "x": 0.58, "y": 0.13 } },
-      "playerStart": { "x": 0.15, "y": 0.87 },
+      "spawnZones": [
+        "salt_ell_ambush"
+      ],
+      "zonePositions": {
+        "salt_ell_ambush": {
+          "x": 0.74,
+          "y": 0.34
+        }
+      },
+      "playerStart": {
+        "x": 0.08,
+        "y": 0.54
+      },
       "props": [
-        { "x": 0.34, "y": 0.42, "w": 0.11, "h": 0.08 },
-        { "x": 0.68, "y": 0.55, "w": 0.1, "h": 0.08 },
-        { "x": 0.5, "y": 0.75, "w": 0.1, "h": 0.06 }
+        {
+          "x": 0.34,
+          "y": 0.3,
+          "w": 0.08,
+          "h": 0.1
+        },
+        {
+          "x": 0.58,
+          "y": 0.72,
+          "w": 0.09,
+          "h": 0.09
+        },
+        {
+          "x": 0.76,
+          "y": 0.55,
+          "w": 0.08,
+          "h": 0.09
+        }
       ],
       "ground": "#221d14",
       "accent": "#8a7246",
-      "artImage": "assets/adventure/salt_ell_road_map.jpg"
+      "artImage": "assets/adventure/salt_ell_road_map.webp",
+      "tileset": "assets/adventure/tilesets/road.webp",
+      "propSprites": [
+        "assets/adventure/props/wagon_wreck.webp",
+        "assets/adventure/props/quarry_rock.webp",
+        "assets/adventure/props/mossy_boulder.webp"
+      ],
+      "size": {
+        "cols": 68,
+        "rows": 12
+      },
+      "trails": [
+        [
+          {
+            "x": 0.04,
+            "y": 0.54
+          },
+          {
+            "x": 0.26,
+            "y": 0.66
+          },
+          {
+            "x": 0.52,
+            "y": 0.36
+          },
+          {
+            "x": 0.78,
+            "y": 0.58
+          },
+          {
+            "x": 0.95,
+            "y": 0.48
+          }
+        ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/lantern_post_shrine.webp",
+          "x": 0.22,
+          "y": 0.18,
+          "w": 84,
+          "h": 108,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/overturned_coach.webp",
+          "x": 0.46,
+          "y": 0.8,
+          "w": 144,
+          "h": 98,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/roadside_gallows_sign.webp",
+          "x": 0.64,
+          "y": 0.16,
+          "w": 84,
+          "h": 108,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/ancient_oak_tree.webp",
+          "x": 0.88,
+          "y": 0.82,
+          "w": 126,
+          "h": 126,
+          "solid": true
+        }
+      ],
+      "actorScale": 0.5
     },
     {
       "id": "adv-copper-ford",
       "locationLabel": "Copper Ford",
-      "spawnZones": ["copper_ford_north"],
-      "zonePositions": { "copper_ford_north": { "x": 0.55, "y": 0.12 } },
-      "playerStart": { "x": 0.17, "y": 0.87 },
+      "spawnZones": [
+        "copper_ford_north"
+      ],
+      "zonePositions": {
+        "copper_ford_north": {
+          "x": 0.78,
+          "y": 0.16
+        }
+      },
+      "playerStart": {
+        "x": 0.18,
+        "y": 0.84
+      },
       "props": [
-        { "x": 0.36, "y": 0.48, "w": 0.11, "h": 0.1 },
-        { "x": 0.72, "y": 0.58, "w": 0.11, "h": 0.09 }
+        {
+          "x": 0.36,
+          "y": 0.5,
+          "w": 0.1,
+          "h": 0.1
+        },
+        {
+          "x": 0.64,
+          "y": 0.48,
+          "w": 0.1,
+          "h": 0.09
+        },
+        {
+          "x": 0.5,
+          "y": 0.72,
+          "w": 0.09,
+          "h": 0.08
+        }
       ],
       "ground": "#12201f",
       "accent": "#4f8a83",
-      "artImage": "assets/adventure/copper_ford_map.jpg"
+      "artImage": "assets/adventure/copper_ford_map.webp",
+      "tileset": "assets/adventure/tilesets/waterfront.webp",
+      "propSprites": [
+        "assets/adventure/props/river_boulder.webp",
+        "assets/adventure/props/dock_piling.webp"
+      ],
+      "size": {
+        "cols": 44,
+        "rows": 22
+      },
+      "trails": [
+        [
+          {
+            "x": 0.18,
+            "y": 0.84
+          },
+          {
+            "x": 0.3,
+            "y": 0.62
+          },
+          {
+            "x": 0.5,
+            "y": 0.5
+          },
+          {
+            "x": 0.66,
+            "y": 0.36
+          },
+          {
+            "x": 0.78,
+            "y": 0.16
+          }
+        ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/river_stepping_stones.webp",
+          "x": 0.5,
+          "y": 0.5,
+          "w": 168,
+          "h": 102,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/watermill_wheel_ruin.webp",
+          "x": 0.78,
+          "y": 0.8,
+          "w": 156,
+          "h": 138,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/wooden_smuggler_skiff.webp",
+          "x": 0.24,
+          "y": 0.2,
+          "w": 144,
+          "h": 86,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/wooden_dock_pier.webp",
+          "x": 0.76,
+          "y": 0.22,
+          "w": 158,
+          "h": 100,
+          "solid": false
+        }
+      ],
+      "actorScale": 0.5
     },
     {
       "id": "adv-quarry-pit",
       "locationLabel": "Broken Tooth Quarry",
-      "spawnZones": ["quarry_nests"],
-      "zonePositions": { "quarry_nests": { "x": 0.58, "y": 0.13 } },
-      "playerStart": { "x": 0.16, "y": 0.86 },
+      "spawnZones": [
+        "quarry_nests"
+      ],
+      "zonePositions": {
+        "quarry_nests": {
+          "x": 0.82,
+          "y": 0.16
+        }
+      },
+      "playerStart": {
+        "x": 0.14,
+        "y": 0.88
+      },
       "props": [
-        { "x": 0.35, "y": 0.44, "w": 0.13, "h": 0.09 },
-        { "x": 0.7, "y": 0.66, "w": 0.14, "h": 0.1 },
-        { "x": 0.48, "y": 0.74, "w": 0.11, "h": 0.07 }
+        {
+          "x": 0.4,
+          "y": 0.72,
+          "w": 0.13,
+          "h": 0.09
+        },
+        {
+          "x": 0.62,
+          "y": 0.5,
+          "w": 0.14,
+          "h": 0.1
+        },
+        {
+          "x": 0.34,
+          "y": 0.32,
+          "w": 0.12,
+          "h": 0.08
+        }
       ],
       "ground": "#24211c",
       "accent": "#9a845e",
-      "artImage": "assets/adventure/quarry_pit_map.jpg"
+      "artImage": "assets/adventure/quarry_pit_map.webp",
+      "tileset": "assets/adventure/tilesets/quarry.webp",
+      "propSprites": [
+        "assets/adventure/props/quarry_rock.webp",
+        "assets/adventure/props/ruin_masonry.webp"
+      ],
+      "size": {
+        "cols": 32,
+        "rows": 36
+      },
+      "trails": [
+        [
+          {
+            "x": 0.14,
+            "y": 0.88
+          },
+          {
+            "x": 0.46,
+            "y": 0.8
+          },
+          {
+            "x": 0.78,
+            "y": 0.66
+          },
+          {
+            "x": 0.3,
+            "y": 0.5
+          },
+          {
+            "x": 0.62,
+            "y": 0.34
+          },
+          {
+            "x": 0.82,
+            "y": 0.16
+          }
+        ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/quarry_crane.webp",
+          "x": 0.2,
+          "y": 0.26,
+          "w": 156,
+          "h": 156,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/mine_cart_tracks.webp",
+          "x": 0.78,
+          "y": 0.74,
+          "w": 148,
+          "h": 98,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/mine_cart_tracks.webp",
+          "x": 0.22,
+          "y": 0.62,
+          "w": 140,
+          "h": 92,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/quarry_crane.webp",
+          "x": 0.8,
+          "y": 0.36,
+          "w": 144,
+          "h": 144,
+          "solid": true
+        }
+      ],
+      "actorScale": 0.5
     },
     {
       "id": "adv-pit-circle",
       "locationLabel": "Back Pit",
-      "spawnZones": ["pit_floor"],
-      "zonePositions": { "pit_floor": { "x": 0.5, "y": 0.2 } },
-      "playerStart": { "x": 0.17, "y": 0.87 },
+      "spawnZones": [
+        "pit_floor"
+      ],
+      "zonePositions": {
+        "pit_floor": {
+          "x": 0.5,
+          "y": 0.48
+        }
+      },
+      "playerStart": {
+        "x": 0.5,
+        "y": 0.88
+      },
       "props": [
-        { "x": 0.28, "y": 0.55, "w": 0.1, "h": 0.08 },
-        { "x": 0.72, "y": 0.55, "w": 0.1, "h": 0.08 }
+        {
+          "x": 0.22,
+          "y": 0.5,
+          "w": 0.1,
+          "h": 0.08
+        },
+        {
+          "x": 0.78,
+          "y": 0.5,
+          "w": 0.1,
+          "h": 0.08
+        },
+        {
+          "x": 0.5,
+          "y": 0.2,
+          "w": 0.1,
+          "h": 0.08
+        }
       ],
       "ground": "#211a16",
       "accent": "#8c5a45",
-      "artImage": "assets/adventure/pit_circle_map.jpg"
+      "artImage": "assets/adventure/pit_circle_map.webp",
+      "tileset": "assets/adventure/tilesets/quarry.webp",
+      "propSprites": [
+        "assets/adventure/props/ruin_masonry.webp",
+        "assets/adventure/props/quarry_rock.webp"
+      ],
+      "size": {
+        "cols": 20,
+        "rows": 20
+      },
+      "trails": [
+        [
+          {
+            "x": 0.5,
+            "y": 0.88
+          },
+          {
+            "x": 0.5,
+            "y": 0.48
+          }
+        ],
+        [
+          {
+            "x": 0.5,
+            "y": 0.22
+          },
+          {
+            "x": 0.74,
+            "y": 0.34
+          },
+          {
+            "x": 0.78,
+            "y": 0.52
+          },
+          {
+            "x": 0.66,
+            "y": 0.74
+          },
+          {
+            "x": 0.34,
+            "y": 0.74
+          },
+          {
+            "x": 0.22,
+            "y": 0.52
+          },
+          {
+            "x": 0.26,
+            "y": 0.34
+          },
+          {
+            "x": 0.5,
+            "y": 0.22
+          }
+        ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/arena_spike_ring.webp",
+          "x": 0.5,
+          "y": 0.5,
+          "w": 184,
+          "h": 132,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/gladiator_pit_brazier.webp",
+          "x": 0.16,
+          "y": 0.18,
+          "w": 88,
+          "h": 88,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/gladiator_pit_brazier.webp",
+          "x": 0.84,
+          "y": 0.18,
+          "w": 88,
+          "h": 88,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/gladiator_pit_brazier.webp",
+          "x": 0.16,
+          "y": 0.82,
+          "w": 88,
+          "h": 88,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/gladiator_pit_brazier.webp",
+          "x": 0.84,
+          "y": 0.82,
+          "w": 88,
+          "h": 88,
+          "solid": true
+        }
+      ]
     },
     {
       "id": "adv-smuggler-cellars",
       "locationLabel": "Market Undercellars",
-      "spawnZones": ["cellar_shadow"],
-      "zonePositions": { "cellar_shadow": { "x": 0.58, "y": 0.13 } },
-      "playerStart": { "x": 0.16, "y": 0.86 },
+      "spawnZones": [
+        "cellar_shadow"
+      ],
+      "zonePositions": {
+        "cellar_shadow": {
+          "x": 0.86,
+          "y": 0.22
+        }
+      },
+      "playerStart": {
+        "x": 0.18,
+        "y": 0.84
+      },
       "props": [
-        { "x": 0.35, "y": 0.46, "w": 0.11, "h": 0.09 },
-        { "x": 0.72, "y": 0.64, "w": 0.11, "h": 0.08 },
-        { "x": 0.5, "y": 0.76, "w": 0.12, "h": 0.06 }
+        {
+          "x": 0.34,
+          "y": 0.55,
+          "w": 0.1,
+          "h": 0.09
+        },
+        {
+          "x": 0.58,
+          "y": 0.3,
+          "w": 0.1,
+          "h": 0.08
+        },
+        {
+          "x": 0.7,
+          "y": 0.7,
+          "w": 0.11,
+          "h": 0.07
+        }
       ],
       "ground": "#18161b",
       "accent": "#665a78",
-      "artImage": "assets/adventure/smuggler_cellars_map.jpg"
+      "artImage": "assets/adventure/smuggler_cellars_map.webp",
+      "tileset": "assets/adventure/tilesets/stone_underground.webp",
+      "propSprites": [
+        "assets/adventure/props/smuggler_crates.webp",
+        "assets/adventure/props/crypt_pillar.webp"
+      ],
+      "size": {
+        "cols": 34,
+        "rows": 30
+      },
+      "trails": [
+        [
+          {
+            "x": 0.16,
+            "y": 0.88
+          },
+          {
+            "x": 0.18,
+            "y": 0.48
+          },
+          {
+            "x": 0.52,
+            "y": 0.48
+          },
+          {
+            "x": 0.52,
+            "y": 0.18
+          },
+          {
+            "x": 0.84,
+            "y": 0.18
+          }
+        ],
+        [
+          {
+            "x": 0.52,
+            "y": 0.48
+          },
+          {
+            "x": 0.84,
+            "y": 0.52
+          },
+          {
+            "x": 0.82,
+            "y": 0.84
+          }
+        ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/wine_cask_rack.webp",
+          "x": 0.36,
+          "y": 0.72,
+          "w": 148,
+          "h": 98,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/wine_cask_rack.webp",
+          "x": 0.68,
+          "y": 0.7,
+          "w": 148,
+          "h": 98,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/wine_cask_rack.webp",
+          "x": 0.34,
+          "y": 0.28,
+          "w": 148,
+          "h": 98,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/iron_culvert_grate.webp",
+          "x": 0.72,
+          "y": 0.34,
+          "w": 120,
+          "h": 104,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/ruined_chapel_wall.webp",
+          "x": 0.16,
+          "y": 0.18,
+          "w": 136,
+          "h": 98,
+          "solid": true
+        }
+      ],
+      "entries": {
+        "cellar_stairs": {
+          "x": 0.18,
+          "y": 0.84
+        },
+        "from_tunnels": {
+          "x": 0.82,
+          "y": 0.24
+        }
+      },
+      "exits": [
+        {
+          "x": 0.84,
+          "y": 0.08,
+          "w": 0.14,
+          "h": 0.08,
+          "toMap": "adv-smuggler-tunnels",
+          "toEntry": "from_cellars",
+          "label": "Undercroft Slip"
+        }
+      ]
     },
     {
       "id": "adv-smuggler-tunnels",
       "locationLabel": "Undercroft Slip",
-      "spawnZones": ["tunnel_bend"],
-      "zonePositions": { "tunnel_bend": { "x": 0.6, "y": 0.12 } },
-      "playerStart": { "x": 0.16, "y": 0.87 },
+      "spawnZones": [
+        "tunnel_bend"
+      ],
+      "zonePositions": {
+        "tunnel_bend": {
+          "x": 0.66,
+          "y": 0.22
+        }
+      },
+      "playerStart": {
+        "x": 0.5,
+        "y": 0.92
+      },
       "props": [
-        { "x": 0.38, "y": 0.44, "w": 0.1, "h": 0.1 },
-        { "x": 0.7, "y": 0.7, "w": 0.13, "h": 0.08 }
+        {
+          "x": 0.18,
+          "y": 0.55,
+          "w": 0.1,
+          "h": 0.09
+        },
+        {
+          "x": 0.82,
+          "y": 0.4,
+          "w": 0.1,
+          "h": 0.08
+        }
       ],
       "ground": "#14171a",
       "accent": "#5a6a72",
-      "artImage": "assets/adventure/smuggler_tunnels_map.jpg"
+      "artImage": "assets/adventure/smuggler_tunnels_map.webp",
+      "tileset": "assets/adventure/tilesets/stone_underground.webp",
+      "propSprites": [
+        "assets/adventure/props/crypt_pillar.webp",
+        "assets/adventure/props/smuggler_crates.webp"
+      ],
+      "size": {
+        "cols": 12,
+        "rows": 62
+      },
+      "trails": [
+        [
+          {
+            "x": 0.5,
+            "y": 0.95
+          },
+          {
+            "x": 0.34,
+            "y": 0.74
+          },
+          {
+            "x": 0.66,
+            "y": 0.52
+          },
+          {
+            "x": 0.36,
+            "y": 0.3
+          },
+          {
+            "x": 0.52,
+            "y": 0.08
+          }
+        ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/iron_culvert_grate.webp",
+          "x": 0.18,
+          "y": 0.8,
+          "w": 104,
+          "h": 92,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/wine_cask_rack.webp",
+          "x": 0.82,
+          "y": 0.64,
+          "w": 118,
+          "h": 82,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/wooden_smuggler_skiff.webp",
+          "x": 0.2,
+          "y": 0.44,
+          "w": 126,
+          "h": 76,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/iron_culvert_grate.webp",
+          "x": 0.82,
+          "y": 0.3,
+          "w": 104,
+          "h": 92,
+          "solid": true
+        }
+      ],
+      "entries": {
+        "from_cellars": {
+          "x": 0.5,
+          "y": 0.9
+        },
+        "from_jetty": {
+          "x": 0.5,
+          "y": 0.12
+        }
+      },
+      "exits": [
+        {
+          "x": 0.5,
+          "y": 0.96,
+          "w": 0.28,
+          "h": 0.04,
+          "toMap": "adv-smuggler-cellars",
+          "toEntry": "from_tunnels",
+          "label": "Undercellars"
+        },
+        {
+          "x": 0.5,
+          "y": 0.04,
+          "w": 0.28,
+          "h": 0.04,
+          "toMap": "adv-smuggler-jetty",
+          "toEntry": "from_tunnels",
+          "label": "Blackwater Jetty"
+        }
+      ]
     },
     {
       "id": "adv-smuggler-jetty",
       "locationLabel": "Blackwater Jetty",
-      "spawnZones": ["jetty_ambush", "blackwater_jetty"],
+      "spawnZones": [
+        "jetty_ambush",
+        "blackwater_jetty"
+      ],
       "zonePositions": {
-        "jetty_ambush": { "x": 0.55, "y": 0.13 },
-        "blackwater_jetty": { "x": 0.82, "y": 0.2 }
+        "jetty_ambush": {
+          "x": 0.42,
+          "y": 0.46
+        },
+        "blackwater_jetty": {
+          "x": 0.78,
+          "y": 0.52
+        }
       },
-      "playerStart": { "x": 0.17, "y": 0.86 },
+      "playerStart": {
+        "x": 0.08,
+        "y": 0.5
+      },
       "props": [
-        { "x": 0.35, "y": 0.48, "w": 0.11, "h": 0.08 },
-        { "x": 0.62, "y": 0.68, "w": 0.12, "h": 0.08 }
+        {
+          "x": 0.28,
+          "y": 0.28,
+          "w": 0.07,
+          "h": 0.1
+        },
+        {
+          "x": 0.46,
+          "y": 0.74,
+          "w": 0.07,
+          "h": 0.1
+        },
+        {
+          "x": 0.74,
+          "y": 0.26,
+          "w": 0.07,
+          "h": 0.1
+        }
       ],
       "ground": "#121b20",
       "accent": "#4b7d8c",
-      "artImage": "assets/adventure/smuggler_jetty_map.jpg"
+      "artImage": "assets/adventure/smuggler_jetty_map.webp",
+      "tileset": "assets/adventure/tilesets/waterfront.webp",
+      "propSprites": [
+        "assets/adventure/props/dock_piling.webp",
+        "assets/adventure/props/smuggler_crates.webp"
+      ],
+      "size": {
+        "cols": 74,
+        "rows": 12
+      },
+      "trails": [
+        [
+          {
+            "x": 0.04,
+            "y": 0.5
+          },
+          {
+            "x": 0.3,
+            "y": 0.5
+          },
+          {
+            "x": 0.6,
+            "y": 0.5
+          },
+          {
+            "x": 0.94,
+            "y": 0.5
+          }
+        ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/wooden_dock_pier.webp",
+          "x": 0.26,
+          "y": 0.5,
+          "w": 168,
+          "h": 104,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/wooden_dock_pier.webp",
+          "x": 0.56,
+          "y": 0.5,
+          "w": 168,
+          "h": 104,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/wooden_smuggler_skiff.webp",
+          "x": 0.18,
+          "y": 0.16,
+          "w": 140,
+          "h": 82,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/wooden_smuggler_skiff.webp",
+          "x": 0.44,
+          "y": 0.84,
+          "w": 140,
+          "h": 82,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/wooden_smuggler_skiff.webp",
+          "x": 0.78,
+          "y": 0.16,
+          "w": 140,
+          "h": 82,
+          "solid": true
+        }
+      ],
+      "entries": {
+        "from_tunnels": {
+          "x": 0.1,
+          "y": 0.5
+        }
+      },
+      "exits": [
+        {
+          "x": 0.03,
+          "y": 0.5,
+          "w": 0.04,
+          "h": 0.28,
+          "toMap": "adv-smuggler-tunnels",
+          "toEntry": "from_jetty",
+          "label": "Undercroft Slip"
+        }
+      ],
+      "actorScale": 0.5
     },
     {
       "id": "adv-witching-crypt",
       "locationLabel": "Widow's Walk Crypt",
-      "spawnZones": ["crypt_shadow"],
-      "zonePositions": { "crypt_shadow": { "x": 0.6, "y": 0.13 } },
-      "playerStart": { "x": 0.16, "y": 0.86 },
+      "spawnZones": [
+        "crypt_shadow"
+      ],
+      "zonePositions": {
+        "crypt_shadow": {
+          "x": 0.5,
+          "y": 0.2
+        }
+      },
+      "playerStart": {
+        "x": 0.5,
+        "y": 0.93
+      },
       "props": [
-        { "x": 0.35, "y": 0.48, "w": 0.1, "h": 0.12 },
-        { "x": 0.7, "y": 0.62, "w": 0.1, "h": 0.1 }
+        {
+          "x": 0.22,
+          "y": 0.7,
+          "w": 0.1,
+          "h": 0.11
+        },
+        {
+          "x": 0.78,
+          "y": 0.52,
+          "w": 0.1,
+          "h": 0.1
+        },
+        {
+          "x": 0.22,
+          "y": 0.32,
+          "w": 0.1,
+          "h": 0.1
+        }
       ],
       "ground": "#1a1420",
       "accent": "#7d5c8f",
-      "artImage": "assets/adventure/witching_crypt_map.jpg"
+      "artImage": "assets/adventure/witching_crypt_map.webp",
+      "tileset": "assets/adventure/tilesets/stone_underground.webp",
+      "propSprites": [
+        "assets/adventure/props/crypt_pillar.webp",
+        "assets/adventure/props/gravestone.webp"
+      ],
+      "size": {
+        "cols": 28,
+        "rows": 40
+      },
+      "trails": [
+        [
+          {
+            "x": 0.5,
+            "y": 0.93
+          },
+          {
+            "x": 0.5,
+            "y": 0.74
+          },
+          {
+            "x": 0.5,
+            "y": 0.52
+          },
+          {
+            "x": 0.5,
+            "y": 0.3
+          },
+          {
+            "x": 0.5,
+            "y": 0.2
+          }
+        ],
+        [
+          {
+            "x": 0.5,
+            "y": 0.74
+          },
+          {
+            "x": 0.24,
+            "y": 0.74
+          },
+          {
+            "x": 0.24,
+            "y": 0.6
+          }
+        ],
+        [
+          {
+            "x": 0.5,
+            "y": 0.52
+          },
+          {
+            "x": 0.76,
+            "y": 0.52
+          },
+          {
+            "x": 0.76,
+            "y": 0.38
+          }
+        ],
+        [
+          {
+            "x": 0.5,
+            "y": 0.3
+          },
+          {
+            "x": 0.24,
+            "y": 0.3
+          }
+        ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/crypt_altar.webp",
+          "x": 0.22,
+          "y": 0.22,
+          "w": 140,
+          "h": 110,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/stone_sarcophagus.webp",
+          "x": 0.78,
+          "y": 0.28,
+          "w": 124,
+          "h": 92,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/ruined_chapel_wall.webp",
+          "x": 0.2,
+          "y": 0.5,
+          "w": 148,
+          "h": 106,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/ruined_chapel_wall.webp",
+          "x": 0.8,
+          "y": 0.54,
+          "w": 148,
+          "h": 106,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/stone_sarcophagus.webp",
+          "x": 0.24,
+          "y": 0.78,
+          "w": 124,
+          "h": 92,
+          "solid": true
+        }
+      ]
     },
     {
       "id": "adv-barrow-approach",
       "locationLabel": "Kings' Sleeve",
-      "spawnZones": ["barrow_mound"],
-      "zonePositions": { "barrow_mound": { "x": 0.55, "y": 0.12 } },
-      "playerStart": { "x": 0.16, "y": 0.86 },
+      "spawnZones": [
+        "barrow_mound"
+      ],
+      "zonePositions": {
+        "barrow_mound": {
+          "x": 0.62,
+          "y": 0.28
+        }
+      },
+      "playerStart": {
+        "x": 0.16,
+        "y": 0.88
+      },
       "props": [
-        { "x": 0.36, "y": 0.44, "w": 0.12, "h": 0.09 },
-        { "x": 0.7, "y": 0.62, "w": 0.11, "h": 0.09 }
+        {
+          "x": 0.4,
+          "y": 0.55,
+          "w": 0.12,
+          "h": 0.09
+        },
+        {
+          "x": 0.78,
+          "y": 0.62,
+          "w": 0.11,
+          "h": 0.09
+        }
       ],
       "ground": "#1a2018",
       "accent": "#6f7d58",
-      "artImage": "assets/adventure/barrow_approach_map.jpg"
+      "artImage": "assets/adventure/barrow_approach_map.webp",
+      "tileset": "assets/adventure/tilesets/heath.webp",
+      "propSprites": [
+        "assets/adventure/props/waystone.webp",
+        "assets/adventure/props/mossy_boulder.webp"
+      ],
+      "size": {
+        "cols": 22,
+        "rows": 24
+      },
+      "trails": [
+        [
+          {
+            "x": 0.16,
+            "y": 0.88
+          },
+          {
+            "x": 0.3,
+            "y": 0.66
+          },
+          {
+            "x": 0.48,
+            "y": 0.5
+          },
+          {
+            "x": 0.62,
+            "y": 0.28
+          }
+        ],
+        [
+          {
+            "x": 0.48,
+            "y": 0.5
+          },
+          {
+            "x": 0.72,
+            "y": 0.46
+          },
+          {
+            "x": 0.8,
+            "y": 0.28
+          },
+          {
+            "x": 0.62,
+            "y": 0.16
+          },
+          {
+            "x": 0.46,
+            "y": 0.28
+          },
+          {
+            "x": 0.48,
+            "y": 0.5
+          }
+        ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/barrow_mound_entrance.webp",
+          "x": 0.82,
+          "y": 0.34,
+          "w": 152,
+          "h": 122,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/standing_stone_circle.webp",
+          "x": 0.28,
+          "y": 0.62,
+          "w": 148,
+          "h": 148,
+          "solid": false
+        }
+      ],
+      "entries": {
+        "heath_path": {
+          "x": 0.2,
+          "y": 0.86
+        },
+        "from_deep": {
+          "x": 0.72,
+          "y": 0.2
+        }
+      },
+      "exits": [
+        {
+          "x": 0.76,
+          "y": 0.08,
+          "w": 0.16,
+          "h": 0.08,
+          "toMap": "adv-barrow-deep",
+          "toEntry": "from_approach",
+          "label": "Barrow Deep"
+        }
+      ],
+      "actorScale": 0.5
     },
     {
       "id": "adv-barrow-deep",
       "locationLabel": "Barrow Deep",
-      "spawnZones": ["ossuary_hall"],
-      "zonePositions": { "ossuary_hall": { "x": 0.55, "y": 0.12 } },
-      "playerStart": { "x": 0.16, "y": 0.86 },
+      "spawnZones": [
+        "ossuary_hall"
+      ],
+      "zonePositions": {
+        "ossuary_hall": {
+          "x": 0.5,
+          "y": 0.24
+        }
+      },
+      "playerStart": {
+        "x": 0.5,
+        "y": 0.92
+      },
       "props": [
-        { "x": 0.35, "y": 0.46, "w": 0.1, "h": 0.1 },
-        { "x": 0.72, "y": 0.62, "w": 0.11, "h": 0.09 },
-        { "x": 0.52, "y": 0.74, "w": 0.12, "h": 0.07 }
+        {
+          "x": 0.24,
+          "y": 0.68,
+          "w": 0.1,
+          "h": 0.1
+        },
+        {
+          "x": 0.76,
+          "y": 0.5,
+          "w": 0.1,
+          "h": 0.09
+        },
+        {
+          "x": 0.26,
+          "y": 0.3,
+          "w": 0.11,
+          "h": 0.08
+        }
       ],
       "ground": "#151a1d",
       "accent": "#77808f",
-      "artImage": "assets/adventure/barrow_deep_map.jpg"
+      "artImage": "assets/adventure/barrow_deep_map.webp",
+      "tileset": "assets/adventure/tilesets/stone_underground.webp",
+      "propSprites": [
+        "assets/adventure/props/crypt_pillar.webp",
+        "assets/adventure/props/waystone.webp"
+      ],
+      "size": {
+        "cols": 12,
+        "rows": 58
+      },
+      "trails": [
+        [
+          {
+            "x": 0.5,
+            "y": 0.95
+          },
+          {
+            "x": 0.5,
+            "y": 0.7
+          },
+          {
+            "x": 0.34,
+            "y": 0.5
+          },
+          {
+            "x": 0.64,
+            "y": 0.3
+          },
+          {
+            "x": 0.5,
+            "y": 0.08
+          }
+        ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/stone_sarcophagus.webp",
+          "x": 0.18,
+          "y": 0.78,
+          "w": 108,
+          "h": 80,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/stone_sarcophagus.webp",
+          "x": 0.82,
+          "y": 0.58,
+          "w": 108,
+          "h": 80,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/crypt_altar.webp",
+          "x": 0.2,
+          "y": 0.34,
+          "w": 118,
+          "h": 92,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/stone_sarcophagus.webp",
+          "x": 0.82,
+          "y": 0.18,
+          "w": 108,
+          "h": 80,
+          "solid": true
+        }
+      ],
+      "entries": {
+        "from_approach": {
+          "x": 0.5,
+          "y": 0.9
+        }
+      },
+      "exits": [
+        {
+          "x": 0.5,
+          "y": 0.96,
+          "w": 0.28,
+          "h": 0.04,
+          "toMap": "adv-barrow-approach",
+          "toEntry": "from_deep",
+          "label": "Kings' Sleeve"
+        }
+      ]
     },
     {
       "id": "adv-hive-rim",
       "locationLabel": "Resin Hive Rim",
-      "spawnZones": ["hive_rim_swarm"],
-      "zonePositions": { "hive_rim_swarm": { "x": 0.58, "y": 0.13 } },
-      "playerStart": { "x": 0.16, "y": 0.86 },
+      "spawnZones": [
+        "hive_rim_swarm"
+      ],
+      "zonePositions": {
+        "hive_rim_swarm": {
+          "x": 0.86,
+          "y": 0.3
+        }
+      },
+      "playerStart": {
+        "x": 0.1,
+        "y": 0.78
+      },
       "props": [
-        { "x": 0.35, "y": 0.46, "w": 0.11, "h": 0.08 },
-        { "x": 0.72, "y": 0.66, "w": 0.12, "h": 0.08 }
+        {
+          "x": 0.36,
+          "y": 0.4,
+          "w": 0.11,
+          "h": 0.08
+        },
+        {
+          "x": 0.62,
+          "y": 0.68,
+          "w": 0.12,
+          "h": 0.08
+        }
       ],
       "ground": "#221b12",
       "accent": "#b07a3c",
-      "artImage": "assets/adventure/hive_rim_map.jpg"
+      "artImage": "assets/adventure/hive_rim_map.webp",
+      "tileset": "assets/adventure/tilesets/hive.webp",
+      "propSprites": [
+        "assets/adventure/props/hive_pod.webp",
+        "assets/adventure/props/quarry_rock.webp"
+      ],
+      "size": {
+        "cols": 26,
+        "rows": 20
+      },
+      "trails": [
+        [
+          {
+            "x": 0.1,
+            "y": 0.78
+          },
+          {
+            "x": 0.22,
+            "y": 0.46
+          },
+          {
+            "x": 0.42,
+            "y": 0.28
+          },
+          {
+            "x": 0.62,
+            "y": 0.42
+          },
+          {
+            "x": 0.74,
+            "y": 0.66
+          },
+          {
+            "x": 0.86,
+            "y": 0.3
+          }
+        ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/giant_resin_comb.webp",
+          "x": 0.78,
+          "y": 0.72,
+          "w": 144,
+          "h": 132,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/amber_brood_egg_cluster.webp",
+          "x": 0.22,
+          "y": 0.26,
+          "w": 118,
+          "h": 104,
+          "solid": true
+        }
+      ],
+      "actorScale": 0.5
     },
     {
       "id": "adv-hive-hollow",
       "locationLabel": "Brood Hollow",
-      "spawnZones": ["hive_hollow_core"],
-      "zonePositions": { "hive_hollow_core": { "x": 0.55, "y": 0.13 } },
-      "playerStart": { "x": 0.17, "y": 0.86 },
+      "spawnZones": [
+        "hive_hollow_core"
+      ],
+      "zonePositions": {
+        "hive_hollow_core": {
+          "x": 0.52,
+          "y": 0.46
+        }
+      },
+      "playerStart": {
+        "x": 0.14,
+        "y": 0.86
+      },
       "props": [
-        { "x": 0.34, "y": 0.5, "w": 0.12, "h": 0.11 },
-        { "x": 0.7, "y": 0.62, "w": 0.12, "h": 0.09 }
+        {
+          "x": 0.3,
+          "y": 0.36,
+          "w": 0.11,
+          "h": 0.1
+        },
+        {
+          "x": 0.74,
+          "y": 0.62,
+          "w": 0.11,
+          "h": 0.09
+        }
       ],
       "ground": "#20150f",
       "accent": "#a35f32",
-      "artImage": "assets/adventure/hive_hollow_map.jpg"
+      "artImage": "assets/adventure/hive_hollow_map.webp",
+      "tileset": "assets/adventure/tilesets/hive.webp",
+      "propSprites": [
+        "assets/adventure/props/hive_pod.webp"
+      ],
+      "size": {
+        "cols": 16,
+        "rows": 18
+      },
+      "trails": [
+        [
+          {
+            "x": 0.14,
+            "y": 0.86
+          },
+          {
+            "x": 0.28,
+            "y": 0.62
+          },
+          {
+            "x": 0.22,
+            "y": 0.36
+          },
+          {
+            "x": 0.48,
+            "y": 0.22
+          },
+          {
+            "x": 0.76,
+            "y": 0.34
+          },
+          {
+            "x": 0.72,
+            "y": 0.6
+          },
+          {
+            "x": 0.52,
+            "y": 0.46
+          }
+        ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/giant_resin_comb.webp",
+          "x": 0.24,
+          "y": 0.28,
+          "w": 144,
+          "h": 132,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/amber_brood_egg_cluster.webp",
+          "x": 0.76,
+          "y": 0.72,
+          "w": 118,
+          "h": 104,
+          "solid": true
+        }
+      ]
     },
     {
       "id": "adv-hamlet-gate",
       "locationLabel": "Cinderford Gate",
-      "spawnZones": ["gate_ruins"],
-      "zonePositions": { "gate_ruins": { "x": 0.58, "y": 0.12 } },
-      "playerStart": { "x": 0.16, "y": 0.86 },
+      "spawnZones": [
+        "gate_ruins"
+      ],
+      "zonePositions": {
+        "gate_ruins": {
+          "x": 0.5,
+          "y": 0.24
+        }
+      },
+      "playerStart": {
+        "x": 0.18,
+        "y": 0.9
+      },
       "props": [
-        { "x": 0.35, "y": 0.46, "w": 0.12, "h": 0.1 },
-        { "x": 0.72, "y": 0.62, "w": 0.11, "h": 0.09 }
+        {
+          "x": 0.3,
+          "y": 0.72,
+          "w": 0.08,
+          "h": 0.07
+        },
+        {
+          "x": 0.68,
+          "y": 0.4,
+          "w": 0.08,
+          "h": 0.07
+        },
+        {
+          "x": 0.34,
+          "y": 0.28,
+          "w": 0.08,
+          "h": 0.07
+        }
       ],
       "ground": "#1c1a18",
       "accent": "#7f776d",
-      "artImage": "assets/adventure/hamlet_gate_map.jpg"
+      "artImage": "assets/adventure/hamlet_gate_map.webp",
+      "tileset": "assets/adventure/tilesets/ruins.webp",
+      "propSprites": [
+        "assets/adventure/props/ruin_masonry.webp",
+        "assets/adventure/props/wagon_wreck.webp"
+      ],
+      "size": {
+        "cols": 28,
+        "rows": 32
+      },
+      "trails": [
+        [
+          {
+            "x": 0.18,
+            "y": 0.92
+          },
+          {
+            "x": 0.18,
+            "y": 0.66
+          },
+          {
+            "x": 0.5,
+            "y": 0.62
+          },
+          {
+            "x": 0.78,
+            "y": 0.56
+          },
+          {
+            "x": 0.78,
+            "y": 0.32
+          },
+          {
+            "x": 0.5,
+            "y": 0.24
+          },
+          {
+            "x": 0.76,
+            "y": 0.14
+          },
+          {
+            "x": 0.76,
+            "y": 0.06
+          }
+        ],
+        [
+          {
+            "x": 0.5,
+            "y": 0.62
+          },
+          {
+            "x": 0.22,
+            "y": 0.42
+          },
+          {
+            "x": 0.5,
+            "y": 0.24
+          }
+        ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/burned_cottage_ruin.webp",
+          "x": 0.44,
+          "y": 0.84,
+          "w": 168,
+          "h": 134,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/shanty_timber_house.webp",
+          "x": 0.7,
+          "y": 0.84,
+          "w": 164,
+          "h": 134,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/burned_cottage_ruin.webp",
+          "x": 0.9,
+          "y": 0.76,
+          "w": 148,
+          "h": 124,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/shanty_timber_house.webp",
+          "x": 0.38,
+          "y": 0.46,
+          "w": 158,
+          "h": 128,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/ruined_chapel_wall.webp",
+          "x": 0.58,
+          "y": 0.44,
+          "w": 148,
+          "h": 106,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/stone_village_well.webp",
+          "x": 0.62,
+          "y": 0.7,
+          "w": 84,
+          "h": 84,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/burned_cottage_ruin.webp",
+          "x": 0.05,
+          "y": 0.52,
+          "w": 132,
+          "h": 118,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/shanty_timber_house.webp",
+          "x": 0.07,
+          "y": 0.24,
+          "w": 144,
+          "h": 122,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/burned_cottage_ruin.webp",
+          "x": 0.26,
+          "y": 0.12,
+          "w": 162,
+          "h": 130,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/ruined_chapel_wall.webp",
+          "x": 0.48,
+          "y": 0.07,
+          "w": 148,
+          "h": 104,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/shanty_timber_house.webp",
+          "x": 0.94,
+          "y": 0.44,
+          "w": 138,
+          "h": 120,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/ruined_chapel_wall.webp",
+          "x": 0.92,
+          "y": 0.22,
+          "w": 132,
+          "h": 98,
+          "solid": true
+        }
+      ],
+      "entries": {
+        "south_gate": {
+          "x": 0.18,
+          "y": 0.9
+        },
+        "from_forum": {
+          "x": 0.76,
+          "y": 0.18
+        }
+      },
+      "exits": [
+        {
+          "x": 0.76,
+          "y": 0.06,
+          "w": 0.16,
+          "h": 0.08,
+          "toMap": "adv-lost-hamlet",
+          "toEntry": "from_gate",
+          "label": "Cinderford Forum"
+        }
+      ]
     },
     {
       "id": "adv-lost-hamlet",
       "locationLabel": "Cinderford Forum",
-      "spawnZones": ["forum_ruins"],
-      "zonePositions": { "forum_ruins": { "x": 0.55, "y": 0.13 } },
-      "playerStart": { "x": 0.16, "y": 0.86 },
+      "spawnZones": [
+        "forum_ruins"
+      ],
+      "zonePositions": {
+        "forum_ruins": {
+          "x": 0.5,
+          "y": 0.36
+        }
+      },
+      "playerStart": {
+        "x": 0.18,
+        "y": 0.86
+      },
       "props": [
-        { "x": 0.34, "y": 0.46, "w": 0.11, "h": 0.1 },
-        { "x": 0.7, "y": 0.64, "w": 0.13, "h": 0.09 },
-        { "x": 0.5, "y": 0.75, "w": 0.1, "h": 0.06 }
+        {
+          "x": 0.28,
+          "y": 0.68,
+          "w": 0.08,
+          "h": 0.07
+        },
+        {
+          "x": 0.74,
+          "y": 0.72,
+          "w": 0.08,
+          "h": 0.07
+        },
+        {
+          "x": 0.32,
+          "y": 0.22,
+          "w": 0.08,
+          "h": 0.07
+        }
       ],
       "ground": "#1d1916",
       "accent": "#877058",
-      "artImage": "assets/adventure/lost_hamlet_map.jpg"
+      "artImage": "assets/adventure/lost_hamlet_map.webp",
+      "tileset": "assets/adventure/tilesets/ruins.webp",
+      "propSprites": [
+        "assets/adventure/props/ruin_masonry.webp",
+        "assets/adventure/props/crypt_pillar.webp",
+        "assets/adventure/props/wagon_wreck.webp"
+      ],
+      "size": {
+        "cols": 36,
+        "rows": 34
+      },
+      "trails": [
+        [
+          {
+            "x": 0.18,
+            "y": 0.92
+          },
+          {
+            "x": 0.18,
+            "y": 0.72
+          },
+          {
+            "x": 0.48,
+            "y": 0.7
+          },
+          {
+            "x": 0.5,
+            "y": 0.44
+          },
+          {
+            "x": 0.8,
+            "y": 0.44
+          },
+          {
+            "x": 0.8,
+            "y": 0.22
+          },
+          {
+            "x": 0.5,
+            "y": 0.18
+          },
+          {
+            "x": 0.5,
+            "y": 0.06
+          }
+        ],
+        [
+          {
+            "x": 0.18,
+            "y": 0.72
+          },
+          {
+            "x": 0.18,
+            "y": 0.34
+          },
+          {
+            "x": 0.5,
+            "y": 0.44
+          }
+        ],
+        [
+          {
+            "x": 0.18,
+            "y": 0.34
+          },
+          {
+            "x": 0.34,
+            "y": 0.18
+          },
+          {
+            "x": 0.5,
+            "y": 0.18
+          }
+        ],
+        [
+          {
+            "x": 0.48,
+            "y": 0.7
+          },
+          {
+            "x": 0.8,
+            "y": 0.7
+          },
+          {
+            "x": 0.8,
+            "y": 0.44
+          }
+        ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/burned_cottage_ruin.webp",
+          "x": 0.36,
+          "y": 0.86,
+          "w": 170,
+          "h": 136,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/shanty_timber_house.webp",
+          "x": 0.56,
+          "y": 0.86,
+          "w": 164,
+          "h": 134,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/burned_cottage_ruin.webp",
+          "x": 0.76,
+          "y": 0.88,
+          "w": 164,
+          "h": 134,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/shanty_timber_house.webp",
+          "x": 0.34,
+          "y": 0.56,
+          "w": 158,
+          "h": 128,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/ruined_chapel_wall.webp",
+          "x": 0.34,
+          "y": 0.34,
+          "w": 148,
+          "h": 106,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/burned_cottage_ruin.webp",
+          "x": 0.66,
+          "y": 0.58,
+          "w": 162,
+          "h": 132,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/shanty_timber_house.webp",
+          "x": 0.66,
+          "y": 0.32,
+          "w": 158,
+          "h": 128,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/burned_cottage_ruin.webp",
+          "x": 0.05,
+          "y": 0.52,
+          "w": 136,
+          "h": 122,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/shanty_timber_house.webp",
+          "x": 0.06,
+          "y": 0.2,
+          "w": 142,
+          "h": 122,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/shanty_timber_house.webp",
+          "x": 0.94,
+          "y": 0.58,
+          "w": 138,
+          "h": 122,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/burned_cottage_ruin.webp",
+          "x": 0.94,
+          "y": 0.28,
+          "w": 142,
+          "h": 122,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/ruined_chapel_wall.webp",
+          "x": 0.26,
+          "y": 0.08,
+          "w": 152,
+          "h": 108,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/burned_cottage_ruin.webp",
+          "x": 0.72,
+          "y": 0.08,
+          "w": 162,
+          "h": 130,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/stone_village_well.webp",
+          "x": 0.5,
+          "y": 0.56,
+          "w": 84,
+          "h": 84,
+          "solid": true
+        }
+      ],
+      "entries": {
+        "from_gate": {
+          "x": 0.18,
+          "y": 0.82
+        },
+        "from_reliquary": {
+          "x": 0.5,
+          "y": 0.2
+        }
+      },
+      "exits": [
+        {
+          "x": 0.18,
+          "y": 0.94,
+          "w": 0.14,
+          "h": 0.07,
+          "toMap": "adv-hamlet-gate",
+          "toEntry": "from_forum",
+          "label": "Cinderford Gate"
+        },
+        {
+          "x": 0.5,
+          "y": 0.06,
+          "w": 0.14,
+          "h": 0.07,
+          "toMap": "adv-hamlet-reliquary",
+          "toEntry": "from_forum",
+          "label": "Reliquary"
+        }
+      ]
     },
     {
       "id": "adv-hamlet-reliquary",
       "locationLabel": "Cinderford Reliquary",
-      "spawnZones": ["reliquary_vault"],
-      "zonePositions": { "reliquary_vault": { "x": 0.55, "y": 0.12 } },
-      "playerStart": { "x": 0.16, "y": 0.86 },
+      "spawnZones": [
+        "reliquary_vault"
+      ],
+      "zonePositions": {
+        "reliquary_vault": {
+          "x": 0.5,
+          "y": 0.22
+        }
+      },
+      "playerStart": {
+        "x": 0.5,
+        "y": 0.88
+      },
       "props": [
-        { "x": 0.34, "y": 0.48, "w": 0.1, "h": 0.11 },
-        { "x": 0.72, "y": 0.62, "w": 0.11, "h": 0.1 }
+        {
+          "x": 0.2,
+          "y": 0.42,
+          "w": 0.09,
+          "h": 0.09
+        },
+        {
+          "x": 0.8,
+          "y": 0.6,
+          "w": 0.09,
+          "h": 0.09
+        }
       ],
       "ground": "#1a1715",
       "accent": "#9a865f",
-      "artImage": "assets/adventure/hamlet_reliquary_map.jpg"
+      "artImage": "assets/adventure/hamlet_reliquary_map.webp",
+      "tileset": "assets/adventure/tilesets/ruins.webp",
+      "propSprites": [
+        "assets/adventure/props/crypt_pillar.webp",
+        "assets/adventure/props/ruin_masonry.webp"
+      ],
+      "size": {
+        "cols": 14,
+        "rows": 16
+      },
+      "trails": [
+        [
+          {
+            "x": 0.5,
+            "y": 0.9
+          },
+          {
+            "x": 0.36,
+            "y": 0.66
+          },
+          {
+            "x": 0.64,
+            "y": 0.44
+          },
+          {
+            "x": 0.5,
+            "y": 0.22
+          }
+        ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/crypt_altar.webp",
+          "x": 0.78,
+          "y": 0.28,
+          "w": 118,
+          "h": 92,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/ruined_chapel_wall.webp",
+          "x": 0.2,
+          "y": 0.72,
+          "w": 124,
+          "h": 88,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/ruined_chapel_wall.webp",
+          "x": 0.82,
+          "y": 0.78,
+          "w": 118,
+          "h": 84,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/burned_cottage_ruin.webp",
+          "x": 0.18,
+          "y": 0.24,
+          "w": 122,
+          "h": 96,
+          "solid": true
+        }
+      ],
+      "entries": {
+        "from_forum": {
+          "x": 0.5,
+          "y": 0.82
+        }
+      },
+      "exits": [
+        {
+          "x": 0.5,
+          "y": 0.94,
+          "w": 0.2,
+          "h": 0.09,
+          "toMap": "adv-lost-hamlet",
+          "toEntry": "from_reliquary",
+          "label": "Cinderford Forum"
+        }
+      ]
     },
     {
       "id": "adv-rehearsal-field",
       "locationLabel": "Mustermead",
-      "spawnZones": ["mustermead_north", "mustermead_east"],
+      "spawnZones": [
+        "mustermead_north",
+        "mustermead_east"
+      ],
       "zonePositions": {
-        "mustermead_north": { "x": 0.5, "y": 0.12 },
-        "mustermead_east": { "x": 0.82, "y": 0.35 }
+        "mustermead_north": {
+          "x": 0.48,
+          "y": 0.16
+        },
+        "mustermead_east": {
+          "x": 0.86,
+          "y": 0.46
+        }
       },
-      "playerStart": { "x": 0.16, "y": 0.86 },
+      "playerStart": {
+        "x": 0.24,
+        "y": 0.78
+      },
       "props": [
-        { "x": 0.34, "y": 0.56, "w": 0.1, "h": 0.08 },
-        { "x": 0.64, "y": 0.72, "w": 0.12, "h": 0.07 }
+        {
+          "x": 0.36,
+          "y": 0.58,
+          "w": 0.1,
+          "h": 0.08
+        },
+        {
+          "x": 0.64,
+          "y": 0.7,
+          "w": 0.11,
+          "h": 0.07
+        }
       ],
       "ground": "#1d2316",
       "accent": "#7c8a55",
-      "artImage": "assets/adventure/rehearsal_field_map.jpg"
+      "artImage": "assets/adventure/rehearsal_field_map.webp",
+      "tileset": "assets/adventure/tilesets/road.webp",
+      "propSprites": [
+        "assets/adventure/props/wagon_wreck.webp",
+        "assets/adventure/props/smuggler_crates.webp"
+      ],
+      "size": {
+        "cols": 52,
+        "rows": 50
+      },
+      "trails": [
+        [
+          {
+            "x": 0.14,
+            "y": 0.86
+          },
+          {
+            "x": 0.34,
+            "y": 0.64
+          },
+          {
+            "x": 0.52,
+            "y": 0.48
+          },
+          {
+            "x": 0.74,
+            "y": 0.28
+          },
+          {
+            "x": 0.86,
+            "y": 0.16
+          }
+        ],
+        [
+          {
+            "x": 0.52,
+            "y": 0.48
+          },
+          {
+            "x": 0.26,
+            "y": 0.32
+          },
+          {
+            "x": 0.18,
+            "y": 0.18
+          }
+        ],
+        [
+          {
+            "x": 0.52,
+            "y": 0.48
+          },
+          {
+            "x": 0.76,
+            "y": 0.68
+          },
+          {
+            "x": 0.84,
+            "y": 0.82
+          }
+        ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/military_camp_tent.webp",
+          "x": 0.16,
+          "y": 0.44,
+          "w": 168,
+          "h": 136,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/military_camp_tent.webp",
+          "x": 0.42,
+          "y": 0.22,
+          "w": 168,
+          "h": 136,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/military_camp_tent.webp",
+          "x": 0.82,
+          "y": 0.48,
+          "w": 168,
+          "h": 136,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/gladiator_pit_brazier.webp",
+          "x": 0.56,
+          "y": 0.62,
+          "w": 92,
+          "h": 92,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/gladiator_pit_brazier.webp",
+          "x": 0.36,
+          "y": 0.42,
+          "w": 92,
+          "h": 92,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/overturned_coach.webp",
+          "x": 0.64,
+          "y": 0.82,
+          "w": 154,
+          "h": 106,
+          "solid": true
+        }
+      ],
+      "actorScale": 0.5
     },
     {
       "id": "adv-waystone-heath",
       "locationLabel": "Waystone Heath",
-      "spawnZones": ["heath_stones"],
-      "zonePositions": { "heath_stones": { "x": 0.6, "y": 0.13 } },
-      "playerStart": { "x": 0.16, "y": 0.86 },
+      "spawnZones": [
+        "heath_stones"
+      ],
+      "zonePositions": {
+        "heath_stones": {
+          "x": 0.7,
+          "y": 0.18
+        }
+      },
+      "playerStart": {
+        "x": 0.24,
+        "y": 0.82
+      },
       "props": [
-        { "x": 0.35, "y": 0.5, "w": 0.1, "h": 0.12 },
-        { "x": 0.7, "y": 0.62, "w": 0.11, "h": 0.1 },
-        { "x": 0.5, "y": 0.75, "w": 0.1, "h": 0.06 }
+        {
+          "x": 0.38,
+          "y": 0.48,
+          "w": 0.1,
+          "h": 0.12
+        },
+        {
+          "x": 0.62,
+          "y": 0.62,
+          "w": 0.11,
+          "h": 0.1
+        },
+        {
+          "x": 0.46,
+          "y": 0.28,
+          "w": 0.1,
+          "h": 0.08
+        }
       ],
       "ground": "#1a1f18",
       "accent": "#7c8a6a",
-      "artImage": "assets/adventure/waystone_heath_map.jpg"
+      "artImage": "assets/adventure/waystone_heath_map.webp",
+      "tileset": "assets/adventure/tilesets/heath.webp",
+      "propSprites": [
+        "assets/adventure/props/waystone.webp",
+        "assets/adventure/props/mossy_boulder.webp"
+      ],
+      "size": {
+        "cols": 50,
+        "rows": 52
+      },
+      "trails": [
+        [
+          {
+            "x": 0.18,
+            "y": 0.88
+          },
+          {
+            "x": 0.36,
+            "y": 0.68
+          },
+          {
+            "x": 0.5,
+            "y": 0.5
+          },
+          {
+            "x": 0.66,
+            "y": 0.32
+          },
+          {
+            "x": 0.8,
+            "y": 0.16
+          }
+        ],
+        [
+          {
+            "x": 0.5,
+            "y": 0.5
+          },
+          {
+            "x": 0.22,
+            "y": 0.42
+          },
+          {
+            "x": 0.16,
+            "y": 0.2
+          }
+        ],
+        [
+          {
+            "x": 0.5,
+            "y": 0.5
+          },
+          {
+            "x": 0.78,
+            "y": 0.64
+          }
+        ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/standing_stone_circle.webp",
+          "x": 0.5,
+          "y": 0.5,
+          "w": 184,
+          "h": 184,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/barrow_mound_entrance.webp",
+          "x": 0.82,
+          "y": 0.26,
+          "w": 168,
+          "h": 134,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/barrow_mound_entrance.webp",
+          "x": 0.18,
+          "y": 0.62,
+          "w": 160,
+          "h": 128,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/ancient_oak_tree.webp",
+          "x": 0.36,
+          "y": 0.22,
+          "w": 152,
+          "h": 152,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/fallen_log.webp",
+          "x": 0.68,
+          "y": 0.78,
+          "w": 144,
+          "h": 82,
+          "solid": true
+        }
+      ],
+      "actorScale": 0.5
     },
     {
       "id": "adv-sunken-chapel",
       "locationLabel": "Sunken Chapel of Kairos",
-      "spawnZones": ["chapel_steps"],
-      "zonePositions": { "chapel_steps": { "x": 0.58, "y": 0.12 } },
-      "playerStart": { "x": 0.16, "y": 0.86 },
+      "spawnZones": [
+        "chapel_steps"
+      ],
+      "zonePositions": {
+        "chapel_steps": {
+          "x": 0.72,
+          "y": 0.12
+        }
+      },
+      "playerStart": {
+        "x": 0.22,
+        "y": 0.9
+      },
       "props": [
-        { "x": 0.35, "y": 0.5, "w": 0.1, "h": 0.12 },
-        { "x": 0.7, "y": 0.62, "w": 0.12, "h": 0.1 }
+        {
+          "x": 0.4,
+          "y": 0.62,
+          "w": 0.1,
+          "h": 0.12
+        },
+        {
+          "x": 0.62,
+          "y": 0.4,
+          "w": 0.12,
+          "h": 0.1
+        }
       ],
       "ground": "#141a1c",
       "accent": "#5d7f86",
-      "artImage": "assets/adventure/sunken_chapel_map.jpg"
+      "artImage": "assets/adventure/sunken_chapel_map.webp",
+      "tileset": "assets/adventure/tilesets/waterfront.webp",
+      "propSprites": [
+        "assets/adventure/props/crypt_pillar.webp",
+        "assets/adventure/props/river_boulder.webp"
+      ],
+      "size": {
+        "cols": 20,
+        "rows": 28
+      },
+      "trails": [
+        [
+          {
+            "x": 0.22,
+            "y": 0.9
+          },
+          {
+            "x": 0.4,
+            "y": 0.74
+          },
+          {
+            "x": 0.28,
+            "y": 0.54
+          },
+          {
+            "x": 0.52,
+            "y": 0.4
+          },
+          {
+            "x": 0.6,
+            "y": 0.24
+          },
+          {
+            "x": 0.72,
+            "y": 0.12
+          }
+        ]
+      ],
+      "landmarks": [
+        {
+          "sprite": "assets/adventure/landmarks/flooded_chapel_pews.webp",
+          "x": 0.5,
+          "y": 0.54,
+          "w": 148,
+          "h": 114,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/crypt_altar.webp",
+          "x": 0.24,
+          "y": 0.26,
+          "w": 130,
+          "h": 102,
+          "solid": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/ruined_chapel_wall.webp",
+          "x": 0.78,
+          "y": 0.74,
+          "w": 144,
+          "h": 102,
+          "solid": true
+        }
+      ],
+      "actorScale": 0.5
     }
   ]
 }

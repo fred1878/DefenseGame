@@ -27,6 +27,7 @@ Each boot-required field must appear in that file's `## *.json` section as eithe
 |------|----------------|
 | `buildings.json` | yes |
 | `day_activities.json` | yes (`normalizeDayActivities`) |
+| `day_defense_encounters.json` | yes (`normalizeDayDefenseEncounters`) |
 | `adventure-maps.json` | yes (`normalizeAdventureMaps`) |
 | `adventure_routes.json` | yes (`normalizeAdventureRoutes`) |
 | `adventure_encounters.json` | yes (`normalizeAdventureEncounters`) |
@@ -72,6 +73,7 @@ Each boot-required field must appear in that file's `## *.json` section as eithe
 | `items.json` | — | [GearCatalog](../src/gear/gearTypes.ts) | [normalizeItems.ts](../src/core/data/normalizeItems.ts), [itemGen.ts](../src/gear/itemGen.ts), [itemStats.ts](../src/gear/itemStats.ts) |
 | `consumables.json` | — | [ConsumablesConfig](../src/gear/consumables.ts) | [normalizeConsumables.ts](../src/core/data/normalizeConsumables.ts), [consumables.ts](../src/gear/consumables.ts) |
 | `day_activities.json` | — | [DayActivitiesConfig](../src/core/data/normalizeDayActivities.ts), [DayActivityDef](../src/core/data/normalizeDayActivities.ts) | [normalizeDayActivities.ts](../src/core/data/normalizeDayActivities.ts), [dayActivitiesConfig.ts](../src/content/dayActivitiesConfig.ts) |
+| `day_defense_encounters.json` | — | [DayDefenseEncountersConfig](../src/core/data/normalizeDayDefenseEncounters.ts), [DayDefenseEncounterDef](../src/core/data/normalizeDayDefenseEncounters.ts) | [normalizeDayDefenseEncounters.ts](../src/core/data/normalizeDayDefenseEncounters.ts) |
 | `adventure-maps.json` | — | [AdventureMapsConfig](../src/core/data/normalizeAdventureMaps.ts), [AdventureMapDef](../src/core/data/normalizeAdventureMaps.ts) | [normalizeAdventureMaps.ts](../src/core/data/normalizeAdventureMaps.ts) |
 | `adventure_routes.json` | — | [AdventureRoutesConfig](../src/core/data/normalizeAdventureRoutes.ts), [AdventureRouteDef](../src/core/data/normalizeAdventureRoutes.ts) | [normalizeAdventureRoutes.ts](../src/core/data/normalizeAdventureRoutes.ts) |
 | `adventure_encounters.json` | — | [AdventureEncountersConfig](../src/core/data/normalizeAdventureEncounters.ts), [EncounterDef](../src/core/data/normalizeAdventureEncounters.ts) | [normalizeAdventureEncounters.ts](../src/core/data/normalizeAdventureEncounters.ts) |
@@ -1050,10 +1052,10 @@ Each ability entry (`abilities[]`):
 
 | Field | Meaning |
 |-------|---------|
-| `kind` | One of `wideArcStacks`, `sweepingStrikes`, `riposte`, `damagePct`, `riposteWard`, `hangOn`, `heavyBlow`, `flurryStacks`, `crushingBlow`, `momentumStacks`, `bloodthirst`, `spellEcho`, `stillness`, `combustion`, `frostBrittle`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `meleeCritChance`, `critDamageOnMeleeKill`, `meleeCritBleed`, `meleeHasteOnHit`, `meleeDamageVsControl`, `meleeCooldownRefund`, `meleeDamageVsBurning`, `spellDamageInMeleeRange`, `meleeElementalRider`, `spellPhysicalRider`, `armourPerEnemyInRange`, `armourFromMaxHp`, `lifestealFromMaxHp`, `allyKillWeaponDamage`, `meleeKillHealAllies`, `elementSpellBurn`, `controlDuration`, `critMoveSpeed`, `frostCritDamage`, `controlCrit`, `lowHpNova`, `spellCritChance`, `spellCritDamage`, `coinHeadsFreeSpell`, `lowHpFreeCasts`, `empoweredBomb`, `rewind`, `refuseDeath`, `stillField`, `timeStop`, `movingSpeed`, `cooldownReset`, `enemyPhase`, `dodgeHit`, `reflectIgnoredHit`, `stunDurationDouble`, `slowTrail`, `slowStrength`, `lineStun`, `critReroll`, `wildcard`, `critHaste`, `loadedDeck`, `coinFlip`, `coinBias`, `coinDouble`, `coinGold`, `coinHeadsHaste`, `sureCrit`, `critWeaponDamage`, `snakeEyes`, `luckySeven`, `critDamageAtLowHp`, `doubleCrit`, `fateRoll`, `risenZombie`, `risenWraith`, `zombieRevive`, `allyOnHitSlow`, `spellVampOnAllyHit`, `summonMaxHp`, `chorusSpeed`, `frostShadowRider`, `gravePact`, `deathlessShadowform`, `allyDamageHeal`, `allySlowAura`, `coinHeadsSpellVamp`, `lowHpSpellVamp`, `allyCrit`, `summonedMaxHp`, `channelGuard`, `castGuard`, `holdTheLine`, `lowHpReduction`, `gritStacks`, `cornered`, `armourStacks`, `windHeal`, `healingReceived`, `slashingArmour`, `outOfCombatRegen`, `mailRangedGuard`, `critIgnore`, `thunderousRebuke`, `lowHpMeleeDamage`, `nineLives`. Unknown kinds fail the load. |
+| `kind` | One of `wideArcStacks`, `sweepingStrikes`, `riposte`, `damagePct`, `riposteWard`, `hangOn`, `heavyBlow`, `flurryStacks`, `crushingBlow`, `momentumStacks`, `bloodthirst`, `spellEcho`, `stillness`, `combustion`, `frostBrittle`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `meleeCritChance`, `critDamageOnMeleeKill`, `meleeCritBleed`, `meleeHasteOnHit`, `meleeDamageVsControl`, `meleeCooldownRefund`, `meleeDamageVsBurning`, `spellDamageInMeleeRange`, `meleeElementalRider`, `spellPhysicalRider`, `armourPerEnemyInRange`, `armourFromMaxHp`, `lifestealFromMaxHp`, `allyKillWeaponDamage`, `meleeKillHealAllies`, `elementSpellBurn`, `controlDuration`, `critMoveSpeed`, `frostCritDamage`, `controlCrit`, `lowHpNova`, `spellCritChance`, `spellCritDamage`, `coinHeadsFreeSpell`, `lowHpFreeCasts`, `empoweredBomb`, `rewind`, `refuseDeath`, `stillField`, `timeStop`, `movingSpeed`, `cooldownReset`, `enemyPhase`, `dodgeHit`, `reflectIgnoredHit`, `stunDurationDouble`, `slowTrail`, `slowStrength`, `lineStun`, `critReroll`, `wildcard`, `critHaste`, `loadedDeck`, `coinFlip`, `coinBias`, `coinDouble`, `coinGold`, `coinHeadsHaste`, `sureCrit`, `critWeaponDamage`, `snakeEyes`, `luckySeven`, `critDamageAtLowHp`, `doubleCrit`, `fateRoll`, `risenZombie`, `risenWraith`, `zombieRevive`, `allyOnHitSlow`, `spellVampOnAllyHit`, `summonMaxHp`, `chorusSpeed`, `frostShadowRider`, `boneWall`, `gravePact`, `deathlessShadowform`, `allyDamageHeal`, `allySlowAura`, `coinHeadsSpellVamp`, `lowHpSpellVamp`, `allyCrit`, `summonedMaxHp`, `channelGuard`, `castGuard`, `holdTheLine`, `lowHpReduction`, `gritStacks`, `cornered`, `armourStacks`, `windHeal`, `healingReceived`, `slashingArmour`, `outOfCombatRegen`, `mailRangedGuard`, `critIgnore`, `thunderousRebuke`, `lowHpMeleeDamage`, `nineLives`. Unknown kinds fail the load. |
 | `pctPerStack` | `wideArcStacks`: melee damage percent each enemy hit adds for `ms`. `flurryStacks`: attack speed percent each melee hit adds for `ms`. `momentumStacks`: attack speed percent each kill adds for `ms`; `critDamageOnMeleeKill`: crit damage percent each melee kill adds for `ms`. Both stack kinds multiply by the rank. |
 | `maxStacks` | `wideArcStacks` / `flurryStacks` / `momentumStacks` / `critDamageOnMeleeKill`: most stacks that can be held at once (integer ≥ 1); `gritStacks`: most stacks Grit banks; `loadedDeck`: the deck size (52 cards). |
-| `ms` | `wideArcStacks` / `flurryStacks` / `momentumStacks` / `critDamageOnMeleeKill`: how long each stack lives before it expires; `meleeCritBleed`: how long the bleed takes to pay out; `meleeHasteOnHit`: the haste window; `meleeCooldownRefund`: cooldown taken off every cooling spell, paid once per landing swing (not once per enemy the arc catches); `critMoveSpeed`: how long the move-speed window stays up; `frostBrittle`: how long Brittle lasts on the target. |
+| `ms` | `wideArcStacks` / `flurryStacks` / `momentumStacks` / `critDamageOnMeleeKill`: how long each stack lives before it expires; `meleeCritBleed`: how long the bleed takes to pay out; `meleeHasteOnHit`: the haste window; `meleeCooldownRefund`: cooldown taken off every cooling spell, paid once per landing swing (not once per enemy the arc catches); `critMoveSpeed`: how long the move-speed window stays up; `frostBrittle`: how long Brittle lasts on the target. `boneWall`: how long the wall stands at rank 1; each further rank adds half of this. |
 | `chancePct` | `sweepingStrikes` / `heavyBlow`: percent chance per melee hit; `spellEcho`: percent chance per cast; `dodgeHit`: percent chance a hit taken deals no damage; `stunDurationDouble`: percent chance a stun doubles; `lineStun`: chance a Long Second stun proc spreads down a line instead of stunning one enemy. Multiplied by the node's rank. |
 | `windowMs` | `riposte`: how long after being hit the answer may land; `rewind`: how far back the restored health is sampled. |
 | `cooldownMs` | `riposte`: time before another hit can open a new window (from the hit taken); `timeStop`: time between stop pulses; `cooldownReset`: time between full spell-cooldown resets. |
@@ -1071,8 +1073,10 @@ Each ability entry (`abilities[]`):
 | `pctPerSec` | `spellCritBurn`: burn damage a second, as a share of the spell crit hit; the burn lasts until the target dies. |
 | `attackSpeedPct` | `critHaste`: attack speed granted for `ms` after a critical hit. |
 | `chancePct` | `loadedDeck`: crit chance each loaded card adds for the night (multiplied by the node's rank); `damagePct` is the crit damage each card adds (multiplied by the node's rank), `maxStacks` the deck size and `fullDeckCritChancePct` the crit chance granted when the deck is full. |
-| `fullDeckCritChancePct` | `loadedDeck`: crit chance granted once the deck holds `maxStacks` cards. |
-| `damage` | `powderKeg`: blast damage of the keg a crit leaves behind. |
+| `fullDeckCritChancePct` | `loadedDeck`: crit chance granted once the deck holds `maxStacks` cards. Each hit the player takes discards one card, down to zero. |
+| `cursePct` | `boneWall`: Curse percent of extra damage taken at rank 1; each further rank adds 5. |
+| `debuffMs` | `boneWall`: how long the slow and curse last, in ms. |
+| `damage` | `powderKeg`: blast damage of the keg a crit leaves behind. `boneWall`: impact damage dealt to an enemy touching or hitting the wall, multiplied by rank. |
 | `fuseMs` | `powderKeg`: how long the keg waits before it detonates. |
 | `radiusWu` | `powderKeg`: blast radius of the keg; `timeStop`: reach of the stop pulse; `slowTrail`: radius of one trail dot; `elementSpellBurn`: radius of the death blast; `allySlowAura`: reach around each living ally. |
 | `pctPerKill` | `allyKillWeaponDamage`: weapon damage percent each ally kill adds for the rest of the fight, with no stack limit; `spellCritDamage`: spell crit damage each kill of the night adds. |
@@ -1103,9 +1107,9 @@ Each ability entry (`abilities[]`):
 | `kills` | `zombieRevive`: enemy kills the revive charge needs at 0 ranks. |
 | `allyKillsCount` | `zombieRevive`: charge credited when an ally lands the killing blow (2 = double). |
 | `reductionPerRank` | `zombieRevive`: kills cut from the requirement per rank (Kindred Bones). |
-| `slowPct` | `allyOnHitSlow`: slow a melee ally's hit applies inside the window; `allySlowAura`: movement slow around each living ally, in percent (40 = 40%). |
+| `slowPct` | `allyOnHitSlow`: slow a melee ally's hit applies inside the window; `allySlowAura`: movement slow around each living ally, in percent (40 = 40%). `boneWall`: movement slow percent applied to an enemy touching or hitting the wall at rank 1; each further rank adds 5. |
 | `windowMs` | `allyOnHitSlow`: how long after a frost cast the melee slow stays open. |
-| `hp` | `summonMaxHp`: max HP one summon adds to the player (Choir Initiate). |
+| `hp` | `summonMaxHp`: max HP one summon adds to the player (Choir Initiate). `boneWall`: wall HP, multiplied by rank. |
 | `pctPerAlly` | `chorusSpeed`: player attack speed per living ally, per rank; `summonedMaxHp`: max HP per ally currently summoned, as a percent. |
 | `healPct` | `gravePact`: share of max HP healed over its window; `allyDamageHeal`: share of wraith damage the player heals. |
 | `damageTakenMult` | `gravePact`: multiplier on damage taken while the window is open (0.5 = half); `channelGuard`: multiplier on damage taken while a spell channel runs, after mitigation (0.5 = half). |
@@ -1334,6 +1338,7 @@ Each map:
 | `wallTarget` | Inside `gameplay`: where an enemy walks when it is not chasing the hero or a risen zombie. `"own-column"` heads for the wall above the enemy, `"gate"` heads for the nearest point of the gate span, so the crowd spreads across the gate. Target priority is unchanged. |
 | `gateOnlyWallDamage` | Inside `gameplay`: when true, only hits that land inside the gate span take wall HP. An enemy beside the gate aims at the nearest point of the gate, so it keeps walking instead of swinging at stone. |
 | `wallSide` | Inside `gameplay`: the field edge the wall band stands on. `"north"` (the shared edge) or `"south"`, which puts the band on the bottom edge, so the crowd walks down the field to reach it and the hero starts just north of the gate. |
+| `noWall` | Inside `gameplay`: when true, the map draws no wall band, wall HP cannot end the run, and raiders hunt the hero instead of sieging a wall. |
 
 Each obstacle:
 
@@ -1647,7 +1652,7 @@ Each activity row:
 | Field | Meaning |
 |-------|---------|
 | `id` | Stable activity id; the planner card and commit button use it in their test ids. |
-| `kind` | One of `adventure`, `menu`, `town`, `shopSession`, `meta`; adventures enter an `activeRun` on commit. |
+| `kind` | One of `adventure`, `defense`, `menu`, `town`, `shopSession`, `meta`; adventures and defense outings enter an `activeRun` on commit. |
 | `label` | Card title shown on the day planner. |
 | `segments` | Start segments allowed: subset of `morning`, `afternoon`, `evening`. |
 | `exclusive` | When true, the row is hidden outside its listed segments and once the segment is spent. |
@@ -1656,16 +1661,38 @@ Each activity row:
 | `nightMax` | Optional last campaign night the row is listed (inclusive); omitted means no cap. |
 | `mapSize` | Map size: `none` (town/menu) or `tiny` through `xlarge` (adventure maps). |
 | `adventureMapId` | Optional adventure map id for adventure rows. |
+| `defenseMapId` | Defense map id from `defense-maps.json` for a `defense` row. |
+| `defenseEncounterId` | Encounter id from `day_defense_encounters.json` that supplies the raid wave. |
 | `routeId` | Optional route id from the route catalog. |
 | `shopId` | Optional `day_shops.json` vendor id for a `shopSession` row; the row needs the shop unlocked and open in the current segment. |
 | `requiresAreaId` | Optional area id from `save.adventure.unlockedAreaIds`; the planner hides the row until that area is unlocked. |
-| `rewardsProfile` | Optional named reward profile reference for designers. |
-| `rewards` | Array of reward lines resolved on completion; each line has a `kind` (`gold`, `loot`, `nightBuff`, `townMaterial`, `unlockShop`, `allyContract`, `permanentUpgrade`, `talentPoint`, `flag`, `unlockArea`) plus kind-specific keys. A line may carry `requiresPermanent` (a `permanents.json` id); the line is skipped when the save does not own it. |
+| `rewardsProfile` | Optional `day_reward_profiles.json` id. On success, the matching night band replaces reward kinds the band authors. |
+| `rewards` | Array of reward lines resolved on completion; each line has a `kind` (`gold`, `loot`, `nightBuff`, `townMaterial`, `unlockShop`, `allyContract`, `permanentUpgrade`, `talentPoint`, `flag`, `unlockArea`, `allySpawnLane`) plus kind-specific keys. A `loot` line rolls `tableId`, or grants `uniqueId` when that key is set. A line may carry `requiresPermanent` (a `permanents.json` id) or `chance` (0 to 1). The line is skipped when the save does not own the permanent or the chance roll misses. |
 | `cooldownNights` | Optional cooldown in nights after a commit; the anchor night is stored on the save day. |
-| `setsFlagOnComplete` | Optional save flag id set when a non-adventure activity completes. |
+| `setsFlagOnComplete` | Optional save flag id set when a non-adventure, non-defense activity completes. |
 | `flags` | Optional object of flag gates for the row. |
 | `requiresAll` | Inside `flags`: every listed save flag must be set. |
 | `requiresAny` | Inside `flags`: at least one listed save flag must be set. |
+
+---
+
+## day_defense_encounters.json
+
+**TypeScript:** [DayDefenseEncountersConfig](../src/core/data/normalizeDayDefenseEncounters.ts), [DayDefenseEncounterDef](../src/core/data/normalizeDayDefenseEncounters.ts) — [normalizeDayDefenseEncounters.ts](../src/core/data/normalizeDayDefenseEncounters.ts).
+
+Daytime defense waves (`reverse_siege` on Market street, `reverse_siege_press` on Lantern lane, and later defense rows). Each encounter is a campaign-style wave plan.
+
+| Field | Meaning |
+|-------|---------|
+| `encounters` | Array of daytime defense encounter rows. |
+| `id` | Stable encounter id referenced by `day_activities.json` `defenseEncounterId`. |
+| `wave` | Nested wave plan scheduled by DefenseScene. |
+| `rewardGold` | Gold on the nested wave; daytime defense pays activity rewards instead, so this is typically 0. |
+| `groups` | Array of spawn groups on the nested wave. |
+| `atMs` | Group start delay in milliseconds from raid start. |
+| `enemyId` | Enemy id from `enemies.json`. |
+| `count` | Bodies spawned in the group. |
+| `intervalMs` | Delay between bodies in the group, in milliseconds. |
 
 ---
 
@@ -1730,6 +1757,14 @@ Adventure map catalog (`docs/ADVENTURE.md`). Each row carries the map id, place 
 | `ground` | Optional stage fill colour as `#rrggbb`. |
 | `accent` | Optional outline, trail and prop stroke colour as `#rrggbb`. |
 | `artImage` | Optional backdrop image path under `public/`; the stage draws the map ground colour when the texture has not loaded. |
+| `tileset` | Optional 4×4 Wang tileset WebP (32×32 tiles) under `public/assets/adventure/tilesets/`. |
+| `propSprites` | Optional list of map-object prop WebP paths under `public/assets/adventure/props/`. |
+| `size` | Optional world size in tiles `{ cols, rows }`, each an integer 8..96. Omitted maps use the on-screen stage. |
+| `trails` | Optional trail polylines; each has at least two normalized points. |
+| `landmarks` | Optional set-piece landmarks `{ sprite, x, y, w, h, solid? }`: normalized position and pixel size 24..400. |
+| `entries` | Optional named entry points for arriving from a linked map, as normalized points. |
+| `exits` | Optional walk-through exit zones `{ x, y, w, h, toMap, toEntry?, label? }` in normalized coordinates. |
+| `actorScale` | Optional actor scale, 0.25..1 (default 1). Scales adventure actors, projectiles, combat FX and gameplay distances and speeds relative to the terrain; the terrain itself is unchanged. Name and HP plates never shrink below 0.6. Resets to 1 when the adventure ends. |
 
 ---
 
@@ -1794,13 +1829,19 @@ Per-map encounter rows (`docs/ADVENTURE.md`). Enemy ids are authored keys from `
 
 **TypeScript:** [AdventureRandomEventsConfig](../src/core/data/normalizeAdventureRandomEvents.ts), [AdventureRandomEventDef](../src/core/data/normalizeAdventureRandomEvents.ts) — [normalizeAdventureRandomEvents.ts](../src/core/data/normalizeAdventureRandomEvents.ts).
 
-Optional random event pool for adventures (`docs/ADVENTURE.md`). MVP allows one roll per `mist_hunt` run.
+Optional random event pool for adventures (`docs/ADVENTURE.md`). Each adventure run rolls once at about 25%; a hit labels the Adventure HUD and applies the row's gameplay effect.
 
 | Field | Meaning |
 |-------|---------|
 | `events` | Array of random event rows; each row is one possible event. |
 | `id` | Stable event id such as `ambush` or `shrine_choice`. |
-| `activityId` | Day activity id that gates the event pool (`mist_hunt` in MVP). |
+| `activityId` | Day activity id that gates the event pool. All 14 shipped adventures have at least one row. |
+| `kind` | Effect kind: `ambush` (extra spawn), `shrine` (night buff), or `cache` (loot roll). Omitted kinds are inferred from the id. |
+| `enemyId` | Enemy id spawned by an `ambush` row. |
+| `count` | Number of ambush enemies to spawn. |
+| `buffId` | Night buff id granted by a `shrine` row. |
+| `tableId` | Loot table rolled by a `cache` row. |
+| `rolls` | Number of cache loot rolls. |
 
 ---
 
@@ -1808,7 +1849,7 @@ Optional random event pool for adventures (`docs/ADVENTURE.md`). MVP allows one 
 
 **TypeScript:** [DayRewardProfilesConfig](../src/core/data/normalizeDayRewardProfiles.ts), [DayRewardProfileDef](../src/core/data/normalizeDayRewardProfiles.ts) — [normalizeDayRewardProfiles.ts](../src/core/data/normalizeDayRewardProfiles.ts).
 
-Night-band reward bundles (`docs/ADVENTURE.md`) referenced by activity `rewardsProfile`.
+Night-band reward bundles (`docs/ADVENTURE.md`) referenced by activity `rewardsProfile`. On success, a matching band replaces reward kinds the band authors; other activity reward kinds still apply.
 
 | Field | Meaning |
 |-------|---------|
@@ -1821,6 +1862,7 @@ Night-band reward bundles (`docs/ADVENTURE.md`) referenced by activity `rewardsP
 | `kind` | Reward line kind, e.g. `gold`, `loot`, `nightBuff`, `permanentUpgrade`, `unlockShop`. |
 | `amountNightScale` | Gold multiplier per campaign night (`save.night` times this value). |
 | `tableId` | Loot table key from `loot.json`; `check:data` checks it against `tables`. |
+| `uniqueId` | Named unique from `items.json` granted by a `loot` line instead of a table roll. |
 | `rolls` | Number of loot rolls from the table. |
 | `shopId` | Day shop id from `day_shops.json` unlocked by an `unlockShop` line. |
 | `chance` | Optional probability in the 0 to 1 range for the reward line. |
@@ -1857,6 +1899,9 @@ Quest chains and step rows (`docs/ADVENTURE.md`). `check:data` requires an expir
 | `kind` | Step kind such as `completeActivity`, `eveningTurnIn` or `deliverItem`. |
 | `activityId` | Day activity id required by a `completeActivity` step. |
 | `itemId` | Gear base, unique or trait id required by a `deliverItem` step. |
+| `materialId` | Town material id required by a `deliverMaterial` step. |
+| `qty` | Material count required by a `deliverMaterial` step. |
+| `flagId` | Save flag id required by a `collectFlag` step. |
 | `objective` | Player-facing objective text for the step. |
 | `segments` | Segments where the step can be turned in. |
 | `rewards` | Array of reward lines granted when the step advances. |
@@ -1916,7 +1961,19 @@ Support ally combat and contract metadata (`docs/ADVENTURE.md`).
 | `enemyTemplateId` | Enemy id from `enemies.json` reused for ally shell stats. |
 | `hpMul` | Ally max HP multiplier on the enemy template. |
 | `damageMul` | Ally damage multiplier on the enemy template. |
-| `ai` | Ally AI routine id, for example `escortHold`. |
+| `role` | Companion role: `tank`, `healer`, or `trapper`. |
+| `ai` | Ally AI routine id. Must match the role: `tankHold`, `fieldHeal`, or `snareLine`. |
+| `kit` | Role kit object. Tank kits carry intercept range; healer kits carry heal pulse fields; trapper kits carry snare fields. |
+| `interceptRangeWu` | Tank kit: how far from the hero the tank looks for an intercept target. |
+| `healAmount` | Healer kit: HP restored to each wounded body in range on a pulse. |
+| `healIntervalMs` | Healer kit: milliseconds between heal pulses. |
+| `healRangeWu` | Healer kit: heal pulse radius around the healer. |
+| `snareRadiusWu` | Trapper kit: snare trigger radius. |
+| `snareSlowPct` | Trapper kit: snare slow as a fraction of movement removed (`0.45` = 45% slower). |
+| `snareSlowMs` | Trapper kit: how long a snare slow lasts after an enemy steps in. |
+| `snareCooldownMs` | Trapper kit: milliseconds between snare drops. |
+| `snareLifeMs` | Trapper kit: how long a dropped snare stays on the field. |
+| `maxSnares` | Trapper kit: maximum live snares; the oldest snare is retired first. |
 | `contractNightsDefault` | Default contract length in nights. |
 
 ---

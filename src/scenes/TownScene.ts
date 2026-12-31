@@ -82,7 +82,8 @@ import {
   type TownHud,
 } from "./town/TownHeader";
 import { TownOverlays } from "./town/TownOverlays";
-import { launchAdventureScene } from "./town/adventureLaunch";
+import { launchDayActivity } from "./town/dayActivityLaunch";
+import { launchReverseSiegeDefense } from "./town/defenseLaunch";
 import { GAME } from "../config";
 import {
   readSafeInsets,
@@ -141,7 +142,14 @@ export class TownScene extends Phaser.Scene {
     onDayChanged: (save) => this.applyDayChange(save),
     onStartNight: () =>
       this.overlays.transitionToDefense(() => this.beginDefenseNight()),
-    onStartAdventure: () => launchAdventureScene(this),
+    onStartAdventure: () => {
+      const id = this.save.day?.activeRun?.activityId;
+      if (id) launchDayActivity(this, id);
+    },
+    onStartDefense: () => {
+      const id = this.save.day?.activeRun?.activityId;
+      launchReverseSiegeDefense(this, id);
+    },
   });
   private readonly onInputModalityChanged = (): void => {
     this.syncTownBaseInput();
@@ -246,6 +254,7 @@ export class TownScene extends Phaser.Scene {
     this.events.on(INPUT_MODALITY_CHANGED, this.onInputModalityChanged);
     this.game.events.on(DEBUG_MENU_CLOSE, this.onDebugMenuClose);
     this.events.on("shutdown", () => {
+      dismissTownSetupScenes(this.game);
       this.events.off(INPUT_MODALITY_CHANGED, this.onInputModalityChanged);
       this.game.events.off(DEBUG_MENU_CLOSE, this.onDebugMenuClose);
       clearInputModalities(this);
@@ -606,7 +615,7 @@ export class TownScene extends Phaser.Scene {
     }
     if (result.kind === "openShop") {
       this.syncSaveFromRegistry();
-      this.overlays.openGearPanel(result.shop);
+      this.overlays.openShopInterior(result.shop);
       return;
     }
     if (result.kind === "upgraded" || result.kind === "capRaised") {

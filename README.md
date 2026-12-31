@@ -32,14 +32,14 @@ Verified against the current codebase (not a wish list):
 
 | Area | Detail |
 |------|--------|
-| **Scenes** | `BootScene` (load JSON + assets), `TownScene`, `DefenseScene`, `AdventureScene`, `FortifyScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene`, `DebugMenuScene` |
+| **Scenes** | `BootScene` (load JSON + assets), `TownScene`, `TownShopInteriorScene`, `DefenseScene`, `AdventureScene`, `FortifyScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene`, `DebugMenuScene` |
 | **Save** | `GameState` persist/restore (autosave); five manual slots from the daylit Market Stall; town reset (tap twice on Town) |
 | **Enemies** | **18 enemy families** (90 tiered rows), JSON-driven stats/behaviors (`public/data/enemies.json`) |
 | **Waves** | **25 authored nights** of scheduled groups + gold rewards; per-group `hpMul` / `damageMul`, elites |
 | **Town** | Layout from `town_layout.json`; wall upgrades via Witchlight Beacon; **Moon Brazier** opens blacksmith + gear; **night Market Stall** opens trader + gear; daylit beacon opens spell sort panel |
 | **Gear & inventory** | 11 equipment slots plus an unlockable Relic slot, 40-slot bag (45 with the `bag_row_5` permanent), compare/sell/equip; night and adventure drops from `loot.json`; stats and procs from `items.json` ([#362](https://github.com/fred1878/DefenseGame/pull/362)–[#363](https://github.com/fred1878/DefenseGame/pull/363)) |
 | **Shops & consumables** | Trader (random stock, rerolls each night) and blacksmith catalogue (unlock by night); potions/bombs in combat ([#364](https://github.com/fred1878/DefenseGame/pull/364)) |
-| **Daytime adventures** | Day Planner (morning, afternoon, evening); 26 activities, including 14 adventures across 23 maps and 7 multi-map routes; three side quests; rewards include gold, loot, night buffs, materials, special shops, an ally contract and permanent unlocks ([docs/ADVENTURE.md](./docs/ADVENTURE.md)) |
+| **Daytime adventures** | Day Planner (morning, afternoon, evening); town and adventure activities across 23 maps and 7 multi-map routes; quest chains; rewards include gold, loot, night buffs, materials, special shops, four companion contracts and permanent unlocks ([docs/ADVENTURE.md](./docs/ADVENTURE.md)) |
 | **Talents** | Seven trees (Blade, Destruction, Bone Choir, Kairos, Wager, Survivor, Defender) from the town Talents screen; 2 starting vigils and 2 more per night won, plus `talentPoint` rewards from daytime activities and quests; data in `talents.json` ([#374](https://github.com/fred1878/DefenseGame/pull/374), [docs/TALENTS.md](./docs/TALENTS.md)) |
 | **Endless / wave planner** | Haunted Well opens endless training (pick enemies + caps); Plague Clinic opens the wave planner (build a custom night) |
 | **Save menu** | Daylit Market Stall opens five slots. The run autosaves into the slot it was started or loaded from (a fresh install claims Slot 1), which is marked **LIVE · AUTOSAVE** in the menu; an empty slot offers **Start New Save**, which begins a Night 1 run there, Save copies the current run into another slot, and deleting the slot you are playing restarts it from the beginning. Older slots (and the autosave) are migrated to the current `SAVE_VERSION` through `src/core/save/migrations.ts`; a slot written by a newer build is labelled "Saved by a newer version" and asks for confirmation before overwrite. |
@@ -85,6 +85,10 @@ See [ROADMAP.md](./ROADMAP.md) for checklist milestones.
 | **Tap enemy** | Focus target (for facing and some spells) |
 | **Ground spells** | Tap/drag aim when casting ground-target spells |
 | **Debug** | Debug menu (pauses combat scene) |
+
+### Current target
+
+In both adventure combat and night defense, a gently pulsing cyan ellipse with inward-pointing side chevrons marks the ground under the hero's current target (`src/scenes/defense/CurrentTargetRing.ts`). It follows the visible focused enemy while that enemy is in attack range, and otherwise the nearest visible enemy in range for the current attack mode. If no enemy is in range, it marks a visible manual focus if there is one. When the target dies, the ring moves to the next target or hides if none remain. It is drawn above the ground and below actors and nameplates, and scales with the map's `actorScale`. Each combat scene creates one ring and reuses it. The existing amber manual-focus marker, elite auras and spell aim reticle are unchanged.
 
 ### Adventures
 

@@ -113,6 +113,14 @@ committed, so a frame's pixel size is its in-game size.
 
 `baseDimValue` comes from the spec. Change these only if the whole town should shift.
 
+## Building interiors (shops)
+
+Tappable forge (`town_special_moon_brazier`) and night market (`town_market_stall`) open a
+dedicated interior scene instead of the shop panel over the isometric town. Each building gets
+one full-screen portrait still generated via the ArtGenerationPipeline (`tools/town-building-interiors/`);
+the shop Buy / Sell chrome sits on that room, with the header in the top of the still and the stock cards over the counter. See that folder's README
+for prompts and `build.mjs`.
+
 ## Where the game reads it
 
 - `src/content/townIsoAssets.ts` — texture keys and the atlas files loaded at boot

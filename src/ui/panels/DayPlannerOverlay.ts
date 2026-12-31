@@ -9,6 +9,7 @@ import { getDayActivitiesConfig } from "../../content/dayActivitiesConfig";
 import { INPUT_MODALITY } from "../../input/inputModality";
 import { commitActivity } from "../../systems/dayRules";
 import { acceptQuest } from "../../systems/questRules";
+import { hasPermanent } from "../../systems/permanents";
 import { DG_THEME } from "../theme/dgTheme";
 import type { Box, Button, DgKit, Tap } from "../gearPanel/dgPanelKit";
 import type { CardLabel } from "../gearPanel/cardLabelAtlas";
@@ -158,10 +159,12 @@ export class DayPlannerOverlay {
   private page = 0;
   private confirming = false;
   private noteText: string | null = null;
+  private intelText = "";
+  private intelPending = false;
   private tornDown = false;
 
   constructor(
-    scene: Phaser.Scene,
+    private readonly scene: Phaser.Scene,
     private readonly getSave: () => SaveGame,
     private readonly onSaveChange: (save: SaveGame) => void,
     private readonly onDismiss: (() => void) | undefined,
@@ -172,18 +175,18 @@ export class DayPlannerOverlay {
       | undefined,
     private readonly options: DayPlannerOverlayOptions = {},
   ) {
-    const o = createOverlayRoot(scene, INPUT_MODALITY.townDayPlanner);
+    const o = createOverlayRoot(this.scene, INPUT_MODALITY.townDayPlanner);
     this.quests = options.quests ?? { quests: [] };
     this.allies = options.allies ??
-      peekDataStore(scene.registry)?.allies ?? { allies: [] };
-    playUiSfx(scene, "panelOpen");
-    playMusic(scene, "day_planner");
+      peekDataStore(this.scene.registry)?.allies ?? { allies: [] };
+    playUiSfx(this.scene, "panelOpen");
+    playMusic(this.scene, "day_planner");
     this.root = o.root;
     this.kit = o.kit;
     this.lease = o.lease;
     const kit = this.kit;
 
-    const head = kit.header("Day Planner", () => this.destroy(), "sparkles");
+    const head = kit.header("Day Planner", () => this.destroy());
     this.subtitle = head.subtitle;
     this.gold = head.gold;
     this.closeTap = head.close;
@@ -407,6 +410,7 @@ export class DayPlannerOverlay {
       "neutral",
       null,
       () => {
+        playPanelSfx(this.kit.scene, "click");
         this.confirming = false;
         this.noteText = null;
         this.refresh();
@@ -437,6 +441,7 @@ export class DayPlannerOverlay {
   }
 
   private turnPage(delta: number): void {
+    playPanelSfx(this.kit.scene, "click");
     this.page += delta;
     this.refresh();
   }
@@ -447,6 +452,7 @@ export class DayPlannerOverlay {
         this.onQuestAccept(cell.id);
         return;
       }
+      playPanelSfx(this.kit.scene, "click");
       this.options.onQuestTurnIn?.(cell.id);
       this.refresh();
       return;
@@ -487,7 +493,7 @@ export class DayPlannerOverlay {
     }
     playPanelSfx(this.kit.scene, "equip");
     this.onSaveChange(result.save);
-    if (result.def.kind === "adventure") {
+    if (result.def.kind === "adventure" || result.def.kind === "defense") {
       this.destroy();
       this.onStartAdventure?.(id);
       return;
@@ -512,6 +518,7 @@ export class DayPlannerOverlay {
 
   private onStartNightTap(): void {
     if (this.getSave().day?.activeRun && !this.confirming) {
+      playPanelSfx(this.kit.scene, "click");
       this.confirming = true;
       this.noteText = "You'll finish this outing tomorrow.";
       this.refresh();
@@ -528,11 +535,42 @@ export class DayPlannerOverlay {
       this.tab,
       this.quests,
       this.allies,
+      {
+        maps: peekDataStore(this.scene.registry)?.adventureMaps,
+        routes: peekDataStore(this.scene.registry)?.adventureRoutes,
+        profiles: peekDataStore(this.scene.registry)?.dayRewardProfiles,
+        wave: peekDataStore(this.scene.registry)?.getWaveForNight?.(
+          this.getSave().night,
+        ),
+        enemies: peekDataStore(this.scene.registry)?.enemies,
+      },
     );
+    this.intelText = v.intelText;
     this.paintChrome(v);
     this.paintCards(v);
     this.paintContracts(v);
     this.paintFooter();
+    this.ensureWaveIntel();
+  }
+
+  /** Wave rows load with defense data, which Town may still be fetching. */
+  private ensureWaveIntel(): void {
+    if (this.intelPending) return;
+    if (!hasPermanent(this.getSave(), "wave_intel")) return;
+    const store = peekDataStore(this.scene.registry);
+    if (!store || store.defenseDataReady) return;
+    const load = store.ensureDefenseDataLoaded?.(import.meta.env.BASE_URL);
+    if (!load) return;
+    this.intelPending = true;
+    void load.then(
+      () => {
+        this.intelPending = false;
+        if (!this.tornDown) this.refresh();
+      },
+      () => {
+        this.intelPending = false;
+      },
+    );
   }
 
   private paintChrome(v: DayPlannerView): void {
@@ -666,7 +704,7 @@ export class DayPlannerOverlay {
       w: confirming ? ROW_W - STAY_W - 12 : ROW_W,
       label: confirming ? "Start night anyway" : "Start night",
     });
-    this.note.setText(this.noteText ?? "");
+    this.note.setText(this.noteText ?? this.intelText);
   }
 
   destroy(): void {

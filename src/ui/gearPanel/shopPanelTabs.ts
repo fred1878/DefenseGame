@@ -1,9 +1,13 @@
 /**
- * Shop header, level belt inputs, filter chips and the grid section headings.
+ * Shop header, level belt inputs and filter chips.
  */
+import {
+  BLACKSMITH_REROLL_FLAG,
+  saveHasFlag,
+} from "../../core/save/dayTonightFlags";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { hasEnoughGold } from "../../core/economyPolicy";
-import { nextBlacksmithUnlock, shopLevel, shopTitle } from "../../gear/shops";
+import { blacksmithStockCount, shopTitle } from "../../gear/shops";
 import {
   entryMatches,
   GEAR_FILTERS,
@@ -16,7 +20,7 @@ import {
   type GearPanelState,
   type PanelEntry,
 } from "./gearPanelLogic";
-import { plural, shopEconomyPolicy, shopUpgradeInfo } from "./shopPanelLogic";
+import { shopEconomyPolicy, shopUpgradeInfo } from "./shopPanelLogic";
 
 const FILTER_LABELS: Record<GearFilter, string> = {
   all: "All",
@@ -96,53 +100,16 @@ export function shopHeader(
       cost: info.nextCost,
       reroll,
       canReroll:
-        reroll > 0 && hasEnoughGold(save, reroll, shopEconomyPolicy(ctx)),
+        (reroll > 0 && hasEnoughGold(save, reroll, shopEconomyPolicy(ctx))) ||
+        (shop.id === "blacksmith" &&
+          saveHasFlag(save, BLACKSMITH_REROLL_FLAG) &&
+          blacksmithStockCount(save, shop.ctx) > 0),
     },
     gold: `${save.gold}g`,
     buyCount: String(
       shopEntries(ctx, save).filter((e) => entryMatches(e, filterOn("shop")))
         .length,
     ),
-    sellCount: `${filteredBagEntries(ctx, save, filterOn("bag")).length} in bag`,
-  };
-}
-
-/** `▲7` → 7: the size of a compare change, for picking the two biggest. */
-
-export type SectionView = { left: string; right: string };
-
-/** Grid section heading ("Forge stock · 12 items") and the "Coming soon" heading. */
-
-export function shopSections(
-  ctx: GearPanelContext,
-  save: SaveGame,
-  state: GearPanelState,
-  count: number,
-  /** Authored uniques in the listed stock: the pieces worth a reroll. */
-  uniques = 0,
-): { stock: SectionView; soon: SectionView } {
-  const shop = ctx.shop!;
-  const items = plural(count, "item");
-  const uniqueNote = uniques > 0 ? ` · ${plural(uniques, "unique")}` : "";
-  if (state.tab === "bag") {
-    return {
-      stock: { left: "Your bag", right: items },
-      soon: { left: "", right: "" },
-    };
-  }
-  const level = shopLevel(save, shop.ctx, shop.id);
-  const next =
-    shop.id === "blacksmith"
-      ? nextBlacksmithUnlock(shop.ctx, save.night, level)
-      : null;
-  return {
-    stock: {
-      left: shop.id === "blacksmith" ? "Forge stock" : "Today's stock",
-      right: `${items}${uniqueNote}`,
-    },
-    soon: {
-      left: "Coming soon",
-      right: next === null ? "" : `More stock at night ${next}`,
-    },
+    sellCount: String(filteredBagEntries(ctx, save, filterOn("bag")).length),
   };
 }

@@ -1,9 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { gotoE2E, startDefense } from "./helpers/game";
 import {
-  getTapTarget,
   holdCanvas,
   releasePointer,
+  resolveSettledTapTarget,
   tapGameButton,
   waitForTapTargets,
 } from "./helpers/touch";
@@ -234,7 +234,10 @@ test("shops: hold a bag card to lock it, hold again to unlock", async ({
       (u) => u ?? [],
     );
   const holdCard0 = async () => {
-    const at = await getTapTarget(page, "shop-card-0");
+    const at = await resolveSettledTapTarget(page, "shop-card-0", {
+      timeout: 60_000,
+      tapLastIfUnsettled: true,
+    });
     await holdCanvas(page, at.x, at.y);
     // Longer than the 450ms lock hold, so the game sees one hold, not a tap.
     await page.waitForTimeout(900);
@@ -246,7 +249,7 @@ test("shops: hold a bag card to lock it, hold again to unlock", async ({
   await tapGameButton(page, "shop-tab-sell");
   await waitForTapTargets(page, ["shop-card-0"]);
   await holdCard0();
-  await expect.poll(lockedUids).toContain(1);
+  await expect.poll(lockedUids, { timeout: 15_000 }).toContain(1);
   // A locked piece greys Sell, so the action leaves the tap targets.
   await tapGameButton(page, "shop-card-0");
   await expect

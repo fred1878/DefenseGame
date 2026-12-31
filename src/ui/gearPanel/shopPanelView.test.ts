@@ -24,7 +24,6 @@ import {
   shopCards,
   shopDetail,
   shopHeader,
-  shopSections,
 } from "./shopPanelView";
 import { createUniqueItem } from "../../gear/itemGen";
 import { resolveItem } from "../../gear/itemStats";
@@ -60,7 +59,7 @@ describe("shopPanelView", () => {
     expect(shopHeader(smith, s, buy())).toMatchObject({
       title: panelShops.blacksmith.title,
       gold: "321g",
-      sellCount: "1 in bag",
+      sellCount: "1",
     });
     // On the Sell tab the Sell badge counts the filtered list, like the cards
     // and the "Sell all" total beside it.
@@ -68,17 +67,17 @@ describe("shopPanelView", () => {
       owned(1, "iron_sword"),
       owned(2, "leather_cap"),
     ]);
-    expect(shopHeader(smith, bag, sell()).sellCount).toBe("2 in bag");
+    expect(shopHeader(smith, bag, sell()).sellCount).toBe("2");
     expect(shopHeader(smith, bag, sell({ filter: "armour" })).sellCount).toBe(
-      "1 in bag",
+      "1",
     );
     expect(
       shopHeader(smith, bag, sell({ filter: "jewellery" })).sellCount,
-    ).toBe("0 in bag");
+    ).toBe("0");
     // A Buy chip filters the stock, not the bag: switching to Sell opens on
     // All, so the Sell badge still counts the whole bag.
     expect(shopHeader(smith, bag, buy({ filter: "armour" })).sellCount).toBe(
-      "2 in bag",
+      "2",
     );
     // Each badge counts its own tab while it is open, and the whole list of
     // the other tab, which reopens unfiltered.
@@ -196,30 +195,6 @@ describe("shopPanelView", () => {
     expect(lockedCards(smith, s, sell())).toEqual([]);
     expect(lockedCards(trader, s, buy())).toEqual([]);
     expect(lockedCards(smith, panelSave(99), buy())).toEqual([]);
-  });
-
-  it("labels sections", () => {
-    const s = panelSave(1);
-    expect(shopSections(smith, s, buy(), 1).stock).toEqual({
-      left: "Forge stock",
-      right: "1 item",
-    });
-    expect(shopSections(smith, s, buy(), 3).soon.right).toMatch(
-      /^More stock at night \d+$/,
-    );
-    expect(shopSections(smith, panelSave(99), buy(), 3).soon.right).toBe("");
-    expect(shopSections(trader, s, buy(), 2).stock.left).toBe("Today's stock");
-    // A unique in the list is named: it is what a reroll is worth chasing.
-    expect(shopSections(trader, s, buy(), 2, 1).stock.right).toBe(
-      "2 items · 1 unique",
-    );
-    expect(shopSections(trader, s, buy(), 2, 2).stock.right).toBe(
-      "2 items · 2 uniques",
-    );
-    expect(shopSections(trader, s, sell(), 2).stock).toEqual({
-      left: "Your bag",
-      right: "2 items",
-    });
   });
 
   it("details items, consumables and idle shop info", () => {
@@ -422,6 +397,11 @@ describe("shopPanelView", () => {
       reroll: 0,
       canReroll: false,
     });
+    const rushed = panelSave(1, 10);
+    rushed.flags = ["blacksmith_masterwork_reroll"];
+    expect(shopHeader(smith, rushed, buy()).level.canReroll).toBe(false);
+    rushed.buildings.blacksmith = 1;
+    expect(shopHeader(smith, rushed, buy()).level.canReroll).toBe(true);
     const t = panelSave(1, 10);
     t.buildings.trader = 1;
     expect(shopActions(trader, t, buy())).toEqual([]);

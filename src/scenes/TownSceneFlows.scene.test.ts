@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type Phaser from "phaser";
+import type { TownShopInteriorScene } from "./TownShopInteriorScene";
 import type { TownScene } from "./TownScene";
 import type { DefenseScene } from "./DefenseScene";
 import {
@@ -7,6 +8,7 @@ import {
   type DefenseSceneE2eHost,
 } from "./defense/DefenseSceneE2EHost";
 import { registerDefenseSceneE2eHostFactory } from "./defense/defenseSceneE2eHook";
+import { activeTownUiHost } from "../e2e/townUiHost";
 import { getDataStore, getSave } from "../core/registryKeys";
 import { saveProgress } from "../core/save/autoSave";
 import { isTownReachableReady } from "./loading/GameAssetLoader";
@@ -143,23 +145,46 @@ describe("TownScene flows (real Phaser)", () => {
 
   it("blacksmith and trader open shops (stocking persists via gear change)", async () => {
     tapTown(h(), town, "town-building-town_special_moon_brazier");
-    h().step(2);
+    await h().stepUntil(
+      () =>
+        activeTownUiHost(h().game)?.e2eGetUiTapTargets()["shop-close"] != null,
+      { maxFrames: 120 },
+    );
     // Opening a shop rolls stock and persists it through applyGearChange.
     expect(getSave(town.registry).shops.blacksmith).toBeDefined();
 
-    // Close and reopen the same shop: the built panel is reused, not rebuilt.
-    const objects = town.children.list.length;
+    const interior = h().game.scene.getScene(
+      "TownShopInterior",
+    ) as TownShopInteriorScene;
+    const objects = interior.children.list.length;
     const textWork = await countTextWork();
     tapTown(h(), town, "shop-close");
-    h().step(2);
-    expect(town.e2eGetUiTapTargets()["shop-close"]).toBeUndefined();
+    await h().stepUntil(() => !interior.e2eIsOpen(), { maxFrames: 120 });
     tapTown(h(), town, "town-building-town_special_moon_brazier");
-    h().step(2);
-    expect(town.e2eGetUiTapTargets()["shop-close"]).toBeDefined();
-    expect(town.children.list.length).toBe(objects);
+    await h().stepUntil(
+      () =>
+        activeTownUiHost(h().game)?.e2eGetUiTapTargets()["shop-close"] != null,
+      { maxFrames: 120 },
+    );
+    expect(interior.children.list.length).toBe(objects);
     // Reopening paints labels that are already correct: nothing re-measures
     // and nothing re-rasterises.
     expect(textWork.stop()).toEqual({ updateText: 0, measureText: 0 });
+    const gold0 = getSave(town.registry).gold;
+    tapTown(h(), town, "shop-card-0");
+    await h().stepUntil(
+      () =>
+        activeTownUiHost(h().game)?.e2eGetUiTapTargets()["shop-buy"] != null,
+      { maxFrames: 120 },
+    );
+    const buyTap = activeTownUiHost(h().game)!.e2eGetUiTapTargets()[
+      "shop-buy"
+    ]!;
+    expect(buyTap.y).toBeGreaterThan(1100);
+    tapTown(h(), town, "shop-buy");
+    h().step(8);
+    expect(getSave(town.registry).gold).toBeLessThan(gold0);
+    tapTown(h(), town, "shop-close");
     await restartTown();
     tapTown(h(), town, "town-building-town_market_stall");
     h().step(2);
@@ -279,13 +304,22 @@ describe("TownScene flows (real Phaser)", () => {
     };
 
     // Each menu stays built after close. A later menu must not resurrect the
-    // earlier ones' hit rects on the town.
-    openAndClose("town-building-town_special_moon_brazier", "shop-close");
+    // earlier ones' hit rects on the town. Shops live on TownShopInteriorScene,
+    // so use spell-sort and inventory panels on Town here.
     openAndClose(
       "town-building-town_special_witchlight_beacon_daylit",
       "spell-sort-done",
     );
-    openAndClose("town-building-town_market_stall", "shop-close");
+    const openAndCloseTarget = (openId: string, closeId: string) => {
+      tapTown(h(), town, openId);
+      h().step(2);
+      const open = town.e2eTownTouchDebugRectCount();
+      expect(open).not.toBe(townOnly);
+      tapTown(h(), town, closeId);
+      h().step(2);
+      expect(town.e2eTownTouchDebugRectCount()).toBe(townOnly);
+    };
+    openAndCloseTarget("town-gear", "inv-close");
 
     setShowTouchInput(town.registry, false);
     h().step(1);

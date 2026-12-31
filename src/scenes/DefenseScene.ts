@@ -72,6 +72,8 @@ import { setPlayerDamagedEnemySink } from "../combat/rules/allyAggro";
 
 import { DefenseAllyNameplates } from "./defense/DefenseAllyNameplates";
 import type { AllyReviveButton } from "../ui/hud/AllyReviveButton";
+import type { AllySquadOrderButton } from "../ui/hud/AllySquadOrderButton";
+import { normalizeAllySquadOrder } from "../core/save/allySquadOrder";
 import { dotDamageMult } from "../combat/rules/dotDamage";
 import { COMBAT_FX_TEXTURE } from "../content/assets";
 import {
@@ -154,12 +156,16 @@ import {
   tickDefensePlayer,
   tickDefenseWorld,
 } from "./defense/DefenseFrameTick";
-import { refreshDefenseEnemyTargets } from "./defense/DefenseEnemyTargets";
+import {
+  refreshDefenseEnemyTargets,
+  solidBlocks,
+} from "./defense/DefenseEnemyTargets";
 import {
   defenseEnemySpawnerHost,
   defenseNightEndContext,
   publishDefenseE2eState,
 } from "./defense/DefenseSceneHosts";
+import { DefenseHitFeel } from "./defense/DefenseHitFeel";
 import { runNightSetup, type NightHandles } from "./defense/DefenseSceneSetup";
 
 /** After a structure falls, other enemies' replans spread over this many slots... */
@@ -229,6 +235,8 @@ export class DefenseScene extends Phaser.Scene {
   private consumables: DefenseConsumables | null = null;
   /** Gravecall's charge button (null until the node is learned). */
   private reviveBtn: AllyReviveButton | null = null;
+  /** Contract-ally order cycle; hidden until a contract ally is alive. */
+  squadOrderBtn: AllySquadOrderButton | null = null;
   private hudSetChromeVisible: ((visible: boolean) => void) | null = null;
   private hudSetGroundAim: ((spellId: string | null) => void) | null = null;
   /** @internal Surface read by `DefenseSceneSetup`. */
@@ -315,6 +323,7 @@ export class DefenseScene extends Phaser.Scene {
   readonly run: DefenseRunState = new DefenseRunState(this, {
     wu: (n) => this.wu(n),
     enemyTargets: () => this.enemyTargets(),
+    sightGrid: () => this.getNavGrid(),
     resolveStrikeMode: (auto) => this.combat.resolveStrikeMode(auto),
     flashNova: (x, y, r, def) => this.combat.flashNova(x, y, r, def),
     timeNow: () => this.time.now,
@@ -445,6 +454,7 @@ export class DefenseScene extends Phaser.Scene {
 
   /** The night's startup: the ordered steps live in `DefenseSceneSetup`. */
   create(): void {
+    this.physics.resume();
     runNightSetup(
       this,
       {
@@ -478,6 +488,7 @@ export class DefenseScene extends Phaser.Scene {
         this.topHud = build.topHud;
         this.talentBuffBar = build.talentBuffBar;
         this.reviveBtn = build.reviveBtn;
+        this.squadOrderBtn = build.squadOrderBtn;
         this.minimap = build.minimap;
         this.attackButton = build.attackButton;
         this.modeToggle = build.modeToggle;
@@ -501,8 +512,21 @@ export class DefenseScene extends Phaser.Scene {
   }
 
   override update(_time: number, delta: number): void {
-    // One combat-target list per frame: projectiles, spell zones, channel ticks
-    // and casts all read it instead of rebuilding it at every call.
+    const hitFeel = this.run.hitFeel;
+    if (hitFeel && !hitFeel.destroyed) {
+      hitFeel.applyGameplayClock();
+      if (hitFeel.frozen) {
+        // Full-game hit-stop: gameplay, physics, timers and animations are
+        // held. Damage numbers keep animating so the crit still pops.
+        hitFeel.noteFrozenUpdate();
+        this.damageNumbers.update();
+        return;
+      }
+    }
+    // One living target list per frame: projectiles, spell zones, channel
+    // ticks and casts read it instead of rebuilding it at every call. Line of
+    // sight is applied where it matters: player sight for targeting and aim,
+    // blast-center sight for blasts.
     refreshDefenseEnemyTargets(
       this.run.enemies,
       this.run.wu,
@@ -551,6 +575,10 @@ export class DefenseScene extends Phaser.Scene {
     }
     this.consumables?.update(this.time.now);
     this.reviveBtn?.refresh(this.run.allies.reviveState());
+    this.squadOrderBtn?.refresh({
+      visible: this.run.contractAllies.aliveCount() > 0,
+      order: normalizeAllySquadOrder(this.run.save.allySquadOrder),
+    });
     this.updateTalentTimeStop(this.time.now);
     this.updateTalentStutter(this.time.now);
     this.updateTalentSlowTrail(this.time.now);
@@ -559,6 +587,7 @@ export class DefenseScene extends Phaser.Scene {
 
     checkDefenseRunEnd({
       endless: this.isEndlessMode(),
+      ignoreWallLoss: this.run.reverseSiegeMode,
       nightEnded: this.run.nightEnded,
       wallHp: this.run.wallHp,
       playerHp: this.run.player.damageable.hp,
@@ -577,9 +606,14 @@ export class DefenseScene extends Phaser.Scene {
   private refreshHudText(living: number): void {
     if (this.run.nightEnded) return;
     const dataStore = getDataStore(this.registry);
+    const modeCtx = this.runModeContext(dataStore);
+    const rawSubtitle =
+      typeof this.runMode.hudSubtitle === "function"
+        ? this.runMode.hudSubtitle(modeCtx)
+        : this.runMode.hudSubtitle;
     const { title, subtitle } = splitHudHeader(
-      this.runMode.hudHeader(this.runModeContext(dataStore)),
-      this.runMode.hudSubtitle,
+      this.runMode.hudHeader(modeCtx),
+      rawSubtitle,
     );
     this.topHud.update({
       title,
@@ -737,6 +771,8 @@ export class DefenseScene extends Phaser.Scene {
         this.enemyTargets(),
         gearSpellDamageMult(def) * gearBombDamageMult() * empoweredMul,
         this.run.enemySpellStatus,
+        undefined,
+        (x0, y0, x1, y1) => solidBlocks(this.getNavGrid(), x0, y0, x1, y1),
       );
       showArcBombDetonationFx(
         this,
@@ -1091,11 +1127,14 @@ export class DefenseScene extends Phaser.Scene {
     // if the fade tween is paused (a scene restart mid-blast, for example).
     this.time.delayedCall(300, () => blast.destroy());
     if (damage <= 0) return;
+    const grid = this.getNavGrid();
     for (const enemy of this.enemyTargets()) {
       if (!enemy.damageable.alive) continue;
       if (Math.hypot(enemy.x - x, enemy.y - y) > radius + enemy.radius) {
         continue;
       }
+      // The blast comes from the fallen body: a wall gives cover from it.
+      if (solidBlocks(grid, x, y, enemy.x, enemy.y)) continue;
       applyDamage(
         enemy.damageable,
         playerTalentHit(damage, "shadow", "blast", {
@@ -1267,6 +1306,7 @@ export class DefenseScene extends Phaser.Scene {
       run: this.run,
       hudText: this.hudText,
       topHud: this.topHud,
+      debugBtn: this.debugBtn,
       registerUiDraw: (go) => this.registerUiDraw(go),
       onReturnToTown: () => this.transitionToTown(),
     });
@@ -1300,12 +1340,19 @@ export class DefenseScene extends Phaser.Scene {
 
   /** @internal Surface read by `DefenseSceneSetup`. */
   enemySpawnerHost() {
+    const run = this.run;
     return defenseEnemySpawnerHost({
       scene: this,
       store: getDataStore(this.registry),
       run: this.run,
       enemyGroup: this.enemyGroup,
       damageNumbers: this.damageNumbers,
+      hitFeel: () => {
+        if (!run.hitFeel || run.hitFeel.destroyed) {
+          run.hitFeel = new DefenseHitFeel(this, run);
+        }
+        return run.hitFeel;
+      },
       registerWorldDraw: (go) => this.registerWorldDraw(go),
       onRemovedFromPlay: () => this.scheduleEndlessRespawn(),
     });
@@ -1319,6 +1366,7 @@ export class DefenseScene extends Phaser.Scene {
     hpOverride?: number,
     wave: number | null = null,
   ): void {
+    if (this.run.nightEnded) return;
     this.waveProgress.spawned += 1;
     // Dust where the enemy steps on, so a spawn is visible before the sprite is.
     spawnEnemySpawnFx(this, x, y, (go) => this.registerWorldDraw(go));

@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { playUiSfx } from "../../audio/uiSfx";
 import { DEFENSE_UI_DEPTH } from "../../config/renderDepth";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import { uiPartKey } from "../../content/uiParts";
@@ -201,19 +202,23 @@ export function createDefenseHudActionButtons(
       },
     };
   };
+  const withClick = (fn: () => void) => () => {
+    playUiSfx(scene, "click");
+    fn();
+  };
   const potionX = safe.left + scaleUiX(8) + bw / 2;
   const potionBtn = consumableBtn(
     potionX,
     "potion",
     0xf26b5e,
-    input.onUsePotion,
+    withClick(input.onUsePotion),
     "defense-potion",
   );
   const bombBtn = consumableBtn(
     potionX + bw + gap,
     "bomb",
     0xe8dcc4,
-    input.onUseBomb,
+    withClick(input.onUseBomb),
     "defense-bomb",
   );
 
@@ -225,7 +230,7 @@ export function createDefenseHudActionButtons(
       leaveBtn.x,
       leaveBtn.y,
       "Return to town",
-      input.onLeave!,
+      withClick(input.onLeave!),
       {
         width: leaveBtn.width,
         height: leaveBtn.height,

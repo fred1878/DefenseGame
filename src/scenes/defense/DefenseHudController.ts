@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { playUiSfx } from "../../audio/uiSfx";
 import { DEFENSE_UI_DEPTH } from "../../config/renderDepth";
 import { PALETTE_CSS } from "../../ui/theme/uiPalette";
 import type { AttackMode } from "../../config";
@@ -32,6 +33,7 @@ import {
   bottomHudStripLayout,
   combatChromeLayout,
   combatDebugButtonPosition,
+  HUD_SIDE,
   readSafeInsets,
   type SafeInsets,
 } from "../../ui/layout/screenLayout";
@@ -42,12 +44,12 @@ import {
 import {
   createTouchButton,
   createTouchCircleButton,
-  createTouchToggleButton,
 } from "../../ui/touch/touchButton";
 import type { TouchButtonHandle } from "../../ui/touch/touchButton";
 import { uiTextStyle } from "../../ui/layout/uiTextStyle";
 import {
   attackModeValue,
+  AUTO_PLATE_TOGGLE_STYLE,
   createCombatPlateToggle,
   PLATE_TOGGLE_COLORS,
   type PlateToggle,
@@ -73,6 +75,11 @@ import {
   publishHudDebug,
 } from "./DefenseHudButtons";
 import { AllyReviveButton } from "../../ui/hud/AllyReviveButton";
+import { AllySquadOrderButton } from "../../ui/hud/AllySquadOrderButton";
+import {
+  normalizeAllySquadOrder,
+  type AllySquadOrder,
+} from "../../core/save/allySquadOrder";
 import {
   adventureHudLayout,
   ADVENTURE_HUD_METRICS,
@@ -87,6 +94,8 @@ export type DefenseHudControllerDeps = {
   endless: boolean;
   /** Custom wave planner — same leave-to-town affordance as endless. */
   wavePlanner: boolean;
+  /** Daytime town raid: leave-to-town like the debug modes. */
+  reverseSiege?: boolean;
   registerUiDraw: (go: Phaser.GameObjects.GameObject) => void;
   onManualAttack: () => void;
   onSpellCastRequest: (spellId: string) => void;
@@ -103,6 +112,8 @@ export type DefenseHudControllerDeps = {
   onRevive?: (() => void) | undefined;
   getAutoAttackEnabled: () => boolean;
   setAutoAttackEnabled: (on: boolean) => void;
+  onCycleSquadOrder?: (() => void) | undefined;
+  getSquadOrder?: (() => AllySquadOrder) | undefined;
 };
 
 export type DefenseHudBuild = {
@@ -126,6 +137,8 @@ export type DefenseHudBuild = {
   activeAbilityBtns: ActiveAbilityButton[];
   /** Present only while Gravecall is learned. */
   reviveBtn: AllyReviveButton | null;
+  /** Present when the night can command contract allies. */
+  squadOrderBtn: AllySquadOrderButton | null;
   leaveEndlessBtn: TouchButtonHandle | null;
   minimap: DefenseMinimap;
   minimapLayout: ReturnType<typeof defenseMinimapLayout>;
@@ -157,6 +170,8 @@ export type AdventureHudControllerDeps = {
   onUseActive: (abilityId: string) => void;
   getAutoAttackEnabled: () => boolean;
   setAutoAttackEnabled: (on: boolean) => void;
+  onCycleSquadOrder?: (() => void) | undefined;
+  getSquadOrder?: (() => AllySquadOrder) | undefined;
 };
 
 export type AdventureHudBuild = {
@@ -173,6 +188,7 @@ export type AdventureHudBuild = {
   bombBtn: TouchButtonHandle;
   /** Present only while the equipped gear grants an active ability. */
   activeAbilityBtns: ActiveAbilityButton[];
+  squadOrderBtn: AllySquadOrderButton | null;
   uiBlockers: Phaser.GameObjects.GameObject[];
   /** Refresh the auto-attack toggle label after a programmatic change. */
   refreshAutoToggle: () => void;
@@ -213,7 +229,14 @@ function buildAdventureHudController(
   const { scene } = deps;
   const registerUi = deps.registerUiDraw;
   const safe = readSafeInsets();
-  const hudChrome = createCombatHudChrome(scene, safe);
+  const activeAbilities = gearActiveAbilities();
+  const layout = adventureHudLayout(scene, safe, activeAbilities.length);
+  const hudChrome = createCombatHudChrome(
+    scene,
+    safe,
+    40,
+    layout.panel.y - layout.panel.height / 2,
+  );
   for (const root of hudChrome.roots) registerUi(root);
 
   const uiBlockers: Phaser.GameObjects.GameObject[] = [];
@@ -223,8 +246,6 @@ function buildAdventureHudController(
 
   for (const slot of deps.spellBar.getUiContainers()) addBlocker(slot);
 
-  const activeAbilities = gearActiveAbilities();
-  const layout = adventureHudLayout(scene, safe, activeAbilities.length);
   const scale = layout.scale;
   const metrics = ADVENTURE_HUD_METRICS;
   let refreshModeToggle!: (mode: AttackMode) => void;
@@ -245,18 +266,25 @@ function buildAdventureHudController(
   registerUi(attackButton);
   addBlocker(attackButton);
 
-  const autoToggle = createTouchToggleButton(
+  const autoToggle = createCombatPlateToggle(
     scene,
     layout.auto.x,
     layout.auto.y,
-    deps.getAutoAttackEnabled() ? "AUTO ON" : "AUTO OFF",
-    metrics.toggleWidth,
-    metrics.toggleHeight,
+    metrics.autoWidth,
+    metrics.autoHeight,
     () => {
+      playUiSfx(scene, "click");
       deps.setAutoAttackEnabled(!deps.getAutoAttackEnabled());
       refreshAutoToggle();
     },
-    DEFENSE_UI_DEPTH.hudOverlayButton,
+    {
+      ...AUTO_PLATE_TOGGLE_STYLE,
+      caption: "Auto",
+      offValueColor: PLATE_TOGGLE_COLORS.value,
+      singleLabel: true,
+      tapPadding: scaleUiX(2),
+      depth: DEFENSE_UI_DEPTH.hudOverlayButton,
+    },
   );
   autoToggle.container.setData("testid", "adventure-auto-attack");
   scaleAdventureControl(autoToggle.container, scale);
@@ -266,7 +294,6 @@ function buildAdventureHudController(
   refreshAutoToggle = () => {
     const on = deps.getAutoAttackEnabled();
     autoToggle.setOn(on);
-    autoToggle.setLabel(on ? "AUTO ON" : "AUTO OFF");
   };
   refreshAutoToggle();
 
@@ -275,17 +302,26 @@ function buildAdventureHudController(
     layout.flee.x,
     layout.flee.y,
     "Flee",
-    deps.onFlee,
+    () => {
+      playUiSfx(scene, "click");
+      deps.onFlee();
+    },
     {
-      width: metrics.toggleWidth,
-      height: metrics.toggleHeight,
+      width: metrics.fleeWidth,
+      height: metrics.fleeHeight,
       depth: DEFENSE_UI_DEPTH.hudOverlayButton,
-      fontSize: "16px",
+      fontSize: "24px",
       fillColor: 0x3f3f46,
       strokeColor: 0xa1a1aa,
       tapPadding: scaleUiX(2),
+      frameTextureKey: UI_TEXTURE.fleePlaque,
     },
   );
+  for (const child of flee.container.list) {
+    if (child.type === "Text") {
+      (child as Phaser.GameObjects.Text).setX(metrics.fleeWidth * 0.15);
+    }
+  }
   flee.container.setData("testid", "adventure-flee");
   scaleAdventureControl(flee.container, scale);
   registerUi(flee.container);
@@ -322,6 +358,7 @@ function buildAdventureHudController(
     metrics.toggleWidth,
     metrics.toggleHeight,
     () => {
+      playUiSfx(scene, "click");
       refreshModeToggle(deps.onCycleAttackMode());
     },
     {
@@ -397,6 +434,28 @@ function buildAdventureHudController(
   );
   prewarmCombatBuffIcons(scene);
 
+  const squadOrderBtn = deps.onCycleSquadOrder
+    ? new AllySquadOrderButton(
+        scene,
+        ADVENTURE_MAP_RECT.x + 12 + scaleUiX(38),
+        ADVENTURE_MAP_RECT.y + 56,
+        "adventure-squad-order",
+        () => {
+          playUiSfx(scene, "click");
+          deps.onCycleSquadOrder!();
+        },
+      )
+    : null;
+  if (squadOrderBtn) {
+    squadOrderBtn.refresh({
+      visible: false,
+      order: normalizeAllySquadOrder(deps.getSquadOrder?.()),
+    });
+    scaleAdventureControl(squadOrderBtn.btn.container, scale);
+    registerUi(squadOrderBtn.btn.container);
+    addBlocker(squadOrderBtn.btn.container);
+  }
+
   const setHudChromeVisible = (visible: boolean): void => {
     hudChrome.setVisible(visible);
     talentBuffBar.setVisible(visible);
@@ -407,6 +466,7 @@ function buildAdventureHudController(
     autoToggle.container.setVisible(visible);
     potionBtn.container.setVisible(visible);
     bombBtn.container.setVisible(visible);
+    squadOrderBtn?.setChromeVisible(visible);
     for (const btn of activeAbilityBtns) btn.setVisible(visible);
     for (const c of deps.spellBar.getUiContainers()) c.setVisible(visible);
     for (const go of deps.spellBar.getAimHighlightObjects()) {
@@ -428,6 +488,7 @@ function buildAdventureHudController(
     potionBtn,
     bombBtn,
     activeAbilityBtns,
+    squadOrderBtn,
     uiBlockers,
     refreshAutoToggle,
     setHudChromeVisible,
@@ -485,6 +546,7 @@ function buildDefenseHudController(
     chrome.toggleW,
     chrome.toggleH,
     () => {
+      playUiSfx(scene, "click");
       const mode = deps.player.cycleAttackMode();
       refreshModeToggle(mode);
     },
@@ -507,17 +569,12 @@ function buildDefenseHudController(
     chrome.toggleW,
     chrome.toggleH,
     () => {
+      playUiSfx(scene, "click");
       deps.setAutoAttackEnabled(!deps.getAutoAttackEnabled());
       refreshAutoToggle();
     },
     {
-      caption: "AUTO",
-      onFrame: "btnGreen",
-      // Mockup `.tgl` (off) uses the plain stone `da-btn` plate, no crest.
-      offFrame: "btn",
-      onValueColor: PLATE_TOGGLE_COLORS.on,
-      offValueColor: PLATE_TOGGLE_COLORS.value,
-      glowWhenOn: true,
+      ...AUTO_PLATE_TOGGLE_STYLE,
       depth: 210,
     },
   );
@@ -572,7 +629,8 @@ function buildDefenseHudController(
       }),
     )
     .setScrollFactor(0)
-    .setDepth(DEFENSE_UI_DEPTH.hud);
+    .setDepth(DEFENSE_UI_DEPTH.hud)
+    .setWordWrapWidth(scene.scale.width - hudPos.x - HUD_SIDE - safe.right);
   registerUi(hudText);
 
   const topHud = createDefenseTopHud(
@@ -582,6 +640,8 @@ function buildDefenseHudController(
       safe.top,
       hudBandHeight(safe.top) - DEFENSE_TOP_TRIM,
     ),
+    undefined,
+    { showWall: deps.reverseSiege !== true },
   );
   for (const r of topHud.roots) registerUi(r);
 
@@ -600,7 +660,10 @@ function buildDefenseHudController(
     tl.debugX + tl.debugW / 2,
     tl.debugY + tl.debugH / 2,
     "",
-    deps.onOpenDebugMenu,
+    () => {
+      playUiSfx(scene, "click");
+      deps.onOpenDebugMenu();
+    },
     {
       width: tl.debugW,
       height: tl.debugH,
@@ -645,7 +708,7 @@ function buildDefenseHudController(
         playArea.height -
         scaleUiY(8) -
         DEFENSE_CONSUMABLE_BUTTON.height / 2,
-      showLeave: deps.endless || deps.wavePlanner,
+      showLeave: deps.endless || deps.wavePlanner || deps.reverseSiege === true,
       onUsePotion: deps.onUsePotion,
       onUseBomb: deps.onUseBomb,
       onLeave: deps.onLeaveEndless,
@@ -666,7 +729,10 @@ function buildDefenseHudController(
       slot.x,
       slot.y,
       ability.name,
-      () => deps.onUseActive(ability.id),
+      () => {
+        playUiSfx(scene, "click");
+        deps.onUseActive(ability.id);
+      },
       activeAbilities.length === 1
         ? "defense-active-ability"
         : `defense-active-ability-${ability.id}`,
@@ -684,12 +750,36 @@ function buildDefenseHudController(
         scene,
         defenseReviveButtonX(scene, safe),
         actionRowY,
-        deps.onRevive,
+        () => {
+          playUiSfx(scene, "click");
+          deps.onRevive!();
+        },
       )
     : null;
   if (reviveBtn) {
     registerUi(reviveBtn.btn.container);
     uiBlockers.push(reviveBtn.btn.container);
+  }
+
+  const squadOrderBtn = deps.onCycleSquadOrder
+    ? new AllySquadOrderButton(
+        scene,
+        playArea.x + 12 + scaleUiX(38),
+        playArea.y + 56,
+        "defense-squad-order",
+        () => {
+          playUiSfx(scene, "click");
+          deps.onCycleSquadOrder!();
+        },
+      )
+    : null;
+  if (squadOrderBtn) {
+    squadOrderBtn.refresh({
+      visible: false,
+      order: normalizeAllySquadOrder(deps.getSquadOrder?.()),
+    });
+    registerUi(squadOrderBtn.btn.container);
+    uiBlockers.push(squadOrderBtn.btn.container);
   }
 
   const minimap = new DefenseMinimap(scene, registerUi);
@@ -745,6 +835,7 @@ function buildDefenseHudController(
     debugBtn.container.setVisible(visible);
     for (const btn of activeAbilityBtns) btn.setVisible(visible);
     reviveBtn?.setChromeVisible(visible);
+    squadOrderBtn?.setChromeVisible(visible);
     if (!visible) {
       potionBtn?.container.setVisible(false);
       bombBtn?.container.setVisible(false);
@@ -795,6 +886,7 @@ function buildDefenseHudController(
     bombBtn,
     activeAbilityBtns,
     reviveBtn,
+    squadOrderBtn,
     leaveEndlessBtn,
     minimap,
     minimapLayout,

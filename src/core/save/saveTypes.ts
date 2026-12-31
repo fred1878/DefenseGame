@@ -9,6 +9,7 @@ import type {
 } from "../../structures/structureTypes";
 import type { SaveTalents } from "../../talents/talentTypes";
 import type { WallDefenseId } from "../../wallDefenses/wallDefenseTypes";
+import type { AllySquadOrder } from "./allySquadOrder";
 
 /**
  * v2: gear (items + equipped slots) added; `player.weaponId` removed.
@@ -23,7 +24,7 @@ import type { WallDefenseId } from "../../wallDefenses/wallDefenseTypes";
  * Bump this and add a `SAVE_MIGRATIONS` step (with a fixture) for any save
  * change that cannot be read as-is.
  */
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 export type SaveSpellBar = {
   /** One spell id per slot; empty string = unassigned (8 slots, 4×2 grid) */
@@ -93,7 +94,17 @@ export type SaveGame = {
   /** Next-night buffs from day content (`night_buffs.json`). */
   nightBuffs?: SaveNightBuff[];
   /** Support ally contracts (`allies.json`). */
-  allies?: Array<{ allyId: string; nightsLeft: number }>;
+  allies?: Array<{
+    allyId: string;
+    nightsLeft: number;
+    /** Optional lane override from `night_watch_briefing`. */
+    spawnLane?: "north" | "south";
+  }>;
+  /**
+   * Last chosen contract-ally squad order. Older saves omit it and load as
+   * Follow. Follow itself is omitted so a fresh run stays compact.
+   */
+  allySquadOrder?: AllySquadOrder;
   /** One-time unlock ids (`permanents.json`). */
   permanents?: string[];
   /**
@@ -142,6 +153,12 @@ export type SaveDayActiveRun = {
   activityId: string;
   routeLeg?: number;
   adventureState?: unknown;
+  /** True after this outing has rolled its one random event. */
+  randomEventRolled?: boolean;
+  /** Rolled event id, or empty when the outing rolled a miss. */
+  randomEventId?: string;
+  /** Route leg that owns the rolled event's combat effects. */
+  randomEventLeg?: number;
 };
 
 /** Rollback target for abandoning a committed activity. */

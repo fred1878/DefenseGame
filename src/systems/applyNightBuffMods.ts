@@ -4,7 +4,9 @@ import type {
   NightBuffStackRule,
   NightBuffsConfig,
 } from "../core/data/normalizeNightBuffs";
+import { yardRushRepairDiscountPct } from "../core/save/dayTonightFlags";
 import type { SaveGame } from "../core/save/saveTypes";
+import { hasPermanent } from "./permanents";
 
 /**
  * Defense-night modifiers from `save.nightBuffs` (`docs/ADVENTURE.md`). One
@@ -18,12 +20,15 @@ export type NightBuffMods = {
   spellDamageMult: number;
   /** Percent off structure repair costs (0 = no discount). */
   structureRepairDiscountPct: number;
+  /** Multiplier on hive-swarm enemy damage (1 = no change). */
+  swarmDamageMul: number;
 };
 
 export const NEUTRAL_NIGHT_MODS: NightBuffMods = {
   wallHpMaxMul: 1,
   spellDamageMult: 1,
   structureRepairDiscountPct: 0,
+  swarmDamageMul: 1,
 };
 
 type NightBuffHandler = (mods: NightBuffMods) => void;
@@ -44,6 +49,12 @@ export const NIGHT_BUFF_HANDLERS: Record<string, NightBuffHandler> = {
   },
   wellWard: (mods) => {
     mods.wallHpMaxMul *= 1.05;
+  },
+  comebackMorale: (mods) => {
+    mods.wallHpMaxMul *= 1.15;
+  },
+  swarmWeak: (mods) => {
+    mods.swarmDamageMul *= 0.8;
   },
 };
 
@@ -80,6 +91,11 @@ export function applyNightBuffMods(
     const stacks = stacksFor(def.stackRule, instances);
     for (let i = 0; i < stacks; i++) handler(mods);
   }
+  // The first oath's wall penalty is the reckless-oath buff. Oath keeper
+  // waives that penalty without touching other wall modifiers.
+  if (hasPermanent(save, "oath_keeper") && active.has("wall_hp_cap_-5pct")) {
+    mods.wallHpMaxMul /= 0.95;
+  }
   return mods;
 }
 
@@ -103,7 +119,9 @@ export function nightRepairDiscountPct(
   save: SaveGame,
   cfg?: NightBuffsConfig,
 ): number {
-  if (!save.nightBuffs?.length) return 0;
-  return applyNightBuffMods(save, cfg ?? getNightBuffsConfig())
-    .structureRepairDiscountPct;
+  const buffPct = save.nightBuffs?.length
+    ? applyNightBuffMods(save, cfg ?? getNightBuffsConfig())
+        .structureRepairDiscountPct
+    : 0;
+  return Math.max(buffPct, yardRushRepairDiscountPct(save));
 }

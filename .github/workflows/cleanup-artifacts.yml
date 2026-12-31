@@ -96,6 +96,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
+      # gh pr and gh issue need a repo: the job checks out no files.
+      GH_REPO: ${{ github.repository }}
       DAYS: ${{ inputs.older_than_days || '3' }}
       DRY_RUN: ${{ inputs.dry_run }}
       WARN_GIB: ${{ inputs.warn_gib || '2' }}
@@ -115,7 +117,7 @@ jobs:
           # `perf-live-origin`) declare 7 days and hold small result files:
           # pruning them at 3 days deleted the run history their own retention
           # was set to keep.
-          PRUNE='^(vitest-coverage|scene-snapshots|playwright-report-shard-[0-9]+)$'
+          PRUNE='^(vitest-coverage|scene-snapshots-shard-[0-9]+|playwright-report-shard-[0-9]+)$'
           # The 90-day corpus artifacts (`fight-model-<task>`) are capped by
           # name: only the newest copies stay, older ones are deleted here.
           CORPUS='^fight-model-'

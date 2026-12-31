@@ -5,6 +5,10 @@ import {
 } from "../core/economyPolicy";
 import bundledShops from "../../public/data/shops.json";
 import { normalizeShops } from "../core/data/normalizeShops";
+import {
+  BLACKSMITH_REROLL_FLAG,
+  saveHasFlag,
+} from "../core/save/dayTonightFlags";
 import type { DaySegment, SaveGame } from "../core/save/saveTypes";
 import { addConsumable, getConsumablesConfig } from "./consumables";
 import type { ConsumablesConfig } from "./consumableTypes";
@@ -180,6 +184,11 @@ export function traderAt(ctx: ShopContext, level: number): TraderConfig {
   let t = ctx.shops.trader;
   for (const row of t.levels.slice(0, level)) t = { ...t, ...row };
   return t;
+}
+
+/** Masterwork stock the blacksmith offers at the save's current level. */
+export function blacksmithStockCount(save: SaveGame, ctx: ShopContext): number {
+  return blacksmithAt(ctx, shopLevel(save, ctx, "blacksmith")).stockCount;
 }
 
 /** Blacksmith settings at an upgrade level (level rows stack in order). */
@@ -618,6 +627,34 @@ export function rerollTrader(
     save: refillHiddenStock(rerolled, ctx, rng, "trader"),
     ok: true,
     message: `New stock for ${cost}g`,
+  };
+}
+
+/** Spend the blacksmith rush flag on one free masterwork restock. */
+export function rerollBlacksmith(
+  save: SaveGame,
+  ctx: ShopContext,
+  rng: Rng,
+): BuyResult {
+  if (!saveHasFlag(save, BLACKSMITH_REROLL_FLAG)) {
+    return { save, ok: false, message: "No rush order to spend" };
+  }
+  const level = shopLevel(save, ctx, "blacksmith");
+  if (blacksmithAt(ctx, level).stockCount <= 0) {
+    return { save, ok: false, message: "Upgrade the blacksmith first" };
+  }
+  const rerolled: SaveGame = {
+    ...save,
+    flags: save.flags.filter((flag) => flag !== BLACKSMITH_REROLL_FLAG),
+    shops: {
+      ...save.shops,
+      blacksmith: rollBlacksmithStock(ctx, save.night, rng, level),
+    },
+  };
+  return {
+    save: refillHiddenStock(rerolled, ctx, rng, "blacksmith"),
+    ok: true,
+    message: "Rush order: new masterworks",
   };
 }
 

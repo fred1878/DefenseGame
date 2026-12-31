@@ -10,6 +10,7 @@ import { applyShadowBoltOrigin } from "./shadowBoltPvfxOrigin";
 import type { PlayerProjectile } from "../../entities/Projectile";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
 import { fxTextureGuard } from "../../content/fxGuard";
+import { worldDisplayPx } from "../../config/worldScale";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.projectile;
 
@@ -17,13 +18,16 @@ export const SHADOW_BOLT_SPELL_ID = "shadow_bolt" as const;
 
 const IMPACT_SCALE = 1.85;
 
-function impactDisplaySize(): { w: number; h: number } {
+function impactDisplaySize(registry: Phaser.Data.DataManager): {
+  w: number;
+  h: number;
+} {
   const entry = PVFX_FX_ASSETS.find(
     (a) => a.key === PVFX_TEXTURE.shadowBoltImpact,
   )!;
   return {
-    w: entry.frameWidth * IMPACT_SCALE,
-    h: entry.frameHeight * IMPACT_SCALE,
+    w: worldDisplayPx(entry.frameWidth * IMPACT_SCALE, registry),
+    h: worldDisplayPx(entry.frameHeight * IMPACT_SCALE, registry),
   };
 }
 
@@ -43,7 +47,7 @@ export function playShadowBoltImpactFx(
     )
   )
     return;
-  const { w, h } = impactDisplaySize();
+  const { w, h } = impactDisplaySize(scene.registry);
   const sprite = spawnOneShotSpriteFx(
     scene,
     {

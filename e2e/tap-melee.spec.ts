@@ -70,7 +70,8 @@ test.describe("tapMelee", () => {
     const foe = tapped.enemies[0]!;
     const ahead = foe.x - tapped.player.x;
     expect(ahead).toBeGreaterThan(30);
-    expect(ahead).toBeLessThanOrEqual(48);
+    // Spawn is exactly 48 units along the facing; trig can land a hair over.
+    expect(ahead).toBeLessThanOrEqual(48 + 1e-6);
     expect(Math.abs(foe.y - tapped.player.y)).toBeLessThan(12);
     await expect
       .poll(() => meleeSwings(page), { timeout: 5_000 })
@@ -101,7 +102,8 @@ test.describe("tapMelee", () => {
     const foe = tapped.enemies[0]!;
     const ahead = foe.y - tapped.player.y;
     expect(ahead).toBeGreaterThan(30);
-    expect(ahead).toBeLessThanOrEqual(48);
+    // Spawn is exactly 48 units along the facing; trig can land a hair over.
+    expect(ahead).toBeLessThanOrEqual(48 + 1e-6);
     expect(Math.abs(foe.x - tapped.player.x)).toBeLessThan(12);
   });
 

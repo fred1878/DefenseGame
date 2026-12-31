@@ -2,6 +2,11 @@ import type { DamageDelivery } from "../combat/rules/damageTypes";
 import { type NavStructureRect, pointRectDistance } from "../pathfinding/grid";
 import type { StructureRuntime } from "./structureRuntime";
 import type { StructureLevelStats } from "./structureTypes";
+import {
+  MOUNTED_SPIKE_DAMAGE_MUL,
+  MOUNTED_SPIKE_SLOW_FRACTION,
+  MOUNTED_SPIKE_SLOW_MS,
+} from "./spikeMount";
 
 /** An enemy as the structure rules see it (world px). */
 export type CombatTarget = {
@@ -57,7 +62,8 @@ export function tickSpikeTrap(
   decayCooldowns(r, dtMs);
   if (!structureArmed(r)) return 0;
   const cooldown = stats.cooldownMs ?? 700;
-  const damage = stats.damage ?? 0;
+  const baseDamage = stats.damage ?? 0;
+  const damage = Math.round(baseDamage * MOUNTED_SPIKE_DAMAGE_MUL);
   let triggers = 0;
   for (const t of targets) {
     if (!structureArmed(r)) break;
@@ -66,6 +72,7 @@ export function tickSpikeTrap(
     spend(r);
     // A spike trap pulses while an enemy stands on its tile: a lingering tick.
     sinks.hurt(t.id, damage, "lingerTick");
+    sinks.slow(t.id, MOUNTED_SPIKE_SLOW_FRACTION, MOUNTED_SPIKE_SLOW_MS);
     triggers++;
   }
   return triggers;

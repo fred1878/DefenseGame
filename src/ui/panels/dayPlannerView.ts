@@ -4,7 +4,11 @@ import type {
   DayReward,
 } from "../../core/data/normalizeDayActivities";
 import type { AlliesConfig } from "../../core/data/normalizeAllies";
-import type { QuestsConfig } from "../../core/data/normalizeQuests";
+import type { AdventureMapsConfig } from "../../core/data/normalizeAdventureMaps";
+import type { AdventureRoutesConfig } from "../../core/data/normalizeAdventureRoutes";
+import type { EnemyDef, WaveDef } from "../../core/data/DataStore";
+import type { DayRewardProfilesConfig } from "../../core/data/normalizeDayRewardProfiles";
+import type { QuestStep, QuestsConfig } from "../../core/data/normalizeQuests";
 import type { DaySegment, SaveGame } from "../../core/save/saveTypes";
 import { getDayShopsConfig } from "../../content/dayShopsConfig";
 import {
@@ -15,11 +19,15 @@ import {
 import { isDayShopUnlocked } from "../../systems/dayShopRules";
 import { hasPermanent, permanentUnlockLabel } from "../../systems/permanents";
 import {
-  canTurnInEveningQuest,
+  canTurnInQuestStep,
   questBoard,
   type QuestBoardEntry,
 } from "../../systems/questRules";
 import { contractRoster, type ContractRoster } from "./contractRoster";
+import { resolveActivityRewards } from "../../systems/dayRewardResolve";
+import { dayRewardProfilesOrEmpty } from "../../content/dayRewardProfilesConfig";
+import { reverseSiegePlaceName } from "../../content/reverseSiegePlaces";
+import { waveIntelLine } from "../../systems/waveIntel";
 
 /** Tabs of the day planner (`docs/ADVENTURE.md`). */
 export type DayPlannerTab = "activities" | "quests";
@@ -70,6 +78,8 @@ export type DayPlannerView = {
   cards: DayPlannerCard[];
   quests: DayPlannerQuestCard[];
   emptyText: string;
+  /** Tonight's wave, when the save owns permanent wave intel. */
+  intelText: string;
 };
 
 const SEGMENT_LABEL: Record<DaySegment, string> = {
@@ -112,14 +122,93 @@ function humanize(value: string): string {
 const STEP_KIND_LABEL: Record<string, string> = {
   completeActivity: "Complete activity",
   eveningTurnIn: "Evening turn in",
+  deliverItem: "Deliver item",
+  deliverMaterial: "Deliver material",
+  traderWant: "Trader want",
+  winNight: "Win the night",
+  collectFlag: "Collect flag",
 };
 
 function stepKindLabel(kind: string): string {
   return STEP_KIND_LABEL[kind] ?? humanize(kind);
 }
 
-function rewardChip(reward: DayReward): string {
-  return REWARD_LABEL[reward.kind] ?? humanize(reward.kind);
+function deliverWindowText(segments: DaySegment[]): string {
+  const labels = segments.map((segment) => segmentLabel(segment).toLowerCase());
+  if (labels.length === 1) return `Only in the ${labels[0]}.`;
+  return `Only in the ${labels.slice(0, -1).join(", ")} or ${labels[labels.length - 1]}.`;
+}
+
+function deliverDetail(
+  save: SaveGame,
+  step: QuestStep,
+  canTurnIn: boolean,
+): string {
+  if (canTurnIn) return "Free. No time spent.";
+  const segment = save.day?.segment;
+  if (
+    step.segments &&
+    step.segments.length > 0 &&
+    (segment === undefined || !step.segments.includes(segment))
+  ) {
+    return deliverWindowText(step.segments);
+  }
+  return step.kind === "deliverItem"
+    ? "Bring the required item."
+    : "Bring the required materials.";
+}
+
+function rewardChanceSuffix(reward: DayReward): string {
+  if (
+    typeof reward.chance !== "number" ||
+    reward.chance <= 0 ||
+    reward.chance >= 1
+  ) {
+    return "";
+  }
+  return ` ${Math.round(reward.chance * 100)}%`;
+}
+
+function rewardAmountText(reward: DayReward, night: number): string {
+  if (reward.kind === "gold" && typeof reward.amount === "number") {
+    return ` ${reward.amount}`;
+  }
+  if (reward.kind === "gold" && typeof reward.amountNightScale === "number") {
+    return ` ${Math.round(reward.amountNightScale * night)}`;
+  }
+  if (reward.kind === "loot") {
+    if (typeof reward.uniqueId === "string" && reward.uniqueId.length > 0) {
+      return ` ${humanize(reward.uniqueId)}`;
+    }
+    const rolls = typeof reward.rolls === "number" ? reward.rolls : 1;
+    return ` ×${rolls}`;
+  }
+  if (reward.kind === "townMaterial" && typeof reward.materialId === "string") {
+    const qty = typeof reward.qty === "number" ? reward.qty : 1;
+    return ` ${reward.materialId} ×${qty}`;
+  }
+  if (reward.kind === "talentPoint" && typeof reward.amount === "number") {
+    return ` ${reward.amount}`;
+  }
+  return rewardNameSuffix(reward);
+}
+
+function rewardNameSuffix(reward: DayReward): string {
+  if (reward.kind === "unlockShop" && typeof reward.shopId === "string") {
+    return ` ${humanize(reward.shopId)}`;
+  }
+  if (reward.kind === "allyContract" && typeof reward.allyId === "string") {
+    return ` ${humanize(reward.allyId)}`;
+  }
+  if (reward.kind === "nightBuff" && typeof reward.buffId === "string") {
+    return ` ${humanize(reward.buffId)}`;
+  }
+  return "";
+}
+
+function rewardChip(reward: DayReward, night: number): string {
+  const label = REWARD_LABEL[reward.kind] ?? humanize(reward.kind);
+  return `${label}${rewardAmountText(reward, night)}${rewardChanceSuffix(reward)}`;
 }
 
 function permanentPreview(
@@ -137,9 +226,35 @@ function permanentPreview(
   return `Permanent: ${ids.map((id) => permanentUnlockLabel(id)).join(" · ")}`;
 }
 
-function locationLine(def: DayActivityDef): string {
-  if (def.routeId) return humanize(def.routeId);
-  if (def.adventureMapId) return humanize(def.adventureMapId);
+export type DayPlannerPlaces = {
+  maps?: AdventureMapsConfig | undefined;
+  routes?: AdventureRoutesConfig | undefined;
+  profiles?: DayRewardProfilesConfig | undefined;
+  wave?: WaveDef | undefined;
+  enemies?: Record<string, Pick<EnemyDef, "displayName">> | undefined;
+};
+
+function locationLine(def: DayActivityDef, places: DayPlannerPlaces): string {
+  if (def.routeId) {
+    const route = places.routes?.routes.find((row) => row.id === def.routeId);
+    const first = route?.legs.find(
+      (leg): leg is { adventureMapId: string; locationLabel?: string } =>
+        "adventureMapId" in leg,
+    );
+    if (first?.locationLabel) return first.locationLabel;
+    if (first?.adventureMapId) {
+      const map = places.maps?.maps.find(
+        (row) => row.id === first.adventureMapId,
+      );
+      if (map) return map.locationLabel;
+    }
+    return humanize(def.routeId);
+  }
+  if (def.adventureMapId) {
+    const map = places.maps?.maps.find((row) => row.id === def.adventureMapId);
+    return map?.locationLabel ?? humanize(def.adventureMapId);
+  }
+  if (def.kind === "defense") return reverseSiegePlaceName(def.id);
   return "Town";
 }
 
@@ -157,8 +272,11 @@ function activityListed(save: SaveGame, def: DayActivityDef): boolean {
     const shop = getDayShopsConfig().shops.find((row) => row.id === def.shopId);
     if (!shop || !isDayShopUnlocked(save, shop)) return false;
   }
-  if (save.night < def.nightMin) return false;
-  if (def.nightMax !== undefined && save.night > def.nightMax) return false;
+  if (save.night < def.nightMin) {
+    if (!day || def.nightMin !== save.night + 1) return false;
+  } else if (def.nightMax !== undefined && save.night > def.nightMax) {
+    return false;
+  }
   if (!day || !def.exclusive) return true;
   return def.segments.includes(day.segment) && !day.spent.includes(day.segment);
 }
@@ -167,24 +285,33 @@ function cardFor(
   save: SaveGame,
   def: DayActivityDef,
   cfg: DayActivitiesConfig,
+  places: DayPlannerPlaces,
 ): DayPlannerCard {
-  const check = canStartActivity(save, def.id, cfg);
+  const rewards = resolveActivityRewards(
+    def,
+    save.night,
+    places.profiles ?? dayRewardProfilesOrEmpty(),
+  );
+  const teaser = save.night < def.nightMin;
+  const check = teaser
+    ? { ok: false as const, message: "Coming tomorrow." }
+    : canStartActivity(save, def.id, cfg);
   return {
     id: def.id,
     label: def.label,
     meta: [
-      locationLine(def),
+      locationLine(def, places),
       def.segments.map(segmentLabel).join(" / "),
       durationLabel(def.durationSegments),
     ].join(" · "),
     chips:
-      def.rewards.length > 0
-        ? def.rewards.map(rewardChip).join(" · ")
+      rewards.length > 0
+        ? rewards.map((reward) => rewardChip(reward, save.night)).join(" · ")
         : def.kind === "shopSession"
           ? "Shop"
           : "",
     detail: check.ok ? "" : check.message,
-    preview: permanentPreview(save, def.rewards),
+    preview: permanentPreview(save, rewards),
     ready: check.ok,
   };
 }
@@ -212,12 +339,19 @@ function questCardFor(
   let detail = "Complete this step on the board.";
   let canTurnIn = false;
   if (step.kind === "eveningTurnIn") {
-    canTurnIn = canTurnInEveningQuest(save, quest.id, questsCfg);
+    canTurnIn = canTurnInQuestStep(save, quest.id, questsCfg);
     detail = canTurnIn ? "Free. No time spent." : "Only in the evening.";
+  } else if (step.kind === "deliverItem" || step.kind === "deliverMaterial") {
+    canTurnIn = canTurnInQuestStep(save, quest.id, questsCfg);
+    detail = deliverDetail(save, step, canTurnIn);
   } else if (step.kind === "completeActivity") {
     const id = step.activityId!;
     const check = canStartActivity(save, id, cfg);
     detail = check.ok ? `Ready: ${check.def.label}.` : check.message;
+  } else if (step.kind === "traderWant") {
+    detail = "Fill a trader buy request.";
+  } else if (step.kind === "winNight") {
+    detail = "Win the coming night.";
   }
   return {
     id: quest.id,
@@ -237,6 +371,7 @@ export function dayPlannerView(
   tab: DayPlannerTab,
   questsCfg: QuestsConfig = { quests: [] },
   alliesCfg: AlliesConfig = { allies: [] },
+  places: DayPlannerPlaces = {},
 ): DayPlannerView {
   const day = save.day;
   const view: DayPlannerView = {
@@ -253,6 +388,7 @@ export function dayPlannerView(
     cards: [],
     quests: [],
     emptyText: "",
+    intelText: waveIntelLine(save, places.wave, places.enemies),
   };
   if (tab === "quests") {
     view.quests = questBoard(save, save.night, questsCfg).map((entry) =>
@@ -261,9 +397,13 @@ export function dayPlannerView(
     if (view.quests.length === 0) view.emptyText = "No quests yet.";
     return view;
   }
-  view.cards = cfg.activities
+  const cards = cfg.activities
     .filter((def) => activityListed(save, def))
-    .map((def) => cardFor(save, def, cfg));
+    .map((def) => cardFor(save, def, cfg, places));
+  view.cards = [
+    ...cards.filter((card) => card.detail !== "Coming tomorrow."),
+    ...cards.filter((card) => card.detail === "Coming tomorrow."),
+  ];
   if (view.cards.length === 0) view.emptyText = "Nothing to do this segment.";
   return view;
 }

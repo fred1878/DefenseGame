@@ -17,12 +17,13 @@ import {
 } from "../../content/spellTargeting";
 import { requireSpellNumber, type SpellDefinition } from "../../content/spells";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
+import { clampPointToSight, playerHasSight } from "./DefenseEnemyTargets";
 
 /** Auto-cast target picking for the spell director (enemy and ground aim). */
 
 type AutoCastHost = Pick<
   DefenseSpellDirectorHost,
-  "enemies" | "player" | "targeting" | "wu" | "resolveStrikeMode"
+  "enemies" | "player" | "targeting" | "wu" | "resolveStrikeMode" | "sightGrid"
 >;
 
 export type GroundAimEnemy = {
@@ -35,12 +36,18 @@ export type GroundAimEnemy = {
 
 export function defenseGroundAimEnemies(host: AutoCastHost): GroundAimEnemy[] {
   const radiusFrac = tuning("spellInput").groundAimEnemyRadiusFrac;
+  const grid = host.sightGrid?.();
+  const px = host.player.sprite.x;
+  const py = host.player.sprite.y;
   return host.enemies.map((e) => ({
     id: e.id,
     x: e.sprite.x,
     y: e.sprite.y,
     radius: e.sprite.displayWidth * radiusFrac,
-    alive: e.damageable.alive,
+    // A body hidden by a solid structure is not an auto-cast target.
+    alive:
+      e.damageable.alive &&
+      playerHasSight(grid, px, py, e.sprite.x, e.sprite.y),
   }));
 }
 
@@ -70,7 +77,7 @@ export function defenseAutoCastGroundTarget(
   const py = host.player.sprite.y;
   const maxR = host.wu(requireSpellNumber(def, "groundTargetMaxRangeWu"));
   const strike = host.resolveStrikeMode(host.player.mode === "auto");
-  return resolveAutoCastGroundAim(
+  const aim = resolveAutoCastGroundAim(
     px,
     py,
     host.player.getFacingAngle(),
@@ -81,6 +88,8 @@ export function defenseAutoCastGroundTarget(
     host.wu(playerTuning().autoAttackRangedRange),
     maxR,
   );
+  // Ground aim must stay in the player's line of sight.
+  return clampPointToSight(host.sightGrid?.(), px, py, aim.x, aim.y);
 }
 
 /** Enemy an auto-cast spell should aim at, or null when none is in range. */

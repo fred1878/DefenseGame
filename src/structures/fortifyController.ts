@@ -1,3 +1,5 @@
+import { attachedSpikeUids } from "./spikeMount";
+import { defenseFieldTiles } from "../config/defense";
 import type { EconomyPolicy } from "../core/economyPolicy";
 import type { SaveGame } from "../core/save/saveTypes";
 import { nightRepairDiscountPct } from "../systems/applyNightBuffMods";
@@ -20,6 +22,7 @@ import {
 } from "./placement";
 import {
   baseRules,
+  moveProblem,
   moveStructure,
   placeStructure,
   rebuildStructure,
@@ -152,15 +155,32 @@ export class FortifyController {
   /** Verdict per anchor tile for what is being placed (null: nothing armed or moving). */
   placementMap(): (PlacementError | null)[] | null {
     const p = this.placing();
-    return p
-      ? placementMap(this.cfg, this.rules(), p.existing, p.typeId)
-      : null;
+    if (!p) return null;
+    if (this.movingUid) {
+      const { cols, rows } = defenseFieldTiles();
+      const out: (PlacementError | null)[] = [];
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) out.push(this.placementProblem(x, y));
+      }
+      return out;
+    }
+    return placementMap(this.cfg, this.rules(), p.existing, p.typeId);
   }
 
   /** Why the armed (or moving) type cannot go on this tile right now (null: it can). */
   placementProblem(tileX: number, tileY: number): PlacementError | null {
     const p = this.placing();
     if (!p) return null;
+    if (this.movingUid) {
+      return moveProblem(
+        this.cfg,
+        this.save,
+        this.movingUid,
+        tileX,
+        tileY,
+        this.rules(),
+      );
+    }
     return validatePlacement(this.cfg, this.rules(), p.existing, {
       typeId: p.typeId,
       tileX,
@@ -191,12 +211,20 @@ export class FortifyController {
 
   /** Price of the armed type, for the footer. */
   armedCost(): number {
-    return this.armedType ? structureBuildCost(this.cfg, this.armedType) : 0;
+    return this.armedType
+      ? structureBuildCost(this.cfg, this.armedType, this.save)
+      : 0;
   }
 
   sellRefund(): number {
     const s = this.selected();
-    return s ? structureSellRefund(this.cfg, s) : 0;
+    if (!s) return 0;
+    const attached = new Set(
+      attachedSpikeUids(this.save.defense.structures, s.uid),
+    );
+    return this.save.defense.structures
+      .filter((x) => x.uid === s.uid || attached.has(x.uid))
+      .reduce((sum, x) => sum + structureSellRefund(this.cfg, x), 0);
   }
 
   /** Gold "Repair all" costs right now (0: nothing to repair or rebuild). */

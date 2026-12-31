@@ -65,7 +65,7 @@ export class AdventurePauseOverlay {
       )
       .setInteractive();
     this.root.add(blocker);
-    const head = kit.header("Paused", () => this.resume(), "sparkles", {
+    const head = kit.header("Paused", () => this.resume(), {
       pill: false,
     });
     this.closeTap = head.close;

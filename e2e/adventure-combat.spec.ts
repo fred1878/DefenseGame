@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   commitMistHuntFromPlanner,
+  fleeAdventure,
   waitForActiveRunCleared,
 } from "./helpers/adventure";
 import { gotoE2E } from "./helpers/game";
@@ -99,6 +100,7 @@ test("adventure combat taps cast a spell, use potion, bomb and active ability", 
     .toBe(false);
 
   // Let the skirmishers close in and hurt the hero, then freeze the damage.
+  // Enemies cross the half-scale map at half speed, so allow extra time.
   const hpBeforeHits = await page.evaluate(
     () => window.__DEFENSEGAME_E2E__?.api?.getPlayerHp() ?? 0,
   );
@@ -106,7 +108,7 @@ test("adventure combat taps cast a spell, use potion, bomb and active ability", 
   await expect
     .poll(
       () => page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.getPlayerHp()),
-      { timeout: 45_000 },
+      { timeout: 90_000 },
     )
     .toBeLessThan(hpBeforeHits - 180);
   await page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.setGodMode(true));
@@ -164,7 +166,7 @@ test("adventure combat taps cast a spell, use potion, bomb and active ability", 
     )
     .toBeLessThan(enemiesBefore.reduce((sum, hp) => sum + hp, 0));
 
-  await tapGameButton(page, "adventure-flee");
+  await fleeAdventure(page);
   await waitForActiveRunCleared(page);
   const save = await page.evaluate(() =>
     window.__DEFENSEGAME_E2E__?.api?.getSave(),
@@ -200,6 +202,7 @@ test("adventure contract allies spawn, fight, and keep the contract after Flee",
   ).toEqual(["Captain Thess"]);
 
   // With the hero's auto-attack off, the ally must close and land a hit.
+  // Allies move at half speed on this half-scale map, so allow extra time.
   await tapGameButton(page, "adventure-auto-attack");
   const enemyHpBefore = await page.evaluate(() => {
     const hps = window.__DEFENSEGAME_E2E__?.api?.getLivingEnemyHps() ?? [];
@@ -213,11 +216,11 @@ test("adventure contract allies spawn, fight, and keep the contract after Flee",
             window.__DEFENSEGAME_E2E__?.api?.getLivingEnemyHps() ?? [];
           return hps.reduce((sum, hp) => sum + hp, 0);
         }),
-      { timeout: 45_000 },
+      { timeout: 90_000 },
     )
     .toBeLessThan(enemyHpBefore);
 
-  await tapGameButton(page, "adventure-flee");
+  await fleeAdventure(page);
   await waitForActiveRunCleared(page);
   const save = await page.evaluate(() =>
     window.__DEFENSEGAME_E2E__?.api?.getSave(),

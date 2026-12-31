@@ -79,7 +79,7 @@ describe("traps in a night (real Phaser)", () => {
     const e = spawnOn("spike");
     const hp0 = e.damageable.hp;
     boot.h.step(3);
-    expect(e.damageable.hp).toBe(hp0 - (stats.damage ?? 0));
+    expect(e.damageable.hp).toBe(hp0 - Math.round((stats.damage ?? 0) * 1.25));
     expect(state("spike").charges).toBe((stats.charges ?? 0) - 1);
     for (const x of defense.run.enemies) x.damageable.alive = false;
     boot.h.step(2);

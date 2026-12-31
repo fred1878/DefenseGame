@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { playUiSfx } from "../../audio/uiSfx";
 import { GAME } from "../../config";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import {
@@ -106,6 +107,7 @@ export class MapPicker {
   private cycle(): void {
     if (!this.button) return;
     const next = nextMapPick(this.mapIds, this.currentId());
+    playUiSfx(this.scene, "click");
     setMapPick(this.scene.registry, next);
     this.button.setLabel(mapPickLabel(next));
   }

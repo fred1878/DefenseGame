@@ -3,11 +3,15 @@ import type {
   EncounterDef,
   EncounterLoot,
 } from "../../core/data/normalizeAdventureEncounters";
-import type { AdventureRandomEventsConfig } from "../../core/data/normalizeAdventureRandomEvents";
+import type {
+  AdventureRandomEventDef,
+  AdventureRandomEventsConfig,
+} from "../../core/data/normalizeAdventureRandomEvents";
 import type { Rng } from "../../core/rng";
 import type { GearCatalog } from "../../gear/gearTypes";
 import type { ItemDraft } from "../../gear/itemGen";
 import type { LootConfig } from "../../gear/loot";
+import type { SaveGame } from "../../core/save/saveTypes";
 import { rollEncounterLootLine } from "../../systems/adventureEncounterLoot";
 import { capitalisedIdLabel, spacedIdLabel } from "../../core/idLabel";
 import {
@@ -16,6 +20,7 @@ import {
   encounterObjectiveLabel,
   failEncounterRunner,
   fireEncounterTrigger,
+  appendEncounterGroup,
   noteEncounterEnemyKilled,
   reachEncounterExit,
   rollAdventureRandomEvent,
@@ -44,6 +49,58 @@ export type EncounterEnemySpawn = {
   defeated: boolean;
 };
 
+export type OutingRandomEvent = {
+  event: AdventureRandomEventDef | null;
+  applyEffects: boolean;
+  save: SaveGame;
+};
+
+/**
+ * One random-event roll per outing. Later route legs reuse the stored result
+ * and only reapply combat effects when the owning leg is resumed.
+ */
+export function resolveOutingRandomEvent(
+  save: SaveGame,
+  activityId: string,
+  events: AdventureRandomEventsConfig,
+  rng: Rng,
+  leg: number,
+): OutingRandomEvent {
+  const run = save.day?.activeRun;
+  if (run?.randomEventRolled) {
+    const id = run.randomEventId ?? "";
+    const event =
+      id.length > 0
+        ? (events.events.find((row) => row.id === id) ?? null)
+        : null;
+    return {
+      event,
+      applyEffects: (run.randomEventLeg ?? 0) === leg,
+      save,
+    };
+  }
+  const rolled = rollAdventureRandomEvent(activityId, events, rng) ?? null;
+  if (!run || !save.day) {
+    return { event: rolled, applyEffects: true, save };
+  }
+  return {
+    event: rolled,
+    applyEffects: true,
+    save: {
+      ...save,
+      day: {
+        ...save.day,
+        activeRun: {
+          ...run,
+          randomEventRolled: true,
+          randomEventId: rolled?.id ?? "",
+          randomEventLeg: leg,
+        },
+      },
+    },
+  };
+}
+
 export type AdventureEncounterOptions = {
   encounter: EncounterDef | undefined;
   activityId: string;
@@ -53,6 +110,14 @@ export type AdventureEncounterOptions = {
   catalog: GearCatalog;
   loot: LootConfig;
   claimedUniques?: ReadonlySet<string>;
+  /** Item level for cache loot; defaults to 1 when omitted. */
+  level?: number;
+  /**
+   * Outing event chosen by the scene. `undefined` rolls here; `null` is a miss.
+   */
+  randomEvent?: AdventureRandomEventDef | null;
+  /** When false, keep the event label but do not spawn, loot, or reapply it. */
+  applyEventEffects?: boolean;
 };
 
 function buildInteractionTargets(
@@ -107,8 +172,14 @@ export class AdventureEncounterController {
   private readonly targets: AdventureInteractionTarget[];
   private readonly pendingSpawns: EncounterEnemySpawn[] = [];
   private enemySerial = 0;
+  /** Map each spawn was first placed on (linked-map transitions). */
+  private readonly spawnMaps = new Map<string, string>();
+  /** HP of undefeated spawns when the hero last left their map. */
+  private readonly spawnHp = new Map<string, number>();
   private claimedUniques: Set<string>;
+  private readonly level: number;
   readonly eventLabel: string;
+  readonly randomEvent: AdventureRandomEventDef | undefined;
   readonly spawnedEnemies: EncounterEnemySpawn[] = [];
   readonly drops: ItemDraft[] = [];
   status: AdventureEncounterStatus = "running";
@@ -120,13 +191,56 @@ export class AdventureEncounterController {
     this.catalog = opts.catalog;
     this.loot = opts.loot;
     this.claimedUniques = new Set(opts.claimedUniques ?? []);
-    const event = rollAdventureRandomEvent(
-      opts.activityId,
-      opts.randomEvents,
-      opts.rng,
-    );
+    this.level = opts.level ?? 1;
+    const event =
+      opts.randomEvent !== undefined
+        ? (opts.randomEvent ?? undefined)
+        : rollAdventureRandomEvent(
+            opts.activityId,
+            opts.randomEvents,
+            opts.rng,
+          );
+    this.randomEvent = event;
     this.eventLabel = event ? `Event: ${spacedIdLabel(event.id)}` : "";
     this.targets = buildInteractionTargets(opts.encounter);
+    if (opts.applyEventEffects !== false) this.applyRandomEvent(event);
+  }
+
+  private applyRandomEvent(event: AdventureRandomEventDef | undefined): void {
+    if (!event) return;
+    const kind =
+      event.kind ??
+      (event.id.includes("shrine")
+        ? "shrine"
+        : event.id.includes("cache")
+          ? "cache"
+          : "ambush");
+    if (kind === "ambush") {
+      const enemyId = event.enemyId ?? "skirmisher";
+      const count = event.count ?? 2;
+      if (this.runner) {
+        this.spawnGroup(
+          appendEncounterGroup(this.runner, enemyId, count, undefined),
+        );
+      } else {
+        this.spawnGroup({
+          type: "spawn",
+          groupIndex: -1,
+          enemyId,
+          count,
+          spawnZone: undefined,
+          elite: undefined,
+        });
+      }
+      return;
+    }
+    if (kind === "cache" && event.tableId) {
+      this.applyLoot({
+        tableId: event.tableId,
+        rolls: event.rolls ?? 1,
+        level: this.level,
+      });
+    }
   }
 
   objectiveLabel(): string {
@@ -162,9 +276,69 @@ export class AdventureEncounterController {
     return events;
   }
 
-  /** Hand the spawned group members to the scene's real entity stage. */
-  drainSpawns(): EncounterEnemySpawn[] {
-    return this.pendingSpawns.splice(0);
+  /**
+   * Hand the spawned group members to the scene's real entity stage.
+   * With a map id, each spawn belongs to the map it is first drained on, and
+   * spawns owned by another map stay queued until that map is shown again.
+   */
+  drainSpawns(mapId?: string): EncounterEnemySpawn[] {
+    if (mapId === undefined) return this.pendingSpawns.splice(0);
+    const due: EncounterEnemySpawn[] = [];
+    const keep: EncounterEnemySpawn[] = [];
+    for (const spawn of this.pendingSpawns) {
+      const owner = this.spawnMaps.get(spawn.id) ?? mapId;
+      this.spawnMaps.set(spawn.id, owner);
+      (owner === mapId ? due : keep).push(spawn);
+    }
+    this.pendingSpawns.splice(0, this.pendingSpawns.length, ...keep);
+    return due;
+  }
+
+  /**
+   * Linked-map transition away from mapId: queued spawns not yet placed
+   * belong to the map being left, and living records the current HP of the
+   * undefeated bodies standing on it.
+   */
+  leaveMap(mapId: string, living: readonly { id: string; hp: number }[]): void {
+    for (const spawn of this.pendingSpawns) {
+      // Spawns already owned by another map keep that owner.
+      this.spawnMaps.set(spawn.id, this.spawnMaps.get(spawn.id) ?? mapId);
+    }
+    for (const row of living) this.spawnHp.set(row.id, row.hp);
+  }
+
+  /**
+   * Undefeated spawns owned by mapId that were already placed on an earlier
+   * visit, with the HP they had when the hero left. Spawns still queued are
+   * left for drainSpawns.
+   */
+  restoreSpawnsForMap(
+    mapId: string,
+  ): { spawn: EncounterEnemySpawn; hp: number }[] {
+    const queued = new Set(this.pendingSpawns.map((spawn) => spawn.id));
+    const out: { spawn: EncounterEnemySpawn; hp: number }[] = [];
+    for (const spawn of this.spawnedEnemies) {
+      if (spawn.defeated || queued.has(spawn.id)) continue;
+      if (this.spawnMaps.get(spawn.id) !== mapId) continue;
+      const hp = this.spawnHp.get(spawn.id) ?? spawn.maxHp;
+      out.push({ spawn, hp: Math.min(spawn.maxHp, Math.max(1, hp)) });
+    }
+    return out;
+  }
+
+  /**
+   * Count of undefeated enemies currently owned by each adventure map id.
+   * Maps with zero remaining enemies are omitted.
+   */
+  remainingEnemiesByMap(): Map<string, number> {
+    const counts = new Map<string, number>();
+    for (const spawn of this.spawnedEnemies) {
+      if (spawn.defeated) continue;
+      const owner = this.spawnMaps.get(spawn.id);
+      if (!owner) continue;
+      counts.set(owner, (counts.get(owner) ?? 0) + 1);
+    }
+    return counts;
   }
 
   /** Report one real enemy body defeated and return the resulting events. */
@@ -175,7 +349,8 @@ export class AdventureEncounterController {
     );
     if (!spawn) return [];
     spawn.defeated = true;
-    const events = noteEncounterEnemyKilled(this.runner!, spawn.groupIndex);
+    if (!this.runner || spawn.groupIndex < 0) return [];
+    const events = noteEncounterEnemyKilled(this.runner, spawn.groupIndex);
     this.applyEvents(events);
     return events;
   }

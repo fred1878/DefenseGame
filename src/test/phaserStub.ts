@@ -21,6 +21,7 @@ const MathNS = {
       Math.hypot(x2 - x1, y2 - y1),
   },
   DegToRad: (deg: number) => (deg * Math.PI) / 180,
+  DEG_TO_RAD: Math.PI / 180,
   Clamp: (v: number, min: number, max: number) =>
     Math.max(min, Math.min(max, v)),
   FloatBetween: (min: number, max: number) => min + Math.random() * (max - min),
@@ -83,7 +84,14 @@ const Phaser = {
   },
   Types: { Input: { EventData: class {} } },
   BlendModes: { NORMAL: 0, ADD: 1, MULTIPLY: 2, SCREEN: 3 },
-  Animations: { Events: { ANIMATION_COMPLETE: "animationcomplete" } },
+  Animations: {
+    Events: {
+      ANIMATION_COMPLETE: "animationcomplete",
+      ANIMATION_REPEAT: "animationrepeat",
+      ANIMATION_START: "animationstart",
+      ANIMATION_UPDATE: "animationupdate",
+    },
+  },
   Textures: { FilterMode: { LINEAR: 0, NEAREST: 1 } },
   TintModes: {
     MULTIPLY: 0,

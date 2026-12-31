@@ -49,6 +49,8 @@ import {
   spellUsesManualGroundAim,
 } from "../../content/spellTargeting";
 import type { DefenseObstacleRect } from "../../config/defense";
+import type { NavGrid } from "../../pathfinding/grid";
+import { clampPointToSight } from "./DefenseEnemyTargets";
 import type { EnemyInstance } from "../../entities/Enemy";
 import type { PlayerProjectile } from "../../entities/Projectile";
 import type { Player } from "../../entities/Player";
@@ -157,6 +159,8 @@ export type DefenseSpellDirectorHost = {
   }>;
   totems: DefenseTotem[];
   wu: (n: number) => number;
+  /** Nav grid (rocks + standing solids) for player sight; absent in tests. */
+  sightGrid?: (() => NavGrid) | undefined;
   enemyTargets: () => import("../../combat/rules/SpellEffects").SpellEnemyTarget[];
   resolveStrikeMode: (auto: boolean) => "melee" | "ranged";
   flashNova: (
@@ -359,8 +363,15 @@ export class DefenseSpellDirector {
     const def = spellById(spellId);
     if (!def || this.host.spellCaster.isChanneling()) return;
     if (spellTargetMode(def) === "ground") {
-      this.host.spellChannelArea =
+      const aim =
         this.host.groundAim ?? defenseAutoCastGroundTarget(this.host, def);
+      this.host.spellChannelArea = clampPointToSight(
+        this.host.sightGrid?.(),
+        this.host.player.sprite.x,
+        this.host.player.sprite.y,
+        aim.x,
+        aim.y,
+      );
     } else if (def.mechanicType === "channeled_area") {
       const target = this.host.targeting.facingTarget("ranged", true);
       this.host.spellChannelArea = target

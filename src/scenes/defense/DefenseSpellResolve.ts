@@ -80,6 +80,7 @@ import {
   spellPlaysFireWhooshOnResolve,
 } from "../../audio/fireWhooshSfx";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
+import { solidBlocks, targetsInSight } from "./DefenseEnemyTargets";
 import {
   deathlessCastBolts,
   deathlessShadowformDurationMs,
@@ -115,6 +116,9 @@ function resolveBlast({ host, def, mult, px, py, targets }: SpellResolveFrame) {
     targets,
     mult,
     host.enemySpellStatus,
+    undefined,
+    // Blasts are occluded from their own center, not from the player.
+    (x0, y0, x1, y1) => solidBlocks(host.sightGrid?.(), x0, y0, x1, y1),
   );
   const blastRadiusPx = host.wu(spellBlastRadiusWu(def));
   if (def.id === "fire_nova") {
@@ -206,7 +210,7 @@ function resolveTrackingProjectile(f: SpellResolveFrame) {
       px,
       py,
       def,
-      targets,
+      targetsInSight(host.sightGrid?.(), px, py, targets),
       mult,
       focus,
       host.enemySpellStatus,
@@ -225,7 +229,7 @@ function resolveSwing({ host, def, mult, px, py, targets }: SpellResolveFrame) {
     py,
     host.player.getFacingAngle(),
     def,
-    targets,
+    targetsInSight(host.sightGrid?.(), px, py, targets),
     mult,
     host.enemySpellStatus,
   );
@@ -246,7 +250,7 @@ function resolveCone({
     py,
     angle,
     def,
-    targets,
+    targetsInSight(host.sightGrid?.(), px, py, targets),
     mult,
     host.enemySpellStatus,
     {
@@ -270,16 +274,23 @@ function resolveInstantTargeted(f: SpellResolveFrame) {
             host.maskWorldObject,
           )
       : undefined;
+  const visibleTargets = targetsInSight(host.sightGrid?.(), px, py, targets);
+  const focus = host.targeting.focusEnemyId;
+  const targetId =
+    focus && visibleTargets.some((e) => e.id === focus) ? focus : null;
   const hitId = applyInstantTargeted(
     host.scene,
     def,
-    targets,
-    host.targeting.focusEnemyId,
+    visibleTargets,
+    targetId,
     px,
     py,
     mult,
     host.enemySpellStatus,
     onSplash,
+    // Splash is occluded from the struck body it explodes around.
+    (x0, y0, x1, y1) => solidBlocks(host.sightGrid?.(), x0, y0, x1, y1),
+    targets,
   );
   const hitTarget = hitId ? host.targeting.getEnemyById(hitId) : null;
   if (def.id === "combustion" && hitTarget) {
@@ -469,8 +480,12 @@ function castDeathlessBolts(
   if (base <= 0) return;
   const px = host.player.sprite.x;
   const py = host.player.sprite.y;
-  const nearest = host
-    .enemyTargets()
+  const nearest = targetsInSight(
+    host.sightGrid?.(),
+    px,
+    py,
+    host.enemyTargets(),
+  )
     .filter((e) => e.damageable.alive)
     .map((e) => ({ e, d: Math.hypot(e.x - px, e.y - py) }))
     .sort((a, b) => a.d - b.d)
@@ -880,7 +895,12 @@ function totemTarget(
 ): { x: number; y: number } | null {
   let best: { x: number; y: number } | null = null;
   let bestDist = range;
-  for (const e of host.enemyTargets()) {
+  for (const e of targetsInSight(
+    host.sightGrid?.(),
+    x,
+    y,
+    host.enemyTargets(),
+  )) {
     if (!e.damageable.alive) continue;
     const dist = Math.hypot(e.x - x, e.y - y);
     if (dist > bestDist) continue;

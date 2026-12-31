@@ -378,6 +378,16 @@ export type TalentAbility =
   | { kind: "chorusSpeed"; pctPerAlly: number }
   /** Necrotic Bloom: frost spells also deal this share of their damage as shadow. */
   | { kind: "frostShadowRider"; pct: number }
+  /** Bone Wall: a wall that rises where an ally dies. */
+  | {
+      kind: "boneWall";
+      hp: number;
+      ms: number;
+      damage: number;
+      slowPct: number;
+      cursePct: number;
+      debuffMs: number;
+    }
   /** Grave Pact: an ally death heals the player and halves incoming damage. */
   | {
       kind: "gravePact";

@@ -44,12 +44,13 @@ export function createCombatHudChrome(
   scene: Phaser.Scene,
   safe: SafeInsets,
   depth = 40,
+  bottomBandTop?: number,
 ): CombatHudChrome {
   const play = defensePlayAreaLayout(scene, safe);
   const w = scene.scale.width;
   const h = scene.scale.height;
   const topH = defenseTopChromeHeight(safe.top);
-  const bottomY = play.bottomBandTop;
+  const bottomY = bottomBandTop ?? play.bottomBandTop;
   const bottomH = Math.max(0, h - bottomY);
 
   const fill = (box: Box, framed: boolean) =>

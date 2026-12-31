@@ -41,6 +41,11 @@ import {
   TOWN_ISO_ROOT,
 } from "../../content/townIsoAssets";
 import {
+  TOWN_INTERIOR_IMAGE_ASSETS,
+  TOWN_INTERIOR_TEXTURE,
+} from "../../content/townInteriorAssets";
+import type { ShopId } from "../../gear/shops";
+import {
   HOLY_FX_ASSETS,
   HOLY_FX_ROOT,
   registerHolyFxAnimations,
@@ -74,6 +79,10 @@ import {
   PLAYER_SPRITE_SHEET_ASSETS,
   registerPlayerSpriteSheetAnimations,
 } from "../../content/playerSpriteSheets";
+import {
+  CONTRACT_ALLY_SPRITE_SHEET_ASSETS,
+  registerContractAllySpriteSheetAnimations,
+} from "../../content/contractAllySprites";
 import {
   MELEE_FX_ASSETS,
   MELEE_FX_ROOT,
@@ -119,6 +128,10 @@ import {
   type AssetLoadToastKind,
   showAssetLoadToast,
 } from "../../ui/panels/AssetLoadToast";
+import {
+  applyDegradableAssetPlaceholder,
+  isDegradableAssetKey,
+} from "../../core/loading/degradableAssets";
 
 const ASSET_ROOT = "assets";
 /** Field art a night start needs (sprites, sheets, terrain, fonts). */
@@ -143,6 +156,7 @@ let defenseFxLoad: { scene: Phaser.Scene; promise: Promise<void> } | null =
   null;
 let townSfxLoad: { scene: Phaser.Scene; promise: Promise<void> } | null = null;
 let townPanelArtPromise: Promise<void> | null = null;
+const townInteriorArtPromises = new Map<ShopId, Promise<void>>();
 /**
  * Deferred files that failed in this session. The prefetch, the night gate and
  * Defense all queue the same optional tail; remembering a 404 stops them from
@@ -425,6 +439,17 @@ export function queueDefenseBootAssets(
       frameHeight,
     });
   }
+  for (const {
+    key,
+    file,
+    frameWidth,
+    frameHeight,
+  } of CONTRACT_ALLY_SPRITE_SHEET_ASSETS) {
+    loader.spritesheet(key, bustAssetUrl(`${ASSET_ROOT}/${file}`), {
+      frameWidth,
+      frameHeight,
+    });
+  }
   for (const { key, file, enemyId } of ENEMY_SPRITE_ASSETS) {
     loader.image(
       key,
@@ -613,13 +638,35 @@ function isSceneStoppedError(err: unknown): boolean {
  * pauses the scene.
  */
 const SCENE_STATUS_CREATING = 4;
-const SCENE_STATUS_RUNNING = 5;
+export const SCENE_STATUS_RUNNING = 5;
 export const SCENE_STATUS_SHUTDOWN = 8;
 export const SCENE_STATUS_DESTROYED = 9;
 
 function hasStopped(scene: Phaser.Scene): boolean {
   const { status } = scene.sys.settings;
   return status === SCENE_STATUS_SHUTDOWN || status === SCENE_STATUS_DESTROYED;
+}
+
+/** A failed broken-wall clip becomes a blank sheet instead of failing the batch. */
+function settleDegradableLoadError(
+  scene: Phaser.Scene,
+  fileKey: string,
+  own: Map<string, number> | null,
+  ownRemaining: number,
+  settle: (outcome: BatchOutcome) => void,
+): number {
+  applyDegradableAssetPlaceholder(scene, fileKey);
+  configurePixelArtTexture(scene, fileKey);
+  if (!own) {
+    settle({ ok: true });
+    return ownRemaining;
+  }
+  const left = own.get(fileKey)!;
+  if (left <= 1) own.delete(fileKey);
+  else own.set(fileKey, left - 1);
+  const remaining = ownRemaining - 1;
+  if (remaining === 0) settle({ ok: true });
+  return remaining;
 }
 
 /**
@@ -852,6 +899,20 @@ export function runQueuedLoader(
     // or effect must not fail the field art loading beside it.
     const onFileLoadError = (file: { key: string }): void => {
       if (own && !own.has(file.key)) return;
+      if (
+        !options.optionalKind &&
+        isDegradableAssetKey(file.key) &&
+        !scene.textures.exists(file.key)
+      ) {
+        ownRemaining = settleDegradableLoadError(
+          scene,
+          file.key,
+          own,
+          ownRemaining,
+          settle,
+        );
+        return;
+      }
       const error = new AssetLoadError(
         `Failed to load asset: ${file.key}`,
         file.key,
@@ -968,6 +1029,41 @@ export function ensureTownPanelArt(scene: Phaser.Scene): Promise<void> {
   return townPanelArtPromise;
 }
 
+export function isTownInteriorArtReady(
+  scene: Phaser.Scene,
+  shop: ShopId,
+): boolean {
+  return scene.textures.exists(TOWN_INTERIOR_TEXTURE[shop]);
+}
+
+/** One interior still per shop; loaded when the player enters the building. */
+export function ensureTownInteriorArt(
+  scene: Phaser.Scene,
+  shop: ShopId,
+): Promise<void> {
+  if (isTownInteriorArtReady(scene, shop)) return Promise.resolve();
+  const existing = townInteriorArtPromises.get(shop);
+  if (existing) return existing;
+  const base = import.meta.env.BASE_URL;
+  const asset = TOWN_INTERIOR_IMAGE_ASSETS.find(
+    (a) => a.key === TOWN_INTERIOR_TEXTURE[shop],
+  );
+  if (!asset) return Promise.reject(new Error(`no interior art for ${shop}`));
+  const p = runQueuedLoader(scene, (loader) => {
+    loader.setBaseURL(base);
+    if (!scene.textures.exists(asset.key)) {
+      loader.image(asset.key, bustAssetUrl(asset.path));
+    }
+  })
+    .then(() => undefined)
+    .catch((err) => {
+      townInteriorArtPromises.delete(shop);
+      throw err;
+    });
+  townInteriorArtPromises.set(shop, p);
+  return p;
+}
+
 /** Town HUD icons — the night gate waits for these, not for the SFX decode. */
 export function ensureTownFluffLoaded(scene: Phaser.Scene): Promise<void> {
   if (scene.game.registry.get(TOWN_FLUFF_READY_KEY)) {
@@ -1037,6 +1133,7 @@ export function ensureDefenseAssetsLoaded(scene: Phaser.Scene): Promise<void> {
     .then(() => {
       registerEnemySpriteSheetAnimations(scene);
       registerPlayerSpriteSheetAnimations(scene);
+      registerContractAllySpriteSheetAnimations(scene);
       scene.game.registry.set(DEFENSE_ASSETS_READY_KEY, true);
     })
     .catch((err) => {
@@ -1320,6 +1417,7 @@ export function resetGameAssetLoaderForTests(): void {
   defenseFxLoad = null;
   townSfxLoad = null;
   townPanelArtPromise = null;
+  townInteriorArtPromises.clear();
   clearDeferredAssetFailures();
 }
 

@@ -5,6 +5,7 @@ import { type EnemyCombatTick, enemyCombatTick } from "./enemyCombatModules";
 
 function sceneStub() {
   const gfx = {
+    scene: { registry: { get: () => undefined } },
     destroy: vi.fn(),
     clear: vi.fn(),
     fillStyle: vi.fn(),

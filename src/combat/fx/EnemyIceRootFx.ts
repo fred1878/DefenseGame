@@ -8,6 +8,7 @@ import {
 } from "../../content/iceFxAssets";
 import type { EnemySpellStatusMap } from "../rules/enemySpellStatus";
 import { fxTextureGuard } from "../../content/fxGuard";
+import { worldDisplayPx } from "../../config/worldScale";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.enemyCombatFx;
 
@@ -93,7 +94,10 @@ export class EnemyIceRootFxController {
       .setDepth(DEPTH)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAlpha(ICE_FX_ROOT_ALPHA)
-      .setDisplaySize(ICE_FX_ROOT_DISPLAY_PX, ICE_FX_ROOT_DISPLAY_PX)
+      .setDisplaySize(
+        worldDisplayPx(ICE_FX_ROOT_DISPLAY_PX, this.scene.registry),
+        worldDisplayPx(ICE_FX_ROOT_DISPLAY_PX, this.scene.registry),
+      )
       .play(ICE_FX_ANIM.rootActive);
     registerWorldDraw?.(sprite);
     sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
@@ -117,7 +121,10 @@ export class EnemyIceRootFxController {
       .setDepth(DEPTH)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAlpha(ICE_FX_ROOT_ALPHA)
-      .setDisplaySize(ICE_FX_ROOT_DISPLAY_PX, ICE_FX_ROOT_DISPLAY_PX)
+      .setDisplaySize(
+        worldDisplayPx(ICE_FX_ROOT_DISPLAY_PX, this.scene.registry),
+        worldDisplayPx(ICE_FX_ROOT_DISPLAY_PX, this.scene.registry),
+      )
       .play(ICE_FX_ANIM.rootEnding);
     registerWorldDraw?.(sprite);
     this.entries.set(enemyId, { sprite, mode: "ending" });

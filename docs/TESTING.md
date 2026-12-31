@@ -30,6 +30,8 @@ Agents and low-resource VMs: run **`npm run setup -- --with-tsc-biome --with-cov
 | `npm run test` | Vitest unit + integration (`src/**/*.test.ts`, excluding the advisory economy-sim suite), plus real-Phaser scene tests (`src/**/*.scene.test.ts`, project `scenes`) |
 | `npm run test:sim` | The economy simulator's own suite (`src/sim/**/*.test.ts`, config `vitest.sim.config.ts`). **Advisory, never part of `verify`** — see below |
 | `npm run test:coverage` | Vitest with `@vitest/coverage-v8` (HTML under `coverage/`). **This is CI's gate** — `npm test` and `npm run verify` do not run it |
+| `npm run test:coverage:shard` | One Vitest shard with blob reporter + coverage (CI `verify-vitest` jobs; pass `-- --shard=i/N`) |
+| `npm run test:coverage:merge` | Merge CI blob reports from `.vitest/blob/` and enforce coverage thresholds (CI `verify` job) |
 | `npm run build:e2e` | Production bundle with `VITE_E2E=true` (test hooks enabled) |
 | `npm run test:e2e` | Playwright browser suites (`e2e/`) |
 
@@ -41,7 +43,7 @@ The **`e2e`** shards **do not wait for `verify`**: they need `changes` plus the 
 |-----|--------|
 | `changes` | Path filter + (on `main` only) conflict-merge detection → `run_e2e` |
 | `static` | `typecheck` + `lint` only. The gate the e2e shards wait on |
-| `verify` | Always: `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity` (PR: changed files only), `check:data`, `check:artifacts`, `check:shared-state`, `check:coverage-ignores`, `test:coverage`, `check:coverage`, `test:isolation -- --seed 4242`, `perf:menus:check` (headless menu build counters against `scripts/data/menu-build-baseline.json`; see `docs/MENU_PERF.md`), then the production `build:app` (Vite build without a second `tsc`, `VITE_BUILD_ID=<sha>`) |
+| `verify` | Aggregator (required check name): merges three parallel `verify-vitest` shards (`test:coverage:shard` + blob reports), then `check:coverage`, `perf:menus:check`, and `build:app`. Parallel siblings: `verify-preflight` (`check:data`, `check:artifacts`), `verify-checks` (typecheck, lint, knip, atlas, arch/complexity gates), `verify-isolation` (`test:isolation -- --seed 4242`), and `verify-vitest` (matrix `1/3`–`3/3`) |
 | `e2e` | Starts after `static`, in parallel with `verify`. When `run_e2e`: each shard runs `build:app` with `VITE_E2E=true` for its own `dist`, then Playwright (Chromium). Otherwise one skip step (job still green). |
 
 **When Playwright runs**
@@ -200,8 +202,8 @@ When adding new module-level UI or tuning memory, either reset it in `bootPublic
 <!-- coverage-ignores:start -->
 | Location | Reason |
 |:--|:--|
-| `src/sim/economy/simulate.ts:1498` | buyWall already returned false when upgradeWall cannot upgrade: wallCost checked max level, cost and gold |
-| `src/sim/economy/simulate.ts:1513` | wallOption already returned null when upgradeWall cannot upgrade: wallCost checked max level and cost |
+| `src/sim/economy/simulate.ts:1502` | buyWall already returned false when upgradeWall cannot upgrade: wallCost checked max level, cost and gold |
+| `src/sim/economy/simulate.ts:1517` | wallOption already returned null when upgradeWall cannot upgrade: wallCost checked max level and cost |
 | `src/ui/gearPanel/dgKit/tile.ts:220` | lock icon kit.icon can be null until the icon atlas loads; paintLock no-ops until the strip exists |
 <!-- coverage-ignores:end -->
 
@@ -319,13 +321,37 @@ sheet for the last playtest is [screenshots/hero-clip-playtest.png](./screenshot
 To check the clip tables against the packed PNGs:
 
 ```bash
-node scripts/assets/validate-hero-clip-metrics.mjs   # or: npm run check:hero-clips
+npm run check:hero-clips      # or: node scripts/assets/validate-hero-clip-metrics.mjs
+npm run hero:clip-review      # or: node scripts/assets/render-hero-clip-review.mjs
 ```
 
-It parses the fraction tables in `src/content/playerSpriteSheets.ts`, measures
-each sheet row (alpha > 128, median over frames), prints the table and exits 1
-on any mismatch. The last run printed
-`All 64 clip/facing entries match the sheets.`
+`check:hero-clips` parses the fraction tables in `src/content/playerSpriteSheets.ts`,
+measures each sheet row (alpha > 128, median over frames), prints the table and
+exits 1 on any mismatch. It also checks every per-frame foot entry in
+`PLAYER_CLIP_FRAME_FOOT_PX` for the moving clips (`walk`, `run`, `runAttack`,
+`dash`, `castInstant`). The last run printed
+`All 64 clip/facing entries match the sheets.` and
+`All 256 per-frame foot entries match the sheets.`
+
+`hero:clip-review` writes [screenshots/hero-clip-review.png](./screenshots/hero-clip-review.png),
+one sheet covering every clip and direction. It marks the row-median foot line
+(cyan), each frame's measured solid-body box (green), the melee contact frame
+(gold `C`) and frames whose foot or body height differs from the row median by
+more than 2 px (red `!`). It uses the same measurements as the validator.
+
+The hero sheet build and fix scripts are versioned under `scripts/assets/hero/`
+(see [README](../scripts/assets/hero/README.md)). Raw exports and archived
+frames stay outside git under `artifacts/hero-8dir/`; set `HERO_ARTIFACT_ROOT`
+to use another source tree.
+
+For motion review, open the app with `?e2e=1&heroAnim=1` (or call
+`window.__DEFENSEGAME_E2E__.api.setHeroAnimationOverlay(true)`). The overlay
+sits on the hero and shows the clip, facing, 0-based frame and frame count,
+contact frame (`-` for clips with no strike), the shared foot line, and the
+body-height box. The live review strips from the last pass are
+[screenshots/hero-dash-motion.png](./screenshots/hero-dash-motion.png),
+[screenshots/hero-run-attack-motion.png](./screenshots/hero-run-attack-motion.png)
+and [screenshots/hero-transition-motion.png](./screenshots/hero-transition-motion.png).
 
 To repeat the playtest in the running game:
 
@@ -351,33 +377,49 @@ To repeat the playtest in the running game:
    facing, and `displayHeight * (body height fraction for that clip and facing)`
    gives the drawn body height. It must match the facing target
    (`PLAYER_BODY_HEIGHT_DISPLAY_BY_DIRECTION`, 58.2–60.1 px) for every clip.
-   The foot offset `(footFraction - originY) * displayHeight` stays 30 world
-   units below the sprite anchor for every clip.
+   The foot offset `(frameFootFraction - originY) * displayHeight` stays 30
+   world units below the sprite anchor for every clip; moving clips use
+   `playerClipFootFractionAtFrame` so each frame's measured foot stays on the
+   shared line.
 5. Snap the stick to the opposite facing while running, and while a melee swing
    is active, to check the height and facing across a switch: a melee swing
    keeps its `attack` / `runAttack` row until the swing ends, then takes the
    new facing.
 6. Check the melee contact frames: the swing's `attackPhase` becomes `active`
-   on the row's contact frame (`PLAYER_MELEE_CONTACT_FRAME_BY_CLIP`, 1-based
-   frame index: attack s5, se4, e5, ne4, n5, nw3, w3, sw5; runAttack 7 except
-   n 6 and nw 4).
+   on the row's contact frame. `PLAYER_MELEE_CONTACT_FRAME_BY_CLIP` is 0-based:
+   attack s4, se3, e4, ne3, n4, nw2, w2, sw4; runAttack s/se/e/ne/w/sw 7, n 5,
+   nw 3. The per-frame overlay shows the same frame index and contact value.
 
-Last playtest (fixed step): all 64 clip/facing samples showed the expected
+Baseline playtest (fixed step): all 64 clip/facing samples showed the expected
 anim key with 0 px body-height and foot-line error; melee contact frames
 matched on all 8 facings; moving Shadow Bolt walked at 55% of the 100 wu/s run
 speed for every facing and fired the bolt; standing casts and ranged strikes
 held `cast` with 0 movement; `castInstant` held for 48 frames while the hero
 kept running; dash moved exactly 200 units along each facing in 12 frames and
 landed with the body center on the sprite anchor. Validator rows show per-frame
-stride spread up to 8 px (walk/run/runAttack/dash/castInstant); the declared
-fraction is the row median, so the shared foot line is the median pose, not
-every in-between stride frame. `walk` was never played before the moving
-Shadow Bolt change; it now runs at its 130 ms frame rate. The real-Phaser scene
-test `src/scenes/defense/heroClipMetrics.scene.test.ts` checks the same clip
-key, body height, size, origin and foot line for all 64 clip/facing pairs with
-the shipped sheets. The Playwright spec `e2e/tap-melee.spec.ts` covers
-`api.tapMelee()` (facing kept, grunt 48 units ahead, one swing, no extra spawn
-when an enemy is already alive).
+stride spread up to 8 px (walk/run/runAttack/dash/castInstant). The row-median
+fraction places the clip, while `PLAYER_CLIP_FRAME_FOOT_PX` records each frame
+so the hero can shift its origin per frame and keep the shared foot line fixed
+in motion; idle, attack and cast keep the row median.
+
+Hero motion review (fixed step, 60 Hz, live with `?e2e=1&heroAnim=1`): all 8
+dash facings played frames 0-3 and returned to idle facing the travel direction.
+All 8 run-attack facings first entered `active` on their contact frame and
+returned to `run` then `idle`; rows with contact on frame 7 started on frame 3,
+north started on frame 1 and north-west on frame 0, so at most four windup
+frames play before contact. Over 344 sampled dash/run-attack frames the foot
+line and body height stayed at 0 px error. Snapping the stick west during an
+east swing kept the east `runAttack` row through contact and recovery, then
+switched to `run` west and `idle` west. The south dash row was reviewed again
+at high zoom; frame 1 had no seam, lighting jump or scale pop, so the shipped
+sheet was not changed. `walk` was never played before the moving Shadow Bolt
+change; it now runs at its 130 ms frame rate. Real-Phaser scene tests
+`src/scenes/defense/heroClipMetrics.scene.test.ts` and
+`src/scenes/defense/heroClipPlayback.scene.test.ts` check placement, full frame
+order, contact alignment and foot lock for all facings with the shipped sheets.
+The Playwright spec `e2e/tap-melee.spec.ts` covers `api.tapMelee()` (facing
+kept, grunt 48 units ahead, one swing, no extra spawn when an enemy is already
+alive).
 
 ## Adding a Playwright spec
 

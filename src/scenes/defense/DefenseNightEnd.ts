@@ -20,6 +20,8 @@ import {
   resolveRunExitSave,
   survivedPlayerHp,
 } from "../../systems/nightEndRules";
+import { resolveReverseSiegeEndSave } from "../../systems/reverseSiegeEndRules";
+import { EMPTY_QUESTS } from "../../systems/questRules";
 import { getGearCatalog } from "../../gear/gearCatalog";
 import { nightRepairDiscountPct } from "../../systems/applyNightBuffMods";
 import { trapChargeRepairDiscountPct } from "../../systems/materialCaps";
@@ -139,13 +141,10 @@ function showRunExitBanner(
   headline: string,
   [scopeLine, economyLine]: readonly [string, string],
   color: string,
+  statusLine = `Wall ${next.townWallHp} HP · HP ${next.player.hp}/${next.player.hpMax}`,
 ): void {
   ctx.hudText.setText(
-    [
-      headline,
-      `${scopeLine} · ${economyLine}`,
-      `Wall ${next.townWallHp} HP · HP ${next.player.hp}/${next.player.hpMax}`,
-    ].join("\n"),
+    [headline, `${scopeLine} · ${economyLine}`, statusLine].join("\n"),
   );
   ctx.hudText.setColor(color);
 
@@ -171,6 +170,61 @@ function showRunExitBanner(
 }
 
 /** Simulated / custom wave — wall rules, no gold or night advance. */
+export type DefenseReverseSiegeEndInput = {
+  won: boolean;
+  quit?: boolean;
+  lossReason?: CampaignNightLossReason;
+  activityId: string;
+  progress: { slain: number; spawned: number };
+};
+
+export function runDefenseReverseSiegeEnd(
+  ctx: DefenseNightEndShared,
+  input: DefenseReverseSiegeEndInput,
+): void {
+  ctx.markNightEnded();
+  clearDefenseRunMode(ctx.registry);
+  const paidWin = input.won && input.quit !== true;
+  const resolved = resolveReverseSiegeEndSave({
+    save: ctx.save,
+    activityId: input.activityId,
+    won: paidWin,
+    playerHp: ctx.player.damageable.hp,
+    ...(input.quit === true ? { quit: true } : {}),
+    ...(input.lossReason !== undefined ? { lossReason: input.lossReason } : {}),
+    quests: peekDataStore(ctx.registry)?.quests ?? EMPTY_QUESTS,
+  });
+  const goldBefore = ctx.save.gold;
+  if (resolved.save.gold !== goldBefore || resolved.soldGold > 0) {
+    playCoinDeltaSfx(ctx.scene, goldBefore, resolved.save.gold);
+  }
+  ctx.save = resolved.save;
+  ctx.save.player.hp = survivedPlayerHp(ctx.player.damageable.hp);
+  saveProgress(ctx.save);
+  setSave(ctx.registry, ctx.save);
+  ctx.hideLeaveEndlessBtn();
+  if (e2eAutoReturnToTown(ctx)) return;
+  const slain = input.progress.slain;
+  const scopeLine =
+    slain === 1 ? "1 raider stopped" : `${slain} raiders stopped`;
+  const economyLine = paidWin
+    ? resolved.unlockedLine || "Activity rewards granted."
+    : "No payout — try again another day.";
+  const color = input.quit
+    ? PALETTE_CSS.zinc50
+    : paidWin
+      ? PALETTE_CSS.amber200
+      : PALETTE_CSS.red300;
+  showRunExitBanner(
+    ctx,
+    ctx.save,
+    resolved.headline,
+    [scopeLine, economyLine],
+    color,
+    `HP ${ctx.save.player.hp}/${ctx.save.player.hpMax}`,
+  );
+}
+
 export function runDefenseSimulatedNightEnd(
   ctx: DefenseNightEndShared,
   input: { won: boolean; quit?: boolean },
@@ -377,6 +431,7 @@ export function runDefenseCampaignNightEnd(
 
 export type DefenseRunEndCheck = {
   endless: boolean;
+  ignoreWallLoss: boolean;
   nightEnded: boolean;
   wallHp: number;
   playerHp: number;
@@ -415,6 +470,7 @@ export function checkDefenseRunEnd(input: DefenseRunEndCheck): void {
           playerHp: input.playerHp,
           spawnPlanComplete: input.spawnPlanComplete,
           livingEnemies: input.livingEnemies,
+          ignoreWallLoss: input.ignoreWallLoss,
         });
   if (!nightEnd) {
     input.nightEndHold.reset();

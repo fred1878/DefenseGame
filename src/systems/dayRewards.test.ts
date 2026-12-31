@@ -10,6 +10,8 @@ const base = (): SaveGame => {
   const save = createNewSave();
   save.night = 5;
   save.gold = 100;
+  // A fixed seed keeps two base() saves equal across a millisecond tick.
+  save.runSeed = 4242;
   return save;
 };
 
@@ -217,6 +219,49 @@ describe("applyDayRewards", () => {
     expect(next.nightBuffs).toBeUndefined();
   });
 
+  it("honours chance and sets ally spawn lanes", () => {
+    const save = {
+      ...base(),
+      allies: [{ allyId: "militia-captain", nightsLeft: 2 }],
+    };
+    expect(
+      applyDayRewards(
+        save,
+        [{ kind: "gold", amount: 10, chance: 0.5 }],
+        () => 0.9,
+      ).gold,
+    ).toBe(100);
+    expect(
+      applyDayRewards(
+        save,
+        [{ kind: "gold", amount: 10, chance: 0.5 }],
+        () => 0.1,
+      ).gold,
+    ).toBe(110);
+    expect(
+      applyDayRewards(save, [{ kind: "gold", amount: 10, chance: 0 }], () => 0)
+        .gold,
+    ).toBe(100);
+    expect(
+      applyDayRewards(save, [{ kind: "allySpawnLane", lane: "south" }]).allies,
+    ).toEqual([
+      { allyId: "militia-captain", nightsLeft: 2, spawnLane: "south" },
+    ]);
+    expect(applyDayRewards(base(), [{ kind: "allySpawnLane" }]).allies).toBe(
+      undefined,
+    );
+    expect(
+      applyDayRewards(save, [{ kind: "allySpawnLane", lane: "north" }]).allies,
+    ).toEqual([
+      { allyId: "militia-captain", nightsLeft: 2, spawnLane: "north" },
+    ]);
+    const noAllies = base();
+    const expected = structuredClone(noAllies);
+    expect(
+      applyDayRewards(noAllies, [{ kind: "allySpawnLane", lane: "south" }]),
+    ).toEqual(expected);
+  });
+
   it("skips rewards whose required permanent is not owned", () => {
     const locked = base();
     expect(
@@ -321,6 +366,32 @@ describe("applyDayRewards loot lines", () => {
     expect(result.save.gold).toBe(100);
     expect(result.soldGold).toBe(0);
     expect(result.soldCount).toBe(0);
+  });
+
+  it("grants a named unique instead of rolling a table", () => {
+    const result = applyDayRewardsDetailed(
+      base(),
+      [{ kind: "loot", uniqueId: "spark_band", level: 2 }],
+      { catalog, loot, rng: createRng(1) },
+    );
+    expect(result.save.gear.items).toHaveLength(1);
+    expect(result.save.gear.items[0]?.uniqueId).toBe("spark_band");
+    expect(result.save.gear.items[0]?.itemLevel).toBe(2);
+    const fallback = applyDayRewardsDetailed(
+      base(),
+      [{ kind: "loot", uniqueId: "spark_band" }],
+      { catalog, loot, rng: createRng(1) },
+    );
+    expect(fallback.save.gear.items[0]?.itemLevel).toBe(5);
+    const missing = applyDayRewardsDetailed(
+      base(),
+      [
+        { kind: "loot", uniqueId: "missing_unique" },
+        { kind: "loot", uniqueId: "" },
+      ],
+      { catalog, loot, rng: createRng(1) },
+    );
+    expect(missing.save.gear.items).toHaveLength(0);
   });
 
   it("falls back to the loaded catalog, loot config and gameplay rng", () => {

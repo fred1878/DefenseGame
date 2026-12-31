@@ -15,7 +15,9 @@ import {
   createGearPanelState,
   type GearPanelCommand,
   type GearPanelState,
+  isShopInterior,
   rememberTabChoices,
+  shopPanelLayoutY,
 } from "./gearPanelState";
 
 const smith = shopPanelCtx("blacksmith");
@@ -66,5 +68,22 @@ describe("gear panel tab memory", () => {
     const fresh = createGearPanelState("shop");
     expect(fresh.filter).toBe("all");
     expect(fresh.sort).toBe("slot");
+  });
+});
+
+describe("isShopInterior", () => {
+  it("treats a full-screen interior and a squeezed band as interiors", () => {
+    expect(isShopInterior({})).toBe(false);
+    expect(isShopInterior({ shopInterior: true })).toBe(true);
+    expect(isShopInterior({ shopBandTop: 500 })).toBe(true);
+  });
+});
+
+describe("shopPanelLayoutY", () => {
+  it("shifts foot controls up when the shop root sits below interior art", () => {
+    expect(shopPanelLayoutY(198, 0)).toBe(198);
+    expect(shopPanelLayoutY(214, 500)).toBe(214);
+    expect(shopPanelLayoutY(1136, 500)).toBe(636);
+    expect(shopPanelLayoutY(1124, 500)).toBe(624);
   });
 });

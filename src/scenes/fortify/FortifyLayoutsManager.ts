@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { playUiSfx, type UiSfx } from "../../audio/uiSfx";
 import type { SaveGame } from "../../core/save/saveTypes";
 import {
   clearAllLayouts,
@@ -65,6 +66,7 @@ export class FortifyLayoutsManager {
       this.scene,
       {
         onSelect: this.guard((id: string) => {
+          playUiSfx(this.scene, "click");
           this.selected = id;
           this.confirmDelete = false;
           this.update();
@@ -79,11 +81,18 @@ export class FortifyLayoutsManager {
       },
       this.registerUi,
     );
+    playUiSfx(this.scene, "panelOpen");
     this.update();
   }
 
   close(): void {
+    this.closePanel(false);
+  }
+
+  /** `silent`: the action that led here already played its own clip. */
+  private closePanel(silent: boolean): void {
     this.closeRename();
+    if (this.panel && !silent) playUiSfx(this.scene, "panelClose");
     this.panel?.destroy();
     this.panel = null;
   }
@@ -132,9 +141,14 @@ export class FortifyLayoutsManager {
   }
 
   /** Apply a layout-rules result: new save, message, optional new selection. */
-  private applyResult(r: LayoutResult, select?: boolean): void {
+  private applyResult(
+    r: LayoutResult,
+    select?: boolean,
+    okSfx: UiSfx = "equip",
+  ): void {
     this.message = r.message;
     this.confirmDelete = false;
+    playUiSfx(this.scene, r.ok ? okSfx : "error");
     if (r.ok) {
       this.host.commit(r.save);
       if (select) this.selected = r.id;
@@ -163,6 +177,7 @@ export class FortifyLayoutsManager {
     const layout = id === null ? undefined : findLayout(this.host.save(), id);
     if (!id || !layout) return;
     if (this.rename) return;
+    playUiSfx(this.scene, "click");
     const cfg = getStructuresConfig();
     this.rename = new FortifyRenamePanel(
       this.scene,
@@ -173,7 +188,10 @@ export class FortifyLayoutsManager {
           this.closeRename();
           this.applyResult(renameLayout(cfg, this.host.save(), id, name));
         },
-        onCancel: () => this.closeRename(),
+        onCancel: () => {
+          playUiSfx(this.scene, "click");
+          this.closeRename();
+        },
       },
       this.registerUi,
     );
@@ -192,13 +210,14 @@ export class FortifyLayoutsManager {
     const id = this.selected;
     if (id === null) return;
     if (!this.confirmDelete) {
+      playUiSfx(this.scene, "click");
       this.confirmDelete = true;
       this.message = "Press Delete again to confirm";
       this.update();
       return;
     }
     const r = deleteLayout(this.host.save(), id);
-    this.applyResult(r);
+    this.applyResult(r, undefined, "sell");
     if (!r.ok) return;
     this.selected = this.host.save().defense.layouts[0]?.id ?? null;
     if (id === this.host.activeId()) this.afterActiveLayoutRemoved();
@@ -207,11 +226,13 @@ export class FortifyLayoutsManager {
 
   private clearAll(): void {
     if (!this.confirmDelete) {
+      playUiSfx(this.scene, "click");
       this.confirmDelete = true;
       this.message = "Press Clear all again to delete every layout";
       this.update();
       return;
     }
+    playUiSfx(this.scene, "sell");
     this.host.commit(clearAllLayouts(this.host.save()));
     this.selected = null;
     this.confirmDelete = false;
@@ -226,7 +247,7 @@ export class FortifyLayoutsManager {
     const next = save.defense.layouts[0]?.id ?? null;
     if (next === null) {
       this.host.setActiveId(null);
-      this.close();
+      this.closePanel(true);
     } else if (!findLayout(save, this.host.activeId() ?? "")) {
       this.host.setActiveId(next);
     }

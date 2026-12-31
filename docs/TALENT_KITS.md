@@ -80,6 +80,9 @@ lifesteal line and adds two nodes. No Bone-Choir-only migration shipped (see
 The Wager review pass moved Sharp Edge to station IV and Stubborn to II, raised
 Loaded Deck to five ranks and added Lucky 7; its table in `TALENTS.md` is the
 current source.
+
+Weapon Mastery (Blade, station III) has two ranks of +5% melee range each,
++10% at full rank. Blade has 17 nodes / 32 ranks.
 Anything that changes what a node *does* gets its table row in `TALENTS.md`
 updated in the same change.
 
@@ -200,7 +203,7 @@ special crits. A cut never takes a hit that would land below 1 damage.
 | All In | IV | up to +30% crit damage as health falls from 50% to 0 |
 | Wildcard | IV | +15% chance/rank a failed crit still flips the wager coin (needs Lucky Coin; does not deal crit damage) |
 | Oddsmaker | IV | +5% crit damage/rank; crit is rolled twice every hit, and both landing adds 30%/rank of the crit's damage (needs House Odds) |
-| Loaded Deck | IV | each kill loads a card: +0.2% crit chance and +0.2% crit damage per rank per card for the night, up to 52 cards; a full deck adds +100% crit chance |
+| Loaded Deck | IV | each kill loads a card: +0.2% crit chance and +0.2% crit damage per rank per card for the night, up to 52 cards; a full deck adds +100% crit chance; each hit the player takes discards one card, down to zero; losing a card from a full deck removes the full-deck bonus until another kill refills the deck |
 | The House Always Wins | V | the coin is 75/25, or 85/15 with Lucky Coin; while the coin is heads, +10% attack speed and +10% move speed |
 | Fate's Favour | V | +4% crit chance; every hit taken rolls crit and a crit halves it; a lethal crit is refused for 1 HP and 1 s ward (the shared refused-death charge) |
 | The Twenty-First | V | +6% crit damage, +3% damage/rank; one hit in every 21 is a certain crit (16 at rank 2, 11 at rank 3) |
@@ -311,7 +314,7 @@ the risen". Lifesteal stays Blade's and gear's.
 station II) raises a wraith; Gravecall (station II, gated by Ossuary) raises a second zombie
 and puts a revive charge on the bar; Deathless Vow raises the second wraith;
 Kindred Bones and The Choir carry the ally scaling. The rebuild takes the tree
-from 18 nodes / 30 ranks to **19 nodes / 33 ranks**.
+from 18 nodes / 30 ranks to **19 nodes / 33 ranks** (now **19 nodes / 31 ranks**, since Bone Wall went from five ranks to three).
 
 ### What the nodes do
 
@@ -329,7 +332,7 @@ from 18 nodes / 30 ranks to **19 nodes / 33 ranks**.
 | III | **Requiem** | 1 | Each ally hit grants you 5% spell vamp for 2 s; each ally grants it separately, so two allies reach 10% |
 | III | **Chorus Master** | 2 | +4% attack speed per ally currently summoned, per rank |
 | IV | **Necrotic Bloom** | 2 | +8% frost damage per rank; frost spells deal 50% / 100% **additional shadow damage** *(needs Cold Hands 2/2)* |
-| IV | **Bone Wall** | 5 | Allies gain +1 damage reduction, +5 armour and +5% max HP per rank |
+| IV | **Bone Wall** | 3 | When any ally (zombie, wraith or contract ally) dies, a bone wall rises where it fell, blocking enemies and absorbing hits until it is destroyed or expires or the night ends. By rank 1 / 2 / 3: HP 60 / 120 / 180, duration 4 / 6 / 8 s. An enemy that touches or hits the wall takes 2 / 4 / 6 impact damage, is slowed 10% / 15% / 20% and is cursed to take 5% / 10% / 15% more damage. The slow and curse last 2 s; touch retaliation applies at most once a second per enemy per wall. Replaces the old ally damage reduction, armour and max HP bonuses |
 | IV | **Deathless Vow** | 1 | +10 max HP; raises the second wraith; wraiths gain +5% lifesteal and you heal for 30% of the damage they deal *(needs Spirit Caller)* |
 | IV | **Rite of Bones** | 3 | +5% damage per rank; allies gain +5% damage. No prerequisite, third rank new *(was 2 ranks, needed Grave Touch 2/2)* |
 | IV | **Grave Pact** | 1 | **New.** When an ally dies, regain 20% of your max HP over 4 s and take half damage for those 4 s; the halving lands after armour and flat reduction |
@@ -529,7 +532,7 @@ all.
 | 1 | Does spell vamp heal off every spell hit, including DoT ticks, bombs and Necrotic Bloom's shadow rider? Is Marrow Gift 1% per rank (2% at 2/2)? | Yes to the first; 1% per rank |
 | 2 | Grave Touch's "lifelink" for allies: does it heal the ally or the player, and is it 3% per rank? | Heals the ally; 3% per rank (6% at 2/2) |
 | 3 | Cold Hands: is the 5 s a buff window after any frost cast, and how long does the 40% slow last? Does the wraith count as a melee ally? | 5 s window, 2 s slow, wraith counts |
-| 4 | Ossuary's ally +15/30% armour: a share of the ally's own armour (nothing for a 0-armour wraith) or of the player's armour? | **Decided: share of the ally's own armour.** The wraith gets nothing from it; Bone Wall is its only armour source. Accepted as intended |
+| 4 | Ossuary's ally +15/30% armour: a share of the ally's own armour (nothing for a 0-armour wraith) or of the player's armour? | **Decided: share of the ally's own armour.** The wraith gets nothing from it. Accepted as intended; Bone Wall, formerly its only armour source, now raises a wall when an ally dies |
 | 5 | Choir Initiate's +6 HP: do the night-start summons count, and does every re-summon stack for the rest of the night? | **Decided: yes.** +6 current and max HP per summon, revives included, stacks, resets each night |
 | 6 | Grave Pact: duration of the heal and the halving ("over rs" in the brief), does a second ally death refresh it, and do wraith deaths trigger it? | 3 s, refreshes, yes |
 | 7 | Chorus Master: 4% per rank per ally (8% per ally at 2/2), on the player only? | Yes |
@@ -587,8 +590,8 @@ effects changed. Two new ids: `sixth_wind` and `nine_lives`.
 | II | **Grit** | 3 | no base reduction; each hit taken adds +0.75 per rank, to 4 stacks (3 at 1/3, 9 at 3/3), each stack lapsing 6 s after its hit |
 | II | **Iron Stomach** | 2 | +10% healing received per rank, from any source |
 | II | **Third Wind** | 1 | at 20% HP, heal 25% over 5 s *(needs Second Wind)* |
-| III | **Last Stand** | 1 | +6% damage; below 35% HP another +10% damage and +0.5 reduction (pick-one) |
-| III | **Bulwark Stance** | 2 | +5 armour per rank while the melee weapon deals slashing damage |
+| III | **Last Stand** | 1 | +6% damage; below 35% HP another +10% damage and +0.5 reduction (pick-one with Bulwark Stance; needs attunement II) |
+| III | **Bulwark Stance** | 2 | +5 armour per rank while the melee weapon deals slashing damage (pick-one with Last Stand; needs attunement II) |
 | III | **Fourth Wind** | 1 | at 30% HP, heal 30% over 6 s *(needs Third Wind)* |
 | IV | **Regenerate** | 2 | +1% max HP a second per rank, once unhit for 3 s |
 | IV | **Shieldwall** | 1 | ranged hits deal 25% less while every armour slot is mail *(needs Bulwark Stance)* |
@@ -601,7 +604,8 @@ effects changed. Two new ids: `sixth_wind` and `nine_lives`.
 | V | **Nine Lives** | 1 | at 1 HP, survive the hit and ignore the next 8 hits taken; a hit that would deal damage spends a charge (no size floor) *(needs Sixth Wind)* |
 
 Chains: Second → Third → Fourth → Fifth → Sixth → Nine Lives. The pick-one
-pair stays Thunderous Rebuke / Undying Will at V. Stations hold I 3, II 3,
+pairs are Last Stand / Bulwark Stance at III and Thunderous Rebuke / Undying
+Will at V. Fourth Wind is not part of the choice. Stations hold I 3, II 3,
 III 3, IV 4, V 5, so no row is wider than five orbs.
 
 Attunement: I +3 armour, II +10 max HP, III +1 flat reduction.

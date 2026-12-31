@@ -49,7 +49,7 @@ model on those fights (`task: refit`), fits one model per regime
 A dispatch reproduces either fight baseline without refitting anything: mode
 `fight-model`, `task: report`, `fight_strategies: all`, `fight_tiers:
 p10,p50,p90`, `fight_runs: 150`, and `nights` left at the default fourteen
-(7–20). Thirty strategies × three tiers × fourteen nights is 1,260 fights.
+(7–20). Thirty-one strategies × three tiers × fourteen nights is 1,302 fights.
 `model` takes the fit whose coefficients are scored; left blank, the report
 scores the shipped model (`DEFAULT_POWER_MODEL`), so
 `commit_results_to: docs/sim-baselines/fights-nights-7-20.md` with `model`
@@ -167,7 +167,7 @@ A run costs roughly linearly in `runs × strategies × nights`. Power, score and
 talent effects are memoised per gear / talent object, so the same candidate
 loadout is only rated once per night; 60 runs over 20 nights took about 290
 seconds with `--jobs 4` on the 27-strategy roster of the 29 Nov 2026 refit
-(runs replay many more lost nights than before), so the current 30 strategies
+(runs replay many more lost nights than before), so the current 31 strategies
 run roughly a tenth longer, and one thread takes about three times that
 (strategies are pulled from one shared queue, so workers stay busy even though
 `ranged` takes twice as long as `saver`). Run a single strategy for a quick
@@ -238,7 +238,7 @@ Per night attempt:
 
 ### Strategies
 
-The roster is 30 strategies (`STRATEGY_IDS` in `src/sim/economy/simulate.ts`);
+The roster is 31 strategies (`STRATEGY_IDS` in `src/sim/economy/simulate.ts`);
 `--strategy all` plays all of them. The Kairos and tree-order sweeps below are
 opt-in and are not in that count.
 
@@ -324,6 +324,8 @@ Mixed / deeper agents:
   it repairs, buys Yard levels (2 from night 6, 3 from night 11) and spends up
   to 35% of its gold per visit on the structure with the best power gain per
   gold. See "Structures" below.
+- **adventurer** – balanced spending, and each calendar day on the ready town
+  activities (`playAdventurerDay`).
 
 walls-first, gear-first, balanced, the gear-priority profiles (except
 wall-turtle), saver, lookahead, adaptive, request-flipper, shop-investor and
@@ -666,7 +668,7 @@ their own ally stats, and hit single-target on the player's swing timings.
 Ally damage stays in `offenceDps` and in `nightPressure` as flat DPS at the
 melee uptime (and is kept when a profile's `noMelee` flag drops the player's
 own weapon and procs). Zombie body HP and armour give extra effective HP;
-their lifesteal and Bone Wall's flat cut extend it, and the wraith's
+their lifesteal extends it, Bone Wall adds a share of each wall's HP, and the wraith's
 Deathless Vow lifesteal is not priced because wraiths are not targetable.
 Choir Initiate and Undying add max HP per summon, Chorus Master adds attack
 speed per living ally, Chorus speed is also included in the player's swing
@@ -1631,6 +1633,117 @@ builds improve in point estimate (ranged 0.4220 → 0.3778, no-spend 0.4957 →
 0.2462 → 0.2367, destruction 0.5783 → 0.5735); kairos (0.0695 → 0.0703) and
 survivor (0.0664 → 0.0972) get worse.
 
+### Tuned bar budget, caster offsets and tank/survivor offsets (December 2026)
+
+Three model changes land before the diverse strategy offset refit below and
+all ship in `DEFAULT_POWER_MODEL`.
+
+Bar budget and sustain cap. A bar with the zero-cooldown move-cast filler
+(shadow bolt) now carries its own cast and spell budget. The filler cast time
+takes weapon uptime because the player cannot swing during a cast:
+
+- `moveFillerCastShare` 0.56. In the seed-2 diverse sweep no-spend cast shadow
+  bolt 56.2 times a fight in 33.4 s at 0.38 s a cast = 0.64 of fight time (all
+  builds 82.6 × 0.38 / 43.7 = 0.72), not the paper 1 / castMs = 1.0. Tuned to
+  0.56 on the seed-2 corpora so ranged stays calibrated. Bars without the
+  filler keep full weapon uptime.
+- `moveFillerSpellUptime` 0.25. Recorded spell DPS ÷ (paper spell DPS × crit ×
+  gear) is 0.19–0.33 across the eight builds (median about 0.25) on bars with
+  the filler. Bars without the filler keep `spellUptime` 0.028.
+- `sustainCapShare` 0.8. Lifesteal and spell-vamp sustain for builds with
+  Undying's low-health ramp (`hangOn`) is capped at 0.8 of the night's damage
+  taken. Recorded healing averages 0.67 of damage taken (301 HP a fight
+  against 446); 0.8 leaves the capped builds calibrated.
+
+Caster offsets. All four caster offsets were refitted level-only at ridge 1 on
+the three caster corpora combined (1,499 fights: `casterfit` 500, `casterhold`
+499, `seed2-caster` 500), with the night offsets held fixed and `frost-caster`
+keeping its steepness 1.35. They replace the 26 December values:
+
+| Strategy | Old offset | New offset | Predicted | Real | Log loss |
+|---|---:|---:|---:|---:|---:|
+| fire-caster | −1.342 | −1.675 | 63% | 63% | 0.395 |
+| frost-caster | −1.402 | −2.11 | 65% | 62% | 0.388 |
+| lightning-caster | −1.876 | −2.165 | 55% | 58% | 0.464 |
+| spell-caster | −0.823 | −2.074 | 48% | 36% | 0.455 |
+
+The predicted / real / log loss columns are for `casterfit`. Across all three
+caster corpora the model scores 57.7% predicted vs 55.0% real on `casterfit`
+(log loss 0.4252), 59.2% vs 58.7% on `casterhold` (0.4386), and 77.5% vs
+79.2% on `seed2-caster` (0.4013). The refit check is in
+`sim-output/fit-casters-out.txt` and the rescore in
+`sim-output/score-tuned-guardrail.txt`.
+
+Tank and survivor offsets. Both offsets were refitted level-only at ridge 1 on
+the fresh `tank-survivor-fresh` corpus (246 fights: tank 125, survivor 121) on
+new campaigns and a new seed, with the night offsets held fixed:
+
+| Strategy | Old offset | New offset | Predicted | Real | Log loss |
+|---|---:|---:|---:|---:|---:|
+| tank | 0.862 | −0.738 | 84.6% | 84.0% | 0.340 |
+| survivor | 1.476 | −1.291 | 82.9% | 81.8% | 0.833 |
+
+On the 246 fresh fights log loss falls from 0.7186 to 0.5821 (paired −0.1365,
+95% CI [−0.2348, −0.0380]) and predicted wins from 96.7% to 83.8% against
+82.9% real (was 95.5% predicted for tank and 97.8% for survivor). The same
+offsets also improve held-out `fit8` (log loss 0.4637 → 0.4576), `hold8`
+(0.4553 → 0.4455) and `seed3-diverse` (0.5879 → 0.5400, paired −0.0479,
+95% CI [−0.1000, −0.0019]). `seed2-diverse` gets worse (0.3741 → 0.3951)
+because its tank and survivor rows win 92% and 92.5% of fights, much easier
+than the fresh corpus; adding `seed2-diverse` pulled both offsets toward zero
+(fresh + seed3 + seed2: tank −0.409, survivor −0.842) and worsened
+`tank-survivor-fresh` (0.5821 → 0.5836) and `seed3-diverse` (0.5400 →
+0.5443), so the fresh-only fit was kept. Full table in
+`sim-output/refit-tank-survivor-tuned-guardrail.txt`.
+
+Diverse strategy offsets (December 2026). On the tuned model (the move-cast
+bar budget and the refitted caster and tank/survivor offsets), the six diverse
+strategy offsets were refitted level-only at ridge 1 on the tuned `fit8` and
+`hold8` corpora combined (1,985 scored fights: 992 and 993), with the 25 night
+offsets held fixed. Destruction, gear-first and walls-first moved and were
+applied to `DEFAULT_POWER_MODEL`; no-spend, ranged and kairos keep their
+earlier offsets:
+
+| Strategy | Old offset | New offset |
+|---|---:|---:|
+| destruction | 0.5 | −0.49 |
+| gear-first | −0.149 | −0.557 |
+| walls-first | −0.196 | −1.532 |
+| no-spend | 0.2 | 0.2 |
+| ranged | −1.172 | −1.172 |
+| kairos | 2.606 | 2.606 |
+
+Rescored with the applied offsets, the three corpora agree. `diverse-fresh`
+(1,000 fights on a new seed, campaigns 601–750, replay seed 3) is held out
+from the fit:
+
+| Corpus | Fights | Log loss | Predicted | Real |
+|---|---:|---:|---:|---:|
+| fit8 | 992 | 0.4381 | 76.8% | 75.9% |
+| hold8 | 993 | 0.4230 | 77.0% | 77.5% |
+| diverse-fresh | 996 | 0.4207 | 77.9% | 78.2% |
+
+On the six strategies alone:
+
+| Corpus | Fights | Log loss | Predicted | Real |
+|---|---:|---:|---:|---:|
+| fit8 | 747 | 0.4317 | 74.7% | 72.0% |
+| hold8 | 745 | 0.4038 | 74.8% | 74.2% |
+| diverse-fresh | 747 | 0.3938 | 75.1% | 74.7% |
+
+Per changed strategy (predicted / real, fit8, hold8, diverse-fresh):
+
+| Strategy | fit8 | hold8 | diverse-fresh |
+|---|---:|---:|---:|
+| destruction | 78.5% / 77.6% | 78.7% / 79.2% | 78.6% / 79.2% |
+| gear-first | 86.3% / 85.2% | 86.6% / 87.2% | 86.9% / 84.7% |
+| walls-first | 73.9% / 75.2% | 73.9% / 71.3% | 74.3% / 76.6% |
+
+The full refit output is in `sim-output/refit-six-diverse-applied.txt` (the
+script `sim-output/refit-six-diverse.mjs` fits the six offsets and scores
+`fit8`, `hold8`, `diverse-fresh`, `tank-survivor-fresh`, `seed3-diverse` and
+`seed2-diverse`).
+
 ### The `crowdControl` 0
 
 The shipped model carries `crowdControl` 0.3; harness refits pin it at 0
@@ -2382,19 +2495,25 @@ npm run sim:economy -- --runs 60 --seed 1 --quiet --jobs 8 --out sim-output/band
   --band-seeds $(seq -s, -f sim-output/seeds/s%g 2 20)
 ```
 
-Last fitted on **16 December 2026** on the recalibrated win model (per-night
-ridge 1, per-strategy ridge 1, wall gate, `damageCalibration` 0.91, weights
-1.3 / 0.2 / 0.5), with the commands above (seed **1**, 60 runs, 25 nights,
-reseeds 2–20); tolerances were refit from reseeds **2–20** on the same
-command. Headline shifts against the previous 15 December bands: the median
-final power ratio falls 90 → 65, mean nights played rises 28.0 → 32.5, mean
-losses 2.97 → 7.47, mean deficit 17.8% → 22.1%, mean earned gold
-24,257 → 24,848, mean easy nights 23.2 → 22.1 and mean hard nights 0 → 0.4;
-mean finished pct is 99.6% because no-spend finishes 87% of runs (median 62
-nights, 37 losses) while every other strategy still finishes 100%. The earlier
-15 December fit had matched the 10 December stamp with trader **L4**,
-structure re-price, and talent-candidate fixes. Older paragraphs below
-describe the 9–10 December fits before this tolerance pass.
+Last fitted on **31 December 2026** on the shipped tuned power model
+(move-cast bar budget, refitted caster and tank/survivor offsets, destruction /
+gear-first / walls-first offsets, frost-caster steepness 1.35, weights
+1.3 / 2.17 / 0.84, no wall gate), with the commands above (seed **1**, 60 runs,
+25 nights, reseeds 2–20); tolerances were refit from reseeds **2–20** on the
+same command. The roster now has 31 strategies: `adventurer` joined since the
+16 December bands. Headline shifts against the 16 December bands (31 rows now,
+30 then; the median final power ratio over the same 30 is 333): the median
+final power ratio rises 65 → 359, mean nights played falls 32.5 → 30.8, mean
+losses 7.47 → 5.81, mean deficit 22.1% → 20.9%, mean earned gold
+24,848 → 25,073, mean easy nights 22.1 → 23.6 and mean hard nights
+0.4 → 0.65. Mean finished pct is 99.2%: no-spend finishes 77% of runs (median
+69 nights, 44 losses; 14 hard nights) while every other strategy finishes
+100%, including the new adventurer row (100%, 26 nights, 1 loss). The higher
+defence and wall weights lift the power-ratio scale on most rows (balanced
+162 → 704, walls-first 157 → 840, frost-caster 21 → 231; destruction rises
+only 41 → 51). The earlier 16 December fit had matched the 10 December stamp
+with trader **L4**, structure re-price, and talent-candidate fixes. Older
+paragraphs below describe the 9–10 December fits before this tolerance pass.
 
 Tolerances are sized from the 9 December 2026 refit data, not picked by hand:
 adding runs to the same seed moves a strategy's median by up to 4 nights and

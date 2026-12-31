@@ -6,8 +6,7 @@ import {
   playerAnimKey,
   playerBodyHeightDisplayPx,
   playerClipBodyHeightFraction,
-  playerClipFootFraction,
-  playerClipPlacement,
+  playerClipPlacementAtFrame,
   type PlayerAnimClip,
 } from "../../content/playerSpriteSheets";
 import {
@@ -85,7 +84,11 @@ describe("hero clip height and foot line (real Phaser)", {
         playerAnimKey(clip, dir),
       );
 
-      const placement = playerClipPlacement(clip, dir);
+      const frameIndex = Math.max(
+        0,
+        (sprite.anims?.currentFrame?.index ?? 1) - 1,
+      );
+      const placement = playerClipPlacementAtFrame(clip, dir, frameIndex);
       expect(sprite.displayHeight, `${clip} ${dir} size`).toBeCloseTo(
         worldDisplayPx(placement.displayPx, registry),
         4,
@@ -115,8 +118,7 @@ describe("hero clip height and foot line (real Phaser)", {
 
       const footY =
         sprite.y +
-        (playerClipFootFraction(clip, dir) - sprite.originY) *
-          sprite.displayHeight;
+        (placement.footFraction - sprite.originY) * sprite.displayHeight;
       expect(footY, `${clip} ${dir} foot line`).toBeCloseTo(footLineY, 4);
       expect(footLineY - anchorY).toBeCloseTo(
         PLAYER_FEET_BELOW_CENTER_WU * scaleFactor,

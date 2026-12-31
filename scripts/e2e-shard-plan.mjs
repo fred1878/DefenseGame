@@ -30,6 +30,9 @@
  * Usage:
  *   node scripts/e2e-shard-plan.mjs --shard 2 --shards 4   # files for one shard
  *   node scripts/e2e-shard-plan.mjs --check --shards 4     # verify the split
+ *
+ * Refresh e2e/shard-weights.json with scripts/e2e-shard-weights-from-report.mjs
+ * (Playwright JSON and/or CI list-reporter logs), then re-run --check.
  */
 
 import { readFileSync, readdirSync } from "node:fs";

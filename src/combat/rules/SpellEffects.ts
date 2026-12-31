@@ -201,6 +201,8 @@ export function applySpellBlastAt(
   damageMult: number,
   status?: EnemySpellStatusMap,
   knockbackExcludeIds?: ReadonlySet<string>,
+  /** True when a solid rock or structure blocks the line from one point to another. */
+  blockedBySolid?: (x0: number, y0: number, x1: number, y1: number) => boolean,
 ): void {
   if (def.blastRadiusWu === undefined) {
     throw new Error(`Spell ${def.id} missing blastRadiusWu`);
@@ -218,6 +220,8 @@ export function applySpellBlastAt(
   for (const e of enemiesInDisk(centerX, centerY, r, enemies)) {
     const full = enemies.find((x) => x.id === e.id);
     if (!full?.damageable.alive) continue;
+    // A solid structure between the blast center and the body gives cover.
+    if (blockedBySolid?.(centerX, centerY, full.x, full.y)) continue;
     applyDamage(
       full.damageable,
       playerSpellHit(damage, damageType, "blast", { sourceId: def.id }),
@@ -432,6 +436,7 @@ function applyBurstAndSplash(
   status: EnemySpellStatusMap | undefined,
   knockbackExcludeIds: ReadonlySet<string>,
   onSplash: ((x: number, y: number) => void) | undefined,
+  blockedBySolid?: (x0: number, y0: number, x1: number, y1: number) => boolean,
 ): void {
   const burst = def.burstDamage ?? 0;
   if (burst > 0) {
@@ -455,6 +460,7 @@ function applyBurstAndSplash(
     damageMult,
     status,
     knockbackExcludeIds,
+    blockedBySolid,
   );
   onSplash?.(full.x, full.y);
 }
@@ -470,6 +476,10 @@ export function applyInstantTargeted(
   status?: EnemySpellStatusMap,
   /** A splash landed at this point, so the caller can draw its own art. */
   onSplash?: (x: number, y: number) => void,
+  /** Covers the splash around the struck body; checked from the hit body. */
+  blockedBySolid?: (x0: number, y0: number, x1: number, y1: number) => boolean,
+  /** Bodies the splash can reach; defaults to `enemies` (the pick list). */
+  splashTargets?: SpellEnemyTarget[],
 ): string | null {
   const maxR = worldUnit(
     requireSpellNumber(def, "groundTargetMaxRangeWu"),
@@ -506,12 +516,13 @@ export function applyInstantTargeted(
     applyBurstAndSplash(
       scene,
       def,
-      enemies,
+      splashTargets ?? enemies,
       full,
       damageMult,
       status,
       blastKnockbackExclude,
       onSplash,
+      blockedBySolid,
     );
   }
   if (status && def.onHit) {

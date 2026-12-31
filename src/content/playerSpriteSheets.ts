@@ -145,6 +145,68 @@ const PLAYER_CLIP_FOOT_FRACTION: Record<
   },
 };
 
+/**
+ * Measured foot line per frame, in source cell px (0-based frame index), for
+ * the clips whose stride moves the feet. `playerClipPlacement` uses the row
+ * median; the per-frame values let the hero shift its origin on each animation
+ * frame so the foot line stays fixed while the feet move underneath the body.
+ * `scripts/assets/validate-hero-clip-metrics.mjs` checks every entry.
+ */
+const PLAYER_CLIP_FRAME_FOOT_PX: Partial<
+  Record<PlayerAnimClip, Record<PlayerDirection, readonly number[]>>
+> = {
+  walk: {
+    s: [78, 78, 77, 78, 79, 79, 78, 77],
+    se: [76, 75, 77, 79, 80, 79, 78, 77],
+    e: [77, 78, 78, 78, 78, 78, 78, 78],
+    ne: [79, 79, 77, 74, 75, 75, 75, 77],
+    n: [77, 77, 75, 76, 77, 77, 76, 75],
+    nw: [77, 76, 75, 74, 73, 73, 73, 76],
+    w: [77, 75, 76, 76, 77, 77, 77, 77],
+    sw: [79, 78, 78, 76, 75, 75, 75, 77],
+  },
+  run: {
+    s: [89, 85, 85, 88, 89, 87, 84, 87],
+    se: [93, 91, 89, 88, 90, 89, 87, 90],
+    e: [88, 89, 90, 89, 91, 91, 91, 91],
+    ne: [86, 84, 84, 84, 83, 83, 85, 86],
+    n: [91, 94, 93, 91, 91, 94, 93, 90],
+    nw: [89, 89, 91, 91, 89, 87, 88, 87],
+    w: [88, 88, 89, 92, 93, 93, 93, 91],
+    sw: [90, 90, 90, 89, 89, 89, 89, 89],
+  },
+  runAttack: {
+    s: [91, 85, 84, 89, 89, 87, 87, 92],
+    se: [93, 91, 88, 88, 90, 90, 91, 93],
+    e: [92, 92, 92, 92, 92, 89, 87, 91],
+    ne: [86, 87, 87, 87, 84, 85, 85, 85],
+    n: [91, 89, 91, 91, 90, 91, 91, 91],
+    nw: [91, 89, 88, 89, 89, 89, 89, 89],
+    w: [92, 92, 89, 88, 88, 89, 92, 92],
+    sw: [92, 92, 92, 90, 86, 88, 93, 93],
+  },
+  dash: {
+    s: [81, 80, 79, 77],
+    se: [77, 76, 74, 79],
+    e: [77, 77, 74, 75],
+    ne: [74, 76, 76, 77],
+    n: [78, 71, 79, 78],
+    nw: [75, 72, 72, 74],
+    w: [76, 77, 77, 77],
+    sw: [74, 80, 80, 78],
+  },
+  castInstant: {
+    s: [85, 91, 85, 85],
+    se: [91, 93, 92, 91],
+    e: [92, 92, 92, 92],
+    ne: [85, 85, 85, 85],
+    n: [89, 88, 89, 91],
+    nw: [92, 92, 92, 92],
+    w: [92, 91, 92, 92],
+    sw: [91, 93, 91, 91],
+  },
+};
+
 const PLAYER_CLIP_BODY_HEIGHT_FRACTION: Record<
   PlayerAnimClip,
   Record<PlayerDirection, number>
@@ -302,6 +364,38 @@ export const PLAYER_MELEE_CONTACT_FRAME_BY_CLIP: Record<
   },
 };
 
+/** Contact frame (0-based) for an attack clip, or null for clips with no strike. */
+export function playerMeleeContactFrame(
+  clip: PlayerAnimClip,
+  dir: PlayerDirection,
+): number | null {
+  if (clip !== "attack" && clip !== "runAttack") return null;
+  return PLAYER_MELEE_CONTACT_FRAME_BY_CLIP[clip][dir];
+}
+
+/**
+ * Most windup frames a run-attack may show. Rows with contact on frame 7 would
+ * otherwise flash all 7 frames in a 120 ms windup (about 17 ms per frame).
+ */
+const RUN_ATTACK_WINDUP_FRAME_LIMIT = 4;
+
+/**
+ * First frame of a melee swing. Standing attack starts at frame 0. A run-attack
+ * with a late contact frame skips early run-stride frames so at most four
+ * windup frames play before contact. The strike and recovery frames stay whole.
+ */
+export function playerAttackWindupStartFrame(
+  clip: PlayerMeleeClip,
+  dir: PlayerDirection,
+): number {
+  if (clip !== "runAttack") return 0;
+  return Math.max(
+    0,
+    PLAYER_MELEE_CONTACT_FRAME_BY_CLIP.runAttack[dir] -
+      RUN_ATTACK_WINDUP_FRAME_LIMIT,
+  );
+}
+
 export const playerClipTexture = (clip: PlayerAnimClip): string =>
   `player_${clip}`;
 
@@ -359,12 +453,15 @@ export function playerClipBodyHeightFraction(
   return PLAYER_CLIP_BODY_HEIGHT_FRACTION[clip][dir];
 }
 
-/** Foot line as a fraction of the clip cell, for this clip and facing. */
-export function playerClipFootFraction(
+/** Foot line for one frame (0-based), or the row median when no frame table exists. */
+export function playerClipFootFractionAtFrame(
   clip: PlayerAnimClip,
   dir: PlayerDirection,
+  frameIndex: number,
 ): number {
-  return PLAYER_CLIP_FOOT_FRACTION[clip][dir];
+  const px = PLAYER_CLIP_FRAME_FOOT_PX[clip]?.[dir]?.[frameIndex];
+  if (px === undefined) return PLAYER_CLIP_FOOT_FRACTION[clip][dir];
+  return px / PLAYER_SHEET_CELL_BY_CLIP[clip];
 }
 
 /** Shared head-to-foot display height for a facing (baseline art px). */
@@ -389,6 +486,25 @@ export function playerClipPlacement(
 }
 
 /**
+ * Placement for one frame: same body size, origin shifted so that frame's
+ * measured foot stays on the shared foot line. Clips without a frame table
+ * return the row-median placement unchanged.
+ */
+export function playerClipPlacementAtFrame(
+  clip: PlayerAnimClip,
+  dir: PlayerDirection,
+  frameIndex: number,
+): { displayPx: number; originY: number; footFraction: number } {
+  const placement = playerClipPlacement(clip, dir);
+  const footFraction = playerClipFootFractionAtFrame(clip, dir, frameIndex);
+  return {
+    displayPx: placement.displayPx,
+    originY: placement.originY + (footFraction - placement.footFraction),
+    footFraction,
+  };
+}
+
+/**
  * Playback speed for a melee swing (standing `attack` or moving `runAttack`).
  * During windup the frames before the clip's contact frame span the windup;
  * from the active phase on, contact and the remaining frames span the active
@@ -407,7 +523,9 @@ export function playerAttackPlaybackTimeScale(
     phase === "windup"
       ? timings.windupMs
       : timings.activeMs + timings.recoveryMs;
-  const clipMs = (phase === "windup" ? contact : frames - contact) * frameMs;
+  const windupFrames = contact - playerAttackWindupStartFrame(clip, dir);
+  const clipMs =
+    (phase === "windup" ? windupFrames : frames - contact) * frameMs;
   if (windowMs <= 0) return 1;
   return clipMs / windowMs;
 }
@@ -417,11 +535,13 @@ export function playPlayerAnim(
   clip: PlayerAnimClip,
   dir: PlayerDirection,
   ignoreIfPlaying = true,
-  opts?: { loop?: boolean },
+  opts?: { loop?: boolean; startFrame?: number },
 ): boolean {
   const key = playerAnimKey(clip, dir);
   if (!sprite.scene?.anims?.exists(key)) return false;
+  const startFrame = opts?.startFrame ?? 0;
   if (opts?.loop) sprite.play({ key, repeat: -1 }, ignoreIfPlaying);
+  else if (startFrame > 0) sprite.play({ key, startFrame }, ignoreIfPlaying);
   else sprite.play(key, ignoreIfPlaying);
   if (sprite.anims) sprite.anims.timeScale = 1;
   return true;

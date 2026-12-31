@@ -8,6 +8,7 @@ import {
   poolDefenseEnemy,
   retireDefenseEnemy,
   spawnDefenseEnemyAt,
+  type DefenseEnemySpawnerHost,
 } from "./DefenseEnemySpawner";
 
 const gruntDef: EnemyDef = {
@@ -92,6 +93,7 @@ function mockHost() {
       })),
       container: vi.fn(() => ({
         setDepth: vi.fn().mockReturnThis(),
+        setScale: vi.fn().mockReturnThis(),
         setPosition: vi.fn().mockReturnThis(),
         setAlpha: vi.fn().mockReturnThis(),
         setVisible: vi.fn().mockReturnThis(),
@@ -263,6 +265,13 @@ describe("spawnDefenseEnemyAt death hooks", () => {
     for (const child of host.enemies.slice(1)) {
       expect(child.damageable.maxHp).toBe(5);
     }
+  });
+
+  it("applies the host spawn scale before the enemy is built", () => {
+    const host: DefenseEnemySpawnerHost = mockHost();
+    host.scaleSpawnDef = (def) => ({ ...def, damage: 1 });
+    spawnDefenseEnemyAt(host, 0, 0, gruntDef, "grunt");
+    expect(host.enemies[0]!.damage).toBe(1);
   });
 
   it("fires the elite death blast for a volatile elite", () => {

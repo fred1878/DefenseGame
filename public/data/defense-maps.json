@@ -240,6 +240,159 @@
         ],
         "gate": { "textureKey": "wall_gate_night", "tilesWide": 4 }
       }
+    },
+    {
+      "id": "town-market-street",
+      "field": { "cols": 11, "rows": 20 },
+      "gameplay": {
+        "enemySpawn": "sides",
+        "playerStart": "center",
+        "noWall": true
+      },
+      "obstacles": [
+        { "tileX": 1, "tileY": 6, "textureKey": "obstacle_stump" },
+        { "tileX": 9, "tileY": 7, "textureKey": "obstacle_boulder_sm" },
+        { "tileX": 2, "tileY": 14, "textureKey": "obstacle_rubble_low" },
+        { "tileX": 8, "tileY": 13, "textureKey": "obstacle_dead_tree" }
+      ],
+      "art": {
+        "layers": [
+          {
+            "kind": "scatter",
+            "area": { "x": 0, "y": 0, "w": 11, "h": 20 },
+            "textureKeys": [
+              "ground_town_plaza",
+              "ground_town_plaza_b",
+              "ground_town_plaza_c",
+              "ground_town_plaza_d"
+            ]
+          },
+          {
+            "kind": "strip",
+            "axis": "v",
+            "x": 3.5,
+            "y": 0,
+            "lengthTiles": 20,
+            "widthTiles": 4,
+            "textureKeys": [
+              "ground_town_street",
+              "ground_town_street_b",
+              "ground_town_street_c",
+              "ground_town_street_d"
+            ],
+            "edgeTextureKeys": [
+              "ground_town_street_edge",
+              "ground_town_street_edge_b",
+              "ground_town_street_edge_c",
+              "ground_town_street_edge_d"
+            ]
+          }
+        ],
+        "overlays": [
+          {
+            "textureKey": "ground_town_street_awning",
+            "cx": 2,
+            "cy": 3,
+            "widthTiles": 2,
+            "heightTiles": 1.5
+          },
+          {
+            "textureKey": "ground_town_street_awning",
+            "cx": 9,
+            "cy": 3,
+            "widthTiles": 2,
+            "heightTiles": 1.5,
+            "flipX": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "town-lantern-lane",
+      "field": { "cols": 11, "rows": 20 },
+      "gameplay": {
+        "enemySpawn": "sides",
+        "playerStart": "center",
+        "noWall": true
+      },
+      "obstacles": [
+        { "tileX": 1, "tileY": 4, "textureKey": "obstacle_rubble_low" },
+        { "tileX": 9, "tileY": 5, "textureKey": "obstacle_stump" },
+        { "tileX": 2, "tileY": 15, "textureKey": "obstacle_dead_tree" },
+        { "tileX": 8, "tileY": 16, "textureKey": "obstacle_boulder_sm" },
+        { "tileX": 5, "tileY": 2, "textureKey": "obstacle_rubble_low" }
+      ],
+      "art": {
+        "layers": [
+          {
+            "kind": "scatter",
+            "area": { "x": 0, "y": 0, "w": 11, "h": 20 },
+            "textureKeys": [
+              "ground_town_lane_yard",
+              "ground_town_lane_yard_b",
+              "ground_town_lane_yard_c",
+              "ground_town_lane_yard_d"
+            ]
+          },
+          {
+            "kind": "strip",
+            "axis": "h",
+            "x": 0,
+            "y": 8,
+            "lengthTiles": 11,
+            "widthTiles": 3,
+            "textureKeys": [
+              "ground_town_lane",
+              "ground_town_lane_b",
+              "ground_town_lane_c",
+              "ground_town_lane_d"
+            ],
+            "edgeTextureKeys": [
+              "ground_town_lane_edge",
+              "ground_town_lane_edge_b",
+              "ground_town_lane_edge_c",
+              "ground_town_lane_edge_d"
+            ]
+          },
+          {
+            "kind": "strip",
+            "axis": "v",
+            "x": 4,
+            "y": 0,
+            "lengthTiles": 20,
+            "widthTiles": 3,
+            "textureKeys": [
+              "ground_town_lane",
+              "ground_town_lane_b",
+              "ground_town_lane_c",
+              "ground_town_lane_d"
+            ],
+            "edgeTextureKeys": [
+              "ground_town_lane_edge",
+              "ground_town_lane_edge_b",
+              "ground_town_lane_edge_c",
+              "ground_town_lane_edge_d"
+            ]
+          }
+        ],
+        "overlays": [
+          {
+            "textureKey": "ground_town_lane_awning",
+            "cx": 2,
+            "cy": 9.5,
+            "widthTiles": 2,
+            "heightTiles": 1.5
+          },
+          {
+            "textureKey": "ground_town_lane_awning",
+            "cx": 9,
+            "cy": 9.5,
+            "widthTiles": 2,
+            "heightTiles": 1.5,
+            "flipX": true
+          }
+        ]
+      }
     }
   ]
 }

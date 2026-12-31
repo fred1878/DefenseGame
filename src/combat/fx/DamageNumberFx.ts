@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import {
   areDamageNumbersEnabled,
   createDamageNumberState,
+  damageNumberAppearance,
   damageNumberKindFromSource,
   damageNumberPose,
   damageNumberQueryFromLocation,
@@ -14,6 +15,7 @@ import {
   type DamageNumberState,
 } from "./damageNumbers";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
+import { prefersReducedMotion } from "../../core/render/hitFeelSettings";
 import {
   damageNumbersConfig,
   type DamageNumberKind,
@@ -21,6 +23,13 @@ import {
 import { uiTextResolution } from "../../core/render/displayScale";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import { damageNumberFont, prebakeDamageNumberFonts } from "./damageNumberFont";
+import { hitStopClockOffsetMs } from "./hitStopClock";
+import {
+  placeDamageNumber,
+  type LabelSize,
+  type LayoutView,
+  type LiveLabel,
+} from "./damageNumberLayout";
 
 type TextObj = Phaser.GameObjects.Text;
 type BitmapObj = Phaser.GameObjects.BitmapText;
@@ -134,6 +143,7 @@ export class DamageNumberFx {
       damageNumberKindFromSource(source),
       isCrit,
       source.incoming === true,
+      source.weak === true,
     );
   }
 
@@ -144,8 +154,10 @@ export class DamageNumberFx {
     kind: DamageNumberKind,
     isCrit?: boolean,
     incoming = false,
+    weak = false,
   ): void {
     if (!this.enabled || amount <= 0) return;
+    this.refreshLive();
     const x = sprite.x;
     const y =
       sprite.y -
@@ -155,7 +167,11 @@ export class DamageNumberFx {
       isCrit === true
         ? { targetId, x, y, amount, kind, isCrit: true as const, incoming }
         : { targetId, x, y, amount, kind, incoming };
-    const result = spawnOrAggregateDamageNumber(this.state, req, this.now());
+    const result = spawnOrAggregateDamageNumber(
+      this.state,
+      weak ? { ...req, weak: true } : req,
+      this.now(),
+    );
     this.state = result.state;
     for (const evicted of result.evictedIds) this.release(evicted);
     const entry = this.state.active.find((e) => e.id === result.id)!;
@@ -169,16 +185,74 @@ export class DamageNumberFx {
       entry.amount,
       entry.isCrit,
       entry.incoming === true,
+      entry.weak === true,
     );
+    this.layout(entry, text);
     this.applyPose(entry);
+  }
+
+  private readonly sizes = new Map<number, LabelSize>();
+
+  /** Unscaled size; Phaser 4 BitmapText reports its width and height scaled. */
+  private measure(text: LabelObj): LabelSize {
+    const sx = this.bitmap ? text.scaleX : 1;
+    const sy = this.bitmap ? text.scaleY : 1;
+    return {
+      width: Math.max(8, text.width / sx),
+      height: Math.max(8, text.height / sy),
+    };
+  }
+
+  private view(): LayoutView | undefined {
+    const wv = this.scene.cameras?.main?.worldView;
+    return wv
+      ? { x: wv.x, y: wv.y, right: wv.right, bottom: wv.bottom }
+      : undefined;
+  }
+
+  /** Place a label near its spawn point, keeping every live label. */
+  private layout(entry: ActiveDamageNumber, text: LabelObj): void {
+    const size = this.measure(text);
+    this.sizes.set(entry.id, size);
+    const live: LiveLabel[] = this.state.active
+      .filter((other) => other.id !== entry.id)
+      .map((other) => ({
+        entry: other,
+        size: this.sizes.get(other.id)!,
+      }));
+    const offset = placeDamageNumber(
+      entry,
+      size,
+      live,
+      this.now(),
+      this.view(),
+    );
+    entry.layoutDx = offset.dx;
+    entry.layoutDy = offset.dy;
+  }
+
+  /** Remove expired labels and re-place any whose measured size changed. */
+  private refreshLive(): void {
+    const expired = expireDamageNumbers(this.state, this.now());
+    this.state = expired.state;
+    for (const id of expired.expiredIds) this.release(id);
+    for (const entry of this.state.active) {
+      const text = this.texts.get(entry.id)!;
+      const size = this.measure(text);
+      const prev = this.sizes.get(entry.id)!;
+      if (
+        Math.abs(size.width - prev.width) > 0.01 ||
+        Math.abs(size.height - prev.height) > 0.01
+      ) {
+        this.layout(entry, text);
+        this.applyPose(entry);
+      }
+    }
   }
 
   update(): void {
     if (!this.enabled) return;
-    const now = this.now();
-    const expired = expireDamageNumbers(this.state, now);
-    this.state = expired.state;
-    for (const id of expired.expiredIds) this.release(id);
+    this.refreshLive();
     for (const entry of this.state.active) this.applyPose(entry);
   }
 
@@ -191,7 +265,8 @@ export class DamageNumberFx {
   }
 
   private now(): number {
-    return this.scene.time.now;
+    // Presentation time keeps running while a hit-stop holds the gameplay clock.
+    return this.scene.time.now + hitStopClockOffsetMs(this.scene.registry);
   }
 
   private acquire(): LabelObj {
@@ -231,6 +306,7 @@ export class DamageNumberFx {
   private release(id: number): void {
     const text = this.texts.get(id)!;
     this.texts.delete(id);
+    this.sizes.delete(id);
     text.setActive(false).setVisible(false);
     this.pool.push(text);
   }
@@ -250,16 +326,14 @@ export class DamageNumberFx {
     amount: number,
     isCrit: boolean,
     incoming: boolean,
+    weak: boolean,
   ): void {
     const cfg = damageNumbersConfig();
     const style = styleForKind(kind);
-    const size = isCrit ? style.critFontSize : style.fontSize;
-    const fill = incoming
-      ? cfg.incomingFill
-      : isCrit
-        ? cfg.critFill
-        : style.fill;
-    const styleKey = `${kind}|${isCrit ? "crit" : "hit"}|${incoming ? "in" : "out"}|${scaleUiX(size)}px|${fill}|${uiTextResolution(this.scene)}`;
+    const look = damageNumberAppearance(kind, isCrit, incoming, weak, cfg);
+    const size = look.fontSize;
+    const fill = look.fill;
+    const styleKey = `${kind}|${isCrit ? "crit" : "hit"}|${look.variant}|${incoming ? "in" : "out"}|${scaleUiX(size)}px|${fill}|${look.stroke}|${uiTextResolution(this.scene)}`;
     const label = formatDamageNumberText(amount, kind, undefined, incoming);
     const last = this.labelState.get(text);
     const restyle = last?.styleKey !== styleKey;
@@ -268,7 +342,7 @@ export class DamageNumberFx {
     if (last?.label !== label) text.setText(label);
     if (!restyle) return;
     if (this.bitmap) {
-      const font = damageNumberFont(this.scene, kind, isCrit, incoming);
+      const font = damageNumberFont(this.scene, kind, isCrit, incoming, weak);
       (text as BitmapObj).setFont(font.key, font.size);
       return;
     }
@@ -276,7 +350,7 @@ export class DamageNumberFx {
       fontFamily: cfg.fontFamily,
       fontSize: `${scaleUiX(size)}px`,
       color: fill,
-      stroke: style.stroke,
+      stroke: look.stroke,
       strokeThickness: Math.max(2, scaleUiX(style.strokeThickness)),
       resolution: uiTextResolution(this.scene),
       align: "center",
@@ -286,7 +360,9 @@ export class DamageNumberFx {
 
   private applyPose(entry: ActiveDamageNumber): void {
     const text = this.texts.get(entry.id)!;
-    const pose = damageNumberPose(entry, this.now());
+    const reduced =
+      (entry.isCrit || entry.weak === true) && prefersReducedMotion();
+    const pose = damageNumberPose(entry, this.now(), undefined, reduced);
     text.setPosition(pose.x, pose.y);
     text.setAlpha(pose.alpha);
     text.setScale(pose.scale);

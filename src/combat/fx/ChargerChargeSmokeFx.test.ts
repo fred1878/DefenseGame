@@ -1,11 +1,7 @@
-import Phaser from "phaser";
+import type Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
 import { spawnChargerChargeStartSmokeFx } from "./ChargerChargeSmokeFx";
 import { SMOKE_FX_ANIM, SMOKE_FX_ASSETS } from "../../content/smokeFxAssets";
-
-(
-  Phaser as { Animations?: { Events: { ANIMATION_COMPLETE: string } } }
-).Animations = { Events: { ANIMATION_COMPLETE: "animationcomplete" } };
 
 function mockScene() {
   const created: string[] = [];

@@ -3,6 +3,10 @@ import {
   DAY_ACTIVITY_ROW_BOOT_KEYS,
 } from "./normalizeDayActivities";
 import {
+  DAY_DEFENSE_ENCOUNTER_ROW_BOOT_KEYS,
+  DAY_DEFENSE_ENCOUNTERS_FILE_BOOT_KEYS,
+} from "./normalizeDayDefenseEncounters";
+import {
   BUILDINGS_DOC_KEYS,
   TOWN_BUILDINGS_DOC_KEYS,
   TOWN_LAYOUT_DOC_KEYS,
@@ -54,6 +58,7 @@ import {
 import {
   ALLIES_FILE_BOOT_KEYS,
   ALLY_DEFENSE_SPAWN_BOOT_KEYS,
+  ALLY_KIT_BOOT_KEYS,
   ALLY_ROW_BOOT_KEYS,
 } from "./normalizeAllies";
 import {
@@ -286,6 +291,16 @@ export const BOOT_DOCUMENTED_KEYS_BY_FILE: Record<string, readonly string[]> = {
     ...DAY_ACTIVITIES_FILE_BOOT_KEYS,
     ...DAY_ACTIVITY_ROW_BOOT_KEYS,
   ]),
+  "day_defense_encounters.json": uniqueSorted([
+    ...DAY_DEFENSE_ENCOUNTERS_FILE_BOOT_KEYS,
+    ...DAY_DEFENSE_ENCOUNTER_ROW_BOOT_KEYS,
+    "rewardGold",
+    "groups",
+    "atMs",
+    "enemyId",
+    "count",
+    "intervalMs",
+  ]),
   "adventure-maps.json": uniqueSorted([
     ...ADVENTURE_MAPS_FILE_BOOT_KEYS,
     ...ADVENTURE_MAP_ROW_BOOT_KEYS,
@@ -333,6 +348,7 @@ export const BOOT_DOCUMENTED_KEYS_BY_FILE: Record<string, readonly string[]> = {
     ...ALLIES_FILE_BOOT_KEYS,
     ...ALLY_ROW_BOOT_KEYS,
     ...ALLY_DEFENSE_SPAWN_BOOT_KEYS,
+    ...ALLY_KIT_BOOT_KEYS,
   ]),
   "day_shops.json": uniqueSorted([
     ...DAY_SHOPS_FILE_BOOT_KEYS,

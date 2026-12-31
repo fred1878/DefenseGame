@@ -5,6 +5,10 @@ import { getDataStore, getSave, setSave } from "../core/registryKeys";
 import { gameplayRandom } from "../core/rng";
 import { saveProgress } from "../core/save/autoSave";
 import {
+  cycleAllySquadOrderOnSave,
+  normalizeAllySquadOrder,
+} from "../core/save/allySquadOrder";
+import {
   gearActiveCooldownRemaining,
   gearUseActiveAbility,
 } from "../gear/gearRuntime";
@@ -13,6 +17,7 @@ import { playMusic, stopMusic } from "../audio/music";
 import { configureSceneInput } from "../input/inputTuning";
 import { applySaveLoadout } from "../talents/talentRuntime";
 import { resolveAdventureEndSave } from "../systems/adventureEndRules";
+import { applyDayRewards } from "../systems/dayRewards";
 import { abandonRun } from "../systems/dayRules";
 import { clearInputModalities } from "../input/inputModality";
 import { AdventurePauseOverlay } from "../ui/panels/AdventurePauseOverlay";
@@ -36,17 +41,41 @@ import {
 import { DefenseConsumables } from "./defense/DefenseConsumables";
 import {
   AdventureEncounterController,
+  resolveOutingRandomEvent,
   type AdventureInteractionTarget,
 } from "./adventure/adventureEncounterController";
 import {
   ADVENTURE_MAP_RECT,
   adventureInteractionPosition,
+  adventureMapLayout,
 } from "./adventure/adventureLayout";
+import {
+  type AdventureIntroCardHandle,
+  showAdventureIntroCard,
+} from "./adventure/adventureIntroCard";
 import {
   ADVENTURE_TOP_HUD_Y,
   adventureMapArtKey,
+  adventurePreloadEntries,
   drawAdventureMap,
+  drawAdventureViewportFrame,
 } from "./adventure/adventureMapView";
+import {
+  adventureCameraScroll,
+  isMultiScreenAdventureMap,
+} from "./adventure/adventureWorld";
+import {
+  drawAdventureExits,
+  exitWorldRect,
+  findTriggeredExit,
+  linkedMapRemainingSummary,
+  reachableRemainingForExit,
+  resolveEntryPosition,
+  type AdventureExitsHandle,
+  type AdventureSceneInitData,
+  type AdventureTransitionCarryover,
+} from "./adventure/adventureMapTransitions";
+import { AdventureNavigationHud } from "./adventure/adventureNavigationHud";
 import { continueAdventureRoute } from "./adventure/adventureRouteContinuation";
 import { showAdventureTravelCard } from "./adventure/adventureTravelCard";
 import { adventureSceneE2eTapTargets } from "./adventure/adventureSceneE2E";
@@ -79,6 +108,12 @@ export class AdventureScene extends Phaser.Scene {
   private paused = false;
   private pauseOverlay: AdventurePauseOverlay | null = null;
   private settingsOverlay: SettingsOverlay | null = null;
+  private introCard: AdventureIntroCardHandle | null = null;
+  private transition: AdventureTransitionCarryover | null = null;
+  private transitioning = false;
+  private transitionGraceMs = 0;
+  private exitsHandle: AdventureExitsHandle | null = null;
+  private navHud: AdventureNavigationHud | null = null;
 
   constructor() {
     super({ key: "Adventure" });
@@ -86,15 +121,18 @@ export class AdventureScene extends Phaser.Scene {
 
   preload(): void {
     this.load.setBaseURL(import.meta.env.BASE_URL);
-    const art = this.boot.map.artImage;
-    const key = adventureMapArtKey(this.boot.map.id);
-    if (art && !this.textures.exists(key)) {
-      this.load.image(key, art);
+    for (const [key, path] of adventurePreloadEntries(this.boot.map)) {
+      if (!this.textures.exists(key)) {
+        this.load.image(key, path);
+      }
     }
   }
 
-  init(data: AdventureBootstrapOk): void {
+  init(data: AdventureSceneInitData): void {
     this.boot = data;
+    this.transition = data.transition ?? null;
+    this.transitioning = false;
+    this.transitionGraceMs = data.transition ? 900 : 0;
   }
 
   create(): void {
@@ -104,27 +142,48 @@ export class AdventureScene extends Phaser.Scene {
     void ensureNightExtras(this);
     configureSceneInput(this);
     const mapView = drawAdventureMap(this, this.boot);
+    const stageLayout = adventureMapLayout(this.boot.map);
+    drawAdventureViewportFrame(this, stageLayout.accent);
     this.store = getDataStore(this.registry);
     this.routeRunner = this.boot.route
       ? createRouteRunner(this.boot.route.def, this.boot.route.legIndex)
       : null;
-    const save = getSave(this.registry);
+    let save = getSave(this.registry);
     ensureDefenseSaveSpellBar(save);
     applySaveLoadout(save);
-    this.encounter = new AdventureEncounterController({
-      encounter: this.boot.encounter,
-      activityId: this.boot.activityId,
-      randomEvents: this.store.adventureRandomEvents,
-      rng: gameplayRandom,
-      enemyDefs: this.store.enemies,
-      catalog: this.store.items,
-      loot: this.store.loot,
-      claimedUniques: foundUniqueIds(save),
-    });
+    if (this.transition) {
+      this.encounter = this.transition.encounter;
+    } else {
+      const outing = resolveOutingRandomEvent(
+        save,
+        this.boot.activityId,
+        this.store.adventureRandomEvents,
+        gameplayRandom,
+        this.boot.route?.legIndex ?? 0,
+      );
+      if (outing.save !== save) {
+        saveProgress(outing.save);
+        setSave(this.registry, outing.save);
+        save = outing.save;
+      }
+      this.encounter = new AdventureEncounterController({
+        encounter: this.boot.encounter,
+        activityId: this.boot.activityId,
+        randomEvents: this.store.adventureRandomEvents,
+        rng: gameplayRandom,
+        enemyDefs: this.store.enemies,
+        catalog: this.store.items,
+        loot: this.store.loot,
+        claimedUniques: foundUniqueIds(save),
+        level: save.night,
+        randomEvent: outing.event,
+        applyEventEffects: outing.applyEffects,
+      });
+    }
     const canAct = () => !this.paused && this.encounter.status === "running";
     this.stage = new AdventureCombatStage(
       this,
-      this.boot.playerHp,
+      this.transition?.playerHp ?? this.boot.playerHp,
       {
         onEnemyDefeated: (spawnId) => {
           this.encounter.noteEnemyKilled(spawnId);
@@ -142,7 +201,40 @@ export class AdventureScene extends Phaser.Scene {
       save,
       this.boot.map,
     );
+    if (this.transition) {
+      const entry = resolveEntryPosition(
+        this.boot.map,
+        stageLayout.world,
+        this.transition.entryKey,
+      );
+      this.stage.player.sprite.setPosition(entry.x, entry.y);
+      this.cameras.main.fadeIn?.(220, 10, 16, 14);
+    }
+    this.exitsHandle = drawAdventureExits(
+      this,
+      this.boot.map,
+      stageLayout.world,
+      (id) =>
+        this.store.adventureMaps.maps.find((m) => m.id === id)?.locationLabel,
+      {
+        allMaps: this.store.adventureMaps.maps,
+        initialCounts: this.encounter.remainingEnemiesByMap(),
+      },
+    );
+    this.navHud = isMultiScreenAdventureMap(stageLayout.world)
+      ? new AdventureNavigationHud(this, this.boot.map, stageLayout.world)
+      : null;
+    if (this.transition) {
+      for (const row of this.encounter.restoreSpawnsForMap(this.boot.map.id)) {
+        this.stage.spawn(
+          row.spawn,
+          this.store.enemies[row.spawn.enemyId]!,
+          row.hp,
+        );
+      }
+    }
     this.stage.spawnContractAllies(this.store.allies, this.store.enemies);
+    this.followAdventureCamera();
     playMusic(this, "adventure");
     this.combatHud = createAdventureHudController({
       scene: this,
@@ -160,6 +252,15 @@ export class AdventureScene extends Phaser.Scene {
       setAutoAttackEnabled: (on) => {
         this.stage.autoAttackEnabled = on;
       },
+      getSquadOrder: () =>
+        normalizeAllySquadOrder(getSave(this.registry).allySquadOrder),
+      onCycleSquadOrder: () => {
+        const save = getSave(this.registry);
+        const next = cycleAllySquadOrderOnSave(save);
+        setSave(this.registry, save);
+        saveProgress(save);
+        this.stage.contractAllies.setSquadOrder(next);
+      },
     });
     for (const go of this.combatHud.uiBlockers) {
       this.stage.addUiBlocker(go);
@@ -171,6 +272,7 @@ export class AdventureScene extends Phaser.Scene {
       potionBtn: this.combatHud.potionBtn,
       bombBtn: this.combatHud.bombBtn,
       enemyTargets: () => this.stage.enemyTargets(),
+      sightGrid: this.stage.sightGrid,
       focusEnemyId: () => this.stage.targeting.focusEnemyId,
       enemySpellStatus: () => this.stage.enemySpellStatus,
       wu: this.stage.wu,
@@ -192,12 +294,32 @@ export class AdventureScene extends Phaser.Scene {
       this.settingsOverlay = null;
       this.pauseOverlay?.destroy();
       this.pauseOverlay = null;
+      this.introCard?.destroy();
+      this.introCard = null;
+      this.navHud?.destroy();
+      this.navHud = null;
+      this.exitsHandle = null;
       clearInputModalities(this);
       this.stage.destroy();
       stopMusic(this);
     });
     this.playerHpText = mapView.playerHpText;
     this.finished = false;
+    const introKey = adventureMapArtKey(this.boot.map.id);
+    if (
+      !this.transition &&
+      this.boot.map.artImage &&
+      this.textures.exists(introKey)
+    ) {
+      const mapLayout = adventureMapLayout(this.boot.map);
+      this.introCard = showAdventureIntroCard(this, {
+        backdropKey: introKey,
+        locationLabel: this.boot.map.locationLabel,
+        activityLabel: this.boot.activity.label,
+        objectiveLabel: this.boot.route?.objective,
+        accentColor: mapLayout.accent,
+      });
+    }
     // E2E: `installE2E` only sees Town, Defense and Boot here; an adventure run
     // must publish itself so specs can poll `scene === "Adventure"`.
     if (isE2EEnabled()) {
@@ -217,6 +339,7 @@ export class AdventureScene extends Phaser.Scene {
         }),
       )
       .setOrigin(0.5)
+      .setScrollFactor(0)
       .setDepth(200);
     this.add
       .text(
@@ -229,6 +352,7 @@ export class AdventureScene extends Phaser.Scene {
         }),
       )
       .setOrigin(0, 0.5)
+      .setScrollFactor(0)
       .setDepth(200);
     this.lootText = this.add
       .text(
@@ -241,6 +365,7 @@ export class AdventureScene extends Phaser.Scene {
         }),
       )
       .setOrigin(1, 0.5)
+      .setScrollFactor(0)
       .setDepth(200);
 
     this.encounter.interactionTargets().forEach((target, index) => {
@@ -268,39 +393,163 @@ export class AdventureScene extends Phaser.Scene {
     });
   }
 
+  private followAdventureCamera(): void {
+    const world = adventureMapLayout(this.boot.map).world;
+    const focus = {
+      x: this.stage.player.sprite.x,
+      y: this.stage.player.sprite.y,
+    };
+    const scroll = adventureCameraScroll(world, focus);
+    this.cameras.main.setScroll(scroll.x, scroll.y);
+    this.pinAdventureScreenUi();
+  }
+
+  /** Keep HUD, joystick and modal overlays fixed while the map camera scrolls. */
+  private pinAdventureScreenUi(): void {
+    const pin = (obj: Phaser.GameObjects.GameObject): void => {
+      const target = obj as Phaser.GameObjects.GameObject & {
+        setScrollFactor?: (x: number, y?: number) => unknown;
+        list?: Phaser.GameObjects.GameObject[];
+      };
+      target.setScrollFactor?.(0);
+      if (Array.isArray(target.list)) {
+        for (const child of target.list) pin(child);
+      }
+    };
+    for (const obj of this.children.list) {
+      const depth = (obj as Phaser.GameObjects.GameObject & { depth: number })
+        .depth;
+      const scrollFactor = (
+        obj as Phaser.GameObjects.GameObject & { scrollFactorX: number }
+      ).scrollFactorX;
+      if (depth >= 45 || scrollFactor === 0) pin(obj);
+    }
+  }
+
   override update(time: number, delta: number): void {
     if (this.paused) return;
+    this.followAdventureCamera();
     this.encounter.tick(delta);
     this.syncSpawns();
     if (this.encounter.status === "running") {
       this.stage.tick(delta);
       this.syncSpawns();
+      this.checkMapTransition(delta);
     }
     this.syncEncounterView();
+    this.updateNavigationHud(delta);
     this.stage.spellBar.refreshCooldownOverlays();
     for (const btn of this.combatHud.activeAbilityBtns) {
       btn.refresh(gearActiveCooldownRemaining(time, btn.abilityId));
     }
     this.consumables.update(time);
     this.consumables.refresh();
+    this.combatHud.squadOrderBtn?.refresh({
+      visible: this.stage.contractAllies.aliveCount() > 0,
+      order: normalizeAllySquadOrder(getSave(this.registry).allySquadOrder),
+    });
     this.combatHud.talentBuffBar.update(
       adventureTalentBuffEntries(this.stage, this.time.now),
     );
     this.finishIfEnded();
   }
 
+  private checkMapTransition(delta: number): void {
+    if (this.transitioning || this.finished) return;
+    if (this.transitionGraceMs > 0) {
+      this.transitionGraceMs = Math.max(0, this.transitionGraceMs - delta);
+      return;
+    }
+    const world = adventureMapLayout(this.boot.map).world;
+    const exit = findTriggeredExit(this.boot.map, world, {
+      x: this.stage.player.sprite.x,
+      y: this.stage.player.sprite.y,
+    });
+    if (!exit) return;
+    const nextMap = this.store.adventureMaps.maps.find(
+      (m) => m.id === exit.toMap,
+    );
+    if (!nextMap) return;
+    this.transitioning = true;
+    this.encounter.leaveMap(this.boot.map.id, this.stage.livingSpawnHp());
+    const visited = [
+      ...(this.transition?.visitedMaps ?? [this.boot.map.id]),
+      nextMap.id,
+    ];
+    const nextData: AdventureSceneInitData = {
+      ...this.boot,
+      map: nextMap,
+      playerHp: this.stage.playerHp,
+      transition: {
+        entryKey: exit.toEntry,
+        playerHp: this.stage.playerHp,
+        encounter: this.encounter,
+        visitedMaps: visited,
+      },
+    };
+    const cam = this.cameras.main;
+    cam.once("camerafadeoutcomplete", () => {
+      this.scene.restart(nextData);
+    });
+    cam.fadeOut(220, 10, 16, 14);
+  }
+
   private syncSpawns(): void {
-    for (const spawn of this.encounter.drainSpawns()) {
+    for (const spawn of this.encounter.drainSpawns(this.boot.map.id)) {
       this.stage.spawn(spawn, this.store.enemies[spawn.enemyId]!);
     }
   }
 
   private syncEncounterView(): void {
-    this.objectiveText.setText(this.encounter.objectiveLabel());
+    const counts = this.encounter.remainingEnemiesByMap();
+    const linked = linkedMapRemainingSummary(
+      this.boot.map.id,
+      counts,
+      (id) =>
+        this.store.adventureMaps.maps.find((m) => m.id === id)?.locationLabel,
+    );
+    const baseObjective = this.encounter.objectiveLabel();
+    this.objectiveText.setText(
+      linked.length > 0 ? `${baseObjective} · ${linked}` : baseObjective,
+    );
+    this.objectiveText.setFontSize?.(linked.length > 0 ? "13px" : "16px");
+    this.exitsHandle?.refresh(counts);
     this.lootText.setText(this.encounter.lootLabel());
     this.playerHpText.setText(
       `HP ${Math.ceil(this.stage.playerHp)}/${this.stage.playerHpMax}`,
     );
+  }
+
+  private updateNavigationHud(delta: number): void {
+    if (!this.navHud) return;
+    const world = adventureMapLayout(this.boot.map).world;
+    const counts = this.encounter.remainingEnemiesByMap();
+    const allMaps = this.store.adventureMaps.maps;
+    const exits = (this.boot.map.exits ?? []).map((exit) => {
+      const rect = exitWorldRect(world, exit);
+      return {
+        x: rect.x,
+        y: rect.y,
+        remaining: reachableRemainingForExit(
+          this.boot.map.id,
+          exit.toMap,
+          allMaps,
+          counts,
+        ),
+      };
+    });
+    this.navHud.update(delta, {
+      scroll: {
+        x: this.cameras.main.scrollX,
+        y: this.cameras.main.scrollY,
+      },
+      player: {
+        x: this.stage.player.sprite.x,
+        y: this.stage.player.sprite.y,
+      },
+      enemies: this.stage.enemyTargets(),
+      exits,
+    });
   }
 
   private onUseActiveAbility(abilityId: string): void {
@@ -330,6 +579,7 @@ export class AdventureScene extends Phaser.Scene {
       onAbandon: () => this.abandonOuting(),
       onSettings: () => this.openSettingsFromPause(),
     });
+    this.pinAdventureScreenUi();
   }
 
   private closePauseAndResume(): void {
@@ -347,6 +597,7 @@ export class AdventureScene extends Phaser.Scene {
       this.settingsOverlay = null;
       this.pauseOverlay?.setCovered(false);
     });
+    this.pinAdventureScreenUi();
   }
 
   private abandonOuting(): void {
@@ -393,8 +644,19 @@ export class AdventureScene extends Phaser.Scene {
       won && this.routeRunner
         ? advanceRouteRunner(this.routeRunner)
         : undefined;
+    let endSave = getSave(this.registry);
+    const shrineBuff = this.encounter.randomEvent?.buffId;
+    if (
+      travel === undefined &&
+      this.encounter.randomEvent?.kind === "shrine" &&
+      shrineBuff
+    ) {
+      endSave = applyDayRewards(endSave, [
+        { kind: "nightBuff", buffId: shrineBuff, durationNights: 1 },
+      ]);
+    }
     const resolved = resolveAdventureEndSave({
-      save: getSave(this.registry),
+      save: endSave,
       quests: this.store.quests,
       result: {
         activityId: this.boot.activityId,
@@ -409,7 +671,10 @@ export class AdventureScene extends Phaser.Scene {
       this.showTravelBeat(travel);
       return;
     }
-    this.scene.start("Town", { statusMessage: resolved.unlockedLine });
+    const statusMessage = [resolved.haulLine, resolved.unlockedLine]
+      .filter((line) => line.length > 0)
+      .join("\n");
+    this.scene.start("Town", { statusMessage });
   }
 
   private showTravelBeat(
@@ -461,6 +726,24 @@ export class AdventureScene extends Phaser.Scene {
     return this.stage.contractAllies
       .livingAllies()
       .map((ally) => ally.displayName);
+  }
+
+  e2eContractAllyPositions(): Array<{
+    allyId: string;
+    role: string;
+    x: number;
+    y: number;
+  }> {
+    return this.stage.contractAllies.livingAllies().map((ally) => ({
+      allyId: ally.allyId,
+      role: ally.spec.role,
+      x: ally.sprite.x,
+      y: ally.sprite.y,
+    }));
+  }
+
+  e2eAllySquadOrder(): string {
+    return this.stage.contractAllies.currentOrder();
   }
 
   e2eAutoAttackEnabled(): boolean {

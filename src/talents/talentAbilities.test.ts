@@ -181,6 +181,7 @@ describe("talentAbilities", () => {
       summonMaxHp: 0,
       chorusSpeed: null,
       frostShadowRiderPct: 0,
+      boneWall: null,
       gravePact: null,
       deathlessShadowform: null,
       allyDamageHealPct: 0,

@@ -3,6 +3,10 @@ import { createNewSave } from "../../core/save/GameState";
 import { setShowMinimap } from "../../debug/DebugState";
 import { asScene, type FakeGameObject, fakeScene } from "../../test/fakeScene";
 import type { ActiveAbilityDef } from "../../gear/gearTypes";
+import {
+  type UiRoundedRect,
+  isUiRoundedRect,
+} from "../../ui/layout/uiRoundedRect";
 import { SpellBar } from "../../ui/hud/SpellBar";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
 import {
@@ -241,6 +245,219 @@ describe("createAdventureHudController", () => {
     expect(mode).toBe("ranged");
   });
 
+  it.each([
+    [540, 1200],
+    [540, 900],
+    [360, 640],
+    [320, 568],
+  ])(
+    "renders Auto between Attack and Flee with distinct toggle states at %i x %i",
+    (width, height) => {
+      const scene = fakeScene({
+        width,
+        height,
+        textures: ["uipart_da-btn", "uipart_da-btn-green"],
+      });
+      let enabled = true;
+      const hud = buildAdventure([], {
+        scene,
+        getAutoAttackEnabled: () => enabled,
+        setAutoAttackEnabled: (on) => {
+          enabled = on;
+        },
+      });
+
+      const autoContainer = hud.autoToggle
+        .container as unknown as FakeGameObject;
+      const fleeContainer = hud.fleeBtn.container as unknown as FakeGameObject;
+      const attack = hud.attackButton as unknown as FakeGameObject;
+      const bounds = (container: FakeGameObject) => {
+        const bg = (container.list as unknown[]).find((child) =>
+          isUiRoundedRect(child as UiRoundedRect),
+        );
+        if (!bg || !isUiRoundedRect(bg as UiRoundedRect)) {
+          throw new Error("Missing button background");
+        }
+        const meta = (bg as UiRoundedRect).__uiRounded;
+        const scaleX = container.scaleX as number;
+        const scaleY = container.scaleY as number;
+        return {
+          left: container.x - (meta.w * scaleX) / 2,
+          right: container.x + (meta.w * scaleX) / 2,
+          top: container.y - (meta.h * scaleY) / 2,
+          bottom: container.y + (meta.h * scaleY) / 2,
+          centerX: container.x,
+          scaleX,
+        };
+      };
+      const auto = bounds(autoContainer);
+      const flee = bounds(fleeContainer);
+      const separate = (a: typeof auto, b: typeof flee) =>
+        a.right <= b.left ||
+        b.right <= a.left ||
+        a.bottom <= b.top ||
+        b.bottom <= a.top;
+      expect(separate(auto, flee)).toBe(true);
+      expect(autoContainer.y).toBeLessThan(attack.y);
+      expect(fleeContainer.y).toBeLessThan(autoContainer.y);
+      expect(
+        Math.hypot(fleeContainer.x - attack.x, fleeContainer.y - attack.y),
+      ).toBeGreaterThan(
+        Math.hypot(autoContainer.x - attack.x, autoContainer.y - attack.y),
+      );
+
+      // Inline measurement includes the stroke of the 28px Auto label.
+      const labelWidth = 70 * auto.scaleX;
+      const label = {
+        ...auto,
+        left: auto.centerX - labelWidth / 2,
+        right: auto.centerX + labelWidth / 2,
+      };
+      expect(label.left).toBeGreaterThan(auto.left);
+      expect(label.right).toBeLessThan(auto.right);
+      expect(separate(label, flee)).toBe(true);
+
+      const children = autoContainer.list as FakeGameObject[];
+      // The fake container records addAt() calls instead of updating its list.
+      const frame = autoContainer
+        .callsTo("addAt")
+        .map((args) => args[0] as FakeGameObject)
+        .find((child) => child.kind === "nineslice")!;
+      expect(frame).toBeDefined();
+      const visibleText = () =>
+        children
+          .filter((child) => child.kind === "text" && child.visible)
+          .map(
+            (child) => (child.last("setText")?.[0] ?? child.args[2]) as string,
+          )
+          .filter((text) => text !== "");
+      expect(visibleText()).toEqual(["Auto"]);
+      expect(frame.last("setTexture")).toEqual(["uipart_da-btn-green"]);
+      expect(frame.last("setAlpha")).toEqual([1]);
+
+      enabled = false;
+      hud.refreshAutoToggle();
+      expect(visibleText()).toEqual(["Auto"]);
+      expect(frame.last("setTexture")).toEqual(["uipart_da-btn"]);
+      expect(frame.last("setAlpha")?.[0]).toBeLessThan(1);
+
+      enabled = true;
+      hud.refreshAutoToggle();
+      expect(visibleText()).toEqual(["Auto"]);
+      expect(frame.last("setTexture")).toEqual(["uipart_da-btn-green"]);
+    },
+  );
+
+  it.each([
+    [540, 1200],
+    [540, 900],
+    [360, 640],
+    [320, 568],
+  ])(
+    "renders Flee, Auto and Attack fully inside the HUD panel at %i x %i",
+    (width, height) => {
+      const scene = fakeScene({
+        width,
+        height,
+        textures: [
+          "uipart_da-frame-dark",
+          "uipart_da-btn",
+          "uipart_da-btn-green",
+        ],
+      });
+      let enabled = true;
+      const hud = buildAdventure([], {
+        scene,
+        getAutoAttackEnabled: () => enabled,
+      });
+      const panelFrame = scene
+        .made("nineslice")
+        .find((frame) => frame.args[2] === "uipart_da-frame-dark");
+      if (!panelFrame) throw new Error("Missing HUD panel frame");
+
+      // Inline fixture: the visible HUD border is 5 logical pixels thick.
+      const border = 5;
+      const panelScale = panelFrame.scaleX as number;
+      const panel = {
+        left: panelFrame.x + border,
+        top: panelFrame.y + border,
+        right:
+          panelFrame.x + (panelFrame.width as number) * panelScale - border,
+        bottom:
+          panelFrame.y +
+          (panelFrame.height as number) * (panelFrame.scaleY as number) -
+          border,
+      };
+
+      const attack = hud.attackButton as unknown as FakeGameObject;
+      const auto = hud.autoToggle.container as unknown as FakeGameObject;
+      const flee = hud.fleeBtn.container as unknown as FakeGameObject;
+      const rect = (container: FakeGameObject, topExtension = 0) => {
+        let w: number;
+        let h: number;
+        if (container === attack) {
+          const circle = (container.list as FakeGameObject[]).find(
+            (child) => child.kind === "circle",
+          );
+          if (!circle) throw new Error("Missing Attack circle");
+          w = (circle.args[2] as number) * 2;
+          h = w;
+        } else {
+          const bg = (container.list as unknown[]).find((child) =>
+            isUiRoundedRect(child as UiRoundedRect),
+          );
+          if (!bg || !isUiRoundedRect(bg as UiRoundedRect)) {
+            throw new Error("Missing button background");
+          }
+          w = (bg as UiRoundedRect).__uiRounded.w;
+          h = (bg as UiRoundedRect).__uiRounded.h;
+        }
+        const sx = container.scaleX as number;
+        const sy = container.scaleY as number;
+        return {
+          left: container.x - (w * sx) / 2,
+          right: container.x + (w * sx) / 2,
+          top: container.y - (h / 2 + topExtension) * sy,
+          bottom: container.y + (h * sy) / 2,
+        };
+      };
+
+      for (const on of [true, false]) {
+        enabled = on;
+        hud.refreshAutoToggle();
+        const controls = {
+          attack: rect(attack),
+          // The enabled Auto frame has a crest 10 design pixels high.
+          auto: rect(auto, on ? 10 : 0),
+          flee: rect(flee),
+        };
+        for (const [name, control] of Object.entries(controls)) {
+          expect(control.left, `${name} left`).toBeGreaterThanOrEqual(
+            panel.left,
+          );
+          expect(control.top, `${name} top`).toBeGreaterThanOrEqual(panel.top);
+          expect(control.right, `${name} right`).toBeLessThanOrEqual(
+            panel.right,
+          );
+          expect(control.bottom, `${name} bottom`).toBeLessThanOrEqual(
+            panel.bottom,
+          );
+        }
+        expect(controls.auto.left).toBeCloseTo(controls.attack.left);
+        expect(controls.auto.right).toBeCloseTo(controls.attack.right);
+        expect(controls.flee.left).toBeCloseTo(controls.attack.left);
+        expect(controls.flee.right).toBeCloseTo(controls.attack.right);
+        expect(controls.flee.bottom).toBeLessThan(controls.auto.top);
+        expect(controls.auto.bottom).toBeLessThan(controls.attack.top);
+      }
+
+      const potion = hud.potionBtn.container as unknown as FakeGameObject;
+      const bomb = hud.bombBtn.container as unknown as FakeGameObject;
+      expect(potion.y).toBeLessThan(panelFrame.y);
+      expect(bomb.y).toBeLessThan(panelFrame.y);
+    },
+  );
+
   it("toggles the adventure auto-attack button", () => {
     let enabled = false;
     const setEnabled = vi.fn((on: boolean) => {
@@ -361,11 +578,176 @@ describe("createDefenseHudController minimap visibility", () => {
     expect(mapBlocksStick(hud)).toBe(false);
   });
 
+  it("hides the wall bar and offers Return to town on a reverse siege", () => {
+    gear.actives = [];
+    const scene = fakeScene();
+    Object.assign(scene.textures, { createCanvas: () => null });
+    const hud = createDefenseHudController({
+      scene: asScene(scene),
+      save: {
+        ...createNewSave(),
+        spellBar: { slots: [], autoCastSpellIds: [] },
+      },
+      player: {
+        mode: "melee",
+        sprite: { x: 0, y: 0 },
+        cycleAttackMode: () => "ranged",
+      } as never,
+      endless: false,
+      wavePlanner: false,
+      reverseSiege: true,
+      registerUiDraw: () => undefined,
+      onManualAttack: () => undefined,
+      onSpellCastRequest: () => undefined,
+      onSpellAutoCastToggle: () => undefined,
+      onGroundCastArm: () => undefined,
+      onGroundCastCancel: () => undefined,
+      onOpenDebugMenu: () => undefined,
+      onLeaveEndless: () => undefined,
+      onUsePotion: () => undefined,
+      onUseBomb: () => undefined,
+      onUseActive: () => undefined,
+      getAutoAttackEnabled: () => true,
+      setAutoAttackEnabled: () => undefined,
+    });
+    hud.topHud.update({
+      title: "Reverse siege",
+      subtitle: "Market street",
+      livingEnemies: 2,
+      wallHp: 100,
+      wallHpMax: 100,
+      playerHp: 90,
+      playerHpMax: 100,
+      heroTag: "",
+      spawned: 1,
+      slain: 0,
+      spawnTotal: 15,
+    });
+    const texts = hud.topHud.roots
+      .map((r) => (r as unknown as FakeGameObject).last?.("setText")?.[0])
+      .filter(Boolean);
+    expect(texts).toEqual(
+      expect.arrayContaining(["Reverse siege", "Market street", "HERO"]),
+    );
+    expect(texts).not.toEqual(expect.arrayContaining(["WALL"]));
+    expect(hud.leaveEndlessBtn).not.toBeNull();
+  });
+
   it("starts visible and blocks touches when already on before HUD build", () => {
     const scene = fakeScene();
     setShowMinimap(asScene(scene).registry, true);
     const hud = build([], { scene });
     expect(graphics(hud).visible).toBe(true);
     expect(mapBlocksStick(hud)).toBe(true);
+  });
+});
+
+describe("createDefenseHudController squad order button", () => {
+  it("builds a cycle button when the night can command allies", () => {
+    const scene = fakeScene();
+    Object.assign(scene.textures, { createCanvas: () => null });
+    const onCycle = vi.fn();
+    const hud = createDefenseHudController({
+      scene: asScene(scene),
+      save: {
+        ...createNewSave(),
+        spellBar: { slots: [], autoCastSpellIds: [] },
+      },
+      player: {
+        mode: "melee",
+        sprite: { x: 0, y: 0 },
+        cycleAttackMode: () => "ranged",
+      } as never,
+      endless: false,
+      wavePlanner: false,
+      registerUiDraw: () => undefined,
+      onManualAttack: () => undefined,
+      onSpellCastRequest: () => undefined,
+      onSpellAutoCastToggle: () => undefined,
+      onGroundCastArm: () => undefined,
+      onGroundCastCancel: () => undefined,
+      onOpenDebugMenu: () => undefined,
+      onLeaveEndless: () => undefined,
+      onUsePotion: () => undefined,
+      onUseBomb: () => undefined,
+      onUseActive: () => undefined,
+      getAutoAttackEnabled: () => true,
+      setAutoAttackEnabled: () => undefined,
+      onCycleSquadOrder: onCycle,
+      getSquadOrder: () => "hold",
+    });
+    expect(hud.squadOrderBtn).not.toBeNull();
+    hud.squadOrderBtn!.refresh({ visible: true, order: "hold" });
+    hud.setHudChromeVisible(false);
+    expect(
+      (hud.squadOrderBtn!.btn.container as unknown as FakeGameObject).visible,
+    ).toBe(false);
+    hud.setHudChromeVisible(true);
+    const unlabeled = createDefenseHudController({
+      scene: asScene(scene),
+      save: {
+        ...createNewSave(),
+        spellBar: { slots: [], autoCastSpellIds: [] },
+      },
+      player: {
+        mode: "melee",
+        sprite: { x: 0, y: 0 },
+        cycleAttackMode: () => "ranged",
+      } as never,
+      endless: false,
+      wavePlanner: false,
+      registerUiDraw: () => undefined,
+      onManualAttack: () => undefined,
+      onSpellCastRequest: () => undefined,
+      onSpellAutoCastToggle: () => undefined,
+      onGroundCastArm: () => undefined,
+      onGroundCastCancel: () => undefined,
+      onOpenDebugMenu: () => undefined,
+      onLeaveEndless: () => undefined,
+      onUsePotion: () => undefined,
+      onUseBomb: () => undefined,
+      onUseActive: () => undefined,
+      getAutoAttackEnabled: () => true,
+      setAutoAttackEnabled: () => undefined,
+      onCycleSquadOrder: () => undefined,
+    });
+    expect(unlabeled.squadOrderBtn).not.toBeNull();
+    const adventureScene = fakeScene();
+    Object.assign(adventureScene.textures, { createCanvas: () => null });
+    const adventure = createAdventureHudController({
+      scene: asScene(adventureScene),
+      registerUiDraw: () => undefined,
+      spellBar: new SpellBar(
+        asScene(adventureScene),
+        [],
+        [],
+        new SpellCastController(),
+        {
+          onCastRequest: () => undefined,
+          onAutoCastToggle: () => undefined,
+          onGroundCastArm: () => undefined,
+          onGroundCastCancel: () => undefined,
+        },
+      ),
+      onManualAttack: () => undefined,
+      onFlee: () => undefined,
+      onPause: () => undefined,
+      onUsePotion: () => undefined,
+      onUseBomb: () => undefined,
+      onUseActive: () => undefined,
+      getAutoAttackEnabled: () => true,
+      setAutoAttackEnabled: () => undefined,
+      onCycleAttackMode: () => "melee",
+      getAttackMode: () => "melee",
+      onCycleSquadOrder: () => undefined,
+      getSquadOrder: () => "charge",
+    });
+    expect(adventure.squadOrderBtn).not.toBeNull();
+    adventure.squadOrderBtn!.refresh({ visible: true, order: "charge" });
+    adventure.setHudChromeVisible(false);
+    expect(
+      (adventure.squadOrderBtn!.btn.container as unknown as FakeGameObject)
+        .visible,
+    ).toBe(false);
   });
 });

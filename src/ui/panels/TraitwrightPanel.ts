@@ -102,18 +102,19 @@ export class TraitwrightPanel {
     this.lease = o.lease;
     const kit = this.kit;
 
-    const head = kit.header("Traitwright", () => this.destroy(), "sparkles");
+    const head = kit.header("Traitwright", () => this.destroy());
     this.subtitle = head.subtitle;
     this.goldText = head.gold;
     this.closeTap = head.close;
 
     this.bagLabel = kit.section(172);
-    this.pager = kit.pager(456, 512, 172, (delta) =>
+    this.pager = kit.pager(456, 512, 172, (delta) => {
+      playPanelSfx(this.kit.scene, "click");
       this.setState({
         page: Math.max(0, this.state.page + delta),
         note: null,
-      }),
-    );
+      });
+    });
     kit.box(SORT_X, SORT_Y, SORT_W, SORT_H, {
       fill: DG_THEME.buttonNeutral,
       stroke: DG_THEME.borderSteel,
@@ -125,12 +126,19 @@ export class TraitwrightPanel {
       size: 13,
       originY: 0.5,
     });
-    this.sortTap = kit.tap(SORT_X - 4, SORT_Y - 4, SORT_W + 8, SORT_H + 8, () =>
-      this.setState({
-        sort: this.state.sort === "level" ? "slot" : "level",
-        page: 0,
-        note: null,
-      }),
+    this.sortTap = kit.tap(
+      SORT_X - 4,
+      SORT_Y - 4,
+      SORT_W + 8,
+      SORT_H + 8,
+      () => {
+        playPanelSfx(this.kit.scene, "tab");
+        this.setState({
+          sort: this.state.sort === "level" ? "slot" : "level",
+          page: 0,
+          note: null,
+        });
+      },
     );
 
     for (let i = 0; i < TRAITWRIGHT_TILES; i++) {
@@ -148,12 +156,13 @@ export class TraitwrightPanel {
     }
 
     this.chipLabel = kit.section(400);
-    this.chipPager = kit.pager(470, 514, 400, (delta) =>
+    this.chipPager = kit.pager(470, 514, 400, (delta) => {
+      playPanelSfx(this.kit.scene, "click");
       this.setState({
         traitPage: Math.max(0, this.state.traitPage + delta),
         note: null,
-      }),
-    );
+      });
+    });
     for (let i = 0; i < TRAITWRIGHT_CHIPS; i++) {
       const x = 16 + (i % TRAITWRIGHT_CHIP_COLS) * (CHIP_W + 7);
       const y = CHIP_TOP + Math.floor(i / TRAITWRIGHT_CHIP_COLS) * CHIP_PITCH;
@@ -226,11 +235,13 @@ export class TraitwrightPanel {
 
   private selectItem(uid: number | null): void {
     if (uid === null) return;
+    playPanelSfx(this.kit.scene, "click");
     this.itemInfo.close();
     this.setState({ selectedUid: uid, note: null });
   }
 
   private selectTrait(id: string): void {
+    playPanelSfx(this.kit.scene, "click");
     this.itemInfo.close();
     this.setState({
       selectedTrait: this.state.selectedTrait === id ? null : id,

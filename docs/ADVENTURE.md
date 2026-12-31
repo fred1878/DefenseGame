@@ -2,7 +2,7 @@
 
 **Town by day, wall by night.** This document is the design and implementation plan for the **daytime gameplay loop**: optional, high-reward activities on a **segmented calendar day**, separate **adventure maps** (larger than defense fields), and routing **Gallows Square** through a **day / adventure menu** instead of instant night start.
 
-Status: **core loop implemented on `main`** — all work packages WP0–WP21 and integration gates G0–G4 are done; see [ADVENTURE_WORK_STATUS.md](./ADVENTURE_WORK_STATUS.md). Players open the Day Planner from Gallows Square and can run 14 adventures across 23 maps and 7 routes, complete quests and receive varied rewards. Remaining work includes more content (most of the quest chains below are still only designs) and UI polish; see [ROADMAP.md](../ROADMAP.md) step **8**.
+Status: **core loop, follow-ups FU1–FU8, and the quest spines are implemented on this branch**; see [ADVENTURE_WORK_STATUS.md](./ADVENTURE_WORK_STATUS.md). Players open the Day Planner from Gallows Square and can run the shipped activity catalog, including 14 adventures across 23 maps and 7 routes, quest chains, town activities, and four companion contracts. See [ROADMAP.md](../ROADMAP.md) step **8**.
 
 Cross-links: [docs/AGENTS.md](./AGENTS.md) (scene invariants), [ITEMS.md](./ITEMS.md) / `rollLoot` (adventure loot tables), [DATA_FIELDS.md](./DATA_FIELDS.md) (new save + JSON fields), [STRUCTURES.md](./STRUCTURES.md) (Fortify as a day activity).
 
@@ -215,13 +215,15 @@ Activities are data-driven rows (`public/data/day_activities.json` or split file
 | `nightMin` | First campaign **night** (`save.night`) this row appears in the planner (inclusive). Shorthand in tables: `6+` = `nightMin: 6`, no max. |
 | `nightMax` | Last night the row is offered (inclusive). **Omit** = no upper bound (stays available for nights 26+ with fallback wave content). |
 | `flags` | Extra gates (`requiresAll` / `requiresAny`); night range is separate. |
-| `kind` | `adventure` \| `menu` \| `town` \| `shopSession` \| `meta` |
+| `kind` | `adventure` \| `defense` \| `menu` \| `town` \| `shopSession` \| `meta` |
 | `mapSize` | `none` \| `tiny` \| `small` \| `medium` \| `large` \| `xlarge` — see [Map size classes](#map-size-classes). Required when `kind === "adventure"`. |
 | `adventureMapId` | Single map in `adventure-maps.json`. Omit when `routeId` is set or `mapSize === "none"`. |
+| `defenseMapId` | Defense map for a `defense` row. Street raids use a no-wall town map. |
+| `defenseEncounterId` | Wave plan in `day_defense_encounters.json` for a `defense` row. |
 | `routeId` | Multi-map journey in `adventure_routes.json` ([Multi-map adventures](#multi-map-adventures-travel-between-maps)). |
 | `requiresAreaId` | Optional unlocked area id (`save.adventure.unlockedAreaIds`); the planner hides the row until unlocked. |
-| `rewards` | Array of reward objects ([Reward archetypes](#reward-archetypes)); may reference `rewardsProfile` instead. |
-| `rewardsProfile` | Named bundle in `public/data/day_reward_profiles.json` (optional). May scale **gold** tiers by `night`; does **not** scale encounter difficulty. |
+| `rewards` | Array of reward objects ([Reward archetypes](#reward-archetypes)). Runtime success grants this array. |
+| `rewardsProfile` | Optional designer reference to `public/data/day_reward_profiles.json`. On success, the matching night band replaces reward kinds the band authors; other activity reward kinds still apply. Profiles do **not** scale encounter difficulty. |
 | `cooldownNights` | Optional. Clock starts on **Commit** (`save.day.activityCooldownAnchor[activityId] = save.night` or timestamp night); hide until enough **won-night** advances; UI “Available in N nights”. **Abandon rollback** removes anchor for that activity. Omit = no cooldown. |
 | `setsFlagOnComplete` | Optional activity-local flag (use `activity_*` prefix) for unlock chains. |
 
@@ -238,7 +240,7 @@ canStart(save) :=
   ∧ cooldown satisfied (if `cooldownNights` set — compare `save.night` to `save.day.activityCooldownAnchor[activityId]`)
 ```
 
-**UI:** grey out with “Opens night N” or “Ended after night N”. **Teaser:** show “Coming tomorrow” only when the activity or quest sets a `rumour_*` / `activity_*` teaser flag (not for every row at `nightMin - 1`).
+**UI:** the planner hides rows outside `nightMin` / `nightMax`, except a committed `activeRun` that can still be resumed. Cooldown rows stay listed with “Available in N nights”. `canStartActivity` still reports “Opens night N” / “Ended after night N” if a hidden row is committed. **Teaser:** rows whose `nightMin` is tomorrow stay listed with “Coming tomorrow.” Exclusive teasers still follow the current segment, and teasers sort after today's playable rows.
 
 **Legacy:** the current field in `day_activities.json` is `nightMin`; single-threshold `unlockNight` appeared only in old drafts.
 
@@ -262,7 +264,7 @@ Defense reference: **9×22** = `none` for adventures (defense-only).
 | `durationSegments === 3` | `segments` must include **only** `morning` as start; `mapSize` ≥ `large` unless `kind === "menu"` (pilgrimage cards). |
 | `durationSegments === 2` | Start ∈ `morning`, `afternoon`; not `evening` unless spec says overnight (none in v1). |
 | `exclusive: true` | `segments` lists exactly one segment name. |
-| `kind: adventure` | `mapSize` not `none`; `adventureMapId` required. |
+| `kind: adventure` | `mapSize` not `none`; `adventureMapId` or `routeId` required. |
 | `kind: menu` \| `town` \| `shopSession` | `mapSize: none`; rewards still allowed. |
 | `unlockShop` in rewards | Often paired with `segments: ["evening"]` on the shop session, not only the unlock activity. |
 | Fail v1 | Resolver skips activity `rewards` array; segment cost already applied at **Commit**. Per-trigger loot already granted stays. |
@@ -313,6 +315,17 @@ Use **narrow windows** for tutorial or tuned rewards; use **open max** for stapl
 
 **Existing town prep** (Fortify, shops, gear) remains **free** between segment commits ([free town actions](#free-town-actions-not-on-the-planner)).
 
+### Street raids
+
+Daytime `defense` rows send the hero onto a town street with no wall. Raiders hunt the hero. A win pays the activity rewards; a loss or leave spends the committed segments and pays nothing. Both raids are afternoon, exclusive, two segments, and cool down for two nights.
+
+| `id` | Label | Nights | Map | Encounter | Rewards |
+|------|-------|--------|-----|-----------|---------|
+| `reverse_siege` | Reverse siege (L) | 5–22 | `town-market-street` (Market street) | `reverse_siege_raid` | gold, stone ×3, wall repair boost |
+| `reverse_siege_press` | Street press (XL) | 10–22 | `town-lantern-lane` (Lantern lane) | `reverse_siege_press` | gold, stone ×5, hunt loot, wall repair boost |
+
+Street press is the harder outing: veteran bodies, chargers, and doubled bruiser veterans on Lantern lane. The side quest `quest_street_raids` (**Hold the streets**, nights 10–20) asks the player to win Reverse siege, then Street press, then turn in at the evening board for gold and stone.
+
 ### Menu / meta / shopSession commit
 
 All planner rows use the same **Commit** control:
@@ -343,7 +356,7 @@ Design rules:
 | Archetype | `kind` (data) | Player value | Typical source | Save / systems touchpoints |
 |-----------|---------------|--------------|----------------|----------------------------|
 | **Currency & gear** | `gold`, `loot` | Immediate spend / equip | Any activity | `gold`, `rollLoot` → bag ([ITEMS.md](./ITEMS.md)) |
-| **Special shop access** | `unlockShop` | Opens or upgrades a **vendor** not on the default town plate (segment-limited stock, better odds, unique catalogue) | Quest chain, evening exclusive, delve boss | `save.flags`, `save.shops` extension (`unlockedShopIds`, `activeVendorSessions`); town building or planner entry with `opensShop` + `requiresFlag` |
+| **Special shop access** | `unlockShop` | Opens or upgrades a **vendor** not on the default town plate (segment-limited stock, better odds, unique catalogue) | Quest chain, evening exclusive, delve boss | `save.shops.unlockedShopIds` and `save.shops.segmentShops`; planner `shopSession` cards |
 | **Temporary buffs** | `nightBuff` | Strong boost for **the next defense night only** (or “remaining day” where relevant) | Shrine, caravan, risky delve | `save.nightBuffs[]` with `{ buffId, nightsLeft }`; duplicate entries stack only under a `sum` rule; consumed in `applyNightBuffMods` at Defense start / ticked on won nights — data in `public/data/night_buffs.json` |
 | **Support characters** | `allyUnlock` / `allyContract` | NPC **ally** for next night and/or next adventure (tank, healer, trapper, quartermaster) | Escort quests, rescue nodes | `save.allies` — roster id, contract nights remaining, loadout hooks; Defense spawns ally shell reusing enemy/player entity patterns |
 | **Cap materials** | `townMaterial` | Stackable **materials** spent in town to raise **building level caps** or Yard/Fortify limits beyond vanilla `buildings.json` | Morning gather, mine delve | `save.materials: Record<materialId, number>`; spend at Witchlight / Yard / future town centre; raises per-building `maxLevel` or `maxStructuresByYardLevel` ceiling stored on save |
@@ -382,9 +395,9 @@ Resolver: `applyDayRewards(save, rewards, rng)` — idempotent per reward line w
 
 ### UI / planner
 
-- Activity cards show **reward chips** (archetype icons + short label: “Night buff”, “Heartwood ×2”, “Unlock: Twilight peddler”).
-- End screen groups haul by archetype (gear grid, buff banner, ally portrait, materials row).
-- Special shops appear on town plates or **inside the day menu** while `save.shops.activeVendorSessions` matches current segment.
+- Activity cards show **reward chips** with amounts, shop names, and chance when authored. Location lines use map or route `locationLabel`.
+- Adventure success returns to Town with a haul summary and any newly granted permanent on the Town status line.
+- Special shops appear as unlocked `shopSession` cards in the day planner while `save.shops.segmentShops` holds that session.
 
 ### Phasing (which archetypes when)
 
@@ -515,7 +528,7 @@ Single-map activities (`mist_hunt`, `quarry_run`, …) keep one `adventureMapId`
 Mirror night end:
 
 - Pure: `systems/adventureEndRules.ts` → `resolveAdventureEndSave` / `applyAdventureResultDetailed` in `GameState.ts`.
-- Presentation only: `AdventureRunEnd` panel (haul, time spent).
+- Presentation: the scene returns to Town. A new permanent may set the Town status line. There is no `AdventureRunEnd` haul panel yet.
 - Adventure code does **not** patch gold/gear field-by-field in the scene.
 
 On success, grants the activity’s **reward bundle** (all archetypes in [Reward archetypes](#reward-archetypes)); expected value per segment should beat passive town income — tune via sim later.
@@ -524,7 +537,7 @@ On success, grants the activity’s **reward bundle** (all archetypes in [Reward
 
 ## Quests
 
-Quests are **optional** story and economy threads that stitch together **day segments**, **adventures**, and existing town loops (trader Wants, Fortify, nights). They pay with the same [reward archetypes](#reward-archetypes) as activities, often mixing several in one chain. Implemented in **P5**. `public/data/quests.json` currently ships three side quests: `quest_courier_lost`, `quest_talent_lecture` and `quest_pilgrimage_relic`. The other quests in the mapping tables below are designs and are not in the game data yet.
+Quests are **optional** story and economy threads that stitch together **day segments**, **adventures**, and existing town loops (trader Wants, Fortify, nights). They pay with the same [reward archetypes](#reward-archetypes) as activities, often mixing several in one chain. Implemented in **P5**. `public/data/quests.json` ships the mapping-table quests, including the trade, fortify, companion, and delve spines. Menu, town, and meta activities advance `completeActivity` steps when they commit. A filled trader request advances `traderWant`. Material and item deliveries turn in on the quest board.
 
 ### Principles
 
@@ -543,7 +556,7 @@ Quests are **optional** story and economy threads that stitch together **day seg
     {
       "id": "quest_courier_lost",
       "label": "The lost courier",
-      "giver": "town_special_market_stall_night",
+      "giver": "town_market_stall",
       "nightMin": 4,
       "nightMax": 12,
       "expiresAfterNights": 4,
@@ -577,7 +590,7 @@ Quests are **optional** story and economy threads that stitch together **day seg
 
 | Field | Meaning |
 |-------|---------|
-| `nightMin` / `nightMax` | Quest appears on board / auto-offers only in this campaign night window (same semantics as activities). |
+| `nightMin` / `nightMax` | Quest appears on the board and auto-offers only in this campaign night window. An accepted quest stays listed until it completes or expires. |
 | `expiresAfterNights` | **Required.** From `startedNight` (or accept night), quest **expires** after this many **town calendar advances** (won nights that reset `day`), unless completed. Alternative: `expiresAtNight` (inclusive last night) — use one, not both. |
 | `expiresOnAbandon` | Optional: if player abandons a linked `activityId`, expire immediately. |
 | `prerequisiteQuestIds` | All must be `completed` before this quest is **available**. |
@@ -705,6 +718,8 @@ Each row is one **quest** (`chainRole: short`). **Seg** = segments spent that da
 | `chain_well` | `quest_well_patron` | 2+ | 3 | 3+ | 3 | M×3 | **Haunted Well** (blessing menu) ×3 mornings | — | → `well_blessing_both` |
 | `chain_scout` | `quest_scout_network` | 6+ | 5 | 5+ | 0 | M×5 | Gallows scout reports (intel only) | — | → permanent wave intel |
 
+Side quest `quest_street_raids` (nights 10–20, 6-night expiry) is not a chain: win Reverse siege on Market street, win Street press on Lantern lane, then evening turn-in for gold and stone. See [Street raids](#street-raids).
+
 **Long chain design target:** memorable set-piece map or multi-day obligation; **3+ archetypes** on capstone; justifies narrow `nightMax` where permanents appear.
 
 ---
@@ -735,18 +750,18 @@ All activities in this table ship in `day_activities.json`; some of the quest an
 | `mist_hunt` | courier | M | 1 | Morrow Copse | `adv-mist-grove` | `gold`, `loot` | `shop-itinerant` |
 | `heartwood_cutting` | kindling | M | 1 | Lantern Pine Ridge | `adv-pine-edge` | `townMaterial` | `wall_repair_boost` |
 | `grave_plot_survey` | churchyard | M | 1 | Saint Vey’s Outer Yard | `adv-churchyard` | `mortar`, chance cap | `fortify_cap_+1` |
-| `refugee_column` | refugee | M | 1 | West Debt Road → Shanty Culvert | `route_refugee_column` | `allyContract` 1n | militia captain |
+| `refugee_column` | refugee | M | 1 | West Debt Road → Shanty Culvert | `route_refugee_column` | `allyContract` Captain Thess 1n, `unlockArea`, `shop-caravan` | militia captain (shipped as the activity contract) |
 | `caravan_escort` | caravan | A | 2 | Salt Ell Road → Copper Ford | `route_caravan_escort` | `gold`, caravan shop | charter `gold` |
 | `quarry_run` | quarry | A | 2 | Broken Tooth Quarry | `adv-quarry-pit` | `stone` | Yard flag |
 | `duelling_pit` | duel | A | 1 | Back Pit | `adv-pit-circle` | weapon `loot` | unique polearm |
-| `smugglers_crawl` | smuggler | A | 2 | Undercellars → Undercroft → Jetty | `route_smuggler_crawl` | shop, `loot` | — |
-| `barrow_descent` | barrow | M | 3 | Kings’ Sleeve → Barrow Deep | `route_barrow_descent` | `loot`×2, permanent pool | relic `gold` |
+| `smugglers_crawl` | smuggler | A | 2 | Undercellars → Undercroft → Jetty | `route_smuggler_crawl` | `shop-smuggler`, `loot`, Nell Wire 2n | — |
+| `barrow_descent` | barrow | M | 3 | Kings’ Sleeve → Barrow Deep | `route_barrow_descent` | `loot`×2, `relic_slot`, `bag_row_5`, `fortify_cap_+1`, ruin shop | relic `gold` |
 | `burn_the_hive` | hive | M | 3 | Hive Rim → Brood Hollow | `route_hive_burn` | `resin`, `flag` | `swarm_weak` |
 | `lost_settlement` | hamlet | M | 3 | Cinderford Gate → Forum → Reliquary | `route_cinderford` | ruin shop, request slot | deed gate |
-| `siege_rehearsal` | siege | M | 3 | Mustermead | `adv-rehearsal-field` | materials by score | `squire` |
-| `pilgrimage_loop` | pilgrim | M | 3 | Waystone Heath → Sunken Chapel | `route_pilgrimage` | camp bundles | `talentPoint` |
+| `siege_rehearsal` | siege | M | 3 | Mustermead | `adv-rehearsal-field` | `stone`, `heartwood`, `rehearsal_focus`, Squire Bram 2n | `squire` (shipped as the activity contract) |
+| `pilgrimage_loop` | pilgrim | M | 3 | Waystone Heath → Sunken Chapel | `route_pilgrimage` | `gold`, `mortar`, `loot`, `talentPoint`, Sister Hale 2n | `talentPoint` |
 | `witching_hour_delve` | (future) | E | 1 | Widow’s Walk Crypt | `adv-witching-crypt` | spell `loot` | — |
-| `memorial_rite` | memorial | E | 1 | Saint Vey’s (rite) | — | `nightBuff` | — |
+| `memorial_rite` | memorial | E | 1 | Saint Vey’s (rite) | — | `nightBuff` `morale_break`, `shop-twilight` | — |
 | `well_blessing` | well patron | M | 1 | Haunted Well | — | `nightBuff` pick | permanent both |
 | `scout_report` | scout net | M | 0 | Gallows (intel) | — | `flag` | permanent intel |
 
@@ -805,6 +820,8 @@ materials?: Record<string, number>;
 nightBuffs?: Array<{ buffId: string; nightsLeft: number }>;
 /** Support roster contracts. */
 allies?: Array<{ allyId: string; nightsLeft: number }>;
+/** Last squad order. Omitted on old saves and when the order is Follow. */
+allySquadOrder?: "hold" | "charge" | "regroup";
 /** One-time unlock ids (bag rows, vendors, mechanics). */
 permanents?: string[];
 /** Extra shop sessions / unlocked vendor ids. */
@@ -831,13 +848,13 @@ Pure rules live under `src/systems/` (and `src/gear/` for loot). Scenes call the
 | `adventure-maps.json` | Tile fields + spawn zones + `locationLabel` |
 | `adventure_routes.json` | Multi-map legs + travel |
 | `adventure_encounters.json` | Per-map or per-leg spawn groups (references `enemies.json` ids) |
-| `adventure_random_events.json` | Optional **G2** pool: ≤1 roll per `mist_hunt` run (e.g. `ambush`, `shrine_choice`) |
-| `day_reward_profiles.json` | Night-band reward bundles |
+| `adventure_random_events.json` | Optional pool: ≤1 roll (~25%) per adventure run. All 14 shipped adventures have at least one row |
+| `day_reward_profiles.json` | Night-band reward bundles. Success resolves the matching band for the activity `rewardsProfile`. |
 | `quests.json` | Chains and steps |
 | `night_buffs.json` | Buff definitions for `save.nightBuffs` |
 | `town_materials.json` | Material ids, cap-spend targets |
 | `allies.json` | Ally combat + contract metadata |
-| `day_shops.json` | Segment vendors (`shop-twilight`, …) — or extend `shops.json` with `segmentOnly` |
+| `day_shops.json` | Segment vendors (`shop-twilight`, …) |
 | `permanents.json` | Registry of `permanentUpgrade` ids → unlock behaviour |
 
 `check:data` must validate cross-refs (activity → route → map → encounter; quest → activity).
@@ -935,23 +952,38 @@ Grant once via `applyDayRewards`; duplicates no-op. Checked in shop/talent/gear 
     {
       "id": "militia-captain",
       "displayName": "Captain Thess",
-      "defenseSpawn": { "lane": "north", "offsetWu": 120 },
-      "enemyTemplateId": "grunt_t3",
-      "hpMul": 2.5,
-      "damageMul": 0.8,
-      "ai": "escortHold",
+      "defenseSpawn": { "lane": "south", "offsetWu": 120 },
+      "enemyTemplateId": "bruiser",
+      "hpMul": 2.2,
+      "damageMul": 1.1,
+      "role": "tank",
+      "ai": "tankHold",
+      "kit": { "interceptRangeWu": 280 },
       "contractNightsDefault": 3
     }
   ]
 }
 ```
 
-| Rule | MVP behaviour |
-|------|----------------|
+Companions are the daytime loop's biggest power fantasy: finish an adventure, and a tank, healer, or trapper fights beside the hero on later adventures and on the next campaign night.
+
+| Role | Ally | Adventure source | Night join |
+|------|------|------------------|------------|
+| Tank | Captain Thess (`militia-captain`) | `refugee_column` | Next campaign night while the contract lasts |
+| Healer | Sister Hale (`chapel-medic`) | `pilgrimage_loop` | Next campaign night while the contract lasts |
+| Trapper | Nell Wire (`snare-setter`) | `smugglers_crawl` | Next campaign night while the contract lasts |
+| Tank | Squire Bram (`squire`) | `siege_rehearsal` | Next campaign night while the contract lasts |
+
+| Rule | Behaviour |
+|------|-----------|
 | Contract | `save.allies[]`: `{ allyId, nightsLeft }`; decrement on a **won** night only and drop at zero |
-| Adventure | Allies **optional P5+** on adventure routes; MVP defense-only |
+| Adventure | Active contracts spawn beside the hero on later adventure encounters |
+| Night defense | Companions join a **campaign** night when at least one contract still has nights left. Endless and wave-planner runs do not spawn them |
+| Roles | Tanks peel supports and intercept the enemy closest to the hero, holding the threat side. Healers and trappers stay behind the front, kite when pressed, heal or snare from range, and only melee if cornered |
+| Orders | One compact HUD button cycles **Follow** (default: stay near the hero), **Hold** (keep the posted spot and fight inside a leash), **Charge** (push further toward the threat), and **Back** (regroup on the hero). Roles stay the same under every order. The choice is saved as `save.allySquadOrder`; older saves load as Follow |
+| Art | Each companion uses packed 8-direction idle, walk and attack sheets under `public/assets/sprites/allies/<allyId>/`, drawn at the hero's idle scale. Supports play the attack clip for heal and snare; tanks play it for swings. There is no death clip: a dead ally tints and fades, then despawns |
 | Death | Ally despawn; contract unchanged (not killed permanently) |
-| Briefing step | `night_watch_briefing` sets `save.allies[].spawnLane` override |
+| Briefing step | Shipped as `night_watch_briefing`. The activity sets `save.allies[].spawnLane` to `north`; otherwise allies use their `allies.json` `defenseSpawn` lane |
 
 ### Special shops (`day_shops.json` or `shops.json`)
 
@@ -962,13 +994,15 @@ Planner row `kind: shopSession` (or activity linked to `shopId`) uses the same *
 3. Open shop overlay (gear pipeline as trader); purchases write to save immediately.
 4. **Close** session when player dismisses **or** when the calendar segment advances past the session’s allowed segment (evening-only shops disappear after evening ends).
 
-| Shop `id` | Unlock | Typical activity segment |
-|-----------|--------|---------------------------|
-| `shop-itinerant` | `quest_courier_lost` | Morning |
-| `shop-caravan` | `quest_caravan_rights` / escort | Afternoon |
-| `shop-twilight` | flag `shop_twilight_unlock` | Evening |
-| `shop-smuggler` | smuggler chain | Afternoon + evening |
-| `shop-ruin-merchant` | Cinderford deed | Any (rare stock) |
+A shop opens when `save.shops.unlockedShopIds` contains its id, when the quest named in `day_shops.json` `unlock` is completed, or when `save.flags` contains that `unlock` value. Current unlock paths:
+
+| Shop `id` | Current unlock | Typical activity segment |
+|-----------|----------------|---------------------------|
+| `shop-itinerant` | `quest_courier_lost` turn-in | Morning |
+| `shop-caravan` | `refugee_column` or `caravan_escort` (`quest_caravan_rights` is still a design) | Afternoon |
+| `shop-twilight` | `memorial_rite` (`unlock` field is `shop_twilight_unlock`) | Evening |
+| `shop-smuggler` | `smugglers_crawl`, `debt_road_patrol`, or `quest_smuggler_debt` | Afternoon + evening |
+| `shop-ruin-merchant` | `barrow_descent`, `lost_settlement`, or `quest_lost_hamlet_deed` | Any |
 
 `save.shops.unlockedShopIds` permanent; `segmentShops` holds **today’s** rolled sessions only. Stock tables keyed in `day_shops.json`.
 
@@ -987,6 +1021,7 @@ Planner row `kind: shopSession` (or activity linked to `shopId`) uses the same *
 | Player HP | **Full heal** at adventure start (each Commit → scene load); town HP unchanged until next night |
 | Abandon UI | HUD **Pause** button → pause menu → **Abandon outing** → `dayRules.abandonRun` (rollback when snapshot exists) |
 | Structures / breach | Not loaded in adventure |
+| Targeting / shots | Shared nav grid is the sight grid: hero targeting, shots, and blasts skip bodies behind stage props |
 
 ### Night integration (`prepareDefenseNight` / night end)
 
@@ -1011,7 +1046,7 @@ Endless / wave planner: **skip** day model entirely (no `day` on those runs; Gal
 
 ## Work breakdown, dependencies, and parallel tracks
 
-**Historical plan:** every work package and gate below is done and merged on `main`. See [ADVENTURE_WORK_STATUS.md](./ADVENTURE_WORK_STATUS.md).
+**Historical plan:** WP0–WP22 and gates G0–G4 are done and merged on `main`. Follow-ups FU1–FU8 are implemented on this branch.
 
 Work is split into **work packages (WP)**. Each WP lists **depends on** (must merge first), **unblocks**, and **parallel OK** (safe to run in another branch/PR at the same time once dependencies are met).
 
@@ -1114,6 +1149,7 @@ flowchart TD
 | **WP18** | E2E: `day-planner-start-night` | WP4 | G1 sign-off | WP7+ (different spec files) |
 | **WP19** | E2E: `adventure-mist-hunt` (win + Flee wipe) | G2 | — | WP19 with WP18 sequential specs OK |
 | **WP20** | E2E: `quest-courier-lost` | G4 | — | — |
+| **WP22** | Companions from adventures: tank / healer / trapper contracts join later adventures and campaign nights | WP16 | — | Most WPs |
 
 ### Integration gates (serial checkpoints)
 
@@ -1158,7 +1194,7 @@ After **G3**, **WP13** and **WP15** serial (rules before quest content); **WP14*
 | **P3** | G3 / WP9, WP11–WP12, WP21 | Refugee route + evening + material cap spend |
 | **P4** | WP17 | Whole-day barrow (stretch) |
 | **P5** | G4 / WP13–WP15, WP20 | Courier quest + buffs |
-| **P6** | WP16+ | Allies, sim, content fill |
+| **P6** | WP16, WP22 | Allies and adventure companions; sim and remaining content stay follow-ups |
 
 ### MVP checklist by WP (detail)
 
@@ -1209,7 +1245,7 @@ After **G3**, **WP13** and **WP15** serial (rules before quest content); **WP14*
 |-------|-------------|
 | Pure rules | Commit charges segment; abandon rollback; fail keeps spend; loss leaves `day` unchanged; `activeRun` survives won night; quest expiration tick; `applyDayRewards` + auto-sell |
 | Scene | `DayPlanner` / `AdventureScene` `*.scene.test.ts`; route leg handoff |
-| E2E | `day-planner-start-night`, `adventure-mist-hunt`, `quest-courier-lost` — [E2E](#day-planner-ux-and-e2e) |
+| E2E | `day-planner-start-night`, `adventure-mist-hunt`, `quest-courier-lost`, `refugee-column`, `adventure-combat` — [E2E](#day-planner-ux-and-e2e) |
 | Data | `check:data`, `docParity`, encounter ↔ enemy ids |
 
 ---
@@ -1258,9 +1294,9 @@ Ship **all** of these in **WP8** before **G2** sign-off. `encounter.objective` (
 
 **G2 content expectation:** `enc_mist_grove` exercises `clearGroups` + `interact` (chest); refugee leg 2 uses at least one of `escortHp` / `reachExit` / `clearGroups` per authored JSON.
 
-**Random events:** after encounter load, **one Bernoulli roll ~25%**; on success pick **one** entry from `adventure_random_events.json` tagged with the run's `activityId` (else no event).
+**Random events:** after encounter load, **one Bernoulli roll ~25%**; on success pick **one** entry from `adventure_random_events.json` tagged with the run's `activityId` (else no event). A hit shows `Event: <id>` on the Adventure HUD and applies the row effect: ambush spawn, shrine night buff, or cache loot.
 
-**Map layout:** every row in `adventure-maps.json` supplies `spawnZones`, normalized `zonePositions`, `playerStart`, `props`, `ground`/`accent` colors, and optional `artImage`. Maps without layout fields fall back to the legacy stage geometry.
+**Map layout:** every row in `adventure-maps.json` supplies `spawnZones`, normalized `zonePositions`, `playerStart`, `props`, `ground`/`accent` colors, optional `artImage` (WebP scenic backdrop shown on the entry intro card), optional `tileset` (4×4 top-down Wang tileset WebP under `public/assets/adventure/tilesets/`, generated via `ArtGenerationPipeline` `POST /create-tileset`), and optional `propSprites` (map-object WebP obstacle props under `public/assets/adventure/props/`, generated via `POST /map-objects`), optional `size` (world width and height in 32px tiles; maps may be smaller than the viewport or several times larger, with a camera that follows the hero inside the map bounds), and optional `trails` (normalised polylines, including branches and loops, smoothed into the Wang trail). Each map has its own start, spawn positions, route and size. The ground is baked by interpolating the Wang corner values between tile corners, so trail and patch edges follow diagonal cuts along the curved trail instead of square steps (`adventureGroundSmooth.ts`, falling back to plain Wang tiles when pixels cannot be read). Ground variety uses a chained patch Wang tileset per theme, and decorative scatter plus edge framing are cosmetic only. Maps without layout fields fall back to the legacy stage geometry.
 
 ### Map / leg → encounter → enemies → loot
 
@@ -1285,7 +1321,7 @@ Ship **all** of these in **WP8** before **G2** sign-off. `encounter.objective` (
 
 ### `loot.json` keys to add (campaign adventure tables)
 
-**Current data:** `loot.json` contains `adventure-hunt-t1`, `adventure-hunt-t2`, `adventure-escort-t2`, `adventure-weapons-bias`, `adventure-spell-risk` and `adventure-delve-t3`. The tables `adventure-materials-t1`, `adventure-materials-t2`, `adventure-oath` and `adventure-bandit` are not in the data; `heartwood_cutting`, `grave_plot_survey` and `quarry_run` pay `townMaterial` rewards instead.
+**Current data:** `loot.json` contains `adventure-hunt-t1`, `adventure-hunt-t2`, `adventure-escort-t2`, `adventure-weapons-bias`, `adventure-spell-risk`, `adventure-delve-t3` and `adventure-oath`. The tables `adventure-materials-t1`, `adventure-materials-t2` and `adventure-bandit` are not in the data; `heartwood_cutting`, `grave_plot_survey` and `quarry_run` pay `townMaterial` rewards instead. The duel quest grants the unique polearm `pit_laurel` instead of a table roll.
 
 | Table id | Used by | Rarity bias |
 |----------|---------|-------------|
@@ -1310,7 +1346,7 @@ Activity `rewards` in `day_activities.json` should prefer **`lootOnComplete`** o
 
 - **Open:** Gallows tap → `DayPlannerOverlay` (new) on paused Town (same input stack as Fortify / spell sort).  
 - **Layout (portrait):** header (gold, night #, segment strip) → tabs → scroll list → pinned **Start night**.  
-- **Tabs (MVP):** `Activities` | `Quests` (P3+) | optional `Shops` (P5+ evening sessions).  
+- **Tabs:** `Activities` | `Quests`. Unlocked `shopSession` rows appear as activity cards; there is no separate Shops tab.
 - **Resume:** if `day.activeRun` set → top **banner** (“Continue your outing”) + **Resume** on matching activity card.  
 - **Segment strip:** three pills `Morning` / `Afternoon` / `Evening`; filled = spent; underline = current.  
 - **Activity card:** title, location line, segment + duration chips, reward archetype icons, **Commit** CTA.  
@@ -1358,6 +1394,7 @@ Optional dev helpers (local debugging only, not used in CI night specs):
 | `e2e/adventure-mist-hunt.spec.ts` | Commit `mist_hunt` → **win** (loot) → planner → night; second flow or same spec: **Flee** → segments spent, no activity bundle, return planner |
 | `e2e/quest-courier-lost.spec.ts` | **Accept** side quest → hunt → evening turn-in → `quest_*` flag / shop |
 | `e2e/refugee-column.spec.ts` | Commit `refugee_column` → two-leg route → `unlockArea` + ally; `debt_road_patrol` visible after |
+| `e2e/adventure-combat.spec.ts` | Adventure spell, potion, bomb, and ability taps; contract ally spawn, fight, and Flee keeps the contract |
 | `e2e/day-segment-exclusive.spec.ts` (planned; not in the repo) | Morning activity greys evening-only row |
 
 ### Menu perf
@@ -1368,58 +1405,58 @@ Planner list should stay within `menu-build-baseline.json` counters (target: ≤
 
 ## Content ideas — things to do and things that can happen
 
-Backlog for designers and implementers. Not a commitment to ship every row. Each row is a **full mapping**: `id`, **night window**, `kind`, start **segment**, duration, **map**, **rewards**. **`Nights`** column = inclusive `nightMin`–`nightMax` (`+` = no max).
+Backlog for designers and implementers. Not a commitment to ship every row. Each row is a **full mapping**: `id`, **night window**, `kind`, start **segment**, duration, **map**, **rewards**. **`Nights`** column = inclusive `nightMin`–`nightMax` (`+` = no max). Notes mark **shipped** rows against current `day_activities.json`; unmarked rows are still designs (FU2).
 
 ### Morning-only (dawn, markets waking, scouts out)
 
 | `id` | Nights | `kind` | Start | Dur | Excl | `mapSize` | `adventureMapId` | `rewards` (success) | Notes |
 |------|--------|--------|-------|-----|------|-----------|------------------|---------------------|-------|
-| `mist_hunt` | 4–10 | adventure | morning | 1 | yes | small | `adv-mist-grove` | `gold` (night×25); `loot`×1 `adventure-hunt-t1` | Intro combat roam |
-| `heartwood_cutting` | 3–14 | adventure | morning | 1 | yes | small | `adv-pine-edge` | `townMaterial` `heartwood`×2–4 | Tapers when quarry opens |
-| `refugee_column` | 5–15 | adventure | morning | 1 | yes | medium | `route_refugee_column` (West Debt → Shanty Culvert) | `allyContract` `militia-captain` 1n; `flag` `activity_refugees_admitted`; `unlockArea` `west_debt_road` | Two maps + travel |
-| `dawn_auction` | 8–18 | menu | morning | 1 | yes | none | — | Win: `loot`×1 auction pool; Lose: `gold` −bid | No combat |
-| `well_blessing` | 2+ | menu | morning | 1 | yes | none | — | Choice `nightBuff`: `wall_repair_boost` **or** `adventure_regen` | Staple; no `nightMax`; cooldown 2 nights (shipped) |
-| `scout_report` | 6+ | meta | morning | 0 | yes | none | — | `flag` `scout_intel_n{N}` (UI wave hint) | Shipped; cooldown 1 night |
-| `grave_plot_survey` | 8–18 | adventure | morning | 1 | yes | tiny | `adv-churchyard` | `townMaterial` `mortar`×1; 15% `permanentUpgrade` `fortify_cap_+1` | After Yard online (~3+) |
+| `mist_hunt` | 4–10 | adventure | morning | 1 | yes | small | `adv-mist-grove` | `gold` (night×25); `loot`×1 `adventure-hunt-t1` | Shipped. Intro combat roam |
+| `heartwood_cutting` | 3–14 | adventure | morning | 1 | yes | small | `adv-pine-edge` | `townMaterial` `heartwood`×3 | Shipped. Tapers when quarry opens |
+| `refugee_column` | 5–15 | adventure | morning | 1 | yes | medium | `route_refugee_column` (West Debt → Shanty Culvert) | `allyContract` `militia-captain` 1n; `flag` `activity_refugees_admitted`; `unlockArea` `west_debt_road`; `unlockShop` `shop-caravan` | Shipped. Two maps + travel |
+| `dawn_auction` | 8–18 | menu | morning | 1 | yes | none | — | `loot`×1 `adventure-hunt-t1` | Shipped. No combat; bid branches stay later |
+| `well_blessing` | 2+ | menu | morning | 1 | yes | none | — | `nightBuff` `wall_repair_boost`; also `well_ward` when `well_blessing_both` is owned; grants `well_blessing_both` | Shipped. Staple; no `nightMax`; cooldown 2 nights |
+| `scout_report` | 6+ | meta | morning | 0 | yes | none | — | `setsFlagOnComplete` `scout_intel` | Shipped; cooldown 1 night |
+| `grave_plot_survey` | 8–18 | adventure | morning | 1 | yes | tiny | `adv-churchyard` | `townMaterial` `mortar`×1 | Shipped. After Yard online (~3+) |
 
 ### Afternoon-only (heat, trade roads, workers in the yard)
 
 | `id` | Nights | `kind` | Start | Dur | Excl | `mapSize` | `adventureMapId` | `rewards` (success) | Notes |
 |------|--------|--------|-------|-----|------|-----------|------------------|---------------------|-------|
-| `caravan_escort` | 6–16 | adventure | afternoon | 2 | yes | medium | `route_caravan_escort` (Salt Ell → Copper Ford) | `gold` (night×40); `unlockShop` `shop-caravan` | Two maps + travel |
-| `quarry_run` | 5–14 | adventure | afternoon | 2 | yes | medium | `adv-quarry-pit` | `townMaterial` `stone`×4–6 | Overlaps heartwood band |
-| `bandit_toll` | 4–12 | menu | afternoon | 1 | yes | none | — | Pay: `gold` −80; Fight: `loot` `adventure-bandit`; Intimidate: `flag` `toll_intimidated` | Branch rewards |
-| `debt_road_patrol` | 5–15 | menu | afternoon | 1 | yes | none | — | `gold` (night×20) | Requires `west_debt_road`; opens after `refugee_column` |
-| `plague_clinic_trial` | 7–20 | menu | afternoon | 1 | yes | none | — | `nightBuff` pick: `resist_curse` / `resist_slow` | `flags` Plague Clinic built |
-| `yard_rush` | 4–16 | town | afternoon | 1 | yes | none | — | `flag` `fortify_repair_discount_50` (tonight quote) | `nightMin` aligns Yard unlock |
-| `duelling_pit` | 10–22 | adventure | afternoon | 1 | yes | tiny | `adv-pit-circle` | `loot`×1 `adventure-weapons-bias` | Late mid / late band |
-| `smugglers_crawl` | 12–22 | adventure | afternoon | 2 | yes | medium | `route_smuggler_crawl` (3 underworld legs) | `unlockShop` `shop-smuggler`; `loot`×1 quiet bonus table | Alarm swaps loot table id |
+| `caravan_escort` | 6–16 | adventure | afternoon | 2 | yes | medium | `route_caravan_escort` (Salt Ell → Copper Ford) | `gold` (night×40); `unlockShop` `shop-caravan` | Shipped. Two maps + travel |
+| `quarry_run` | 5–16 | adventure | afternoon | 2 | yes | medium | `adv-quarry-pit` | `townMaterial` `stone`×5 | Shipped. Window reaches the churchyard quest so the fortify spine can finish |
+| `bandit_toll` | 4–12 | menu | afternoon | 1 | yes | none | — | `loot`×1 `adventure-hunt-t1` | Shipped. Pay / fight / intimidate branches stay later |
+| `debt_road_patrol` | 5–15 | menu | afternoon | 1 | yes | none | — | `gold` (night×20); `unlockShop` `shop-smuggler`; `permanentUpgrade` `trader_request_slot` | Shipped. Requires `west_debt_road`; opens after `refugee_column` |
+| `plague_clinic_trial` | 7–20 | menu | afternoon | 1 | yes | none | — | `nightBuff` `well_ward` | Shipped. Buff pick stays later |
+| `yard_rush` | 4–16 | town | afternoon | 1 | yes | none | — | `flag` `fortify_repair_discount_50` and `nightBuff` `wall_repair_boost` | Shipped. Tonight repair quote is 50% off; the flag clears when the night resolves |
+| `duelling_pit` | 10–22 | adventure | afternoon | 1 | yes | tiny | `adv-pit-circle` | `loot`×1 `adventure-weapons-bias` | Shipped. Late mid / late band |
+| `smugglers_crawl` | 12–22 | adventure | afternoon | 2 | yes | medium | `route_smuggler_crawl` (3 underworld legs) | `unlockShop` `shop-smuggler`; `loot`×1 `adventure-hunt-t2`; `allyContract` `snare-setter` 2n | Shipped |
 
 ### Evening-only (lamps lit, councils, last doors open)
 
 | `id` | Nights | `kind` | Start | Dur | Excl | `mapSize` | `adventureMapId` | `rewards` (success) | Notes |
 |------|--------|--------|-------|-----|------|-----------|------------------|---------------------|-------|
-| `twilight_peddler` | 9+ | shopSession | evening | 1 | yes | none | — | Opens `shop-twilight` this segment; buy `nightBuff` scroll consumables | `unlockShop` prerequisite flag |
-| `town_council` | 8–18 | menu | evening | 1 | yes | none | — | Pick 1: `flag` trader_discount_10 / `townMaterial` quota +2 / `nightBuff` `wall_hp_tomorrow` | Civic boon |
-| `memorial_rite` | 3+ | menu | evening | 1 | yes | none | — | `nightBuff` `morale_break` | Shipped evening activity; cooldown 2 nights |
-| `witching_hour_delve` | 10–18 | adventure | evening | 1 | yes | small | `adv-witching-crypt` | `loot` `adventure-spell-risk`; `nightBuff` `spell_power` | Spell-build window |
-| `buy_request_deadline` | 6+ | meta | evening | 0 | no | none | — | `gold` +15% on fulfilled Wants turn-in | Hooks trader UI |
-| `night_watch_briefing` | 8–20 | menu | evening | 0 | yes | none | — | Sets `allyContract` spawn lane `north` \| `south` | Requires active ally |
-| `gallows_oath` | 5+ | menu | evening | 0 | no | none | — | Accept: malus `nightBuff` `wall_hp_cap_-5pct`; bonus `loot` tier +1 tonight | From day planner / Gallows |
+| `twilight_peddler` | 9+ | shopSession | evening | 1 | yes | none | — | Opens `shop-twilight` this segment | Shipped. Needs `shop-twilight` unlocked; cooldown 2 nights |
+| `town_council` | 8–18 | menu | evening | 1 | yes | none | — | `gold` 25; `townMaterial` `mortar`×1 | Shipped. Civic boon; pick-one branches stay later |
+| `memorial_rite` | 3+ | menu | evening | 1 | yes | none | — | `nightBuff` `morale_break`; `unlockShop` `shop-twilight` | Shipped evening activity; cooldown 2 nights |
+| `witching_hour_delve` | 10–18 | adventure | evening | 1 | yes | small | `adv-witching-crypt` | `loot` `adventure-spell-risk`; `nightBuff` `spell_power` | Shipped. Spell-build window |
+| `buy_request_deadline` | 6+ | meta | evening | 0 | no | none | — | `flag` `buy_request_deadline` | Shipped. Wants payouts are +15 points until the night resolves |
+| `night_watch_briefing` | 8–20 | menu | evening | 0 | yes | none | — | `allySpawnLane` `north` | Shipped. Requires an active companion; lane choice stays later |
+| `gallows_oath` | 5+ | menu | evening | 0 | no | none | — | `nightBuff` `wall_hp_cap_-5pct`; `gold` night×15 | Shipped. Loot-tier bonus stays later |
 
 ### Whole-day commitments (morning start only, `durationSegments: 3`)
 
 | `id` | Nights | `kind` | Start | Dur | Excl | `mapSize` | `adventureMapId` | `rewards` (success) | Notes |
 |------|--------|--------|-------|-----|------|-----------|------------------|---------------------|-------|
-| `barrow_descent` | 12–20 | adventure | morning | 3 | no | large | `route_barrow_descent` (Kings’ Sleeve → Deep) | `loot`×2 `adventure-delve-t3`; `permanentUpgrade` one of pool | Miniboss on leg 2 |
-| `burn_the_hive` | 14–22 | adventure | morning | 3 | no | large | `route_hive_burn` (Rim → Brood Hollow) | `townMaterial` `resin`×8; `flag` `hive_burned` | Torch / egg objectives |
-| `lost_settlement` | 16–25 | adventure | morning | 3 | no | large | `route_cinderford` (Gate → Forum → Reliquary) | `unlockShop` `shop-ruin-merchant`; `permanentUpgrade` `trader_request_slot` | Three travel beats |
-| `siege_rehearsal` | 10–18 | adventure | morning | 3 | no | xlarge | `adv-rehearsal-field` | Score S/A/B → `townMaterial` 6/4/2; `nightBuff` `rehearsal_focus` | No wall lose condition |
-| `pilgrimage_loop` | 8–16 | menu | morning | 3 | no | none | `graph-pilgrimage-01` | Camp AM: `gold`; PM: `townMaterial`; Eve: `nightBuff` + choice `loot` | Card beats; optional `small` skirmish legs |
+| `barrow_descent` | 12–20 | adventure | morning | 3 | no | large | `route_barrow_descent` (Kings’ Sleeve → Deep) | `loot`×2 `adventure-delve-t3`; `relic_slot`; `bag_row_5`; `fortify_cap_+1`; `shop-ruin-merchant` | Shipped. Boss on leg 2 |
+| `burn_the_hive` | 14–22 | adventure | morning | 3 | no | large | `route_hive_burn` (Rim → Brood Hollow) | `townMaterial` `resin`×8; `flag` `activity_hive_burned` | Shipped. Torch / egg objectives |
+| `lost_settlement` | 16–25 | adventure | morning | 3 | no | large | `route_cinderford` (Gate → Forum → Reliquary) | `unlockShop` `shop-ruin-merchant`; `permanentUpgrade` `trader_request_slot` | Shipped. Three travel beats |
+| `siege_rehearsal` | 10–18 | adventure | morning | 3 | no | xlarge | `adv-rehearsal-field` | `stone`×4; `heartwood`×4; `nightBuff` `rehearsal_focus`; `allyContract` `squire` 2n | Shipped. Survive 40s; no wall lose condition |
+| `pilgrimage_loop` | 8–16 | adventure | morning | 3 | no | large | `route_pilgrimage` (Waystone Heath → Sunken Chapel) | `gold` (night×30); `mortar`×2; `loot` `adventure-hunt-t2`; `talentPoint`; `allyContract` `chapel-medic` 2n | Shipped. Two combat legs |
 
 ### Reward profiles (scale by `save.night`)
 
-Profiles group repeated bundles; activities reference by id.
+Profiles group repeated bundles; activities may name a profile in `rewardsProfile`. Success resolves the matching night band. The table below is the designer reference.
 
 | Profile id | Night band (loot scaling) | Resolved bundle (typical) | Used by activities (night window) |
 |------------|----------------------------|---------------------------|----------------------------------|
@@ -1455,7 +1492,7 @@ After a **3-segment** activity, **evening** still stays unspent; only morning+af
 
 ### Things that can happen **during** an adventure (events)
 
-**MVP:** only **`mist_hunt`** uses this table — **≤1 random roll per run** (`adventure_random_events.json`). Other activities use authored encounters only until post-G4.
+**Shipped:** all 14 adventure activities have at least one `adventure_random_events.json` row. Each run rolls once at ~25%. A hit labels the HUD and applies ambush, shrine, or cache effects. The table below remains the broader design catalog.
 
 Placed on `adventureMapId` node graph or random tables. Events **modify** the parent activity’s reward resolve step (add lines or swap table id); they do not change segment/map sizing.
 
@@ -1476,12 +1513,12 @@ Placed on `adventureMapId` node graph or random tables. Events **modify** the pa
 
 | `id` | Nights | `kind` | Start | Dur | `mapSize` | `rewards` | Notes |
 |------|--------|--------|-------|-----|-----------|-----------|-------|
-| `fortify_inspector` | 4+ | meta | any | 0 | none | — (UI hint only) | Yard era |
-| `talent_lecture` | 6–22 | town | afternoon | 1 | none | `talentPoint` 1, opens the talent panel | **Commit** → talent panel; cooldown 2 nights (shipped) |
-| `evening_vigil` | 7–22 | menu | evening | 1 | none | `talentPoint` 1 | Quiet evening reflection; cooldown 2 nights (shipped) |
-| `blacksmith_rush_order` | 8+ | town | morning | 1 | none | `flag` `blacksmith_masterwork_reroll` | Gold sink in blacksmith UI |
+| `fortify_inspector` | 4+ | meta | any | 0 | none | `setsFlagOnComplete` `activity_fortify_inspected` | Shipped. Fortify hint shows tonight's repair quote until the night resolves |
+| `talent_lecture` | 6–22 | town | afternoon | 1 | none | `talentPoint` 1, opens the talent panel | Shipped. **Commit** → talent panel; cooldown 2 nights |
+| `evening_vigil` | 7–22 | menu | evening | 1 | none | `talentPoint` 1 | Shipped. Quiet evening reflection; cooldown 2 nights |
+| `blacksmith_rush_order` | 8+ | town | morning | 1 | none | `flag` `blacksmith_masterwork_reroll` | Shipped. Blacksmith shows a free masterwork reroll until spent or the night resolves |
 | `rumour_at_stall` | 5+ | meta | evening | 1 | none | `flag` `activity_smuggler_cache_unlocked` | Shipped; unlocks Smuggler's cache (shown locked until then) |
-| `wall_mourning` | 2+ | menu | evening | 1 | none | `nightBuff` `comeback_morale` | `flags` lost previous night |
+| `wall_mourning` | 2+ | menu | evening | 1 | none | `nightBuff` `morale_break` | Shipped. Requires `night_lost` |
 
 ### Pairing segments with tone
 
@@ -1499,16 +1536,38 @@ Additional content knobs (post-v1): rumour flags rotating evening vendors; seaso
 
 ## Open follow-ups (not blocking P0)
 
+Shipped and closed:
+
 - **Evening after whole-day:** confirmed and tested (`dayRules.test.ts`): a whole-day activity consumes morning+afternoon, so an evening activity still fits.
-- Map layouts: all 23 `adventure-maps.json` rows define `spawnZones`, `zonePositions`, `playerStart`, `props`, `ground`/`accent` colors, and a distinct `artImage` backdrop under `public/assets/adventure/`; each map has its own stage geometry.
+- Map layouts: all 23 `adventure-maps.json` rows define `spawnZones`, `zonePositions`, `playerStart`, `props`, `ground`/`accent` colors, a WebP `artImage` scenic intro backdrop under `public/assets/adventure/` (shown on an auto-dismissing/tap-to-dismiss entry card), a shared themed top-down Wang `tileset` under `public/assets/adventure/tilesets/` (9 themes, trail rendered from layout data), and themed `propSprites` under `public/assets/adventure/props/` (12 map-object props placed at the exact obstacle hit areas). Each of the 23 maps has a distinct layout and per-map `size` in tiles, with curved `trails`; larger maps scroll under a follow camera. Theme patch tilesets and decorative map objects add ground variety and scatter without changing collision.
 - Encounters: all six objective kinds are used; `enc_mustermead`, `enc_witching_crypt`, `enc_smuggler_jetty`, `enc_copper_ford` and `enc_barrow_deep` have non-empty groups and carried objectives.
-- Random events: `adventure_random_events.json` has 15 events covering all 14 adventure activities; any activity with pool entries gets the 25% roll.
 - Pause menu: Adventure HUD **Pause** opens Resume, Settings and **Abandon outing** (two-step confirm, rollback via `abandonRun`).
 - Music: Town, the day planner, Adventure and Defense each loop their own track through `src/audio/music.ts`. The player Settings panel, opened from Town or the adventure Pause menu, sets separate SFX and music volumes; the music level persists on the device.
-- Contracts: the Day Planner shows active support contracts and nights left. In Adventure, contract allies and enemies follow the shared A* nav grid around stage props, peers and each other, and contract allies show nameplates with HP.
+- Contracts: WP22 is merged. Four companions (`militia-captain`, `chapel-medic`, `snare-setter`, `squire`) join later adventures and campaign nights. The Day Planner shows active contracts and nights left. Adventure allies use the shared A* nav grid and show nameplates with HP.
 - Talent rewards: day rewards handle `talentPoint`; `talent_lecture`, `evening_vigil`, `pilgrimage_loop` and the lecture/waystone quests grant points.
+- Adventure combat also uses the shared sight grid, so targeting, shots, and blasts respect stage props.
+
+Follow-ups FU1–FU8 and the quest spines are implemented on this branch (see the work-status tracker). Remaining later work:
+
 - Eventually: fail state beyond wasted time (durability, injury) — explicitly out of v1.
+- Remaining design catalog rows that need new systems (branching menus, unique quest items) stay optional after the MVP town rows.
 
 ## Related docs
 
 [ROADMAP.md](../ROADMAP.md) · [AGENTS.md](./AGENTS.md) · [ADVENTURE_WORK_STATUS.md](./ADVENTURE_WORK_STATUS.md) · [ITEMS.md](./ITEMS.md) · [DATA_FIELDS.md](./DATA_FIELDS.md) · [STRUCTURES.md](./STRUCTURES.md)
+
+---
+
+## Adventure map terrain, landmarks and transitions
+
+Playable adventure maps are built from PixelLab 4×4 Wang tilesets (`public/assets/adventure/tilesets/`) and transparent `/map-objects` props and landmarks (`public/assets/adventure/props/`, `decor/`, `landmarks/`). The legacy painted backdrops (`artImage`) are stored as WebP and displayed only on the entry intro card.
+
+- **Smooth organic terrain**: `adventureGroundSmooth.ts` and `adventureGroundField.ts` bake ground textures using a 4 px signed-distance field over Catmull-Rom trail splines plus 3-octave fBM ground patches, pixel-art Bayer dithered boundaries, rim shading, and subtle world-space anti-tiling tone variation.
+- **Themed landmarks & prop variety**: Every map places 2–5 themed set-piece landmarks (`landmarks[]`, solid or walkable) alongside deterministically varied obstacle props (scaled hitboxes matching sprite scale, horizontal flips, tint jitter, and extra sprite variants) and clustered ground decor (3–7 items with radial scale falloff).
+- **Varied map shapes & sizes**: `size: { cols, rows }` (8..96 tiles) spans compact single-screen rooms (e.g. Cinderford Reliquary `14×16`), long narrow runs (e.g. West Debt Road `72×12`, Blackwater Jetty `74×12`, Undercroft Slip `12×62`), twisting town streets carved by building blocks (Cinderford Gate/Forum, Market Undercellars), and large multi-screen battlefields (Mustermead `52×50`, Waystone Heath `50×52`) with camera follow.
+- **Per-map actor scale**: Optional `actorScale` (0.25..1, default 1) on `adventure-maps.json` rows shrinks the hero, enemies, contract allies, projectiles, combat and spell FX, and name/HP plates relative to the terrain, which keeps its tile size. The same factor scales gameplay distances and speeds (movement, dash and blink, attack and spell ranges, AoE radii, body sizes, knockback, pathing clearances, projectile speeds), through the shared `worldUnit`/`worldDisplayPx` conversion while the adventure stage is live, so time-to-kill and travel time measured in actor sizes stay the same. Name plates never shrink below 0.6 so labels stay readable. Enemy ranged engagement distances (sentry archers, lobbers, arrow rain, javelineers, structure casters and hybrid mode switches) scale by the same factor. The hero is blocked by props and landmarks; enemy contact never shoves the hero. Night defense always runs at 1. Open outdoor maps use 0.5, Saint Vey's Outer Yard uses 0.75, and tight interiors, the Back Pit arena, Cinderford streets and small rooms stay at 1.
+- **Current target ring**: Adventure combat uses the same cyan ground ellipse and side chevrons as night defense to mark the hero's current automatic or focused target, in addition to the existing amber manual-focus marker. The ring and its offset from the enemy's centre scale with `actorScale`; each map stage destroys its ring when the map ends, including map transitions. See [Current target](../README.md#current-target).
+- **Linked map transitions**: Maps may define named `entries` and walk-through `exits: [{ x, y, w, h, toMap, toEntry, label }]`. Stepping into a highlighted exit marker fades out and loads the linked map at its named entry point while preserving player HP, encounter progress, kills, loot, and visited maps. Each enemy spawn belongs to the map it first appeared on: undefeated enemies stay on their own map and are restored there, with the HP they had when the hero left, when the hero returns, while defeated ones stay gone, so the objective remains completable (wired across Cinderford Gate ⇄ Forum ⇄ Reliquary, Market Undercellars ⇄ Undercroft Slip ⇄ Blackwater Jetty, and Kings' Sleeve ⇄ Barrow Deep).
+- **Linked-map enemies-left counters**: While enemies remain undefeated on other linked maps, the top HUD objective line appends a compact summary (e.g. `Defeat all groups (0/2) · Gate 4 left`), and each walk-through exit marker pill shows the count of undefeated enemies reachable through that exit (e.g. `↓ Cinderford Gate (4)`), updated live as enemies spawn or fall.
+- **Non-playable verge scenery**: Maps narrower or shorter than the `492×672` viewport (such as West Debt Road, Salt Ell Road, Blackwater Jetty, Undercroft Slip, Shanty Culvert, Barrow Deep, and Cinderford Reliquary) bake a shaded, non-playable verge around the playable strip from the map's Wang tileset plus themed props and decor (`adventureVergeMarginTiles`, `scatterVergeDecor`). Walkable physics and A* nav bounds remain unchanged.
+- **Multi-screen navigation HUD**: Scrolling adventure maps (`world.w > 492 || world.h > 672`) render `AdventureNavigationHud`: a compact aspect-scaled top-right minimap (trail sketch, camera viewport box, exits, living enemies, hero) plus viewport-edge directional chevrons pointing to off-screen exits (gold) and clustered off-screen enemy groups (crimson with count badges), automatically nudged clear of the minimap.
