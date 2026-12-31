@@ -200,6 +200,7 @@ export class AdventureScene extends Phaser.Scene {
       },
       save,
       this.boot.map,
+      this.transition?.playerHpMax ?? this.boot.playerHpMax,
     );
     if (this.transition) {
       const entry = resolveEntryPosition(
@@ -483,6 +484,7 @@ export class AdventureScene extends Phaser.Scene {
       transition: {
         entryKey: exit.toEntry,
         playerHp: this.stage.playerHp,
+        playerHpMax: this.stage.playerHpMax,
         encounter: this.encounter,
         visitedMaps: visited,
       },

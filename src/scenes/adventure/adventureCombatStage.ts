@@ -320,6 +320,7 @@ export class AdventureCombatStage
     hooks: AdventureCombatHooks,
     save: SaveGame,
     map?: AdventureMapDef,
+    playerHpMax?: number,
   ) {
     const layout = adventureMapLayout(map);
     const world = layout.world;
@@ -354,7 +355,12 @@ export class AdventureCombatStage
     this.navRectIndex = createSolidRectIndex(this.obstacleBlockers);
     scene.physics.world.setBounds(world.x, world.y, world.w, world.h);
     const start = this.layout.playerStart;
-    this.player = new Player(scene, start.x, start.y, playerHp);
+    // `playerHp` is the hero's current HP. On a linked-map transition it can be
+    // below the maximum, so the maximum is passed separately; without it the
+    // hero starts at full HP and `playerHp` is the maximum.
+    const maxHp = Math.max(1, playerHpMax ?? playerHp);
+    this.player = new Player(scene, start.x, start.y, maxHp);
+    this.player.damageable.hp = Math.min(maxHp, Math.max(0, playerHp));
     // Starts movable so props push the hero out; the player/enemy collider
     // marks it immovable during enemy separation (see below).
     const playerBody = this.player.sprite.body as Phaser.Physics.Arcade.Body;

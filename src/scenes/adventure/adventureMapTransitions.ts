@@ -14,6 +14,8 @@ import type { AdventureWorldRect } from "./adventureWorld";
 export type AdventureTransitionCarryover = {
   entryKey?: string | undefined;
   playerHp: number;
+  /** Hero maximum HP, carried separately so a hurt hero keeps it. */
+  playerHpMax: number;
   encounter: AdventureEncounterController;
   visitedMaps: string[];
 };

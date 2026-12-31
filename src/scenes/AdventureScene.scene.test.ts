@@ -1590,6 +1590,101 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     );
   });
 
+  it("keeps the hero's maximum HP across a linked-map transition while hurt", async () => {
+    const store = getDataStore(town.registry);
+    const gate = store.adventureMaps.maps.find(
+      (m) => m.id === "adv-hamlet-gate",
+    )!;
+    const forum = store.adventureMaps.maps.find(
+      (m) => m.id === "adv-lost-hamlet",
+    )!;
+    const enc = store.adventureEncounters.encounters[0]!;
+    town.scene.start("Adventure", {
+      ok: true,
+      activityId: "mist_hunt",
+      activity: {
+        id: "mist_hunt",
+        label: "Mist hunt",
+        kind: "adventure",
+        durationSegments: 1,
+        adventureMapId: gate.id,
+        encounterId: enc.id,
+      },
+      map: gate,
+      encounter: enc,
+      playerHp: 1000,
+      playerHpMax: 1000,
+      route: null,
+    });
+    await waitForScene<AdventureScene>(h(), "Adventure");
+    type Access = {
+      stage: {
+        player: {
+          sprite: { setPosition: (x: number, y: number) => void };
+          damageable: { hp: number; maxHp: number };
+        };
+        playerHp: number;
+        playerHpMax: number;
+      };
+      boot: { map: { id: string } };
+    };
+    const current = () =>
+      h().game.scene.getScene("Adventure") as unknown as Access;
+    const adv = current();
+    adv.stage.player.damageable.hp = 400;
+    const w = gate.size!.cols * 32;
+    const hPx = gate.size!.rows * 32;
+    const wx = 24 + (492 - w) / 2;
+    const wy = 164 + (672 - hPx) / 2;
+    const exit = gate.exits![0]!;
+    adv.stage.player.sprite.setPosition(wx + exit.x * w, wy + exit.y * hPx);
+    await h().stepUntil(
+      () => {
+        const cur = h().game.scene.getScene("Adventure") as unknown as {
+          sys?: { isActive: () => boolean };
+          boot?: { map?: { id: string } };
+        };
+        return Boolean(cur?.sys?.isActive() && cur?.boot?.map?.id === forum.id);
+      },
+      { maxFrames: 400 },
+    );
+    h().step(70);
+    const after = current();
+    expect(after.boot.map.id).toBe(forum.id);
+    expect(after.stage.playerHp).toBe(400);
+    expect(after.stage.playerHpMax).toBe(1000);
+    // Walk back so the return trip is covered too.
+    const back = forum.exits!.find((e) => e.toMap === gate.id)!;
+    const fw = forum.size!.cols * 32;
+    const fh = forum.size!.rows * 32;
+    after.stage.player.sprite.setPosition(
+      24 + (492 - fw) / 2 + back.x * fw,
+      164 + (672 - fh) / 2 + back.y * fh,
+    );
+    await h().stepUntil(
+      () => {
+        const cur = h().game.scene.getScene("Adventure") as unknown as {
+          sys?: { isActive: () => boolean };
+          boot?: { map?: { id: string } };
+        };
+        return Boolean(cur?.sys?.isActive() && cur?.boot?.map?.id === gate.id);
+      },
+      { maxFrames: 400 },
+    );
+    h().step(70);
+    expect(current().stage.playerHp).toBe(400);
+    expect(current().stage.playerHpMax).toBe(1000);
+    h().game.scene.getScene("Adventure").scene.start("Town");
+    await h().stepUntil(
+      () =>
+        h().game.scene.isActive("Town") &&
+        town.e2eGetUiTapTargets()[
+          "town-building-town_special_gallows_square"
+        ] !== undefined,
+      { maxFrames: 600 },
+    );
+  });
+
   it("raises a bone wall when a contract ally dies in an adventure", async () => {
     stageCommittedMistHunt(1000);
     const adv = await enterMistHunt();
