@@ -410,6 +410,7 @@ export class DayPlannerOverlay {
       "neutral",
       null,
       () => {
+        playPanelSfx(this.kit.scene, "click");
         this.confirming = false;
         this.noteText = null;
         this.refresh();
@@ -440,6 +441,7 @@ export class DayPlannerOverlay {
   }
 
   private turnPage(delta: number): void {
+    playPanelSfx(this.kit.scene, "click");
     this.page += delta;
     this.refresh();
   }
@@ -450,6 +452,7 @@ export class DayPlannerOverlay {
         this.onQuestAccept(cell.id);
         return;
       }
+      playPanelSfx(this.kit.scene, "click");
       this.options.onQuestTurnIn?.(cell.id);
       this.refresh();
       return;
@@ -515,6 +518,7 @@ export class DayPlannerOverlay {
 
   private onStartNightTap(): void {
     if (this.getSave().day?.activeRun && !this.confirming) {
+      playPanelSfx(this.kit.scene, "click");
       this.confirming = true;
       this.noteText = "You'll finish this outing tomorrow.";
       this.refresh();

@@ -204,6 +204,7 @@ export class NightLootSummaryPanel {
 
   private returnToTown(): void {
     if (this.tornDown) return;
+    playUiSfx(this.scene, "panelClose");
     const go = this.onReturnToTown;
     this.destroy();
     go();
@@ -215,6 +216,7 @@ export class NightLootSummaryPanel {
    */
   repairAll(): void {
     if (this.tornDown || this.repairDone || !this.repair) return;
+    playUiSfx(this.scene, "click");
     const paid = this.repair.run();
     this.repairDone = true;
     this.setRepairVisible(false);
@@ -411,7 +413,7 @@ export class NightLootSummaryPanel {
     if (!this.reportCounters || this.reportPanel?.isOpen || this.tornDown) {
       return;
     }
-    playUiSfx(this.scene, "click");
+    playUiSfx(this.scene, "panelOpen");
     this.hideTip();
     this.root.setVisible(false);
     this.returnBtn.container.setVisible(false).disableInteractive();
@@ -510,9 +512,15 @@ export class NightLootSummaryPanel {
       kit,
       { view, row, cmp, pinned },
       {
-        onClose: () => this.hideTip(),
+        onClose: () => {
+          playUiSfx(this.scene, "click");
+          this.hideTip();
+        },
         onEquip: () => this.equip(uid, chosen),
-        onCompareSlot: (slot) => this.showTip(uid, pinned, slot),
+        onCompareSlot: (slot) => {
+          playUiSfx(this.scene, "click");
+          this.showTip(uid, pinned, slot);
+        },
       },
     );
     this.tip = { layer, uid, pinned, buttons: painted.buttons };

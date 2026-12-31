@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { playUiSfx } from "../../audio/uiSfx";
 import { DEFENSE_UI_DEPTH } from "../../config/renderDepth";
 import { PALETTE_CSS } from "../../ui/theme/uiPalette";
 import type { AttackMode } from "../../config";
@@ -272,6 +273,7 @@ function buildAdventureHudController(
     metrics.autoWidth,
     metrics.autoHeight,
     () => {
+      playUiSfx(scene, "click");
       deps.setAutoAttackEnabled(!deps.getAutoAttackEnabled());
       refreshAutoToggle();
     },
@@ -300,7 +302,10 @@ function buildAdventureHudController(
     layout.flee.x,
     layout.flee.y,
     "Flee",
-    deps.onFlee,
+    () => {
+      playUiSfx(scene, "click");
+      deps.onFlee();
+    },
     {
       width: metrics.fleeWidth,
       height: metrics.fleeHeight,
@@ -353,6 +358,7 @@ function buildAdventureHudController(
     metrics.toggleWidth,
     metrics.toggleHeight,
     () => {
+      playUiSfx(scene, "click");
       refreshModeToggle(deps.onCycleAttackMode());
     },
     {
@@ -434,7 +440,10 @@ function buildAdventureHudController(
         ADVENTURE_MAP_RECT.x + 12 + scaleUiX(38),
         ADVENTURE_MAP_RECT.y + 56,
         "adventure-squad-order",
-        deps.onCycleSquadOrder,
+        () => {
+          playUiSfx(scene, "click");
+          deps.onCycleSquadOrder!();
+        },
       )
     : null;
   if (squadOrderBtn) {
@@ -537,6 +546,7 @@ function buildDefenseHudController(
     chrome.toggleW,
     chrome.toggleH,
     () => {
+      playUiSfx(scene, "click");
       const mode = deps.player.cycleAttackMode();
       refreshModeToggle(mode);
     },
@@ -559,6 +569,7 @@ function buildDefenseHudController(
     chrome.toggleW,
     chrome.toggleH,
     () => {
+      playUiSfx(scene, "click");
       deps.setAutoAttackEnabled(!deps.getAutoAttackEnabled());
       refreshAutoToggle();
     },
@@ -649,7 +660,10 @@ function buildDefenseHudController(
     tl.debugX + tl.debugW / 2,
     tl.debugY + tl.debugH / 2,
     "",
-    deps.onOpenDebugMenu,
+    () => {
+      playUiSfx(scene, "click");
+      deps.onOpenDebugMenu();
+    },
     {
       width: tl.debugW,
       height: tl.debugH,
@@ -715,7 +729,10 @@ function buildDefenseHudController(
       slot.x,
       slot.y,
       ability.name,
-      () => deps.onUseActive(ability.id),
+      () => {
+        playUiSfx(scene, "click");
+        deps.onUseActive(ability.id);
+      },
       activeAbilities.length === 1
         ? "defense-active-ability"
         : `defense-active-ability-${ability.id}`,
@@ -733,7 +750,10 @@ function buildDefenseHudController(
         scene,
         defenseReviveButtonX(scene, safe),
         actionRowY,
-        deps.onRevive,
+        () => {
+          playUiSfx(scene, "click");
+          deps.onRevive!();
+        },
       )
     : null;
   if (reviveBtn) {
@@ -747,7 +767,10 @@ function buildDefenseHudController(
         playArea.x + 12 + scaleUiX(38),
         playArea.y + 56,
         "defense-squad-order",
-        deps.onCycleSquadOrder,
+        () => {
+          playUiSfx(scene, "click");
+          deps.onCycleSquadOrder!();
+        },
       )
     : null;
   if (squadOrderBtn) {

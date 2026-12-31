@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { playUiSfx } from "../../audio/uiSfx";
+import { playPanelSfx } from "../gearPanel/panelSfx";
 import { GAME } from "../../config";
 import { debugEconomyPolicy } from "../../debug/debugEconomy";
 import { INPUT_MODALITY } from "../../input/inputModality";
@@ -595,6 +596,7 @@ export class TalentPanel {
   private openTree(id: string): void {
     const nodeId = treeFirstNode(this.catalog, id);
     if (nodeId === null) return;
+    playPanelSfx(this.scene, "click");
     this.selectedTreeId = id;
     this.view = "tree";
     this.selectedNodeId = nodeId;
@@ -602,6 +604,7 @@ export class TalentPanel {
   }
 
   private selectTree(id: string): void {
+    playPanelSfx(this.scene, "tab");
     this.selectedTreeId = id;
     this.scene.registry.set(REGISTRY_TREE, id);
     // A stub tree clears the selection so the card can say it is in progress.
@@ -613,6 +616,7 @@ export class TalentPanel {
   }
 
   private selectNode(id: string): void {
+    playPanelSfx(this.scene, "click");
     this.selectedNodeId = id;
     this.resetArmed = false;
     this.statusText.setText("");
@@ -623,11 +627,13 @@ export class TalentPanel {
   }
 
   private selectPact(id: string): void {
+    playPanelSfx(this.scene, "click");
     this.selectedPactId = id;
     this.refresh();
   }
 
   private toggleView(): void {
+    playPanelSfx(this.scene, "tab");
     this.view = this.view === "pacts" ? "tree" : "pacts";
     this.statusText.setText("");
     this.refresh();
@@ -638,6 +644,7 @@ export class TalentPanel {
     const id = this.selectedNodeId;
     const reg = debugEconomyPolicy(this.scene.registry);
     if (!canLearn(this.catalog, save.talents, id, reg)) {
+      playPanelSfx(this.scene, "error");
       this.statusText.setText(
         learnRefusalText(
           this.catalog,
@@ -648,6 +655,7 @@ export class TalentPanel {
       );
       return;
     }
+    playPanelSfx(this.scene, "upgrade");
     this.resetArmed = false;
     this.onSaveChange({
       ...save,
@@ -662,11 +670,13 @@ export class TalentPanel {
     // The greyed-out button already says there is nothing to refund.
     if (!canResetTalents(save.talents)) return;
     if (!this.resetArmed) {
+      playPanelSfx(this.scene, "click");
       this.resetArmed = true;
       this.statusText.setText("");
       this.refresh();
       return;
     }
+    playPanelSfx(this.scene, "equip");
     const next = resetTalents(save.talents)!;
     this.resetArmed = false;
     this.onSaveChange({ ...save, talents: next });

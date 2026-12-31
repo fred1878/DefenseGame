@@ -9,6 +9,7 @@
  * report, the board layers and the keys.
  */
 import type Phaser from "phaser";
+import { playUiSfx } from "../../audio/uiSfx";
 import { GAME } from "../../config";
 import type { NightReport } from "../../gear/nightReportView";
 import { runDefenseUiFactory } from "../../world/defenseWorldAddHook";
@@ -119,6 +120,7 @@ export class NightReportPanel {
 
   private close(): void {
     if (!this.isOpen) return;
+    playUiSfx(this.scene, "panelClose");
     const go = this.onClose;
     this.hide();
     go();
@@ -175,7 +177,10 @@ export class NightReportPanel {
   private paintCtx(): ReportPaintCtx {
     return {
       close: () => this.close(),
-      showTab: (tab) => this.showTab(tab),
+      showTab: (tab) => {
+        playUiSfx(this.scene, "tab");
+        this.showTab(tab);
+      },
     };
   }
 

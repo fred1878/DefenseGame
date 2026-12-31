@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { playUiSfx } from "../../audio/uiSfx";
 import { themeInt } from "../theme/dgTheme";
 import type { DataStore } from "../../core/data/DataStore";
 import type { EndlessRunSelection } from "../../core/defenseRunMode";
@@ -69,7 +70,7 @@ export class EndlessModePanel extends RosterPanelBase {
     onDismiss?: () => void,
     onEditLayout?: () => void,
   ) {
-    super(store, onDismiss);
+    super(scene, store, onDismiss);
     this.onStart = onStart;
 
     const enemyIds = listPlayableDefenseEnemyIds(store);
@@ -92,6 +93,7 @@ export class EndlessModePanel extends RosterPanelBase {
       onCapPointerDown: (pointer) => scroll.beginDrag(pointer, "cap"),
       onViewportPointerDown: (pointer) => scroll.beginDrag(pointer, "viewport"),
       onGroupLayoutChanged: () => {
+        playUiSfx(scene, "tab");
         scroll.applyScroll(scroll.scrollY);
         this.refreshSelection();
       },
@@ -190,6 +192,7 @@ export class EndlessModePanel extends RosterPanelBase {
   }
 
   private bumpCap(enemyId: string, delta: number): void {
+    playUiSfx(this.scene, "click");
     const cur = this.caps.get(enemyId) ?? ENDLESS_CONCURRENT_MIN;
     const next = clampEndlessConcurrent(cur + delta);
     this.caps.set(enemyId, next);
@@ -233,6 +236,7 @@ export class EndlessModePanel extends RosterPanelBase {
   }
 
   private toggleInfiniteHp(): void {
+    playUiSfx(this.scene, "click");
     this.infiniteHp = !this.infiniteHp;
     this.refreshInfiniteHpVisuals();
   }
