@@ -96,6 +96,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
+      # gh pr and gh issue need a repo: the job checks out no files.
+      GH_REPO: ${{ github.repository }}
       DAYS: ${{ inputs.older_than_days || '3' }}
       DRY_RUN: ${{ inputs.dry_run }}
       WARN_GIB: ${{ inputs.warn_gib || '2' }}
