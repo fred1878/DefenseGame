@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import type { DamageType } from "../rules/DamageSystem";
+import { worldDisplayPx } from "../../config/worldScale";
 
 const GEAR_FX_DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
 
@@ -52,7 +53,11 @@ function showExpandingRing(
   gfx.setPosition(x, y);
   gfx.fillStyle(color, style.fillAlpha);
   gfx.fillCircle(0, 0, radiusPx);
-  gfx.lineStyle(style.lineWidth, color, style.lineAlpha);
+  gfx.lineStyle(
+    style.lineWidth * worldDisplayPx(1, scene.registry),
+    color,
+    style.lineAlpha,
+  );
   gfx.strokeCircle(0, 0, radiusPx);
   gfx.setScale(style.startScale);
   registerWorldDraw?.(gfx);

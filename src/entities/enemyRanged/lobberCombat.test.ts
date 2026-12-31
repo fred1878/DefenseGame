@@ -82,6 +82,7 @@ describe("updateLobberCombat attack commit", () => {
 
   it("keeps telegraph after recovery when lob is airborne", () => {
     const gfx = {
+      scene: { registry: { get: () => undefined } },
       clear: vi.fn(),
       lineStyle: vi.fn(),
       fillStyle: vi.fn(),
@@ -156,6 +157,7 @@ describe("updateLobberCombat attack commit", () => {
           add: {
             graphics: vi.fn(() => {
               const gfx = {
+                scene: { registry: { get: () => undefined } },
                 destroy: vi.fn(),
                 clear: vi.fn(),
                 fillStyle: vi.fn(),

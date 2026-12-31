@@ -14,6 +14,7 @@ const tune = combatTuning.caster!;
 
 function makeEnemy() {
   const gfx = {
+    scene: { registry: { get: () => undefined } },
     destroy: vi.fn(),
     clear: vi.fn(),
     fillStyle: vi.fn(),

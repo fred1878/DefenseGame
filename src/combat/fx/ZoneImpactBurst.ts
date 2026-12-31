@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import type { ArrowRainTelegraphPalette } from "./ArrowRainTelegraph";
+import { worldDisplayPx } from "../../config/worldScale";
 
 /** How long the landing flash lives after the zone resolves. */
 const ZONE_IMPACT_BURST_MS = 260;
@@ -74,12 +75,13 @@ function drawBurst(
     zoneY,
     zoneRadiusPx * ZONE_IMPACT_CORE_SHARE * (1 - 0.2 * eased),
   );
-  gfx.lineStyle(4, palette.stroke, 0.9 * fade);
+  const actor = worldDisplayPx(1, gfx.scene.registry);
+  gfx.lineStyle(4 * actor, palette.stroke, 0.9 * fade);
   gfx.strokeCircle(zoneX, zoneY, zoneRadiusPx * (0.95 + 0.3 * eased));
 
   const inner = zoneRadiusPx * (0.35 + 0.25 * eased);
   const outer = zoneRadiusPx * (0.85 + 0.3 * eased);
-  gfx.lineStyle(3, palette.stroke, 0.7 * fade);
+  gfx.lineStyle(3 * actor, palette.stroke, 0.7 * fade);
   for (let i = 0; i < ZONE_IMPACT_SHARDS; i++) {
     const angle = (Math.PI * 2 * i) / ZONE_IMPACT_SHARDS + 0.2;
     gfx.lineBetween(

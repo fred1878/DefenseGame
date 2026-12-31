@@ -27,6 +27,10 @@ export function combustionTargetDisplaySize(scene: Phaser.Scene): {
   height: number;
 } {
   const px = worldUnit(COMBUSTION_TARGET_DISPLAY_WU, scene.registry);
-  const size = Math.max(px, COMBUSTION_INCINERATE_SOURCE_SIZE * 0.7);
+  // Scale the source-pixel floor too, or it pins the burst at full size.
+  const size = Math.max(
+    px,
+    worldUnit(COMBUSTION_INCINERATE_SOURCE_SIZE * 0.7, scene.registry),
+  );
   return { width: size, height: size };
 }
