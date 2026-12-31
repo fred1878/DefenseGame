@@ -61,7 +61,9 @@ describe("ShopPanel", () => {
     expect(ids).not.toContain("shop-buy");
     const t = h.texts().join("\n");
     expect(t).not.toMatch(/FORGE STOCK/);
+    expect(t).toContain("Slot");
     expect(t).toMatch(/Unlocks night \d+/);
+    expect(t).not.toMatch(/More stock at night/);
     expect(t).toContain(
       `UPGRADE · ${panelBuildings.blacksmith.costByLevel[0]}g`,
     );
@@ -213,7 +215,7 @@ describe("ShopPanel", () => {
     expect(h.texts().join("\n")).not.toMatch(/Sword/);
     h.tap("shop-chip-all");
     h.tap("shop-sort");
-    expect(h.ids()).toContain("shop-sort");
+    expect(h.texts()).toContain("Rarity");
     h.tap("shop-tab-sell");
     expect(h.ids()).toContain("shop-card-0");
     expect(h.texts().join("\n")).not.toMatch(/YOUR BAG/);
@@ -419,6 +421,7 @@ describe("ShopPanel", () => {
     expect(t).not.toMatch(/Requests pay \d+%/);
     expect(h.ids()).not.toContain("shop-chip-all");
     expect(h.ids()).not.toContain("shop-sort");
+    expect(h.texts()).not.toContain("Slot");
     expect(h.ids()).not.toContain("shop-fill");
     h.tap("shop-card-1"); // no ring in the bag: Sell stays disabled
     expect(h.ids()).not.toContain("shop-fill");
@@ -721,6 +724,61 @@ describe("ShopPanel", () => {
     const beforeLate = refresh.mock.calls.length;
     await settle();
     expect(refresh.mock.calls.length).toBe(beforeLate);
+  });
+
+  it("keeps a forge filter's locked slips clear of the sold-out note", () => {
+    const s = panelSave(1, 5000);
+    s.shops.blacksmith = [];
+    const h = open("blacksmith", s);
+    h.tap("shop-chip-jewellery");
+    const t = h.texts().join("\n");
+    expect(t).toMatch(/Unlocks night 4/);
+    expect(t).not.toMatch(/Sold out/);
+    h.tap("shop-chip-all");
+    h.tap("shop-chip-jewellery");
+    expect(h.texts().join("\n")).not.toMatch(/Sold out/);
+    h.panel.destroy();
+  });
+
+  it("names the next forge unlock when stock fills the page", () => {
+    const s = panelSave(3, 5000);
+    s.buildings.blacksmith = 1;
+    const offer = {
+      kind: "item" as const,
+      qty: 1,
+      item: {
+        baseId: "rusty_sword",
+        rarity: "common" as const,
+        itemLevel: 1,
+        affixes: [],
+      },
+    };
+    s.shops.blacksmith = [offer, { ...offer, item: { ...offer.item } }];
+    const h = open("blacksmith", s);
+    expect(h.ids()).toContain("shop-card-7");
+    expect(h.texts().join("\n")).not.toMatch(/Unlocks night/);
+    expect(h.texts().join("\n")).toMatch(/More stock at night 4/);
+    h.tap("shop-tab-sell");
+    expect(h.texts().join("\n")).not.toMatch(/More stock at night/);
+    h.panel.destroy();
+
+    const done = panelSave(99, 5000);
+    done.shops.blacksmith = [];
+    const late = open("blacksmith", done);
+    expect(late.texts().join("\n")).not.toMatch(/More stock at night/);
+    late.panel.destroy();
+
+    const squeezed = openPanel(
+      s,
+      (scene, get, change, dismiss) =>
+        new ShopPanel(scene, get, change, dismiss, {
+          ...shopPanelCtx("blacksmith", true),
+          shopBandTop: 500,
+        }),
+      ["ui_icons_24", "ui_icons_48", "ui_atk_circle"],
+    );
+    expect(squeezed.texts().join("\n")).toMatch(/More stock at night 4/);
+    squeezed.panel.destroy();
   });
 
   it("keeps an interior shop buyable and hides the idle detail plate", () => {

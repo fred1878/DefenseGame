@@ -212,6 +212,45 @@ describe("shop grid and chips without handlers", () => {
     chips.layout([]);
     expect(chips.taps()).toEqual([]);
   });
+
+  it("sizes chips from a measured label and keeps that width", () => {
+    const { scene, kit } = makeKit();
+    const chips = new ShopFilterChips(kit, SHOP_SKINS.trader, {
+      filter: vi.fn(),
+      sort: vi.fn(),
+    });
+    for (const t of scene.made("text")) {
+      const text = fake(t) as FakeGameObject & {
+        setText: (s: string) => FakeGameObject;
+        text: string;
+      };
+      const shown = (text.last("setText")?.[0] as string | undefined) ?? "";
+      text.setText = (s) => {
+        text.calls.push(["setText", [s]]);
+        text.text = s;
+        text.width = s.length * 7;
+        return text;
+      };
+      text.setText(shown);
+    }
+    chips.layout(
+      [
+        { id: "all", label: "All", active: true },
+        { id: "weapons", label: "Weapons", active: false },
+      ],
+      "value",
+    );
+    const first = chips.taps()[0]!.tap.center();
+    chips.layout(
+      [
+        { id: "all", label: "All", active: false },
+        { id: "weapons", label: "Weapons", active: true },
+      ],
+      "level",
+    );
+    expect(chips.taps()[0]!.tap.center().x).toBe(first.x);
+    expect(chips.taps()).toHaveLength(2);
+  });
 });
 
 describe("night drop row verdicts", () => {

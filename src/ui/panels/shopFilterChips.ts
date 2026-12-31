@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import type { ItemSortMode } from "../../gear/inventory";
 import type { CardLabel } from "../gearPanel/cardLabelAtlas";
 import type { DgKit, Tap } from "../gearPanel/dgPanelKit";
 import type { GearFilter } from "../gearPanel/gearPanelLogic";
@@ -26,6 +27,18 @@ export const SHOP_PAGER_NEXT_X = 444;
 export const SHOP_PAGER_TAP_LEFT = SHOP_PAGER_PREV_X - 20;
 /** Left edge of the sort control; the chip row must stay left of this. */
 export const SHOP_SORT_TAP_LEFT = 470;
+/** Sort button face, wide enough for the longest mode name. */
+const SHOP_SORT_X = 476;
+const SHOP_SORT_W = 48;
+/** Used only when a label reports no width, so a cold measure cannot collapse the row. */
+const CHIP_FALLBACK_PX = 8;
+
+const SORT_LABELS: Record<ItemSortMode, string> = {
+  slot: "Slot",
+  rarity: "Rarity",
+  value: "Value",
+  level: "Level",
+};
 
 type Chip = {
   id: GearFilter | null;
@@ -49,7 +62,7 @@ export class ShopFilterChips {
   private readonly widths = new Map<string, number>();
   private readonly sortTap: Tap;
   private readonly sortBox: ReturnType<DgKit["box"]>;
-  private readonly sortIcon: Phaser.GameObjects.Image | null;
+  private readonly sortLabel: CardLabel;
 
   constructor(
     private readonly kit: DgKit,
@@ -88,18 +101,24 @@ export class ShopFilterChips {
       };
       this.chips.push(chip);
     }
-    this.sortBox = kit.box(476, SHOP_CHIP_Y, 48, SHOP_CHIP_H, {
+    this.sortBox = kit.box(SHOP_SORT_X, SHOP_CHIP_Y, SHOP_SORT_W, SHOP_CHIP_H, {
       fill: skin.btnNeutral,
       stroke: skin.btnNeutralEdge,
       strokeWidth: 2,
       radius: 0,
     });
-    this.sortIcon = kit.icon(
-      500,
+    // The mode name is the only readout of the current order.
+    this.sortLabel = kit.label(
+      SHOP_SORT_X + SHOP_SORT_W / 2,
       SHOP_CHIP_Y + SHOP_CHIP_H / 2,
-      "sort",
-      12,
-      skin.btnNeutralInk,
+      SORT_LABELS.slot,
+      {
+        size: 12,
+        bold: true,
+        color: skin.btnNeutralInk,
+        originX: 0.5,
+        originY: 0.5,
+      },
     );
     this.sortTap = kit.tap(
       SHOP_SORT_TAP_LEFT,
@@ -132,8 +151,12 @@ export class ShopFilterChips {
     const cached = this.widths.get(label);
     if (cached !== undefined) return cached;
     chip.label.setText(label).setFontStyle("bold");
-    const w = chip.label.width() + CHIP_PAD_X * 2;
-    this.widths.set(label, w);
+    const measured = chip.label.width();
+    // A stand-in label can report 0 before it has a face. Do not cache that:
+    // the next layout, once a width exists, has to measure again.
+    const textW = measured > 0 ? measured : label.length * CHIP_FALLBACK_PX;
+    const w = textW + CHIP_PAD_X * 2;
+    if (measured > 0) this.widths.set(label, w);
     return w;
   }
 
@@ -141,11 +164,12 @@ export class ShopFilterChips {
    * Filter chips: laid out left to right from their own label widths, in the
    * shop's material, and none at all on the Wants tab.
    */
-  layout(chips: readonly ChipView[]): void {
+  layout(chips: readonly ChipView[], sort: ItemSortMode = "slot"): void {
     const skin = this.skin;
-    this.sortBox.g.setVisible(chips.length > 0);
-    this.sortIcon?.setVisible(chips.length > 0);
-    this.sortTap.setEnabled(chips.length > 0);
+    const showSort = chips.length > 0;
+    this.sortBox.g.setVisible(showSort);
+    this.sortLabel.setText(SORT_LABELS[sort]).setVisible(showSort);
+    this.sortTap.setEnabled(showSort);
     let cx = CHIP_X;
     for (const [i, chip] of this.chips.entries()) {
       const v = chips[i];

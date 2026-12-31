@@ -1,3 +1,4 @@
+import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
 import { describe, expect, it } from "vitest";
 import type { FakeGameObject } from "../../test/fakeScene";
 import { owned, panelSave, shopPanelCtx } from "../../test/gearPanelFixture";
@@ -8,6 +9,23 @@ import {
   SHOP_SORT_TAP_LEFT,
 } from "./shopFilterChips";
 import { ShopPanel } from "./ShopPanel";
+
+const CHIP_FONT = "Pixelify Sans Chip";
+GlobalFonts.registerFromPath(
+  "public/fonts/pixelify-sans/PixelifySans-Variable.ttf",
+  CHIP_FONT,
+);
+
+/** Bold 13px chip caps, measured on the face the shop draws. */
+function chipRowRight(labels: readonly string[]): number {
+  const ctx = createCanvas(8, 8).getContext("2d");
+  ctx.font = `700 13px "${CHIP_FONT}"`;
+  let x = 16;
+  for (const label of labels) {
+    x += ctx.measureText(label).width + 8 + 4;
+  }
+  return x - 4;
+}
 
 function tapExtents(
   scene: { made: (kind: string) => FakeGameObject[] },
@@ -46,8 +64,12 @@ describe("shopPanelLayout", () => {
     const h = openShop("trader");
     const targets = h.panel.e2eTapTargets();
     const last = tapExtents(h.scene, "shop-chip-consumables", targets);
+    expect(last.right).toBeGreaterThan(300);
     expect(last.right).toBeLessThan(SHOP_PAGER_TAP_LEFT);
     expect(last.right).toBeLessThan(SHOP_SORT_TAP_LEFT);
+    expect(
+      chipRowRight(["ALL", "WEAPONS", "ARMOUR", "JEWELLERY", "CONSUMABLES"]),
+    ).toBeLessThan(SHOP_PAGER_TAP_LEFT);
     const sort = tapExtents(h.scene, "shop-sort", targets);
     expect(sort.left).toBe(SHOP_SORT_TAP_LEFT);
     expect(targets["shop-sort"]?.y).toBe(SHOP_CHIP_ROW_MID);
@@ -102,8 +124,12 @@ describe("shopPanelLayout", () => {
     const last = tapExtents(h.scene, "shop-chip-jewellery", targets);
     const prev = tapExtents(h.scene, "shop-prev", targets);
     const sort = tapExtents(h.scene, "shop-sort", targets);
+    expect(last.right).toBeGreaterThan(200);
     expect(last.right).toBeLessThan(prev.left);
     expect(prev.right).toBeLessThanOrEqual(sort.left);
+    expect(
+      chipRowRight(["ALL", "WEAPONS", "ARMOUR", "JEWELLERY"]),
+    ).toBeLessThan(SHOP_PAGER_TAP_LEFT);
     expect(h.texts().join("\n")).not.toMatch(/YOUR BAG/);
     expect(h.texts().join("\n")).not.toMatch(/\b\d+\/\d+\b/);
     h.panel.destroy();
