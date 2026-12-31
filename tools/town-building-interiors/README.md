@@ -1,8 +1,8 @@
 # Town building interiors (ArtGenerationPipeline)
 
 Small **interior scenes** for tappable town buildings. Each shop gets one generated
-still (`create-image-pixen`) plus an in-game scene that shows it behind the shop UI,
-instead of opening the forge/stall panel over the isometric town.
+still (`create-image-pixen`) plus an in-game scene that shows the room with the shop chrome
+on that still, instead of opening the forge/stall panel over the isometric town.
 
 | Building | `town_buildings.json` | Shop id | Texture key |
 |----------|----------------------|---------|-------------|
@@ -20,8 +20,9 @@ node tools/town-building-interiors/gen.mjs trader
 node tools/town-building-interiors/build.mjs
 ```
 
-`build.mjs` resizes to **540×520** (portrait band above the shop sheet), writes
-`public/assets/town/interiors/*.webp`, and refreshes `manifest.json`.
+`build.mjs` nearest-neighbour cover-crops to **540×1200** (full portrait interior), writes
+`public/assets/town/interiors/*.webp`, and refreshes `manifest.json`. PixelLab pixen is capped at
+512×512 area, so sources are **320×512** and then scaled.
 
 ## Offline placeholders
 

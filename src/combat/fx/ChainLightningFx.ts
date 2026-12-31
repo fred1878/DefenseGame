@@ -3,6 +3,7 @@ import Phaser from "phaser";
 import { tuning } from "../../tuning/gameTuning";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import { COMBAT_FX_TEXTURE } from "../../content/assets";
+import { worldDisplayPx } from "../../config/worldScale";
 
 const CHAIN_FX_DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
 const CHAIN_CORE = 0x99eeff;
@@ -66,6 +67,7 @@ export function showChainLightningFx(
 ): void {
   const segments = buildChainLightningSegments(primary, hops);
   if (segments.length === 0) return;
+  const actor = worldDisplayPx(1, scene.registry);
 
   const gfx = scene.add.graphics();
   gfx.setDepth(CHAIN_FX_DEPTH);
@@ -79,16 +81,16 @@ export function showChainLightningFx(
       seg.to.x,
       seg.to.y,
       JITTER_SEGMENTS,
-      10,
+      10 * actor,
     );
-    gfx.lineStyle(3, CHAIN_EDGE, 0.85);
+    gfx.lineStyle(3 * actor, CHAIN_EDGE, 0.85);
     gfx.beginPath();
     gfx.moveTo(poly[0]!.x, poly[0]!.y);
     for (let i = 1; i < poly.length; i++) {
       gfx.lineTo(poly[i]!.x, poly[i]!.y);
     }
     gfx.strokePath();
-    gfx.lineStyle(1.5, CHAIN_CORE, 0.95);
+    gfx.lineStyle(1.5 * actor, CHAIN_CORE, 0.95);
     gfx.beginPath();
     gfx.moveTo(poly[0]!.x, poly[0]!.y);
     for (let i = 1; i < poly.length; i++) {
@@ -106,7 +108,7 @@ export function showChainLightningFx(
         .setDepth(CHAIN_FX_DEPTH + 0.1)
         .setAlpha(0.9)
         .setBlendMode(Phaser.BlendModes.ADD)
-        .setScale(0.85);
+        .setScale(0.85 * actor);
       registerWorldDraw?.(img);
       hopSprites.push(img);
     }

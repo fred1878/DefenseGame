@@ -2,7 +2,7 @@
   "generatedBy": "tools/town-building-interiors/build.mjs",
   "size": {
     "width": 540,
-    "height": 520
+    "height": 1200
   },
   "shops": {
     "blacksmith": "blacksmith.webp",

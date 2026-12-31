@@ -21,6 +21,7 @@ function mockScene() {
     y: number;
   }> = [];
   const scene = {
+    registry: { get: () => undefined },
     textures: {
       exists: (key: string) => ICE_FX_ASSETS.some((entry) => entry.key === key),
     },

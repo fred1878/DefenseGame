@@ -14,6 +14,7 @@ describe("updateArrowRainCombat", () => {
 
   function makeEnemy() {
     const gfx = {
+      scene: { registry: { get: () => undefined } },
       destroy: vi.fn(),
       clear: vi.fn(),
       fillStyle: vi.fn(),
@@ -101,6 +102,7 @@ describe("updateArrowRainCombat leftover branches", () => {
 
   function makeEnemy() {
     const gfx = {
+      scene: { registry: { get: () => undefined } },
       destroy: vi.fn(),
       clear: vi.fn(),
       fillStyle: vi.fn(),

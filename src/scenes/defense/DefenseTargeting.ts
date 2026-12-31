@@ -163,6 +163,63 @@ export class DefenseTargeting {
     return best ? { x: best.x, y: best.y } : null;
   }
 
+  /**
+   * Enemy the hero's auto attack aims at: the focused enemy while it is in
+   * range, else the nearest visible enemy in range. With nothing in range, a
+   * visible manual focus still counts. Read-only and allocation-free.
+   */
+  currentTargetEnemy(): EnemyInstance | null {
+    const { player } = this.host;
+    const tuning = playerTuning();
+    const melee = this.host.wu(tuning.autoAttackMeleeRange);
+    let mode = player.mode;
+    if (mode === "auto") {
+      mode = this.nearestVisibleEnemy(melee) ? "melee" : "ranged";
+    }
+    const range =
+      mode === "melee" ? melee : this.host.wu(tuning.autoAttackRangedRange);
+    const focused = this.focusedEnemyForRing();
+    if (focused) {
+      const dx = focused.sprite.x - player.sprite.x;
+      const dy = focused.sprite.y - player.sprite.y;
+      if (Math.sqrt(dx * dx + dy * dy) <= range) return focused;
+    }
+    return this.nearestVisibleEnemy(range) ?? focused;
+  }
+
+  private focusedEnemyForRing(): EnemyInstance | null {
+    const id = this.focusEnemyId;
+    if (!id) return null;
+    const enemies = this.host.getEnemies();
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i]!;
+      if (e.id === id) {
+        return e.damageable.alive && this.canSeeEnemy(e) ? e : null;
+      }
+    }
+    return null;
+  }
+
+  private nearestVisibleEnemy(range: number): EnemyInstance | null {
+    const px = this.host.player.sprite.x;
+    const py = this.host.player.sprite.y;
+    const enemies = this.host.getEnemies();
+    let best: EnemyInstance | null = null;
+    let bestD = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i]!;
+      if (!e.damageable.alive) continue;
+      const dx = e.sprite.x - px;
+      const dy = e.sprite.y - py;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d > range || d >= bestD) continue;
+      if (!this.canSeeEnemy(e)) continue;
+      best = e;
+      bestD = d;
+    }
+    return best;
+  }
+
   isPointerOverUi(pointer: Phaser.Input.Pointer): boolean {
     const playTop = defensePlayAreaLayout(
       this.host.scene,

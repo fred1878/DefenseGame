@@ -189,3 +189,31 @@ describe("frozen enemy shots", () => {
     expect(setVelocity).toHaveBeenCalledWith(0, 0);
   });
 });
+
+describe("structure projectile blast flash actor scale", () => {
+  afterEach(() => {
+    updateSpellProjectile.mockReset();
+  });
+
+  it.each([
+    { scale: 0.5, expected: 40 },
+    { scale: 0.75, expected: 60 },
+    { scale: 1, expected: 80 },
+  ])("draws the structure blast at scale $scale", ({ scale, expected }) => {
+    updateSpellProjectile.mockReturnValue({
+      alive: false,
+      detonation: { x: 12, y: 18, radiusWu: 80 },
+    });
+    const host = makeHost(
+      fakeScene({}),
+      [shot({ sourceStructureId: "fixture-tower" })],
+      { wu: (n: number) => n * scale },
+    );
+
+    tickDefenseProjectiles(host, 16);
+
+    expect(host.flashNova).toHaveBeenCalledWith(12, 18, expected, {
+      blastTextureKey: expect.any(String),
+    });
+  });
+});
