@@ -68,6 +68,19 @@
     { key: "ground_town_plaza_c", file: "town_plaza_c_64.png" },
     { key: "ground_town_plaza_d", file: "town_plaza_d_64.png" },
     { key: "ground_town_street_awning", file: "town_street_awning_128.png" },
+    { key: "ground_town_lane", file: "town_lane_64.png" },
+    { key: "ground_town_lane_b", file: "town_lane_b_64.png" },
+    { key: "ground_town_lane_c", file: "town_lane_c_64.png" },
+    { key: "ground_town_lane_d", file: "town_lane_d_64.png" },
+    { key: "ground_town_lane_edge", file: "town_lane_edge_64.png" },
+    { key: "ground_town_lane_edge_b", file: "town_lane_edge_b_64.png" },
+    { key: "ground_town_lane_edge_c", file: "town_lane_edge_c_64.png" },
+    { key: "ground_town_lane_edge_d", file: "town_lane_edge_d_64.png" },
+    { key: "ground_town_lane_yard", file: "town_lane_yard_64.png" },
+    { key: "ground_town_lane_yard_b", file: "town_lane_yard_b_64.png" },
+    { key: "ground_town_lane_yard_c", file: "town_lane_yard_c_64.png" },
+    { key: "ground_town_lane_yard_d", file: "town_lane_yard_d_64.png" },
+    { key: "ground_town_lane_awning", file: "town_lane_awning_128.png" },
   ];
 
   const gateSets = ["wall_gate_night"];

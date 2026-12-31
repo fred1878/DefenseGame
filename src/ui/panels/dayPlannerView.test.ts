@@ -1175,4 +1175,46 @@ describe("dayPlannerView", () => {
     );
     expect(intel.intelText).toBe("Tonight: 3 Grunt");
   });
+
+  it("names the street on a defense outing card", () => {
+    const cfg = normalizeDayActivities({
+      activities: [
+        {
+          id: "reverse_siege",
+          kind: "defense",
+          label: "Reverse siege (L)",
+          segments: ["afternoon"],
+          exclusive: true,
+          durationSegments: 2,
+          nightMin: 5,
+          mapSize: "medium",
+          defenseMapId: "town-market-street",
+          defenseEncounterId: "reverse_siege_raid",
+          rewards: [],
+        },
+        {
+          id: "reverse_siege_press",
+          kind: "defense",
+          label: "Street press (XL)",
+          segments: ["afternoon"],
+          exclusive: true,
+          durationSegments: 2,
+          nightMin: 10,
+          mapSize: "large",
+          defenseMapId: "town-lantern-lane",
+          defenseEncounterId: "reverse_siege_press",
+          rewards: [],
+        },
+      ],
+    });
+    const view = dayPlannerView(
+      withDay({ segment: "afternoon", spent: ["morning"] }, { night: 10 }),
+      cfg,
+      "activities",
+    );
+    expect(view.cards.map((card) => card.meta)).toEqual([
+      "Market street · Afternoon · 2 segments",
+      "Lantern lane · Afternoon · 2 segments",
+    ]);
+  });
 });

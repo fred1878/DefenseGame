@@ -766,6 +766,45 @@
           ]
         }
       ]
+    },
+    {
+      "id": "quest_street_raids",
+      "label": "Hold the streets",
+      "giver": "town_market_stall",
+      "nightMin": 10,
+      "nightMax": 20,
+      "expiresAfterNights": 6,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "side",
+      "setsFlagOnComplete": "quest_streets_held",
+      "steps": [
+        {
+          "id": "market",
+          "kind": "completeActivity",
+          "activityId": "reverse_siege",
+          "objective": "Hold the market street",
+          "segments": ["afternoon"],
+          "rewards": []
+        },
+        {
+          "id": "lane",
+          "kind": "completeActivity",
+          "activityId": "reverse_siege_press",
+          "objective": "Hold lantern lane",
+          "segments": ["afternoon"],
+          "rewards": []
+        },
+        {
+          "id": "report",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "gold", "amount": 120 },
+            { "kind": "townMaterial", "materialId": "stone", "qty": 4 }
+          ]
+        }
+      ]
     }
   ]
 }

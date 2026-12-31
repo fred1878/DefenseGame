@@ -147,6 +147,7 @@ describe("shipped daytime stub files", () => {
       "quest_siege_drill",
       "quest_elite_hunter",
       "quest_scout_network",
+      "quest_street_raids",
     ]);
 
     const buffs = normalizeNightBuffs(shipped("night_buffs.json"));
@@ -727,7 +728,7 @@ describe("shipped defense day activities", () => {
       durationSegments: 2,
       nightMin: 10,
       mapSize: "large",
-      defenseMapId: "town-market-street",
+      defenseMapId: "town-lantern-lane",
       defenseEncounterId: "reverse_siege_press",
     });
     expect(press?.rewards.length).toBeGreaterThan(0);

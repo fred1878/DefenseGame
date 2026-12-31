@@ -26,6 +26,7 @@ import {
 import { contractRoster, type ContractRoster } from "./contractRoster";
 import { resolveActivityRewards } from "../../systems/dayRewardResolve";
 import { dayRewardProfilesOrEmpty } from "../../content/dayRewardProfilesConfig";
+import { reverseSiegePlaceName } from "../../content/reverseSiegePlaces";
 import { waveIntelLine } from "../../systems/waveIntel";
 
 /** Tabs of the day planner (`docs/ADVENTURE.md`). */
@@ -253,6 +254,7 @@ function locationLine(def: DayActivityDef, places: DayPlannerPlaces): string {
     const map = places.maps?.maps.find((row) => row.id === def.adventureMapId);
     return map?.locationLabel ?? humanize(def.adventureMapId);
   }
+  if (def.kind === "defense") return reverseSiegePlaceName(def.id);
   return "Town";
 }
 
