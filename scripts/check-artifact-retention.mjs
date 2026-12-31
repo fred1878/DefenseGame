@@ -38,13 +38,13 @@ const FIGHT_TASKS = "sweep|refit|regimes|report|perturb|arms|enemy-power";
 const ARTIFACT_POLICY = [
   { name: "github-pages", ceiling: 1 },
   {
-    name: "scene-snapshots-shard-${{ matrix.shard_index }}",
+    name: `scene-snapshots-shard-\${{ matrix.shard_index }}`,
     pattern: /^scene-snapshots-shard-[0-9]+$/,
     ceiling: 3,
   },
   { name: "vitest-coverage", ceiling: 3 },
   {
-    name: "vitest-blob-${{ matrix.shard_index }}",
+    name: `vitest-blob-\${{ matrix.shard_index }}`,
     pattern: /^vitest-blob-[0-9]+$/,
     ceiling: 1,
   },
