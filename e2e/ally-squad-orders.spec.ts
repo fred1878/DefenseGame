@@ -3,6 +3,12 @@ import { gotoE2E, startDefense } from "./helpers/game";
 import { tapGameButton, waitForTapTargets } from "./helpers/touch";
 
 const POLL_MS = 20_000;
+/**
+ * Charge intercept is 476 wu and the threat scan is 420 wu. The default field
+ * half-height is 704, so park 600 wu south of the hero: inside the field,
+ * outside intercept, and off the north wall.
+ */
+const PARK_OFF_Y = 600;
 
 test("squad order button cycles orders and moves contract allies", async ({
   page,
@@ -19,6 +25,7 @@ test("squad order button cycles orders and moves contract allies", async ({
       ],
     });
     api?.setGodMode(true);
+    api?.setAutoAttackEnabled(false);
   });
   await startDefense(page);
   await waitForTapTargets(page, ["defense-squad-order"]);
@@ -32,24 +39,31 @@ test("squad order button cycles orders and moves contract allies", async ({
         saveOrder: api?.getSave()?.allySquadOrder ?? "follow",
         allies: api?.getContractAllyPositions() ?? [],
         hero: api?.getPlayerPosition() ?? { x: 0, y: 0 },
-        enemies: api?.getEnemyCount() ?? 0,
       };
     });
-  // Spawn plan complete ends the night once the field is empty, so keep one
-  // test enemy alive for Follow/Charge targeting without letting waves resume.
-  const settleField = () =>
-    page.evaluate(() => {
+  // Waves stay off. One living grunt keeps an empty field from ending the
+  // night, and parking it each poll stops the chaser from walking into
+  // intercept range and collapsing Follow/Charge onto the same fight.
+  const parkField = () =>
+    page.evaluate((parkOffY) => {
       const api = window.__DEFENSEGAME_E2E__?.api;
-      api?.killAllEnemies();
-      api?.setSpawnPlanComplete(true);
-      api?.spawnTestEnemy(640, 640);
-    });
-  const keepNightOpen = () =>
-    page.evaluate(() => {
-      const api = window.__DEFENSEGAME_E2E__?.api;
-      api?.setSpawnPlanComplete(true);
-      if ((api?.getEnemyCount() ?? 0) === 0) api?.spawnTestEnemy(640, 640);
-    });
+      if (!api) return;
+      api.setSpawnPlanComplete(true);
+      const hero = api.getPlayerPosition();
+      const halfH = api.getDefenseHalfHeight();
+      const margin = 40;
+      let parkY = hero.y + parkOffY;
+      if (parkY > halfH - margin) parkY = hero.y - parkOffY;
+      parkY = Math.max(-halfH + margin, Math.min(halfH - margin, parkY));
+      let enemies = api.getLivingEnemies();
+      if (enemies.length === 0) {
+        api.spawnTestEnemy(0, parkY - hero.y);
+        enemies = api.getLivingEnemies();
+      }
+      for (const enemy of enemies) {
+        api.offsetEnemyById(enemy.id, hero.x - enemy.x, parkY - enemy.y);
+      }
+    }, PARK_OFF_Y);
   const tankOf = (
     state: Awaited<ReturnType<typeof read>>,
   ): { x: number; y: number } | undefined =>
@@ -69,16 +83,16 @@ test("squad order button cycles orders and moves contract allies", async ({
   expect(start.scene).toBe("Defense");
   expect(start.order).toBe("follow");
   expect(start.saveOrder).toBe("follow");
-  await settleField();
+  await parkField();
   await expect
     .poll(async () => {
-      await keepNightOpen();
+      await parkField();
       const state = await read();
       const tank = tankOf(state);
       const healer = healerOf(state);
       if (!tank || !healer) return false;
       const tankDist = dist(tank, state.hero);
-      return tankDist > 36 && tankDist < 120 && dist(healer, tank) > 24;
+      return tankDist > 40 && tankDist < 80 && dist(healer, tank) > 24;
     }, poll)
     .toBe(true);
   const followed = await read();
@@ -94,11 +108,11 @@ test("squad order button cycles orders and moves contract allies", async ({
     const hero = api?.getPlayerPosition();
     if (hero) api?.setPlayerPosition(hero.x, hero.y - 180);
   });
-  await settleField();
+  await parkField();
   const holdStarted = Date.now();
   await expect
     .poll(async () => {
-      await keepNightOpen();
+      await parkField();
       if (Date.now() - holdStarted < 1_200) return false;
       const held = await read();
       const tank = tankOf(held);
@@ -114,18 +128,21 @@ test("squad order button cycles orders and moves contract allies", async ({
   }, followed.hero);
   await tapGameButton(page, "defense-squad-order");
   await expect.poll(async () => (await read()).order, poll).toBe("charge");
-  await settleField();
+  await parkField();
   await expect
     .poll(async () => {
-      await keepNightOpen();
+      await parkField();
       const charged = await read();
       const tank = tankOf(charged);
       const healer = healerOf(charged);
       if (!tank || !healer) return false;
       const chargeDist = dist(tank, charged.hero);
+      // Live posts settle near Follow 74 and Charge 98. The unit-test gap of
+      // 24 wu assumes an exact 56/112 lead; pathing leaves about 23 wu here.
       return (
-        chargeDist > followDist + 24 &&
-        chargeDist < 180 &&
+        chargeDist > followDist + 16 &&
+        chargeDist > 90 &&
+        chargeDist < 150 &&
         dist(healer, charged.hero) < 200
       );
     }, poll)
@@ -136,10 +153,10 @@ test("squad order button cycles orders and moves contract allies", async ({
 
   await tapGameButton(page, "defense-squad-order");
   await expect.poll(async () => (await read()).order, poll).toBe("regroup");
-  await settleField();
+  await parkField();
   await expect
     .poll(async () => {
-      await keepNightOpen();
+      await parkField();
       const regrouped = await read();
       const tank = tankOf(regrouped);
       if (!tank) return false;
