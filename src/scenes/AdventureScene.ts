@@ -77,6 +77,11 @@ import {
 } from "./adventure/adventureMapTransitions";
 import { AdventureNavigationHud } from "./adventure/adventureNavigationHud";
 import { continueAdventureRoute } from "./adventure/adventureRouteContinuation";
+import {
+  adventureOutcomeLines,
+  showAdventureOutcomeCard,
+  type AdventureOutcome,
+} from "./adventure/adventureOutcomeCard";
 import { showAdventureTravelCard } from "./adventure/adventureTravelCard";
 import { adventureSceneE2eTapTargets } from "./adventure/adventureSceneE2E";
 import { adventureTalentBuffEntries } from "./adventure/adventureTalentBuffs";
@@ -105,6 +110,8 @@ export class AdventureScene extends Phaser.Scene {
   private lootText!: Phaser.GameObjects.Text;
   private playerHpText!: Phaser.GameObjects.Text;
   private finished = false;
+  /** Set when the outing ended through the Flee button. */
+  private fled = false;
   private paused = false;
   private pauseOverlay: AdventurePauseOverlay | null = null;
   private settingsOverlay: SettingsOverlay | null = null;
@@ -632,6 +639,7 @@ export class AdventureScene extends Phaser.Scene {
   }
 
   private onFlee(): void {
+    this.fled = true;
     this.encounter.fail();
     this.syncEncounterView();
     this.finishIfEnded();
@@ -676,7 +684,24 @@ export class AdventureScene extends Phaser.Scene {
     const statusMessage = [resolved.haulLine, resolved.unlockedLine]
       .filter((line) => line.length > 0)
       .join("\n");
-    this.scene.start("Town", { statusMessage });
+    const outcome: AdventureOutcome = won
+      ? "victory"
+      : this.fled
+        ? "fled"
+        : "defeat";
+    showAdventureOutcomeCard(this, {
+      outcome,
+      activityLabel: this.boot.activity.label,
+      locationLabel: this.boot.map.locationLabel,
+      lines: adventureOutcomeLines(
+        outcome,
+        resolved.haulLine,
+        resolved.unlockedLine,
+      ),
+      onDismiss: () => {
+        this.scene.start("Town", { statusMessage });
+      },
+    });
   }
 
   private showTravelBeat(

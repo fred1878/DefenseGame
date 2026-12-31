@@ -1685,6 +1685,26 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     );
   });
 
+  it("shows a Fled outcome card before returning to Town", async () => {
+    stageCommittedMistHunt(1000);
+    const adv = await enterMistHunt();
+    h().step(5);
+    const flee = adv.e2eGetUiTapTargets()["adventure-flee"]!;
+    h().tap(flee.x, flee.y);
+    h().step(5);
+    await h().stepUntil(
+      () => adv.e2eGetUiTapTargets()["adventure-outcome-card"] !== undefined,
+      { maxFrames: 300 },
+    );
+    expect(findText(adv, "FLED")).not.toBeNull();
+    expect(h().game.scene.isActive("Town")).toBe(false);
+    tapTown(h(), adv as unknown as TownScene, "adventure-outcome-card");
+    await h().stepUntil(() => h().game.scene.isActive("Town"), {
+      maxFrames: 600,
+    });
+    expect(h().game.scene.isActive("Town")).toBe(true);
+  });
+
   it("raises a bone wall when a contract ally dies in an adventure", async () => {
     stageCommittedMistHunt(1000);
     const adv = await enterMistHunt();
