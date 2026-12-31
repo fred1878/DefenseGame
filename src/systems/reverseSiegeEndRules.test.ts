@@ -114,4 +114,28 @@ describe("resolveReverseSiegeEndSave", () => {
     expect(left.headline).toBe("Left the street.");
     expect(left.save.gold).toBe(0);
   });
+
+  it("names lantern lane on a street press result", () => {
+    const save = createNewSave();
+    save.day = {
+      segment: "evening",
+      spent: ["afternoon"],
+      activeRun: { activityId: "reverse_siege_press" },
+    };
+    const won = resolveReverseSiegeEndSave({
+      save,
+      activityId: "reverse_siege_press",
+      won: true,
+      playerHp: 40,
+    });
+    expect(won.headline).toBe("Raid repelled — the lantern lane holds.");
+    const fallen = resolveReverseSiegeEndSave({
+      save,
+      activityId: "reverse_siege_press",
+      won: false,
+      playerHp: 0,
+      lossReason: "player",
+    });
+    expect(fallen.headline).toBe("You fell on the lantern lane.");
+  });
 });

@@ -110,6 +110,6 @@ export function shopHeader(
       shopEntries(ctx, save).filter((e) => entryMatches(e, filterOn("shop")))
         .length,
     ),
-    sellCount: `${filteredBagEntries(ctx, save, filterOn("bag")).length} in bag`,
+    sellCount: String(filteredBagEntries(ctx, save, filterOn("bag")).length),
   };
 }

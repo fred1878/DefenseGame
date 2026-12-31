@@ -215,9 +215,11 @@ Activities are data-driven rows (`public/data/day_activities.json` or split file
 | `nightMin` | First campaign **night** (`save.night`) this row appears in the planner (inclusive). Shorthand in tables: `6+` = `nightMin: 6`, no max. |
 | `nightMax` | Last night the row is offered (inclusive). **Omit** = no upper bound (stays available for nights 26+ with fallback wave content). |
 | `flags` | Extra gates (`requiresAll` / `requiresAny`); night range is separate. |
-| `kind` | `adventure` \| `menu` \| `town` \| `shopSession` \| `meta` |
+| `kind` | `adventure` \| `defense` \| `menu` \| `town` \| `shopSession` \| `meta` |
 | `mapSize` | `none` \| `tiny` \| `small` \| `medium` \| `large` \| `xlarge` — see [Map size classes](#map-size-classes). Required when `kind === "adventure"`. |
 | `adventureMapId` | Single map in `adventure-maps.json`. Omit when `routeId` is set or `mapSize === "none"`. |
+| `defenseMapId` | Defense map for a `defense` row. Street raids use a no-wall town map. |
+| `defenseEncounterId` | Wave plan in `day_defense_encounters.json` for a `defense` row. |
 | `routeId` | Multi-map journey in `adventure_routes.json` ([Multi-map adventures](#multi-map-adventures-travel-between-maps)). |
 | `requiresAreaId` | Optional unlocked area id (`save.adventure.unlockedAreaIds`); the planner hides the row until unlocked. |
 | `rewards` | Array of reward objects ([Reward archetypes](#reward-archetypes)). Runtime success grants this array. |
@@ -312,6 +314,17 @@ Use **narrow windows** for tutorial or tuned rewards; use **open max** for stapl
 ```
 
 **Existing town prep** (Fortify, shops, gear) remains **free** between segment commits ([free town actions](#free-town-actions-not-on-the-planner)).
+
+### Street raids
+
+Daytime `defense` rows send the hero onto a town street with no wall. Raiders hunt the hero. A win pays the activity rewards; a loss or leave spends the committed segments and pays nothing. Both raids are afternoon, exclusive, two segments, and cool down for two nights.
+
+| `id` | Label | Nights | Map | Encounter | Rewards |
+|------|-------|--------|-----|-----------|---------|
+| `reverse_siege` | Reverse siege (L) | 5–22 | `town-market-street` (Market street) | `reverse_siege_raid` | gold, stone ×3, wall repair boost |
+| `reverse_siege_press` | Street press (XL) | 10–22 | `town-lantern-lane` (Lantern lane) | `reverse_siege_press` | gold, stone ×5, hunt loot, wall repair boost |
+
+Street press is the harder outing: veteran bodies, chargers, and doubled bruiser veterans on Lantern lane. The side quest `quest_street_raids` (**Hold the streets**, nights 10–20) asks the player to win Reverse siege, then Street press, then turn in at the evening board for gold and stone.
 
 ### Menu / meta / shopSession commit
 
@@ -704,6 +717,8 @@ Each row is one **quest** (`chainRole: short`). **Seg** = segments spent that da
 | `chain_elite` | `quest_elite_hunter` | 18–25 | 2 | 3+ | 2+ | 2× hunt → Wants | Player picks: e.g. **Brood Hollow** boss fork + **Barrow Deep** fork | 2× `large` legs | → epic `loot` |
 | `chain_well` | `quest_well_patron` | 2+ | 3 | 3+ | 3 | M×3 | **Haunted Well** (blessing menu) ×3 mornings | — | → `well_blessing_both` |
 | `chain_scout` | `quest_scout_network` | 6+ | 5 | 5+ | 0 | M×5 | Gallows scout reports (intel only) | — | → permanent wave intel |
+
+Side quest `quest_street_raids` (nights 10–20, 6-night expiry) is not a chain: win Reverse siege on Market street, win Street press on Lantern lane, then evening turn-in for gold and stone. See [Street raids](#street-raids).
 
 **Long chain design target:** memorable set-piece map or multi-day obligation; **3+ archetypes** on capstone; justifies narrow `nightMax` where permanents appear.
 

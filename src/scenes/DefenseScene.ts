@@ -606,9 +606,14 @@ export class DefenseScene extends Phaser.Scene {
   private refreshHudText(living: number): void {
     if (this.run.nightEnded) return;
     const dataStore = getDataStore(this.registry);
+    const modeCtx = this.runModeContext(dataStore);
+    const rawSubtitle =
+      typeof this.runMode.hudSubtitle === "function"
+        ? this.runMode.hudSubtitle(modeCtx)
+        : this.runMode.hudSubtitle;
     const { title, subtitle } = splitHudHeader(
-      this.runMode.hudHeader(this.runModeContext(dataStore)),
-      this.runMode.hudSubtitle,
+      this.runMode.hudHeader(modeCtx),
+      rawSubtitle,
     );
     this.topHud.update({
       title,

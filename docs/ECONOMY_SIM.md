@@ -49,7 +49,7 @@ model on those fights (`task: refit`), fits one model per regime
 A dispatch reproduces either fight baseline without refitting anything: mode
 `fight-model`, `task: report`, `fight_strategies: all`, `fight_tiers:
 p10,p50,p90`, `fight_runs: 150`, and `nights` left at the default fourteen
-(7–20). Thirty strategies × three tiers × fourteen nights is 1,260 fights.
+(7–20). Thirty-one strategies × three tiers × fourteen nights is 1,302 fights.
 `model` takes the fit whose coefficients are scored; left blank, the report
 scores the shipped model (`DEFAULT_POWER_MODEL`), so
 `commit_results_to: docs/sim-baselines/fights-nights-7-20.md` with `model`
@@ -167,7 +167,7 @@ A run costs roughly linearly in `runs × strategies × nights`. Power, score and
 talent effects are memoised per gear / talent object, so the same candidate
 loadout is only rated once per night; 60 runs over 20 nights took about 290
 seconds with `--jobs 4` on the 27-strategy roster of the 29 Nov 2026 refit
-(runs replay many more lost nights than before), so the current 30 strategies
+(runs replay many more lost nights than before), so the current 31 strategies
 run roughly a tenth longer, and one thread takes about three times that
 (strategies are pulled from one shared queue, so workers stay busy even though
 `ranged` takes twice as long as `saver`). Run a single strategy for a quick
@@ -238,7 +238,7 @@ Per night attempt:
 
 ### Strategies
 
-The roster is 30 strategies (`STRATEGY_IDS` in `src/sim/economy/simulate.ts`);
+The roster is 31 strategies (`STRATEGY_IDS` in `src/sim/economy/simulate.ts`);
 `--strategy all` plays all of them. The Kairos and tree-order sweeps below are
 opt-in and are not in that count.
 
@@ -324,6 +324,8 @@ Mixed / deeper agents:
   it repairs, buys Yard levels (2 from night 6, 3 from night 11) and spends up
   to 35% of its gold per visit on the structure with the best power gain per
   gold. See "Structures" below.
+- **adventurer** – balanced spending, and each calendar day on the ready town
+  activities (`playAdventurerDay`).
 
 walls-first, gear-first, balanced, the gear-priority profiles (except
 wall-turtle), saver, lookahead, adaptive, request-flipper, shop-investor and
@@ -2493,19 +2495,25 @@ npm run sim:economy -- --runs 60 --seed 1 --quiet --jobs 8 --out sim-output/band
   --band-seeds $(seq -s, -f sim-output/seeds/s%g 2 20)
 ```
 
-Last fitted on **16 December 2026** on the recalibrated win model (per-night
-ridge 1, per-strategy ridge 1, wall gate, `damageCalibration` 0.91, weights
-1.3 / 0.2 / 0.5), with the commands above (seed **1**, 60 runs, 25 nights,
-reseeds 2–20); tolerances were refit from reseeds **2–20** on the same
-command. Headline shifts against the previous 15 December bands: the median
-final power ratio falls 90 → 65, mean nights played rises 28.0 → 32.5, mean
-losses 2.97 → 7.47, mean deficit 17.8% → 22.1%, mean earned gold
-24,257 → 24,848, mean easy nights 23.2 → 22.1 and mean hard nights 0 → 0.4;
-mean finished pct is 99.6% because no-spend finishes 87% of runs (median 62
-nights, 37 losses) while every other strategy still finishes 100%. The earlier
-15 December fit had matched the 10 December stamp with trader **L4**,
-structure re-price, and talent-candidate fixes. Older paragraphs below
-describe the 9–10 December fits before this tolerance pass.
+Last fitted on **31 December 2026** on the shipped tuned power model
+(move-cast bar budget, refitted caster and tank/survivor offsets, destruction /
+gear-first / walls-first offsets, frost-caster steepness 1.35, weights
+1.3 / 2.17 / 0.84, no wall gate), with the commands above (seed **1**, 60 runs,
+25 nights, reseeds 2–20); tolerances were refit from reseeds **2–20** on the
+same command. The roster now has 31 strategies: `adventurer` joined since the
+16 December bands. Headline shifts against the 16 December bands (31 rows now,
+30 then; the median final power ratio over the same 30 is 333): the median
+final power ratio rises 65 → 359, mean nights played falls 32.5 → 30.8, mean
+losses 7.47 → 5.81, mean deficit 22.1% → 20.9%, mean earned gold
+24,848 → 25,073, mean easy nights 22.1 → 23.6 and mean hard nights
+0.4 → 0.65. Mean finished pct is 99.2%: no-spend finishes 77% of runs (median
+69 nights, 44 losses; 14 hard nights) while every other strategy finishes
+100%, including the new adventurer row (100%, 26 nights, 1 loss). The higher
+defence and wall weights lift the power-ratio scale on most rows (balanced
+162 → 704, walls-first 157 → 840, frost-caster 21 → 231; destruction rises
+only 41 → 51). The earlier 16 December fit had matched the 10 December stamp
+with trader **L4**, structure re-price, and talent-candidate fixes. Older
+paragraphs below describe the 9–10 December fits before this tolerance pass.
 
 Tolerances are sized from the 9 December 2026 refit data, not picked by hand:
 adding runs to the same seed moves a strategy's median by up to 4 nights and
