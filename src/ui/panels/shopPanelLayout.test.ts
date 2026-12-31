@@ -103,7 +103,7 @@ describe("shopPanelLayout", () => {
   });
 
   it("pages a full-screen interior without a stock count or page fraction", () => {
-    const items = Array.from({ length: 14 }, (_, i) =>
+    const items = Array.from({ length: 20 }, (_, i) =>
       owned(i + 1, "leather_cap"),
     );
     const h = openPanel(
@@ -123,10 +123,13 @@ describe("shopPanelLayout", () => {
     expect(targets["shop-sort"]?.y).toBe(SHOP_CHIP_ROW_MID);
     const last = tapExtents(h.scene, "shop-chip-jewellery", targets);
     const prev = tapExtents(h.scene, "shop-prev", targets);
+    const next = tapExtents(h.scene, "shop-next", targets);
     const sort = tapExtents(h.scene, "shop-sort", targets);
     expect(last.right).toBeGreaterThan(200);
     expect(last.right).toBeLessThan(prev.left);
-    expect(prev.right).toBeLessThanOrEqual(sort.left);
+    expect(prev.right).toBeLessThanOrEqual(next.left);
+    expect(next.left - prev.right).toBeLessThan(8);
+    expect(next.right).toBeLessThanOrEqual(sort.left);
     expect(
       chipRowRight(["ALL", "WEAPONS", "ARMOUR", "JEWELLERY"]),
     ).toBeLessThan(SHOP_PAGER_TAP_LEFT);

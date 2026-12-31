@@ -22,7 +22,7 @@ const CHIP_X = 16;
 const CHIP_GAP = 4;
 /** Page arrows sit on the chip row, left of sort. */
 export const SHOP_PAGER_PREV_X = 396;
-export const SHOP_PAGER_NEXT_X = 444;
+export const SHOP_PAGER_NEXT_X = 436;
 /** Left edge of the previous-page tap; the chip row must stay left of this. */
 export const SHOP_PAGER_TAP_LEFT = SHOP_PAGER_PREV_X - 20;
 /** Left edge of the sort control; the chip row must stay left of this. */
