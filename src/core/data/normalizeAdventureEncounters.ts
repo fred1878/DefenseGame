@@ -6,6 +6,7 @@ import {
   requirePositiveInt,
   requireRecord,
   requireString,
+  requireFiniteNumber,
 } from "./configValidation";
 import {
   normalizeRows,
@@ -104,6 +105,16 @@ export type EncounterChest = {
   trigger?: string;
 };
 
+/**
+ * Where an objective interaction (group trigger, chest, marking or exit zone)
+ * sits on its map, as map fractions, with an optional button label.
+ */
+export type EncounterInteractionPoint = {
+  x: number;
+  y: number;
+  label?: string;
+};
+
 export type EncounterDef = {
   id: string;
   adventureMapId: string;
@@ -111,6 +122,8 @@ export type EncounterDef = {
   groups: EncounterGroup[];
   chests?: EncounterChest[];
   lootOnComplete?: EncounterLoot;
+  /** Keyed by trigger, chest, marking or exit-zone id. */
+  interactionPoints?: Record<string, EncounterInteractionPoint>;
 };
 
 export type AdventureEncountersConfig = {
@@ -239,6 +252,33 @@ function normalizeChests(raw: unknown, path: string): EncounterChest[] {
   });
 }
 
+function fraction(value: unknown, path: string): number {
+  const n = requireFiniteNumber(value, path);
+  if (n < 0 || n > 1) {
+    throw new ConfigLoadError(`Expected a 0..1 fraction at ${path}`);
+  }
+  return n;
+}
+
+function normalizeInteractionPoints(
+  raw: unknown,
+  path: string,
+): Record<string, EncounterInteractionPoint> {
+  const row = requireRecord(raw, path);
+  const out: Record<string, EncounterInteractionPoint> = {};
+  for (const [id, value] of Object.entries(row)) {
+    const pointPath = `${path}.${id}`;
+    const point = requireRecord(value, pointPath);
+    const label = optionalString(point.label, `${pointPath}.label`);
+    out[id] = {
+      x: fraction(point.x, `${pointPath}.x`),
+      y: fraction(point.y, `${pointPath}.y`),
+      ...(label !== undefined ? { label } : {}),
+    };
+  }
+  return out;
+}
+
 function normalizeEncounter(
   row: Record<string, unknown>,
   path: string,
@@ -254,6 +294,13 @@ function normalizeEncounter(
     row.lootOnComplete === undefined
       ? undefined
       : normalizeLoot(row.lootOnComplete, `${path}.lootOnComplete`);
+  const interactionPoints =
+    row.interactionPoints === undefined
+      ? undefined
+      : normalizeInteractionPoints(
+          row.interactionPoints,
+          `${path}.interactionPoints`,
+        );
   return {
     id: requireString(row.id, `${path}.id`),
     adventureMapId: requireString(row.adventureMapId, `${path}.adventureMapId`),
@@ -261,6 +308,7 @@ function normalizeEncounter(
     groups,
     ...(chests !== undefined ? { chests } : {}),
     ...(lootOnComplete !== undefined ? { lootOnComplete } : {}),
+    ...(interactionPoints !== undefined ? { interactionPoints } : {}),
   };
 }
 

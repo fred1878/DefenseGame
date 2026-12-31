@@ -32,7 +32,11 @@ import {
 } from "../systems/adventureRouteRunner";
 import { uiTextStyle } from "../ui/layout/uiTextStyle";
 import { PALETTE, PALETTE_CSS } from "../ui/theme/uiPalette";
-import { createTouchButton } from "../ui/touch/touchButton";
+import {
+  createTouchButton,
+  type TouchButtonHandle,
+} from "../ui/touch/touchButton";
+import { worldUnit } from "../config/worldScale";
 import { AdventureCombatStage } from "./adventure/adventureCombatStage";
 import {
   createAdventureHudController,
@@ -90,6 +94,10 @@ import { isE2EEnabled } from "../e2e/e2eMode";
 import { ensureNightExtras } from "./loading/GameAssetLoader";
 import { publishE2E } from "../e2e/e2eGlobal";
 
+/** How close (world units, scaled by the map's actor scale) the hero must be
+ * to an objective interaction spot before its button appears. */
+export const ADVENTURE_INTERACT_RADIUS_WU = 150;
+
 /**
  * Daytime adventure scene (`docs/ADVENTURE.md` WP7/WP8): receives the resolved
  * map payload from `launchAdventureScene`, draws the map stage, runs the
@@ -121,6 +129,11 @@ export class AdventureScene extends Phaser.Scene {
   private transitionGraceMs = 0;
   private exitsHandle: AdventureExitsHandle | null = null;
   private navHud: AdventureNavigationHud | null = null;
+  private interactionButtons: {
+    target: AdventureInteractionTarget;
+    button: TouchButtonHandle;
+  }[] = [];
+  private interactionMarkers: Phaser.GameObjects.GameObject[] = [];
 
   constructor() {
     super({ key: "Adventure" });
@@ -376,7 +389,11 @@ export class AdventureScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(200);
 
+    this.interactionButtons = [];
+    this.interactionMarkers = [];
+    const markerWorld = adventureMapLayout(this.boot.map).world;
     this.encounter.interactionTargets().forEach((target, index) => {
+      if ((target.mapId ?? this.boot.map.id) !== this.boot.map.id) return;
       const pos = adventureInteractionPosition(index);
       const button = createTouchButton(
         this,
@@ -397,8 +414,81 @@ export class AdventureScene extends Phaser.Scene {
         "testid",
         `adventure-use-${target.kind}-${target.id}`,
       );
+      button.container.setVisible(false);
       this.stage.addUiBlocker(button.container);
+      this.interactionButtons.push({ target, button });
+      this.drawInteractionMarker(target, markerWorld);
     });
+    this.refreshInteractionButtons();
+  }
+
+  /** Small marker on the map where an objective interaction can be used. */
+  private drawInteractionMarker(
+    target: AdventureInteractionTarget,
+    world: { x: number; y: number; w: number; h: number },
+  ): void {
+    if (this.encounter.isInteractionDone(target)) return;
+    const at = target.at ?? { x: 0.5, y: 0.5 };
+    const x = world.x + at.x * world.w;
+    const y = world.y + at.y * world.h;
+    const radius = worldUnit(ADVENTURE_INTERACT_RADIUS_WU, this.registry);
+    const ring = this.add
+      .circle(x, y, radius * 0.45, 0xfbbf24, 0.18)
+      .setStrokeStyle(2, 0xfbbf24, 0.9)
+      .setDepth(5);
+    const label = this.add
+      .text(
+        x,
+        y - radius * 0.45 - 6,
+        target.label,
+        uiTextStyle(this, { fontSize: "12px", color: PALETTE_CSS.amber200 }),
+      )
+      .setOrigin(0.5, 1)
+      .setDepth(5);
+    ring.setData("interactionId", target.id);
+    label.setData("interactionId", target.id);
+    this.interactionMarkers.push(ring, label);
+  }
+
+  /** Show each interaction button only while the hero stands near its spot. */
+  private refreshInteractionButtons(): void {
+    const world = adventureMapLayout(this.boot.map).world;
+    const hero = {
+      x: this.stage.player.sprite.x,
+      y: this.stage.player.sprite.y,
+    };
+    const available = new Set(
+      this.encounter.availableInteractions(
+        this.boot.map.id,
+        hero,
+        worldUnit(ADVENTURE_INTERACT_RADIUS_WU, this.registry),
+        (at) => ({
+          x: world.x + at.x * world.w,
+          y: world.y + at.y * world.h,
+        }),
+      ),
+    );
+    let slot = 0;
+    for (const row of this.interactionButtons) {
+      const container = row.button.container;
+      if (!container.active) continue;
+      const show = available.has(row.target);
+      container.setVisible(show);
+      if (show) {
+        const pos = adventureInteractionPosition(slot++);
+        container.setPosition(pos.x, pos.y);
+        if (!container.input?.enabled) container.setInteractive();
+      } else if (container.input?.enabled) {
+        container.disableInteractive();
+      }
+      if (this.encounter.isInteractionDone(row.target)) {
+        for (const marker of this.interactionMarkers) {
+          if (marker.getData("interactionId") === row.target.id) {
+            marker.destroy();
+          }
+        }
+      }
+    }
   }
 
   private followAdventureCamera(): void {
@@ -445,6 +535,7 @@ export class AdventureScene extends Phaser.Scene {
       this.checkMapTransition(delta);
     }
     this.syncEncounterView();
+    this.refreshInteractionButtons();
     this.updateNavigationHud(delta);
     this.stage.spellBar.refreshCooldownOverlays();
     for (const btn of this.combatHud.activeAbilityBtns) {
@@ -517,7 +608,10 @@ export class AdventureScene extends Phaser.Scene {
       (id) =>
         this.store.adventureMaps.maps.find((m) => m.id === id)?.locationLabel,
     );
-    const baseObjective = this.encounter.objectiveLabel();
+    const hint = this.encounter.nextStepHint(this.boot.map.id);
+    const baseObjective = hint
+      ? `${this.encounter.objectiveLabel()} · ${hint}`
+      : this.encounter.objectiveLabel();
     this.objectiveText.setText(
       linked.length > 0 ? `${baseObjective} · ${linked}` : baseObjective,
     );

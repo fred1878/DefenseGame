@@ -145,6 +145,43 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     });
   }
 
+  type InteractionAccess = {
+    boot: {
+      map: {
+        id: string;
+        size: { cols: number; rows: number };
+      };
+      encounter?: {
+        interactionPoints?: Record<string, { x: number; y: number }>;
+      };
+    };
+    stage: {
+      player: { sprite: { setPosition: (x: number, y: number) => void } };
+    };
+    e2eGetUiTapTargets(): Record<string, { x: number; y: number }>;
+  };
+
+  /** Stand the hero on an authored interaction spot of the current map. */
+  function moveHeroToInteraction(adv: AdventureScene, id: string): void {
+    const a = adv as unknown as InteractionAccess;
+    const at = a.boot.encounter?.interactionPoints?.[id];
+    if (!at) throw new Error(`no interaction point ${id}`);
+    const w = a.boot.map.size.cols * 32;
+    const hPx = a.boot.map.size.rows * 32;
+    a.stage.player.sprite.setPosition(
+      24 + (492 - w) / 2 + at.x * w,
+      164 + (672 - hPx) / 2 + at.y * hPx,
+    );
+  }
+
+  function tapInteractionButton(adv: AdventureScene, testId: string): void {
+    const t = (adv as unknown as InteractionAccess).e2eGetUiTapTargets()[
+      testId
+    ];
+    if (!t) throw new Error(`no visible ${testId}`);
+    h().tap(t.x, t.y);
+  }
+
   async function enterMistHunt(): Promise<AdventureScene> {
     if (town.e2eGetUiTapTargets()["inv-close"] !== undefined) {
       tapTown(h(), town, "inv-close");
@@ -375,25 +412,25 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
       maxFrames: 600,
     });
-    expect(findText(adv, /^Defeat all groups \(0\/2\)$/)).not.toBeNull();
+    expect(findText(adv, /^Defeat all groups \(0\/2\)/)).not.toBeNull();
     expect(findText(adv, "Loot: none")).not.toBeNull();
 
-    tapText(h(), adv, "Open grove cache");
-    await h().stepUntil(() => findText(adv, "Open grove cache") === null, {
-      maxFrames: 20,
-    });
+    moveHeroToInteraction(adv, "grove_cache");
+    h().step(2);
+    tapInteractionButton(adv, "adventure-use-interactable-grove_cache");
+    h().step(2);
     expect(findText(adv, /^Loot: /)).not.toBeNull();
-    tapText(h(), adv, "Use lantern posts lit");
-    await h().stepUntil(() => findText(adv, "Use lantern posts lit") === null, {
-      maxFrames: 20,
-    });
+    moveHeroToInteraction(adv, "lanternPostsLit");
+    h().step(2);
+    tapInteractionButton(adv, "adventure-use-trigger-lanternPostsLit");
+    h().step(2);
 
     await attackUntil(
       adv,
-      () => findText(adv, /^Defeat all groups \(1\/2\)$/) !== null,
+      () => findText(adv, /^Defeat all groups \(1\/2\)/) !== null,
       3000,
     );
-    expect(findText(adv, /^Defeat all groups \(1\/2\)$/)).not.toBeNull();
+    expect(findText(adv, /^Defeat all groups \(1\/2\)/)).not.toBeNull();
 
     await h().stepUntil(() => findText(adv, "Grunt Veteran") !== null, {
       maxFrames: 1500,

@@ -128,11 +128,46 @@ describe("AdventureEncounterController", () => {
       },
     });
     expect(controller.interactionTargets()).toEqual([
-      { kind: "trigger", id: "lanterns", label: "Use lanterns" },
-      { kind: "interactable", id: "cache", label: "Open cache" },
-      { kind: "interactable", id: "lever", label: "Open lever" },
-      { kind: "interactable", id: "ward", label: "Use ward" },
-      { kind: "exit", id: "gate", label: "Reach gate" },
+      {
+        kind: "trigger",
+        id: "lanterns",
+        label: "Use lanterns",
+        mapId: "adv-a",
+        at: undefined,
+        chest: false,
+      },
+      {
+        kind: "interactable",
+        id: "cache",
+        label: "Open cache",
+        mapId: "adv-a",
+        at: undefined,
+        chest: false,
+      },
+      {
+        kind: "interactable",
+        id: "lever",
+        label: "Open lever",
+        mapId: "adv-a",
+        at: undefined,
+        chest: false,
+      },
+      {
+        kind: "interactable",
+        id: "ward",
+        label: "Use ward",
+        mapId: "adv-a",
+        at: undefined,
+        chest: false,
+      },
+      {
+        kind: "exit",
+        id: "gate",
+        label: "Reach gate",
+        mapId: "adv-a",
+        at: undefined,
+        chest: false,
+      },
     ]);
 
     const plain = makeController({ encounter: { ...ENCOUNTER, groups: [] } });
@@ -177,7 +212,7 @@ describe("AdventureEncounterController", () => {
     });
     expect(controller.eventLabel).toBe("Event: shrine choice");
     expect(controller.interactionTargets().map((t) => t.label)).toEqual([
-      "Use lantern posts lit",
+      "Light lantern posts",
       "Open grove cache",
       "Use crypt ward",
       "Reach blackwater jetty",
@@ -694,5 +729,88 @@ describe("AdventureEncounterController linked-map spawn ownership", () => {
         ["map-b", 1],
       ]),
     );
+  });
+
+  it("offers interactions only on their own map, near the spot, and until used", () => {
+    const controller = makeController({
+      encounter: {
+        id: "enc_inline",
+        adventureMapId: "adv-inline",
+        objective: { kind: "clearGroups" },
+        groups: [
+          { atSec: 0, enemyId: "grunt" },
+          { atSec: 0, enemyId: "grunt", trigger: "postsLit" },
+        ],
+        chests: [{ id: "inline_cache", loot: chestLoot() }],
+        interactionPoints: {
+          postsLit: { x: 0.5, y: 0.5, label: "Light the posts" },
+          inline_cache: { x: 0.1, y: 0.1 },
+        },
+      },
+    });
+    const toWorld = (at: { x: number; y: number }) => ({
+      x: at.x * 1000,
+      y: at.y * 1000,
+    });
+    const labels = (mapId: string, hero: { x: number; y: number }) =>
+      controller
+        .availableInteractions(mapId, hero, 100, toWorld)
+        .map((t) => t.label);
+    expect(labels("adv-inline", { x: 520, y: 500 })).toEqual([
+      "Light the posts",
+    ]);
+    expect(labels("adv-inline", { x: 800, y: 500 })).toEqual([]);
+    expect(labels("adv-other", { x: 500, y: 500 })).toEqual([]);
+    expect(labels("adv-inline", { x: 100, y: 100 })).toEqual([
+      "Open inline cache",
+    ]);
+    expect(controller.nextStepHint("adv-inline")).toBe(
+      "Light the posts to draw out the next group",
+    );
+    expect(controller.nextStepHint("adv-other")).toBe("");
+
+    const trigger = controller
+      .interactionTargets()
+      .find((t) => t.kind === "trigger")!;
+    controller.useInteraction(trigger);
+    expect(controller.isInteractionDone(trigger)).toBe(true);
+    expect(labels("adv-inline", { x: 500, y: 500 })).toEqual([]);
+    const cache = controller
+      .interactionTargets()
+      .find((t) => t.id === "inline_cache")!;
+    controller.useInteraction(cache);
+    expect(controller.isInteractionDone(cache)).toBe(true);
+  });
+
+  it("hints at required markings and the exit, and reports nothing without an encounter", () => {
+    const markings = makeController({
+      encounter: {
+        id: "enc_marks",
+        adventureMapId: "adv-marks",
+        objective: { kind: "interact", interactables: ["old_ward"] },
+        groups: [],
+      },
+    });
+    expect(markings.nextStepHint("adv-marks")).toBe("Use old ward");
+    const exit = makeController({
+      encounter: {
+        id: "enc_exit",
+        adventureMapId: "adv-exit",
+        objective: { kind: "reachExit", exitZone: "far_dock" },
+        groups: [],
+      },
+    });
+    const exitTarget = exit.interactionTargets()[0]!;
+    expect(exit.nextStepHint("adv-exit")).toBe("Reach far dock");
+    exit.useInteraction(exitTarget);
+    expect(exit.isInteractionDone(exitTarget)).toBe(true);
+    const none = makeController({ encounter: undefined });
+    expect(none.nextStepHint("adv-none")).toBe("");
+    expect(
+      none.availableInteractions("adv-none", { x: 0, y: 0 }, 100, (at) => at),
+    ).toEqual([]);
+    expect(
+      none.isInteractionDone({ kind: "trigger", id: "x", label: "x" }),
+    ).toBe(true);
   });
 });

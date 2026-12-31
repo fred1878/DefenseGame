@@ -33,9 +33,20 @@ import {
 export type AdventureEncounterStatus = "running" | "won" | "lost";
 
 export type AdventureInteractionTarget =
-  | { kind: "trigger"; id: string; label: string }
-  | { kind: "interactable"; id: string; label: string }
-  | { kind: "exit"; id: string; label: string };
+  | (AdventureInteractionTargetBase & { kind: "trigger" })
+  | (AdventureInteractionTargetBase & { kind: "interactable" })
+  | (AdventureInteractionTargetBase & { kind: "exit" });
+
+type AdventureInteractionTargetBase = {
+  id: string;
+  label: string;
+  /** Map the interaction belongs to (the encounter's own map). */
+  mapId?: string;
+  /** Position on that map as map fractions, when authored. */
+  at?: { x: number; y: number } | undefined;
+  /** True for chests, which are optional loot rather than objective steps. */
+  chest?: boolean;
+};
 
 /** One real enemy body the stage must spawn for a runner group. */
 export type EncounterEnemySpawn = {
@@ -120,11 +131,34 @@ export type AdventureEncounterOptions = {
   applyEventEffects?: boolean;
 };
 
+/** Readable button label: authored label, else a verb plus the spaced id. */
+export function interactionLabel(
+  kind: AdventureInteractionTarget["kind"],
+  id: string,
+  isChest: boolean,
+  authored?: string,
+): string {
+  if (authored) return authored;
+  const name = spacedIdLabel(id);
+  if (kind === "exit") return `Reach ${name}`;
+  if (isChest) return `Open ${name}`;
+  if (kind === "trigger" && name.endsWith(" lit")) {
+    return `Light ${name.slice(0, -" lit".length)}`;
+  }
+  return `Use ${name}`;
+}
+
 function buildInteractionTargets(
   encounter: EncounterDef | undefined,
 ): AdventureInteractionTarget[] {
   if (!encounter) return [];
   const targets: AdventureInteractionTarget[] = [];
+  const mapId = encounter.adventureMapId;
+  const points = encounter.interactionPoints ?? {};
+  const place = (id: string) => {
+    const point = points[id];
+    return point ? { x: point.x, y: point.y } : undefined;
+  };
   const triggers = new Set<string>();
   for (const group of encounter.groups) {
     if (group.trigger !== undefined) triggers.add(group.trigger);
@@ -133,7 +167,15 @@ function buildInteractionTargets(
     targets.push({
       kind: "trigger",
       id: trigger,
-      label: `Use ${spacedIdLabel(trigger)}`,
+      label: interactionLabel(
+        "trigger",
+        trigger,
+        false,
+        points[trigger]?.label,
+      ),
+      mapId,
+      at: place(trigger),
+      chest: false,
     });
   }
   const chestIds = (encounter.chests ?? []).map((chest) => chest.id);
@@ -144,7 +186,10 @@ function buildInteractionTargets(
     targets.push({
       kind: "interactable",
       id,
-      label: `${isChest ? "Open" : "Use"} ${spacedIdLabel(id)}`,
+      label: interactionLabel("interactable", id, isChest, points[id]?.label),
+      mapId,
+      at: place(id),
+      chest: isChest && encounter.objective.kind !== "interact",
     });
   }
   if (encounter.objective.exitZone !== undefined) {
@@ -152,7 +197,10 @@ function buildInteractionTargets(
     targets.push({
       kind: "exit",
       id: zone,
-      label: `Reach ${spacedIdLabel(zone)}`,
+      label: interactionLabel("exit", zone, false, points[zone]?.label),
+      mapId,
+      at: place(zone),
+      chest: false,
     });
   }
   return targets;
@@ -259,6 +307,66 @@ export class AdventureEncounterController {
 
   interactionTargets(): readonly AdventureInteractionTarget[] {
     return this.targets;
+  }
+
+  /** True once this interaction has been used (or its trigger fired). */
+  isInteractionDone(target: AdventureInteractionTarget): boolean {
+    const runner = this.runner;
+    if (!runner) return true;
+    if (target.kind === "trigger") {
+      return runner.firedTriggers.includes(target.id);
+    }
+    if (target.kind === "exit") return runner.exitReached;
+    return runner.triggeredIds.includes(target.id);
+  }
+
+  /**
+   * Interactions the hero can use right now on `mapId`: those that belong to
+   * that map, are not done yet, and whose spot is within `radiusPx` of the
+   * hero. Positions are map fractions; `toWorld` converts them.
+   */
+  availableInteractions(
+    mapId: string,
+    hero: { x: number; y: number },
+    radiusPx: number,
+    toWorld: (at: { x: number; y: number }) => { x: number; y: number },
+  ): AdventureInteractionTarget[] {
+    if (this.status !== "running") return [];
+    return this.targets.filter((target) => {
+      if (target.mapId !== mapId || this.isInteractionDone(target))
+        return false;
+      const spot = toWorld(target.at ?? { x: 0.5, y: 0.5 });
+      return Math.hypot(hero.x - spot.x, hero.y - spot.y) <= radiusPx;
+    });
+  }
+
+  /** Short "what to do next" hint for the objective line, or empty. */
+  nextStepHint(mapId: string): string {
+    const runner = this.runner;
+    if (!runner || this.status !== "running") return "";
+    const pending = this.targets.filter(
+      (target) => !this.isInteractionDone(target),
+    );
+    const here = pending.filter((target) => target.mapId === mapId);
+    const waiting = runner.groups.find(
+      (group) =>
+        !group.spawned &&
+        group.trigger !== undefined &&
+        !runner.firedTriggers.includes(group.trigger),
+    );
+    if (waiting) {
+      const trigger = here.find(
+        (target) => target.kind === "trigger" && target.id === waiting.trigger,
+      );
+      if (trigger) return `${trigger.label} to draw out the next group`;
+    }
+    const step = here.find((target) => !target.chest);
+    if (step) return step.label;
+    const chest = here.find((target) => target.chest);
+    if (chest && runner.groups.every((group) => group.cleared)) {
+      return `${chest.label} (optional)`;
+    }
+    return "";
   }
 
   /** True when enemy attacks must hit the encounter escort, not the hero. */
