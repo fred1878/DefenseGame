@@ -326,6 +326,21 @@ export class AdventureEncounterController {
     return out;
   }
 
+  /**
+   * Count of undefeated enemies currently owned by each adventure map id.
+   * Maps with zero remaining enemies are omitted.
+   */
+  remainingEnemiesByMap(): Map<string, number> {
+    const counts = new Map<string, number>();
+    for (const spawn of this.spawnedEnemies) {
+      if (spawn.defeated) continue;
+      const owner = this.spawnMaps.get(spawn.id);
+      if (!owner) continue;
+      counts.set(owner, (counts.get(owner) ?? 0) + 1);
+    }
+    return counts;
+  }
+
   /** Report one real enemy body defeated and return the resulting events. */
   noteEnemyKilled(spawnId: string): EncounterEvent[] {
     if (this.status !== "running") return [];

@@ -122,32 +122,37 @@ jobs:
       - name: Lint (Biome)
         run: npm run lint
 
-  verify:
+  # Seconds-only gates (no `npm ci`). Runs in parallel with the rest of verify.
+  verify-preflight:
+    needs: changes
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Config data (public/data references and level counts)
+        run: npm run check:data
+      - name: Artifact retention policy
+        run: npm run check:artifacts
+
+  # Typecheck, knip, atlas, and other non-test gates (parallel with Vitest shards).
+  verify-checks:
     needs: changes
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
         with:
-          # `check:complexity --changed=<base sha>` needs the PR base commit.
           fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: npm
-      # Before `npm ci`: the check only reads JSON and validate.js, and a config
-      # PR should go red in seconds rather than after the install.
-      - name: Config data (public/data references and level counts)
-        run: npm run check:data
-      # A storage leak is a missing `retention-days`, a duplicate artifact name
-      # (v4+ refuses the second upload) or a 3-day name the cleanup workflow
-      # does not know. All three are config mistakes, so fail in a second.
-      - name: Artifact retention policy
-        run: npm run check:artifacts
       - run: npm ci --include=dev
       - name: Lean install lock in sync (package-lock.lean.json)
         run: node scripts/write-lean-lock.mjs --check
       - run: npm run typecheck
-      # Same files, checked against the stub the real typings above would hide.
       - name: Lean Phaser stub (types/lean/phaser.d.ts covers src)
         run: npm run typecheck:lean
       - name: Asset manifest (queued files exist in public/assets)
@@ -172,8 +177,6 @@ jobs:
       - name: Coverage ignore pragmas (listed with a reason or removed)
         run: npm run check:coverage-ignores
       - name: Complexity ratchet (functions at/above 20 per file)
-        # Only a changed file can grow, so a PR measures its diff; a push to main
-        # and a merge-queue entry re-check the whole tree.
         run: |
           if [ -n "$BASE_SHA" ]; then
             echo "Measuring files changed since $BASE_SHA"
@@ -183,12 +186,114 @@ jobs:
           fi
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      - id: coverage
-        # Vitest's dim style (SGR 2) shows as literal `[2m` in the app's
-        # GitHub Actions viewer; map it to gray while keeping the colors.
+
+  verify-isolation:
+    needs: changes
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --include=dev
+      - name: Shared-suite isolation (one shuffled seed; full set in quality.yml)
+        run: npm run test:isolation -- --seed 4242
+
+  # Vitest + coverage split across runners; thresholds merge in `verify`.
+  verify-vitest:
+    needs: changes
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard_index: 1
+            shard: "1/3"
+          - shard_index: 2
+            shard: "2/3"
+          - shard_index: 3
+            shard: "3/3"
+    name: verify vitest (${{ matrix.shard }})
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --include=dev
+      - id: coverage_shard
         run: |
           set -o pipefail
-          npm run test:coverage 2>&1 | node scripts/ci-color-filter.mjs
+          npm run test:coverage:shard -- --shard=${{ matrix.shard_index }}/3 2>&1 | node scripts/ci-color-filter.mjs
+        env:
+          VITEST_CI_SHARD: "1"
+          SCENE_SNAPSHOT_DIR: scene-snapshots
+      - name: Upload scene snapshots (real Phaser canvas renders)
+        if: failure() && steps.coverage_shard.outcome == 'failure'
+        uses: actions/upload-artifact@v6
+        with:
+          name: scene-snapshots-shard-${{ matrix.shard_index }}
+          path: scene-snapshots/
+          if-no-files-found: ignore
+          retention-days: 3
+      - name: Upload Vitest blob report
+        if: success()
+        uses: actions/upload-artifact@v6
+        with:
+          name: vitest-blob-${{ matrix.shard_index }}
+          path: .vitest/blob/
+          if-no-files-found: error
+          retention-days: 1
+
+  # Required ruleset check name. Merges shard coverage and runs the tail gates.
+  verify:
+    needs:
+      [
+        verify-preflight,
+        verify-checks,
+        verify-isolation,
+        verify-vitest,
+      ]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require parallel verify jobs
+        run: |
+          for r in \
+            "${{ needs.verify-preflight.result }}" \
+            "${{ needs.verify-checks.result }}" \
+            "${{ needs.verify-isolation.result }}" \
+            "${{ needs.verify-vitest.result }}"; do
+            echo "dependency result: $r"
+            [ "$r" = "success" ] || exit 1
+          done
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --include=dev
+      - name: Download Vitest blob reports
+        uses: actions/download-artifact@v6
+        with:
+          pattern: vitest-blob-*
+          path: vitest-blob-artifacts
+          merge-multiple: true
+      - name: Lay out blob reports for merge
+        run: |
+          mkdir -p .vitest/blob
+          find vitest-blob-artifacts -type f -name 'blob-*.json' -exec cp -t .vitest/blob {} +
+          ls -la .vitest/blob
+          count=$(find .vitest/blob -maxdepth 1 -type f -name 'blob-*.json' | wc -l)
+          if [ "$count" -lt 3 ]; then
+            echo "::error::Expected 3 blob reports, found $count"
+            exit 1
+          fi
+      - id: coverage
+        run: |
+          set -o pipefail
+          npm run test:coverage:merge 2>&1 | node scripts/ci-color-filter.mjs
         env:
           SCENE_SNAPSHOT_DIR: scene-snapshots
       - name: Coverage summary (job summary)
@@ -196,30 +301,8 @@ jobs:
         run: node scripts/coverage-job-summary.mjs
       - name: Coverage ratchet (new src/ modules must have tests)
         run: npm run check:coverage
-      - name: Shared-suite isolation (one shuffled seed; full set in quality.yml)
-        run: npm run test:isolation -- --seed 4242
       - name: Menu build counters (headless; a panel may not build more objects/texts)
         run: npm run perf:menus:check
-      - name: Upload scene snapshots (real Phaser canvas renders)
-        if: failure() && steps.coverage.outcome == 'failure'
-        uses: actions/upload-artifact@v6
-        with:
-          name: scene-snapshots
-          path: scene-snapshots/
-          if-no-files-found: ignore
-          # A green run's renders are never opened. Uploading them on every run
-          # left 1,392 scene-snapshot and 1,356 coverage artifacts (6.0 GB) on
-          # 12 Dec 2026, and Actions storage is billed on the total. Upload only
-          # when the step that writes them failed, keep it 3 days, and
-          # `cleanup-artifacts.yml` deletes whatever outlives that.
-          retention-days: 3
-      # The summary is 190 KiB open, 16 KiB zipped; the full report is about
-      # 4.3 MiB zipped (`coverage-final.json` alone is 7.8 MiB raw, the HTML ~14
-      # MiB). Nobody reads the HTML from an artifact: reproduce it with `npm run
-      # test:coverage`. Only the per-file totals are worth the upload. The file
-      # exists on a failed test too: `vitest.config.ts` sets
-      # `coverage.reportOnFailure`, without which Vitest stops before writing
-      # any report and this step found nothing (proof run 49025216477).
       - name: Upload coverage summary
         if: failure() && steps.coverage.outcome == 'failure'
         uses: actions/upload-artifact@v6
@@ -228,7 +311,6 @@ jobs:
           path: coverage/coverage-summary.json
           if-no-files-found: ignore
           retention-days: 3
-      # Production build only: the e2e shards build their own VITE_E2E dist.
       - name: Production build
         run: npm run build:app
         env:

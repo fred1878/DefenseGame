@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import config from "../../vitest.config";
+import { COVERAGE_THRESHOLDS } from "../../vitest.config";
 
 /**
  * `docs/TESTING.md` explains the coverage floors, and `vitest.config.ts`
@@ -18,9 +18,7 @@ const METRICS: Metric[] = ["lines", "statements", "functions", "branches"];
 const START = "<!-- coverage-floors:start -->";
 const END = "<!-- coverage-floors:end -->";
 
-const thresholds = (
-  config.test?.coverage as { thresholds?: Thresholds } | undefined
-)?.thresholds;
+const thresholds = COVERAGE_THRESHOLDS as Thresholds;
 
 function cell(floors: Floors, metric: Metric): string {
   const value = floors[metric];

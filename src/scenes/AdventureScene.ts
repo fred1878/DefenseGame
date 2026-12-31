@@ -60,14 +60,22 @@ import {
   drawAdventureMap,
   drawAdventureViewportFrame,
 } from "./adventure/adventureMapView";
-import { adventureCameraScroll } from "./adventure/adventureWorld";
+import {
+  adventureCameraScroll,
+  isMultiScreenAdventureMap,
+} from "./adventure/adventureWorld";
 import {
   drawAdventureExits,
+  exitWorldRect,
   findTriggeredExit,
+  linkedMapRemainingSummary,
+  reachableRemainingForExit,
   resolveEntryPosition,
+  type AdventureExitsHandle,
   type AdventureSceneInitData,
   type AdventureTransitionCarryover,
 } from "./adventure/adventureMapTransitions";
+import { AdventureNavigationHud } from "./adventure/adventureNavigationHud";
 import { continueAdventureRoute } from "./adventure/adventureRouteContinuation";
 import { showAdventureTravelCard } from "./adventure/adventureTravelCard";
 import { adventureSceneE2eTapTargets } from "./adventure/adventureSceneE2E";
@@ -104,6 +112,8 @@ export class AdventureScene extends Phaser.Scene {
   private transition: AdventureTransitionCarryover | null = null;
   private transitioning = false;
   private transitionGraceMs = 0;
+  private exitsHandle: AdventureExitsHandle | null = null;
+  private navHud: AdventureNavigationHud | null = null;
 
   constructor() {
     super({ key: "Adventure" });
@@ -200,13 +210,20 @@ export class AdventureScene extends Phaser.Scene {
       this.stage.player.sprite.setPosition(entry.x, entry.y);
       this.cameras.main.fadeIn?.(220, 10, 16, 14);
     }
-    drawAdventureExits(
+    this.exitsHandle = drawAdventureExits(
       this,
       this.boot.map,
       stageLayout.world,
       (id) =>
         this.store.adventureMaps.maps.find((m) => m.id === id)?.locationLabel,
+      {
+        allMaps: this.store.adventureMaps.maps,
+        initialCounts: this.encounter.remainingEnemiesByMap(),
+      },
     );
+    this.navHud = isMultiScreenAdventureMap(stageLayout.world)
+      ? new AdventureNavigationHud(this, this.boot.map, stageLayout.world)
+      : null;
     if (this.transition) {
       for (const row of this.encounter.restoreSpawnsForMap(this.boot.map.id)) {
         this.stage.spawn(
@@ -279,6 +296,9 @@ export class AdventureScene extends Phaser.Scene {
       this.pauseOverlay = null;
       this.introCard?.destroy();
       this.introCard = null;
+      this.navHud?.destroy();
+      this.navHud = null;
+      this.exitsHandle = null;
       clearInputModalities(this);
       this.stage.destroy();
       stopMusic(this);
@@ -417,6 +437,7 @@ export class AdventureScene extends Phaser.Scene {
       this.checkMapTransition(delta);
     }
     this.syncEncounterView();
+    this.updateNavigationHud(delta);
     this.stage.spellBar.refreshCooldownOverlays();
     for (const btn of this.combatHud.activeAbilityBtns) {
       btn.refresh(gearActiveCooldownRemaining(time, btn.abilityId));
@@ -480,11 +501,55 @@ export class AdventureScene extends Phaser.Scene {
   }
 
   private syncEncounterView(): void {
-    this.objectiveText.setText(this.encounter.objectiveLabel());
+    const counts = this.encounter.remainingEnemiesByMap();
+    const linked = linkedMapRemainingSummary(
+      this.boot.map.id,
+      counts,
+      (id) =>
+        this.store.adventureMaps.maps.find((m) => m.id === id)?.locationLabel,
+    );
+    const baseObjective = this.encounter.objectiveLabel();
+    this.objectiveText.setText(
+      linked.length > 0 ? `${baseObjective} · ${linked}` : baseObjective,
+    );
+    this.objectiveText.setFontSize?.(linked.length > 0 ? "13px" : "16px");
+    this.exitsHandle?.refresh(counts);
     this.lootText.setText(this.encounter.lootLabel());
     this.playerHpText.setText(
       `HP ${Math.ceil(this.stage.playerHp)}/${this.stage.playerHpMax}`,
     );
+  }
+
+  private updateNavigationHud(delta: number): void {
+    if (!this.navHud) return;
+    const world = adventureMapLayout(this.boot.map).world;
+    const counts = this.encounter.remainingEnemiesByMap();
+    const allMaps = this.store.adventureMaps.maps;
+    const exits = (this.boot.map.exits ?? []).map((exit) => {
+      const rect = exitWorldRect(world, exit);
+      return {
+        x: rect.x,
+        y: rect.y,
+        remaining: reachableRemainingForExit(
+          this.boot.map.id,
+          exit.toMap,
+          allMaps,
+          counts,
+        ),
+      };
+    });
+    this.navHud.update(delta, {
+      scroll: {
+        x: this.cameras.main.scrollX,
+        y: this.cameras.main.scrollY,
+      },
+      player: {
+        x: this.stage.player.sprite.x,
+        y: this.stage.player.sprite.y,
+      },
+      enemies: this.stage.enemyTargets(),
+      exits,
+    });
   }
 
   private onUseActiveAbility(abilityId: string): void {
