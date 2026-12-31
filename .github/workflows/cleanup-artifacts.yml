@@ -115,7 +115,7 @@ jobs:
           # `perf-live-origin`) declare 7 days and hold small result files:
           # pruning them at 3 days deleted the run history their own retention
           # was set to keep.
-          PRUNE='^(vitest-coverage|scene-snapshots|scene-snapshots-shard-[0-9]+|playwright-report-shard-[0-9]+)$'
+          PRUNE='^(vitest-coverage|scene-snapshots-shard-[0-9]+|playwright-report-shard-[0-9]+)$'
           # The 90-day corpus artifacts (`fight-model-<task>`) are capped by
           # name: only the newest copies stay, older ones are deleted here.
           CORPUS='^fight-model-'

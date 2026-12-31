@@ -44,16 +44,8 @@ function mockingTestFiles(): string[] {
 }
 const MOCKING_TESTS = mockingTestFiles();
 
-/** CI shard runs merge coverage in a later job; partial reports must not hit floors. */
-const coverageThresholds =
-  process.env.VITEST_CI_SHARD === "1"
-    ? {
-        lines: 0,
-        functions: 0,
-        branches: 0,
-        statements: 0,
-      }
-    : {
+/** Gated floors (also referenced by coverageFloorsDoc.test.ts). */
+export const COVERAGE_THRESHOLDS = {
         lines: 100,
         functions: 100,
         branches: 100,
@@ -119,7 +111,17 @@ const coverageThresholds =
           branches: 100,
           statements: 100,
         },
-      };
+};
+
+const coverageThresholds =
+  process.env.VITEST_CI_SHARD === "1"
+    ? {
+        lines: 0,
+        functions: 0,
+        branches: 0,
+        statements: 0,
+      }
+    : COVERAGE_THRESHOLDS;
 
 export default defineConfig({
   test: {
