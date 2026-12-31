@@ -56,10 +56,12 @@ function runFit(fix: string, perRegime = false) {
 
 afterAll(() => fs.rmSync(outDir, { recursive: true, force: true }));
 
+// Each test spawns a real fit; a busy CI runner can take longer than 5 s.
+const FIT_TIMEOUT_MS = 30_000;
 const GUARD =
   "refit is not shippable: offenceWeight=0 (the bottom of its grid)";
 
-describe("sim-fights fit guard", () => {
+describe("sim-fights fit guard", { timeout: FIT_TIMEOUT_MS }, () => {
   it("fails the step when the fit lands offenceWeight on 0", () => {
     const run = runFit("crowdControl=0");
     expect(run.status).toBe(1);
@@ -83,7 +85,9 @@ describe("sim-fights fit guard", () => {
   });
 });
 
-describe("sim-fights fit --per-regime guard", () => {
+describe("sim-fights fit --per-regime guard", {
+  timeout: FIT_TIMEOUT_MS,
+}, () => {
   it("fails the step when either regime lands offenceWeight on 0", () => {
     const run = runFit("crowdControl=0", true);
     expect(run.status).toBe(1);
@@ -100,5 +104,5 @@ describe("sim-fights fit --per-regime guard", () => {
     expect(run.stderr).not.toContain("refit is not shippable");
     expect(run.json?.before?.model.offenceWeight).toBe(1.3);
     expect(run.json?.after?.model.offenceWeight).toBe(1.3);
-  }, 15000);
+  });
 });

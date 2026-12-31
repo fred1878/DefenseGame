@@ -184,17 +184,25 @@ describe("TalentPanel views", () => {
   });
 
   it("learns a rank when the same node is tapped twice", () => {
-    const p = openPanel({ talents: { ranks: {}, earned: 4 } });
-    const node = p.panel.e2eTapTargets()["talents-node-a1"]!;
-    const tapOnce = () => {
-      p.scene.input.emit("pointerdown", fakePointer(node.x, node.y, 3));
-      p.scene.input.emit("pointerup", fakePointer(node.x, node.y, 3));
-    };
-    tapOnce();
-    expect(p.save().talents.ranks.a1).toBeUndefined();
-    tapOnce();
-    expect(p.save().talents.ranks.a1).toBe(1);
-    expect(p.onChange).toHaveBeenCalledOnce();
+    // Double taps are timed on Date.now; a slow runner must not miss the window.
+    let now = 1_000;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+    try {
+      const p = openPanel({ talents: { ranks: {}, earned: 4 } });
+      const node = p.panel.e2eTapTargets()["talents-node-a1"]!;
+      const tapOnce = () => {
+        p.scene.input.emit("pointerdown", fakePointer(node.x, node.y, 3));
+        p.scene.input.emit("pointerup", fakePointer(node.x, node.y, 3));
+      };
+      tapOnce();
+      expect(p.save().talents.ranks.a1).toBeUndefined();
+      now += 100;
+      tapOnce();
+      expect(p.save().talents.ranks.a1).toBe(1);
+      expect(p.onChange).toHaveBeenCalledOnce();
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it("a pact card shows the next rank and how far each tree is", () => {

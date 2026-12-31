@@ -108,7 +108,7 @@ describe("formatting", () => {
 
 describe("fetch tracking", () => {
   it("tracks a fetch and counts body bytes as they are read", async () => {
-    const tracker = new NetworkRequestTracker();
+    const tracker = new NetworkRequestTracker(() => 0);
     const body = [new Uint8Array(300), new Uint8Array(212)];
     const target = {
       fetch: vi.fn(async () =>
@@ -133,7 +133,7 @@ describe("fetch tracking", () => {
   });
 
   it("ignores content-length for compressed bodies", async () => {
-    const tracker = new NetworkRequestTracker();
+    const tracker = new NetworkRequestTracker(() => 0);
     const target = {
       fetch: (async () =>
         streamResponse([new Uint8Array(10)], {
@@ -146,7 +146,7 @@ describe("fetch tracking", () => {
   });
 
   it("marks HTTP errors and network errors as failed", async () => {
-    const tracker = new NetworkRequestTracker();
+    const tracker = new NetworkRequestTracker(() => 0);
     const target = {
       fetch: vi
         .fn()
@@ -163,7 +163,7 @@ describe("fetch tracking", () => {
   });
 
   it("settles responses without a body straight away", async () => {
-    const tracker = new NetworkRequestTracker();
+    const tracker = new NetworkRequestTracker(() => 0);
     const target = {
       fetch: (async () =>
         new Response(null, { status: 204 })) as unknown as typeof fetch,
@@ -177,7 +177,7 @@ describe("fetch tracking", () => {
   });
 
   it("marks a failing body read as failed and reports the error", async () => {
-    const tracker = new NetworkRequestTracker();
+    const tracker = new NetworkRequestTracker(() => 0);
     const target = {
       fetch: (async () =>
         new Response(
@@ -198,7 +198,7 @@ describe("fetch tracking", () => {
   });
 
   it("marks a cancelled body as aborted", async () => {
-    const tracker = new NetworkRequestTracker();
+    const tracker = new NetworkRequestTracker(() => 0);
     const target = {
       fetch: (async () =>
         streamResponse([new Uint8Array(4)])) as unknown as typeof fetch,
@@ -213,7 +213,7 @@ describe("fetch tracking", () => {
   });
 
   it("counts body bytes from zero when the tracker has no snapshot row", async () => {
-    const tracker = new NetworkRequestTracker();
+    const tracker = new NetworkRequestTracker(() => 0);
     const progress = vi.spyOn(tracker, "progress");
     vi.spyOn(tracker, "snapshot").mockReturnValue([]);
     const target = {
@@ -248,7 +248,7 @@ describe("XHR tracking", () => {
   }
 
   function setup() {
-    const tracker = new NetworkRequestTracker();
+    const tracker = new NetworkRequestTracker(() => 0);
     installXhrTracking(tracker, FakeXhr as unknown as typeof XMLHttpRequest);
     const xhr = new FakeXhr();
     return { tracker, xhr };
@@ -288,7 +288,7 @@ describe("XHR tracking", () => {
   });
 
   it("records failures, timeouts, aborts and HTTP errors", () => {
-    const tracker = new NetworkRequestTracker();
+    const tracker = new NetworkRequestTracker(() => 0);
     installXhrTracking(tracker, FakeXhr as unknown as typeof XMLHttpRequest);
     const cases: [string, string][] = [
       ["error", "network error"],
@@ -368,7 +368,7 @@ describe("overlay", () => {
   });
 
   it("mounts once into the page", () => {
-    const tracker = new NetworkRequestTracker();
+    const tracker = new NetworkRequestTracker(() => 0);
     const root = mountNetworkOverlay(tracker, document);
     expect(document.getElementById(NETWORK_DEBUG_OVERLAY_ID)).toBe(root);
     const again = mountNetworkOverlay(tracker, document);

@@ -600,8 +600,8 @@ function buildDefenseHudController(
     deps.save.spellBar.slots,
     deps.save.spellBar.autoCastSpellIds,
   );
-  for (const c of spellBar.getUiContainers()) {
-    registerUi(c);
+  for (const go of spellBar.getUiObjects()) {
+    registerUi(go);
   }
 
   if (isE2EEnabled()) {
@@ -861,7 +861,6 @@ function buildDefenseHudController(
   refreshModeToggle(deps.player.mode);
   refreshAutoToggle();
 
-  for (const go of spellBar.getAimHighlightObjects()) registerUi(go);
   const aimTint = createAimEdgeTint(scene, playArea, DEFENSE_UI_DEPTH.hud - 1);
   if (aimTint.image) registerUi(aimTint.image);
   const setGroundAim = (spellId: string | null) => {
