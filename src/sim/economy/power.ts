@@ -911,6 +911,39 @@ function spellHitMult(def: SpellDefinition): number {
   return type ? cast * gearDamageTypeMult(type, "spell") : cast;
 }
 
+/**
+ * Cast share and spell uptime from a zero-cooldown filler that casts while
+ * moving (shadow bolt), if the bar has one. It fills the fight's cast time, so
+ * the weapon cannot swing during its windup. Fights spend 0.64 of the fight on
+ * it (seed-2 no-spend: 56.2 casts × 0.38 s / 33.4 s), not the paper
+ * 1/castMs = 1.0; the model tunes that to 0.56.
+ */
+function moveFillerBudget(
+  bar: readonly SpellId[],
+  move: ReadonlyMap<SpellId, number>,
+  model: PowerModel,
+): { fillerCastShare: number; spellUptime: number } {
+  const moveFiller = bar.find((id) => {
+    const def = spellById(id);
+    return (
+      def !== undefined &&
+      def.cooldownMs <= FILLER_MAX_COOLDOWN_MS &&
+      def.castWhileMoving === true &&
+      spellCastMs(def) > 0 &&
+      spellCastDamage(def) > 0
+    );
+  });
+  const def = moveFiller === undefined ? undefined : spellById(moveFiller);
+  if (def === undefined) {
+    return { fillerCastShare: 0, spellUptime: model.spellUptime };
+  }
+  const paperShare = (move.get(def.id) ?? 0) * (spellCastMs(def) / 1000);
+  return {
+    fillerCastShare: Math.min(1, paperShare) * model.moveFillerCastShare,
+    spellUptime: model.moveFillerSpellUptime,
+  };
+}
+
 function spellBarPower(
   bar: readonly SpellId[],
   still: ReadonlyMap<SpellId, number>,
@@ -1715,31 +1748,7 @@ export function playerPower(
   const zeroCd = model.zeroSpellCooldown;
   const still = spellCycleRates(bar, cdPct, false, resetMs, zeroCd);
   const move = spellCycleRates(bar, cdPct, true, resetMs, zeroCd);
-  // A zero-cooldown filler that casts while moving (shadow bolt) fills the
-  // fight's cast time; the weapon cannot swing during its windup. Fights
-  // spend 0.64 of the fight on it (seed-2 no-spend: 56.2 casts × 0.38 s /
-  // 33.4 s), not the paper 1/castMs = 1.0; the model tunes that to 0.56.
-  const moveFiller = bar.find((id) => {
-    const def = spellById(id);
-    return (
-      def !== undefined &&
-      def.cooldownMs <= FILLER_MAX_COOLDOWN_MS &&
-      def.castWhileMoving === true &&
-      spellCastMs(def) > 0 &&
-      spellCastDamage(def) > 0
-    );
-  });
-  const fillerPaperShare = moveFiller
-    ? Math.min(
-        1,
-        (move.get(moveFiller) ?? 0) *
-          (spellCastMs(spellById(moveFiller)!) / 1000),
-      )
-    : 0;
-  const fillerCastShare = fillerPaperShare * model.moveFillerCastShare;
-  const spellUptime = moveFiller
-    ? model.moveFillerSpellUptime
-    : model.spellUptime;
+  const { fillerCastShare, spellUptime } = moveFillerBudget(bar, move, model);
   // The bar casts in the time its own rotation takes: four bolts at 0.4 s a
   // cast keep the player busy nearly every second. The fitted shares stay as
   // a floor, since they also carry the moving the fight forces on the player.
