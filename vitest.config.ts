@@ -44,6 +44,83 @@ function mockingTestFiles(): string[] {
 }
 const MOCKING_TESTS = mockingTestFiles();
 
+/** CI shard runs merge coverage in a later job; partial reports must not hit floors. */
+const coverageThresholds =
+  process.env.VITEST_CI_SHARD === "1"
+    ? {
+        lines: 0,
+        functions: 0,
+        branches: 0,
+        statements: 0,
+      }
+    : {
+        lines: 100,
+        functions: 100,
+        branches: 100,
+        statements: 100,
+        // The global number is an average: a save or economy module can be far
+        // weaker than it and still leave the total above the floor. These hold
+        // the paths where a wrong branch costs a player their save or gold at
+        // their own measured level (15 Dec 2026).
+        "src/core/save/**": {
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
+        },
+        "src/core/economyPolicy.ts": {
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
+        },
+        // Measured 15 Dec 2026 at 100 in all four metrics.
+        "src/combat/rules/**": {
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
+        },
+        // Measured 15 Dec 2026 at 100 in all four metrics.
+        "src/gear/**": {
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
+        },
+        // The talent runtime is the one area that already slipped once (the
+        // Nov 2026 talent rework), and a wrong branch here silently changes
+        // what a node does. Measured 14 Dec 2026 at 100 in all four, so every
+        // floor is 100.
+        "src/talents/**": {
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
+        },
+        "src/core/data/DataStore.ts": {
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
+        },
+        // The two largest areas used to sit below the global branch average,
+        // and the average hid them: defense scenes were 87.3% and UI 91.4% on
+        // 11 Dec 2026. Both reached 100% in all four metrics on 15 Dec 2026.
+        "src/scenes/defense/**": {
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
+        },
+        "src/ui/**": {
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
+        },
+      };
+
 export default defineConfig({
   test: {
     environment: "node",
@@ -125,73 +202,7 @@ export default defineConfig({
       // the E2E hooks that drive them.
       // Floors only ratchet up: add tests, never lower them.
       // Measured 15 Dec 2026 at 100 in all four metrics: coverage is complete.
-      thresholds: {
-        lines: 100,
-        functions: 100,
-        branches: 100,
-        statements: 100,
-        // The global number is an average: a save or economy module can be far
-        // weaker than it and still leave the total above the floor. These hold
-        // the paths where a wrong branch costs a player their save or gold at
-        // their own measured level (15 Dec 2026).
-        "src/core/save/**": {
-          lines: 100,
-          functions: 100,
-          branches: 100,
-          statements: 100,
-        },
-        "src/core/economyPolicy.ts": {
-          lines: 100,
-          functions: 100,
-          branches: 100,
-          statements: 100,
-        },
-        // Measured 15 Dec 2026 at 100 in all four metrics.
-        "src/combat/rules/**": {
-          lines: 100,
-          functions: 100,
-          branches: 100,
-          statements: 100,
-        },
-        // Measured 15 Dec 2026 at 100 in all four metrics.
-        "src/gear/**": {
-          lines: 100,
-          functions: 100,
-          branches: 100,
-          statements: 100,
-        },
-        // The talent runtime is the one area that already slipped once (the
-        // Nov 2026 talent rework), and a wrong branch here silently changes
-        // what a node does. Measured 14 Dec 2026 at 100 in all four, so every
-        // floor is 100.
-        "src/talents/**": {
-          lines: 100,
-          functions: 100,
-          branches: 100,
-          statements: 100,
-        },
-        "src/core/data/DataStore.ts": {
-          lines: 100,
-          functions: 100,
-          branches: 100,
-          statements: 100,
-        },
-        // The two largest areas used to sit below the global branch average,
-        // and the average hid them: defense scenes were 87.3% and UI 91.4% on
-        // 11 Dec 2026. Both reached 100% in all four metrics on 15 Dec 2026.
-        "src/scenes/defense/**": {
-          lines: 100,
-          functions: 100,
-          branches: 100,
-          statements: 100,
-        },
-        "src/ui/**": {
-          lines: 100,
-          functions: 100,
-          branches: 100,
-          statements: 100,
-        },
-      },
+      thresholds: coverageThresholds,
     },
   },
 });
