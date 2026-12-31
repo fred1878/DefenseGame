@@ -298,7 +298,19 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   offenceWeight: 1.3,
   defenceWeight: 2.17,
   wallWeight: 0.84,
-  // Night and strategy offsets: refitted together on the same all-strategy
+  // On 31 Dec 2026 all 25 night offsets and all 12 strategy offsets were
+  // replaced together by the midpoint between the previous shipped values
+  // and a joint fit (night ridge 4, strategy ridge 1), rounded to three
+  // decimals. The fit used the 1,492 valid fights of seed2-caster and
+  // seed2-diverse (runs 52237468188 and 52237485314); 8 timeouts were
+  // excluded. Held-out log loss: 5-fold cross-validation 0.4042 to 0.3818,
+  // and 96 fresh fights 0.4673 to 0.4094. The fresh fights reused saved
+  // builds. The seed-2 corpus is easier for tank and survivor than the
+  // corpus behind their earlier offsets. Frost steepness stays 1.35 and
+  // every other strategy stays 1. Details and caveats: docs/ECONOMY_SIM.md,
+  // "Halfway joint refit (31 December 2026)".
+  //
+  // History of the night and strategy offsets: refitted together on the same all-strategy
   // corpus (51476234240 + 51941053650, 1,496 valid fights) after the gate was
   // removed and the weights above were applied, with ridge 1 for nights and
   // for strategies; all 12 strategies carry an offset. The four caster offsets
@@ -317,45 +329,45 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   // offsets refit (December 2026, nights 1–25)".
   // Other strategies use 0.
   nightOffsets: {
-    "1": 1.081,
-    "2": 0.853,
-    "3": 2.595,
-    "4": 2.862,
-    "5": 2.179,
-    "6": 0.111,
-    "7": 1.884,
-    "8": -0.308,
-    "9": -1.419,
-    "10": -0.383,
-    "11": -0.715,
-    "12": -0.655,
-    "13": -1.072,
-    "14": -1.447,
-    "15": -0.408,
-    "16": -0.684,
-    "17": -1.718,
-    "18": -1.45,
-    "19": -0.037,
-    "20": -0.347,
-    "21": -0.008,
-    "22": -0.753,
-    "23": -1.292,
-    "24": -0.829,
-    "25": -1.216,
+    "1": 0.545,
+    "2": 0.455,
+    "3": 1.773,
+    "4": 1.908,
+    "5": 1.362,
+    "6": 0.114,
+    "7": 1.712,
+    "8": -0.247,
+    "9": -1.249,
+    "10": -0.155,
+    "11": -0.722,
+    "12": -0.539,
+    "13": -0.875,
+    "14": -1.065,
+    "15": -0.185,
+    "16": -0.224,
+    "17": -1.206,
+    "18": -0.82,
+    "19": -0.034,
+    "20": -0.05,
+    "21": -0.07,
+    "22": -0.526,
+    "23": -0.839,
+    "24": -0.925,
+    "25": -0.958,
   },
   strategyOffsets: {
-    destruction: -0.49,
-    "fire-caster": -1.707,
-    "frost-caster": -2.622,
-    "gear-first": -0.557,
-    kairos: 2.606,
-    "lightning-caster": -2.102,
-    "no-spend": 0.2,
-    ranged: -1.172,
-    "spell-caster": -1.003,
-    survivor: -1.291,
-    tank: -0.738,
-    "walls-first": -1.532,
+    destruction: -0.217,
+    "fire-caster": -1.786,
+    "frost-caster": -2.427,
+    "gear-first": -0.492,
+    kairos: 2.122,
+    "lightning-caster": -2.225,
+    "no-spend": -0.125,
+    ranged: -1.203,
+    "spell-caster": -1.444,
+    survivor: -0.756,
+    tank: -0.288,
+    "walls-first": -1.284,
   },
   // The element casters' log-odds read too shallow as a group: their fit and
   // holdout calibration slopes were 1.37 and 1.32, while spell-caster and the
