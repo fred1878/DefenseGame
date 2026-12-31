@@ -35,6 +35,26 @@ function conditionActive(
   }
 }
 
+/** Index of the highest-priority live damage-over-time status. */
+function bestDotIndex(
+  s: Readonly<EnemySpellStatus>,
+  config: EnemyStatusHpConfig,
+): number {
+  const priority = config.priority;
+  let limit = priority.length;
+  for (const dot of s.dots.values()) {
+    if (dot.remainingMs <= 0 || dot.dps <= 0) continue;
+    const kind = config.dotStatus[dot.damageType];
+    for (let i = 0; i < limit; i++) {
+      if (priority[i]!.status === kind) {
+        limit = i;
+        break;
+      }
+    }
+  }
+  return limit;
+}
+
 /** Colours of the highest-priority active status, or the default enemy red. */
 export function enemyStatusHpBarColors(
   statuses: EnemySpellStatusMap,
@@ -46,20 +66,8 @@ export function enemyStatusHpBarColors(
   if (!s && !terrainSlow) return BAR_RED;
   const priority = config.priority;
 
-  // Find the best damage-over-time status in one pass over the dots.
-  let limit = priority.length;
-  if (s && s.dots.size > 0) {
-    for (const dot of s.dots.values()) {
-      if (dot.remainingMs <= 0 || dot.dps <= 0) continue;
-      const kind = config.dotStatus[dot.damageType];
-      for (let i = 0; i < limit; i++) {
-        if (priority[i]!.status === kind) {
-          limit = i;
-          break;
-        }
-      }
-    }
-  }
+  const limit =
+    s && s.dots.size > 0 ? bestDotIndex(s, config) : priority.length;
 
   // A control effect or curse above that dot still wins.
   for (let i = 0; i < limit; i++) {
