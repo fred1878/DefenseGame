@@ -107,6 +107,7 @@ import { DefenseSpellDirector } from "./DefenseSpellDirector";
 import { createRunStructures } from "./DefenseStructures";
 import { DefenseWallDefenses } from "./DefenseWallDefenses";
 import { DefenseTargeting } from "./DefenseTargeting";
+import { CurrentTargetRing } from "./CurrentTargetRing";
 import { fireTurretShot } from "./DefenseTurretShots";
 import {
   bindPlayerObstacleCorrection,
@@ -711,6 +712,12 @@ function createCombatServices(
     safe: scene.run.safe,
     wu: (n) => scene.wu(n),
   });
+  const currentTargetRing = new CurrentTargetRing(
+    scene,
+    scene.run.targeting,
+    () => scene.run.playerCanAct && scene.run.player.damageable.alive,
+  );
+  world.registerWorldDraw(currentTargetRing.worldGraphics());
   scene.run.groundReticle = new GroundTargetReticle(scene);
   world.registerWorldDraw(scene.run.groundReticle.worldGraphics());
   const spellDirector = new DefenseSpellDirector(scene.run);
