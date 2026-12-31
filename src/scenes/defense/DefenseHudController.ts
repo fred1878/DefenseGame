@@ -74,6 +74,11 @@ import {
   publishHudDebug,
 } from "./DefenseHudButtons";
 import { AllyReviveButton } from "../../ui/hud/AllyReviveButton";
+import { AllySquadOrderButton } from "../../ui/hud/AllySquadOrderButton";
+import {
+  normalizeAllySquadOrder,
+  type AllySquadOrder,
+} from "../../core/save/allySquadOrder";
 import {
   adventureHudLayout,
   ADVENTURE_HUD_METRICS,
@@ -106,6 +111,8 @@ export type DefenseHudControllerDeps = {
   onRevive?: (() => void) | undefined;
   getAutoAttackEnabled: () => boolean;
   setAutoAttackEnabled: (on: boolean) => void;
+  onCycleSquadOrder?: (() => void) | undefined;
+  getSquadOrder?: (() => AllySquadOrder) | undefined;
 };
 
 export type DefenseHudBuild = {
@@ -129,6 +136,8 @@ export type DefenseHudBuild = {
   activeAbilityBtns: ActiveAbilityButton[];
   /** Present only while Gravecall is learned. */
   reviveBtn: AllyReviveButton | null;
+  /** Present when the night can command contract allies. */
+  squadOrderBtn: AllySquadOrderButton | null;
   leaveEndlessBtn: TouchButtonHandle | null;
   minimap: DefenseMinimap;
   minimapLayout: ReturnType<typeof defenseMinimapLayout>;
@@ -160,6 +169,8 @@ export type AdventureHudControllerDeps = {
   onUseActive: (abilityId: string) => void;
   getAutoAttackEnabled: () => boolean;
   setAutoAttackEnabled: (on: boolean) => void;
+  onCycleSquadOrder?: (() => void) | undefined;
+  getSquadOrder?: (() => AllySquadOrder) | undefined;
 };
 
 export type AdventureHudBuild = {
@@ -176,6 +187,7 @@ export type AdventureHudBuild = {
   bombBtn: TouchButtonHandle;
   /** Present only while the equipped gear grants an active ability. */
   activeAbilityBtns: ActiveAbilityButton[];
+  squadOrderBtn: AllySquadOrderButton | null;
   uiBlockers: Phaser.GameObjects.GameObject[];
   /** Refresh the auto-attack toggle label after a programmatic change. */
   refreshAutoToggle: () => void;
@@ -416,6 +428,25 @@ function buildAdventureHudController(
   );
   prewarmCombatBuffIcons(scene);
 
+  const squadOrderBtn = deps.onCycleSquadOrder
+    ? new AllySquadOrderButton(
+        scene,
+        ADVENTURE_MAP_RECT.x + 12 + scaleUiX(38),
+        ADVENTURE_MAP_RECT.y + 56,
+        "adventure-squad-order",
+        deps.onCycleSquadOrder,
+      )
+    : null;
+  if (squadOrderBtn) {
+    squadOrderBtn.refresh({
+      visible: false,
+      order: normalizeAllySquadOrder(deps.getSquadOrder?.()),
+    });
+    scaleAdventureControl(squadOrderBtn.btn.container, scale);
+    registerUi(squadOrderBtn.btn.container);
+    addBlocker(squadOrderBtn.btn.container);
+  }
+
   const setHudChromeVisible = (visible: boolean): void => {
     hudChrome.setVisible(visible);
     talentBuffBar.setVisible(visible);
@@ -426,6 +457,7 @@ function buildAdventureHudController(
     autoToggle.container.setVisible(visible);
     potionBtn.container.setVisible(visible);
     bombBtn.container.setVisible(visible);
+    squadOrderBtn?.setChromeVisible(visible);
     for (const btn of activeAbilityBtns) btn.setVisible(visible);
     for (const c of deps.spellBar.getUiContainers()) c.setVisible(visible);
     for (const go of deps.spellBar.getAimHighlightObjects()) {
@@ -447,6 +479,7 @@ function buildAdventureHudController(
     potionBtn,
     bombBtn,
     activeAbilityBtns,
+    squadOrderBtn,
     uiBlockers,
     refreshAutoToggle,
     setHudChromeVisible,
@@ -708,6 +741,24 @@ function buildDefenseHudController(
     uiBlockers.push(reviveBtn.btn.container);
   }
 
+  const squadOrderBtn = deps.onCycleSquadOrder
+    ? new AllySquadOrderButton(
+        scene,
+        playArea.x + 12 + scaleUiX(38),
+        playArea.y + 56,
+        "defense-squad-order",
+        deps.onCycleSquadOrder,
+      )
+    : null;
+  if (squadOrderBtn) {
+    squadOrderBtn.refresh({
+      visible: false,
+      order: normalizeAllySquadOrder(deps.getSquadOrder?.()),
+    });
+    registerUi(squadOrderBtn.btn.container);
+    uiBlockers.push(squadOrderBtn.btn.container);
+  }
+
   const minimap = new DefenseMinimap(scene, registerUi);
   const minimapLayout = defenseMinimapLayout(scene, safe);
   minimap.addFrame(scene, minimapLayout, registerUi);
@@ -761,6 +812,7 @@ function buildDefenseHudController(
     debugBtn.container.setVisible(visible);
     for (const btn of activeAbilityBtns) btn.setVisible(visible);
     reviveBtn?.setChromeVisible(visible);
+    squadOrderBtn?.setChromeVisible(visible);
     if (!visible) {
       potionBtn?.container.setVisible(false);
       bombBtn?.container.setVisible(false);
@@ -811,6 +863,7 @@ function buildDefenseHudController(
     bombBtn,
     activeAbilityBtns,
     reviveBtn,
+    squadOrderBtn,
     leaveEndlessBtn,
     minimap,
     minimapLayout,

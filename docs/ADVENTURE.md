@@ -805,6 +805,8 @@ materials?: Record<string, number>;
 nightBuffs?: Array<{ buffId: string; nightsLeft: number }>;
 /** Support roster contracts. */
 allies?: Array<{ allyId: string; nightsLeft: number }>;
+/** Last squad order. Omitted on old saves and when the order is Follow. */
+allySquadOrder?: "hold" | "charge" | "regroup";
 /** One-time unlock ids (bag rows, vendors, mechanics). */
 permanents?: string[];
 /** Extra shop sessions / unlocked vendor ids. */
@@ -963,6 +965,7 @@ Companions are the daytime loop's biggest power fantasy: finish an adventure, an
 | Adventure | Active contracts spawn beside the hero on later adventure encounters |
 | Night defense | Companions join a **campaign** night when at least one contract still has nights left. Endless and wave-planner runs do not spawn them |
 | Roles | Tanks peel supports and intercept the enemy closest to the hero, holding the threat side. Healers and trappers stay behind the front, kite when pressed, heal or snare from range, and only melee if cornered |
+| Orders | One compact HUD button cycles **Follow** (default: stay near the hero), **Hold** (keep the posted spot and fight inside a leash), **Charge** (push further toward the threat), and **Back** (regroup on the hero). Roles stay the same under every order. The choice is saved as `save.allySquadOrder`; older saves load as Follow |
 | Art | Each companion uses packed 8-direction idle, walk and attack sheets under `public/assets/sprites/allies/<allyId>/`, drawn at the hero's idle scale. Supports play the attack clip for heal and snare; tanks play it for swings. There is no death clip: a dead ally tints and fades, then despawns |
 | Death | Ally despawn; contract unchanged (not killed permanently) |
 | Briefing step | Shipped as `night_watch_briefing`. The activity sets `save.allies[].spawnLane` to `north`; otherwise allies use their `allies.json` `defenseSpawn` lane |

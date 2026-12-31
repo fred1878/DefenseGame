@@ -641,3 +641,113 @@ describe("createDefenseHudController minimap visibility", () => {
     expect(mapBlocksStick(hud)).toBe(true);
   });
 });
+
+describe("createDefenseHudController squad order button", () => {
+  it("builds a cycle button when the night can command allies", () => {
+    const scene = fakeScene();
+    Object.assign(scene.textures, { createCanvas: () => null });
+    const onCycle = vi.fn();
+    const hud = createDefenseHudController({
+      scene: asScene(scene),
+      save: {
+        ...createNewSave(),
+        spellBar: { slots: [], autoCastSpellIds: [] },
+      },
+      player: {
+        mode: "melee",
+        sprite: { x: 0, y: 0 },
+        cycleAttackMode: () => "ranged",
+      } as never,
+      endless: false,
+      wavePlanner: false,
+      registerUiDraw: () => undefined,
+      onManualAttack: () => undefined,
+      onSpellCastRequest: () => undefined,
+      onSpellAutoCastToggle: () => undefined,
+      onGroundCastArm: () => undefined,
+      onGroundCastCancel: () => undefined,
+      onOpenDebugMenu: () => undefined,
+      onLeaveEndless: () => undefined,
+      onUsePotion: () => undefined,
+      onUseBomb: () => undefined,
+      onUseActive: () => undefined,
+      getAutoAttackEnabled: () => true,
+      setAutoAttackEnabled: () => undefined,
+      onCycleSquadOrder: onCycle,
+      getSquadOrder: () => "hold",
+    });
+    expect(hud.squadOrderBtn).not.toBeNull();
+    hud.squadOrderBtn!.refresh({ visible: true, order: "hold" });
+    hud.setHudChromeVisible(false);
+    expect(
+      (hud.squadOrderBtn!.btn.container as unknown as FakeGameObject).visible,
+    ).toBe(false);
+    hud.setHudChromeVisible(true);
+    const unlabeled = createDefenseHudController({
+      scene: asScene(scene),
+      save: {
+        ...createNewSave(),
+        spellBar: { slots: [], autoCastSpellIds: [] },
+      },
+      player: {
+        mode: "melee",
+        sprite: { x: 0, y: 0 },
+        cycleAttackMode: () => "ranged",
+      } as never,
+      endless: false,
+      wavePlanner: false,
+      registerUiDraw: () => undefined,
+      onManualAttack: () => undefined,
+      onSpellCastRequest: () => undefined,
+      onSpellAutoCastToggle: () => undefined,
+      onGroundCastArm: () => undefined,
+      onGroundCastCancel: () => undefined,
+      onOpenDebugMenu: () => undefined,
+      onLeaveEndless: () => undefined,
+      onUsePotion: () => undefined,
+      onUseBomb: () => undefined,
+      onUseActive: () => undefined,
+      getAutoAttackEnabled: () => true,
+      setAutoAttackEnabled: () => undefined,
+      onCycleSquadOrder: () => undefined,
+    });
+    expect(unlabeled.squadOrderBtn).not.toBeNull();
+    const adventureScene = fakeScene();
+    Object.assign(adventureScene.textures, { createCanvas: () => null });
+    const adventure = createAdventureHudController({
+      scene: asScene(adventureScene),
+      registerUiDraw: () => undefined,
+      spellBar: new SpellBar(
+        asScene(adventureScene),
+        [],
+        [],
+        new SpellCastController(),
+        {
+          onCastRequest: () => undefined,
+          onAutoCastToggle: () => undefined,
+          onGroundCastArm: () => undefined,
+          onGroundCastCancel: () => undefined,
+        },
+      ),
+      onManualAttack: () => undefined,
+      onFlee: () => undefined,
+      onPause: () => undefined,
+      onUsePotion: () => undefined,
+      onUseBomb: () => undefined,
+      onUseActive: () => undefined,
+      getAutoAttackEnabled: () => true,
+      setAutoAttackEnabled: () => undefined,
+      onCycleAttackMode: () => "melee",
+      getAttackMode: () => "melee",
+      onCycleSquadOrder: () => undefined,
+      getSquadOrder: () => "charge",
+    });
+    expect(adventure.squadOrderBtn).not.toBeNull();
+    adventure.squadOrderBtn!.refresh({ visible: true, order: "charge" });
+    adventure.setHudChromeVisible(false);
+    expect(
+      (adventure.squadOrderBtn!.btn.container as unknown as FakeGameObject)
+        .visible,
+    ).toBe(false);
+  });
+});

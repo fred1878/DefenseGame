@@ -246,6 +246,20 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     getAdventureAllyNames() {
       return activeAdventure(game)?.e2eLivingAllyNames() ?? [];
     },
+    getContractAllyPositions() {
+      return (
+        activeDefenseE2e(game)?.contractAllyPositions() ??
+        activeAdventure(game)?.e2eContractAllyPositions() ??
+        []
+      );
+    },
+    getAllySquadOrder() {
+      return (
+        activeDefenseE2e(game)?.allySquadOrder() ??
+        activeAdventure(game)?.e2eAllySquadOrder() ??
+        null
+      );
+    },
     setAttackMode(mode: AttackMode) {
       activeDefenseE2e(game)?.setAttackMode(mode);
     },

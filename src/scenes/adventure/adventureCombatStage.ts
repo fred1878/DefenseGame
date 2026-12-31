@@ -80,6 +80,7 @@ import type { EnemyDef } from "../../core/data/DataStore";
 import type { AdventureMapDef } from "../../core/data/normalizeAdventureMaps";
 import type { AlliesConfig } from "../../core/data/normalizeAllies";
 import type { SaveGame } from "../../core/save/saveTypes";
+import { normalizeAllySquadOrder } from "../../core/save/allySquadOrder";
 import { debugZeroSpellCooldown } from "../../debug/debugCombat";
 import type { EnemyInstance } from "../../entities/Enemy";
 import { spawnEnemy, updateEnemySpriteFacing } from "../../entities/Enemy";
@@ -394,6 +395,7 @@ export class AdventureCombatStage
       }),
       applySlow: (id, pct, ms) =>
         this.enemySpellStatus.applySlow(id, pct, ms, { raw: true }),
+      squadOrder: () => normalizeAllySquadOrder(this.save.allySquadOrder),
     });
     this.obstacleGroup = scene.physics.add.staticGroup();
     for (const prop of this.obstacleBlockers) {

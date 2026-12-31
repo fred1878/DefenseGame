@@ -5,6 +5,10 @@ import { getDataStore, getSave, setSave } from "../core/registryKeys";
 import { gameplayRandom } from "../core/rng";
 import { saveProgress } from "../core/save/autoSave";
 import {
+  cycleAllySquadOrderOnSave,
+  normalizeAllySquadOrder,
+} from "../core/save/allySquadOrder";
+import {
   gearActiveCooldownRemaining,
   gearUseActiveAbility,
 } from "../gear/gearRuntime";
@@ -248,6 +252,15 @@ export class AdventureScene extends Phaser.Scene {
       setAutoAttackEnabled: (on) => {
         this.stage.autoAttackEnabled = on;
       },
+      getSquadOrder: () =>
+        normalizeAllySquadOrder(getSave(this.registry).allySquadOrder),
+      onCycleSquadOrder: () => {
+        const save = getSave(this.registry);
+        const next = cycleAllySquadOrderOnSave(save);
+        setSave(this.registry, save);
+        saveProgress(save);
+        this.stage.contractAllies.setSquadOrder(next);
+      },
     });
     for (const go of this.combatHud.uiBlockers) {
       this.stage.addUiBlocker(go);
@@ -431,6 +444,10 @@ export class AdventureScene extends Phaser.Scene {
     }
     this.consumables.update(time);
     this.consumables.refresh();
+    this.combatHud.squadOrderBtn?.refresh({
+      visible: this.stage.contractAllies.aliveCount() > 0,
+      order: normalizeAllySquadOrder(getSave(this.registry).allySquadOrder),
+    });
     this.combatHud.talentBuffBar.update(
       adventureTalentBuffEntries(this.stage, this.time.now),
     );
@@ -709,6 +726,24 @@ export class AdventureScene extends Phaser.Scene {
     return this.stage.contractAllies
       .livingAllies()
       .map((ally) => ally.displayName);
+  }
+
+  e2eContractAllyPositions(): Array<{
+    allyId: string;
+    role: string;
+    x: number;
+    y: number;
+  }> {
+    return this.stage.contractAllies.livingAllies().map((ally) => ({
+      allyId: ally.allyId,
+      role: ally.spec.role,
+      x: ally.sprite.x,
+      y: ally.sprite.y,
+    }));
+  }
+
+  e2eAllySquadOrder(): string {
+    return this.stage.contractAllies.currentOrder();
   }
 
   e2eAutoAttackEnabled(): boolean {

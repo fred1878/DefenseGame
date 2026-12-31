@@ -568,6 +568,23 @@ export function defenseSceneE2eHasLeaveEndlessButton(
   );
 }
 
+export function defenseSceneE2eContractAllyPositions(
+  scene: DefenseSceneE2eDelegate,
+): Array<{ allyId: string; role: string; x: number; y: number }> {
+  return (scene.run.contractAllies?.livingAllies() ?? []).map((ally) => ({
+    allyId: ally.allyId,
+    role: ally.spec.role,
+    x: ally.sprite.x,
+    y: ally.sprite.y,
+  }));
+}
+
+export function defenseSceneE2eAllySquadOrder(
+  scene: DefenseSceneE2eDelegate,
+): string {
+  return scene.run.contractAllies?.currentOrder() ?? "follow";
+}
+
 export function defenseSceneE2eGetUiTapTargets(
   scene: DefenseSceneE2eDelegate,
 ): Record<string, { x: number; y: number }> {
@@ -597,6 +614,11 @@ export function defenseSceneE2eGetUiTapTargets(
     if (!btn?.container.visible) continue;
     const c = centerOf(btn.container);
     if (c) out[id] = c;
+  }
+  const squad = scene.squadOrderBtn?.btn.container;
+  if (squad?.visible) {
+    const c = centerOf(squad);
+    if (c) out["defense-squad-order"] = c;
   }
   scene.run.nightSummary?.e2eTapTargets(out);
   if (scene.run.returnToTownBtn) {

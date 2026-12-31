@@ -12,7 +12,8 @@ import {
   seedMathRandom,
   type TownBoot,
 } from "../../test/scene/townBoot";
-import { startNightFromTown } from "../../test/scene/sceneFlow";
+import { startNightFromTown, tapDefense } from "../../test/scene/sceneFlow";
+import { getSave } from "../../core/registryKeys";
 
 describe("Contract allies in a live night (real Phaser)", () => {
   let boot: TownBoot;
@@ -119,5 +120,27 @@ describe("Contract allies in a live night (real Phaser)", () => {
     } finally {
       setTalentAbilities(previous);
     }
+  });
+
+  it("cycles the squad order from the HUD and saves the choice", () => {
+    boot.h.step(2);
+    expect(defense.squadOrderBtn?.btn.container.visible).toBe(true);
+    expect(e2e.allySquadOrder()).toBe("follow");
+    expect(e2e.contractAllyPositions().length).toBeGreaterThan(0);
+    tapDefense(boot.h, defense, "defense-squad-order");
+    boot.h.step(2);
+    expect(e2e.allySquadOrder()).toBe("hold");
+    expect(defense.run.contractAllies.currentHoldPost()).not.toBeNull();
+    expect(getSave(defense.registry).allySquadOrder).toBe("hold");
+    tapDefense(boot.h, defense, "defense-squad-order");
+    boot.h.step(2);
+    expect(e2e.allySquadOrder()).toBe("charge");
+    tapDefense(boot.h, defense, "defense-squad-order");
+    boot.h.step(2);
+    expect(e2e.allySquadOrder()).toBe("regroup");
+    tapDefense(boot.h, defense, "defense-squad-order");
+    boot.h.step(2);
+    expect(e2e.allySquadOrder()).toBe("follow");
+    expect(getSave(defense.registry).allySquadOrder).toBeUndefined();
   });
 });
