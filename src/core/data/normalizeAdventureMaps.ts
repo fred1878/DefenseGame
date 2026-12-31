@@ -41,6 +41,7 @@ export type AdventureLandmarkDef = {
   w: number;
   h: number;
   solid?: boolean;
+  poi?: boolean;
 };
 export type AdventureExitDef = {
   x: number;
@@ -203,6 +204,7 @@ function normalizeLandmark(raw: unknown, path: string): AdventureLandmarkDef {
     );
   }
   const solid = row.solid === undefined ? undefined : Boolean(row.solid);
+  const poi = row.poi === undefined ? undefined : Boolean(row.poi);
   return {
     sprite,
     x,
@@ -210,6 +212,7 @@ function normalizeLandmark(raw: unknown, path: string): AdventureLandmarkDef {
     w,
     h,
     ...(solid !== undefined ? { solid } : {}),
+    ...(poi !== undefined ? { poi } : {}),
   };
 }
 

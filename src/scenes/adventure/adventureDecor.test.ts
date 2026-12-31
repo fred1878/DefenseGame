@@ -9,7 +9,9 @@ import {
   expandPropSpriteVariants,
   propInstanceVariation,
   scatterAdventureDecor,
+  adventureVergeExtraSprites,
   scatterVergeDecor,
+  vergeShadeColor,
   wangIndexFromVertices,
 } from "./adventureDecor";
 import { adventureCameraScroll, adventureWorldRect } from "./adventureWorld";
@@ -301,12 +303,12 @@ describe("scatterVergeDecor", () => {
         padRows: 0,
         tile: 32,
       }),
-    ).toEqual({ props: [], decor: [] });
+    ).toEqual({ border: [], props: [], decor: [], landmarks: [] });
   });
 
-  it("places non-playable props and decor only outside the playable rect", () => {
+  it("places themed border, props, decor and peeking landmarks outside the playable rect", () => {
     const origin = { x: 24, y: 300 };
-    const cols = 12;
+    const cols = 16;
     const rows = 10;
     const tile = 32;
     const res = scatterVergeDecor({
@@ -320,11 +322,44 @@ describe("scatterVergeDecor", () => {
       origin,
       cols,
       rows,
-      padCols: 2,
+      padCols: 3,
       padRows: 4,
       tile,
     });
-    expect(res.props.length + res.decor.length).toBeGreaterThan(0);
+    expect(res.border.length).toBeGreaterThan(0);
+    expect(res.props.length).toBeGreaterThan(0);
+    expect(res.decor.length).toBeGreaterThan(0);
+    expect(res.landmarks.length).toBeGreaterThan(0);
+
+    expect(vergeShadeColor("assets/adventure/tilesets/waterfront.webp")).toBe(
+      0x041721,
+    );
+    expect(vergeShadeColor(undefined)).toBe(0x07100c);
+    expect(
+      adventureVergeExtraSprites("assets/adventure/tilesets/road.webp").some(
+        (s) => s.includes("hedgerow_bush"),
+      ),
+    ).toBe(true);
+    expect(adventureVergeExtraSprites(undefined)).toEqual([]);
+
+    // Vertical-only verge (padRows = 0, padCols > 0)
+    const vertical = scatterVergeDecor({
+      map: {
+        id: "tall-verge",
+        locationLabel: "Tall",
+        spawnZones: [],
+        tileset: "assets/adventure/tilesets/stone_underground.webp",
+      },
+      origin,
+      cols: 12,
+      rows: 30,
+      padCols: 2,
+      padRows: 0,
+      tile,
+    });
+    expect(vertical.border.length).toBeGreaterThan(0);
+    expect(vertical.landmarks.length).toBeGreaterThan(0);
+
     // Also handles a map with no propSprites and no tileset
     const empty = scatterVergeDecor({
       map: { id: "bare", locationLabel: "Bare", spawnZones: [] },
@@ -335,6 +370,6 @@ describe("scatterVergeDecor", () => {
       padRows: 1,
       tile,
     });
-    expect(empty).toEqual({ props: [], decor: [] });
+    expect(empty).toEqual({ border: [], props: [], decor: [], landmarks: [] });
   });
 });
