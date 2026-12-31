@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  flameRingDisplaySize,
-  FLAME_RING_SOURCE_W,
-} from "./FireNovaRingFx";
+import { flameRingDisplaySize, FLAME_RING_SOURCE_W } from "./FireNovaRingFx";
 import { frostNovaBurstDisplaySize } from "../../content/frostNovaFxAssets";
 import { fireBlastBurstDisplaySize } from "../../content/fireBlastFxAssets";
 import { smallExplosionDisplaySize } from "./ArcBombDetonationFx";
@@ -65,7 +62,7 @@ describe("area effect visuals match their hit radius", () => {
   it.each(hitRadii)("arc bomb burst at hit radius %d", (hit) => {
     const { width } = smallExplosionDisplaySize(hit);
     // The burst is the core; the shockwave ring around it carries the edge.
-    const ratio = ((width * ART.smallExplosionWidthFrac) / 2) / hit;
+    const ratio = (width * ART.smallExplosionWidthFrac) / 2 / hit;
     expect(ratio).toBeGreaterThan(0.5);
     expect(ratio).toBeLessThanOrEqual(1 + TOLERANCE);
   });

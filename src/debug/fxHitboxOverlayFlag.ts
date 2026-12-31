@@ -9,7 +9,7 @@ export const FX_HITBOX_OVERLAY_PARAM = "hitboxes";
 export function fxHitboxOverlayEnabledFromSearch(search: string): boolean {
   const params = new URLSearchParams(search);
   if (!params.has(FX_HITBOX_OVERLAY_PARAM)) return false;
-  const value = (params.get(FX_HITBOX_OVERLAY_PARAM) ?? "").toLowerCase();
+  const value = params.get(FX_HITBOX_OVERLAY_PARAM)!.toLowerCase();
   return value === "" || value === "1" || value === "true" || value === "on";
 }
 
