@@ -373,8 +373,24 @@ export class SaveMenuPanel {
     this.show(this.loadBtn, showSlotActions, canLoadSelected(this.state));
     this.show(this.deleteBtn, showSlotActions, canDeleteSelected(this.state));
     this.show(this.startNewBtn, !confirming && blank);
+    this.layoutStartNew(blank);
     this.show(this.confirmBtn, confirming);
     this.show(this.cancelBtn, confirming);
+  }
+
+  /** Blank slot: Start New Save moves right of Save; otherwise full width. */
+  private layoutStartNew(blank: boolean): void {
+    const buttons = this.layout.buttons;
+    const startNew = buttons.find((b) => b.id === "startNew");
+    const save = buttons.find((b) => b.id === "save");
+    if (!startNew || !save) return;
+    if (blank) {
+      const left = save.x + save.width + 8;
+      const right = startNew.x + startNew.width;
+      this.startNewBtn.set({ x: left, w: right - left });
+    } else {
+      this.startNewBtn.set({ x: startNew.x, w: startNew.width });
+    }
   }
 
   private show(btn: Button, visible: boolean, enabled = true): void {
