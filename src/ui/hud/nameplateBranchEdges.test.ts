@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { GAME } from "../../config";
 import { setAdventureActorScale } from "../../config/worldScale";
-import { asScene, fakeScene } from "../../test/fakeScene";
+import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
 
 // A shadow style with no offsets: the plate code defaults each field.
 vi.mock("../layout/uiTextStyle", async (importOriginal) => {
@@ -17,7 +17,7 @@ vi.mock("../talentPanel/talentIcons", () => ({
 
 import { createAllyNameplate, updateAllyNameplate } from "./allyNameplate";
 import { createDefenseTopHud, defenseTopHudLayout } from "./defenseTopHud";
-import { createEnemyNameplate } from "./enemyNameplate";
+import { createEnemyNameplate, updateEnemyNameplate } from "./enemyNameplate";
 import { createTalentBuffTooltip } from "./talentBuffTooltip";
 import { createTownPlate } from "./townBuildingPlate";
 
@@ -164,6 +164,21 @@ describe("nameplate scale", () => {
       setAdventureActorScale(asScene(scene).registry, scale);
       const enemy = createEnemyNameplate(asScene(scene), 0, 0, "Ghoul", 1);
       const ally = createAllyNameplate(asScene(scene), 10, 20, "Wraith", 48);
+      const enemyContainer = enemy.container as unknown as FakeGameObject;
+      const tint = { fill: 0x123456, lit: 0x654321 };
+      updateEnemyNameplate(
+        enemy,
+        0,
+        0,
+        48,
+        { id: "e1", hp: 5, maxHp: 10, alive: true, team: "enemy" },
+        1,
+        tint,
+      );
+      expect(
+        (enemy.barGfx as unknown as FakeGameObject).callsTo("fillStyle"),
+      ).toContainEqual([tint.fill, 1]);
+      expect(enemyContainer.callsTo("setScale")).toEqual([[expected]]);
       for (const plate of [enemy, ally]) {
         const container = plate.container as unknown as {
           last: (method: string) => unknown[];

@@ -334,6 +334,24 @@ The first block is the `hit-flash.json` entry (`tint` is `0x9e56ff`); the second
 - The unused `poison`/`plague` styles are removed; they come back with a real type.
 - If a type's art is not ready, it waits. `arcane` therefore needs its two entries above before Stolen Frame's retype ships.
 
+### Enemy HP bars
+
+Shared by night defense and adventure combat (`src/ui/hud/enemyNameplate.ts`, `src/ui/hud/enemyStatusHpBar.ts`). `src/config/enemyStatusHpColors.ts` lists the status colours and their priority, and maps each damage-over-time type to a status. The highest-priority active status colours the fill and its lit top row; an enemy with none keeps the normal enemy red.
+
+| Priority | Status | Colour |
+|---|---|---|
+| 1 | Stunned (including Deep Freeze) | Icy cyan `#16c5d6` |
+| 2 | Rooted | Icy cyan `#16c5d6` |
+| 3 | Slowed, by a spell, structure, ally or terrain | Pale blue `#93c5fd` |
+| 4 | Cursed | Purple `#9333ea` |
+| 5 | Burn (fire damage over time) | Orange `#f97316` |
+| 6 | Shadow damage over time | Purple `#9333ea` |
+| 7 | Frost damage over time | Pale blue `#93c5fd` |
+| 8 | Bleed and physical damage over time (for example Rend) | Dark red `#4f0716` |
+| 9 | Brittle | Pale blue `#93c5fd` |
+
+When the shown status ends, the next active one takes over, or the normal red returns. The bar is repainted only when HP or the displayed colour changes. The colour is drawn inside the existing plate container, so the plate keeps its map scale (never below 0.6). Pooled plates repaint on respawn. There is no poison status.
+
 ### Hit feel in the Defense scene
 
 Crit numbers are golden orange with a dark blue outline and are larger (26, against 18 for a normal hit), with a 1.9× pop that settles over at least 180 ms. Direct hits amplified by a curse or Brittle are lime and size 22; a crit keeps its crit styling, and incoming damage to the player keeps its red number.

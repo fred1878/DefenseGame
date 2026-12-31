@@ -55,6 +55,7 @@ import {
   setEnemyChaseVelocity,
 } from "../../combat/rules/enemyKnockback";
 import { updateEnemyNameplate } from "../../ui/hud/enemyNameplate";
+import { enemyStatusHpBarColors } from "../../ui/hud/enemyStatusHpBar";
 import { SPRITE_DISPLAY } from "../../content/assets";
 import {
   type BreachStructuresView,
@@ -805,6 +806,7 @@ export function tickDefenseEnemies(
 export function syncDefenseEnemyNameplates(
   enemies: readonly EnemyInstance[],
   registry: Phaser.Data.DataManager,
+  status: EnemySpellStatusMap,
 ): void {
   const enemySpriteSide = worldDisplayPx(SPRITE_DISPLAY.enemy, registry);
   for (const e of enemies) {
@@ -816,6 +818,8 @@ export function syncDefenseEnemyNameplates(
       e.sprite.y,
       enemySpriteSide,
       e.damageable,
+      1,
+      enemyStatusHpBarColors(status, e),
     );
     syncEliteAura(e);
   }

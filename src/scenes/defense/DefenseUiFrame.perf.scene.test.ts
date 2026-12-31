@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import { describe, expect, it } from "vitest";
 import { bootPublicConfigFixtures } from "../../test/bootPublicConfig";
 import { bootHeadlessGame } from "../../test/scene/phaserHarness";
@@ -119,10 +120,11 @@ describe.skipIf(!enabled)("defense UI frame perf", () => {
       churningEnemies.push(benchEnemy(scene, x, y, churn, 100));
     }
 
+    const statuses = new EnemySpellStatusMap();
     // Guarded path: HP never changes, so only the plate transform is written.
     const nameplatesStatic = frameStats(() => {
       for (const e of staticEnemies) e.sprite.x += 0.05;
-      syncDefenseEnemyNameplates(staticEnemies, scene.registry);
+      syncDefenseEnemyNameplates(staticEnemies, scene.registry, statuses);
     }, 120);
 
     // Unguarded path: HP moves every frame, which forces the Graphics repaint
@@ -131,7 +133,7 @@ describe.skipIf(!enabled)("defense UI frame perf", () => {
       for (const e of churningEnemies) {
         e.damageable.hp = 20 + ((frame * 7) % 80);
       }
-      syncDefenseEnemyNameplates(churningEnemies, scene.registry);
+      syncDefenseEnemyNameplates(churningEnemies, scene.registry, statuses);
     }, 120);
 
     // Damage numbers: shipped config has them on (maxActive 32). The clock is
