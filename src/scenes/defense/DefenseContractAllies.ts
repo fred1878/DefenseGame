@@ -40,9 +40,9 @@ import {
   CONTRACT_SUPPORT_LANE_SPREAD_WU,
   CONTRACT_SUPPORT_PANIC_MELEE_WU,
   CONTRACT_SUPPORT_RETREAT_WU,
-  CONTRACT_TANK_PEEL_WU,
   CONTRACT_THREAT_SCAN_WU,
   CONTRACT_TRAP_SNARE_RANGE_WU,
+  clampPointToRadius,
   decideSupportIntent,
   decideTankIntent,
   estimateThreatDirection,
@@ -78,7 +78,9 @@ import { tuning } from "../../tuning/gameTuning";
 import {
   allyOutsideHoldLeash,
   enemiesForSquadOrder,
-  patientOutsideHoldLeash,
+  enemiesThreateningMember,
+  healBodiesInsideLeash,
+  livingEnemiesWithin,
   squadOrderAnchor,
   squadOrderTuning,
 } from "../../entities/contractAllyOrders";
@@ -141,7 +143,7 @@ export class DefenseContractAllies {
   private readonly heroBody: CircleBody = { x: 0, y: 0, radius: 0 };
   private squadOrder: AllySquadOrder = DEFAULT_ALLY_SQUAD_ORDER;
   private holdPost: { x: number; y: number } | null = null;
-  private holdMarker: Phaser.GameObjects.Arc | null = null;
+  private holdMarker: Phaser.GameObjects.Container | null = null;
 
   constructor(private readonly host: DefenseContractAlliesHost) {}
 
@@ -260,14 +262,19 @@ export class DefenseContractAllies {
     hero: { x: number; y: number };
     anchor: { x: number; y: number };
     enemies: readonly EnemyInstance[];
+    kiteEnemies: readonly EnemyInstance[];
     threatDir: { x: number; y: number };
     tanks: SquadAllyView[];
     supports: SquadAllyView[];
     bodies: HealTarget[];
     leashPx: number | null;
+    heroLeashPx: number | null;
+    supportFrontCapPx: number | null;
     tankLeadPx: number;
     interceptMul: number;
     supportAnchorPx: number;
+    peelPx: number;
+    regroupThreatPx: number | null;
   } {
     const hero = this.host.player();
     const tuningForOrder = squadOrderTuning(this.squadOrder);
@@ -275,8 +282,16 @@ export class DefenseContractAllies {
       tuningForOrder.leashWu === null
         ? null
         : this.host.wu(tuningForOrder.leashWu);
+    const heroLeashPx =
+      tuningForOrder.heroLeashWu === null
+        ? null
+        : this.host.wu(tuningForOrder.heroLeashWu);
     const anchor = squadOrderAnchor(this.squadOrder, hero, this.holdPost);
-    const enemies = enemiesForSquadOrder(this.host.enemies(), anchor, leashPx);
+    const living = livingEnemiesWithin(this.host.enemies(), hero, null);
+    let enemies = enemiesForSquadOrder(this.host.enemies(), anchor, leashPx);
+    if (heroLeashPx !== null) {
+      enemies = livingEnemiesWithin(enemies, hero, heroLeashPx);
+    }
     const tanks: SquadAllyView[] = [];
     const supports: SquadAllyView[] = [];
     for (const ally of this.livingScratch) {
@@ -293,6 +308,7 @@ export class DefenseContractAllies {
       hero,
       anchor,
       enemies,
+      kiteEnemies: leashPx === null ? enemies : living,
       threatDir: estimateThreatDirection(
         anchor,
         enemies,
@@ -303,9 +319,19 @@ export class DefenseContractAllies {
       supports,
       bodies: this.healBodies(),
       leashPx,
+      heroLeashPx,
+      supportFrontCapPx:
+        tuningForOrder.supportFrontCapWu === null
+          ? null
+          : this.host.wu(tuningForOrder.supportFrontCapWu),
       tankLeadPx: this.host.wu(tuningForOrder.tankLeadWu),
       interceptMul: tuningForOrder.interceptMul,
       supportAnchorPx: this.host.wu(tuningForOrder.supportAnchorWu),
+      peelPx: this.host.wu(tuningForOrder.peelWu),
+      regroupThreatPx:
+        tuningForOrder.regroupThreatWu === null
+          ? null
+          : this.host.wu(tuningForOrder.regroupThreatWu),
     };
   }
 
@@ -333,30 +359,62 @@ export class DefenseContractAllies {
       };
     }
     if (ally.spec.role === "tank" && isTankKit(ally.spec.kit)) {
-      const interceptPx =
-        this.host.wu(ally.spec.kit.interceptRangeWu) * squad.interceptMul;
-      const target = pickTankSquadTarget(
-        view,
-        squad.anchor,
-        squad.enemies,
-        squad.supports,
-        interceptPx,
-        this.host.wu(CONTRACT_TANK_PEEL_WU),
-        claimed,
-      );
-      return decideTankIntent(
-        view,
-        squad.anchor,
-        target,
-        squad.threatDir,
-        squad.tankLeadPx,
-        18,
+      return this.clampIntent(
+        this.tankIntentFor(
+          view,
+          squad,
+          claimed,
+          this.host.wu(ally.spec.kit.interceptRangeWu) * squad.interceptMul,
+        ),
+        squad,
       );
     }
+    return this.clampIntent(this.supportIntentFor(ally, view, squad), squad);
+  }
+
+  private tankIntentFor(
+    view: SquadAllyView,
+    squad: ReturnType<DefenseContractAllies["squadContext"]>,
+    claimed: ReadonlySet<string>,
+    interceptPx: number,
+  ): ContractAllyIntent {
+    const fight =
+      squad.regroupThreatPx === null
+        ? squad.enemies
+        : enemiesThreateningMember(
+            squad.enemies,
+            squad.hero,
+            view,
+            squad.regroupThreatPx,
+          );
+    const target = pickTankSquadTarget(
+      view,
+      squad.anchor,
+      fight,
+      squad.supports,
+      interceptPx,
+      squad.peelPx,
+      claimed,
+    );
+    return decideTankIntent(
+      view,
+      squad.anchor,
+      target,
+      squad.threatDir,
+      squad.tankLeadPx,
+      18,
+    );
+  }
+
+  private supportIntentFor(
+    ally: ContractAllyInstance,
+    view: SquadAllyView,
+    squad: ReturnType<DefenseContractAllies["squadContext"]>,
+  ): ContractAllyIntent {
     const input = {
       ally: view,
       hero: squad.anchor,
-      enemies: squad.enemies,
+      enemies: squad.kiteEnemies,
       threatDir: squad.threatDir,
       tanks: squad.tanks,
       bounds: this.host.bounds(),
@@ -367,17 +425,17 @@ export class DefenseContractAllies {
         ally.allyId,
         this.host.wu(CONTRACT_SUPPORT_LANE_SPREAD_WU),
       ),
+      ...(squad.supportFrontCapPx === null
+        ? {}
+        : { frontCapPx: squad.supportFrontCapPx }),
     };
     if (ally.spec.role === "healer" && isHealerKit(ally.spec.kit)) {
       const healPx = healerRangePx(ally.spec.kit, this.host.wu);
-      let patient = pickHealPatient(squad.bodies);
-      if (
-        patient &&
-        squad.leashPx !== null &&
-        patientOutsideHoldLeash(patient, squad.anchor, squad.leashPx)
-      ) {
-        patient = undefined;
-      }
+      const patients =
+        squad.leashPx === null
+          ? squad.bodies
+          : healBodiesInsideLeash(squad.bodies, squad.anchor, squad.leashPx);
+      const patient = pickHealPatient(patients);
       return decideSupportIntent({
         ...input,
         healPx,
@@ -386,6 +444,22 @@ export class DefenseContractAllies {
       });
     }
     return decideSupportIntent(input);
+  }
+
+  private clampIntent(
+    intent: ContractAllyIntent,
+    squad: ReturnType<DefenseContractAllies["squadContext"]>,
+  ): ContractAllyIntent {
+    if (intent.kind !== "move") return intent;
+    const leashPx = squad.leashPx ?? squad.heroLeashPx;
+    if (leashPx === null) return intent;
+    const origin = squad.leashPx === null ? squad.hero : squad.anchor;
+    const clamped = clampPointToRadius(
+      { x: intent.x, y: intent.y },
+      origin,
+      leashPx,
+    );
+    return { ...intent, x: clamped.x, y: clamped.y };
   }
 
   private actOnIntent(
@@ -803,15 +877,36 @@ export class DefenseContractAllies {
       return;
     }
     if (!this.holdMarker) {
+      const r = this.host.wu(18);
+      const outline = this.host.scene.add
+        .circle(0, 0, r + this.host.wu(4), 0x1a1208, 0.42)
+        .setStrokeStyle(this.host.wu(4), 0x1a1208, 0.95);
+      const disc = this.host.scene.add
+        .circle(0, 0, r, 0xfbbf24, 0.5)
+        .setStrokeStyle(this.host.wu(3), 0xfde68a, 1);
+      const pole = this.host.scene.add.rectangle(
+        0,
+        -this.host.wu(20),
+        this.host.wu(3),
+        this.host.wu(26),
+        0x3b2a14,
+        1,
+      );
+      const banner = this.host.scene.add.rectangle(
+        this.host.wu(9),
+        -this.host.wu(28),
+        this.host.wu(16),
+        this.host.wu(10),
+        0xfbbf24,
+        1,
+      );
       this.holdMarker = this.host.scene.add
-        .circle(
-          this.holdPost.x,
-          this.holdPost.y,
-          this.host.wu(18),
-          0xe8d5a3,
-          0.22,
-        )
-        .setStrokeStyle(2, 0xe8d5a3, 0.85)
+        .container(this.holdPost.x, this.holdPost.y, [
+          outline,
+          disc,
+          pole,
+          banner,
+        ])
         .setDepth(DEFENSE_RENDER_DEPTH.structureFloor);
       return;
     }
