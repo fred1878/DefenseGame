@@ -1674,6 +1674,16 @@ caster corpora the model scores 57.7% predicted vs 55.0% real on `casterfit`
 `sim-output/fit-casters-out.txt` and the rescore in
 `sim-output/score-tuned-guardrail.txt`.
 
+Current caster offsets (31 December 2026, #1042). The shipped model uses the
+caster offsets from that PR instead of the refit above, whose table and scores
+are kept as a record of that run: `fire-caster` −1.707, `frost-caster` −2.622,
+`lightning-caster` −2.102 and `spell-caster` −1.003. `frost-caster` keeps its
+steepness of 1.35; the other strategies use 1. `nightPressure` and
+`resolveNightStages` both apply the strategy steepness to the whole log-odds,
+and `fitCalibrationOffsets` scales its gradient by the same steepness. The
+fixed-seed bands below were recorded on the earlier refit (see
+"Fixed-seed bands").
+
 Tank and survivor offsets. Both offsets were refitted level-only at ridge 1 on
 the fresh `tank-survivor-fresh` corpus (246 fights: tank 125, survivor 121) on
 new campaigns and a new seed, with the night offsets held fixed:
