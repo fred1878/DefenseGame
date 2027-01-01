@@ -8,7 +8,10 @@ function collectFrom(
 ): void {
   for (const obj of objects) {
     const testId = obj.getData("testid") as string | undefined;
-    if (testId) {
+    const shown =
+      (obj as Phaser.GameObjects.GameObject & { visible?: boolean }).visible !==
+        false && obj.input?.enabled !== false;
+    if (testId && shown) {
       const rect = interactiveObjectScreenRect(obj, camera);
       if (rect) {
         out[testId] = {

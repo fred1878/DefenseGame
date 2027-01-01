@@ -1822,6 +1822,7 @@ Per-map encounter rows (`docs/ADVENTURE.md`). Enemy ids are authored keys from `
 | `rolls` | Number of loot rolls from the table. |
 | `level` | Fixed loot roll level for the bundle. |
 | `lootOnComplete` | Loot bundle granted when the encounter objective completes. |
+| `interactionPoints` | Optional map of trigger, chest, marking or exit-zone id to `{ x, y, label? }`, where `x`/`y` are 0..1 map fractions of the spot the hero must stand near to use it and `label` overrides the button text. |
 
 ---
 

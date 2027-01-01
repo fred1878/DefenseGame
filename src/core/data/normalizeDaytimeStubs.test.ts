@@ -354,6 +354,33 @@ describe("normalizeAdventureRoutes", () => {
 });
 
 describe("normalizeAdventureEncounters", () => {
+  it("normalizes interaction points and rejects out-of-range fractions", () => {
+    const row = (interactionPoints: unknown) => ({
+      encounters: [
+        {
+          id: "enc_inline",
+          adventureMapId: "adv-inline",
+          objective: { kind: "clearGroups" },
+          groups: [],
+          interactionPoints,
+        },
+      ],
+    });
+    const cfg = normalizeAdventureEncounters(
+      row({
+        postsLit: { x: 0.5, y: 0.25, label: "Light the posts" },
+        cache: { x: 0, y: 1 },
+      }),
+    );
+    expect(cfg.encounters[0]!.interactionPoints).toEqual({
+      postsLit: { x: 0.5, y: 0.25, label: "Light the posts" },
+      cache: { x: 0, y: 1 },
+    });
+    expect(() =>
+      normalizeAdventureEncounters(row({ cache: { x: 1.5, y: 0.2 } })),
+    ).toThrow(/0\.\.1 fraction/);
+  });
+
   it("normalizes optional group, chest and loot fields", () => {
     const cfg = normalizeAdventureEncounters({
       encounters: [

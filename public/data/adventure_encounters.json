@@ -11,7 +11,11 @@
       "chests": [
         { "id": "grove_cache", "loot": { "tableId": "adventure-hunt-t1", "rolls": 1, "level": 8 }, "trigger": "interact" }
       ],
-      "lootOnComplete": { "tableId": "adventure-hunt-t1", "rolls": 1, "level": 8, "trigger": "objectiveComplete" }
+      "lootOnComplete": { "tableId": "adventure-hunt-t1", "rolls": 1, "level": 8, "trigger": "objectiveComplete" },
+      "interactionPoints": {
+        "lanternPostsLit": { "x": 0.5, "y": 0.42, "label": "Light lantern posts" },
+        "grove_cache": { "x": 0.36, "y": 0.76, "label": "Open grove cache" }
+      }
     },
     {
       "id": "enc_pine_edge",
@@ -75,7 +79,10 @@
         { "atSec": 0, "enemyId": "fast_sapper", "spawn": { "zone": "jetty_ambush" } },
         { "atSec": 0, "enemyId": "bruiser_t2", "spawn": { "zone": "jetty_ambush" } }
       ],
-      "lootOnComplete": { "tableId": "adventure-escort-t2", "rolls": 1, "level": 12, "trigger": "objectiveComplete" }
+      "lootOnComplete": { "tableId": "adventure-escort-t2", "rolls": 1, "level": 12, "trigger": "objectiveComplete" },
+      "interactionPoints": {
+        "blackwater_jetty": { "x": 0.78, "y": 0.52, "label": "Reach Blackwater Jetty" }
+      }
     },
     {
       "id": "enc_hamlet_gate",
@@ -166,7 +173,11 @@
       "groups": [
         { "atSec": 0, "enemyId": "herald", "spawn": { "zone": "crypt_shadow" } },
         { "atSec": 0, "enemyId": "shaman", "spawn": { "zone": "crypt_shadow" } }
-      ]
+      ],
+      "interactionPoints": {
+        "crypt_ward": { "x": 0.24, "y": 0.6, "label": "Break crypt ward" },
+        "witch_seal": { "x": 0.76, "y": 0.4, "label": "Break witch seal" }
+      }
     },
     {
       "id": "enc_barrow_approach",
