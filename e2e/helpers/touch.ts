@@ -207,21 +207,19 @@ export async function resolveSettledTapTarget(
       let lastSnap: Point | null = null;
       let seen = false;
       let seenAt = 0;
-      // A visible HUD button on CI software WebGL can jitter by a pixel and
-      // never produce two matching reads. Once it has been on screen for 2s,
-      // tap the last spot instead of sitting out the rest of the timeout.
-      const unsettledTapMs = 2_000;
       while (performance.now() - start < timeoutMs) {
         const pt = read();
         if (pt) {
-          if (!seen) seenAt = performance.now();
+          seenAt ||= performance.now();
           seen = true;
           const sn = snap(pt);
           if (lastSnap && sn.x === lastSnap.x && sn.y === lastSnap.y) {
             return { pt, seen: true, last: pt };
           }
           lastSnap = sn;
-          if (tapLast && performance.now() - seenAt >= unsettledTapMs) {
+          // CI software WebGL can jitter a visible button by a pixel forever.
+          // After 2s on screen, tap the last spot instead of the full timeout.
+          if (tapLast && performance.now() - seenAt >= 2_000) {
             return { pt, seen: true, last: pt };
           }
         }

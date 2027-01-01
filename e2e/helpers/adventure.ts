@@ -150,6 +150,47 @@ async function tapObjectivesOrEnded(
   return false;
 }
 
+/** A stray tap can open Pause and hide the combat HUD until Resume. */
+async function resumeAdventureIfPaused(page: Page): Promise<boolean> {
+  const paused = await page.evaluate(() => {
+    const targets = window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {};
+    return targets["adventure-resume"] != null;
+  });
+  if (!paused) return false;
+  await tapAdventureButton(page, "adventure-resume", {
+    tapLastIfUnsettled: true,
+    timeoutMs: 4_000,
+  });
+  return true;
+}
+
+/**
+ * Attack taps sit next to the Auto plate. A missed tap can turn auto-attack
+ * off, and the outing then stalls with living enemies. The win path wants
+ * auto-attack on; specs that need it off do that themselves.
+ */
+async function ensureAdventureAutoAttack(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const api = window.__DEFENSEGAME_E2E__?.api;
+    if (api?.getSave()?.day?.activeRun == null) return;
+    if (api.getAutoAttackEnabled() === false) api.setAutoAttackEnabled(true);
+  });
+}
+
+async function readAdventureStallState(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const api = window.__DEFENSEGAME_E2E__?.api;
+    const targets = api?.getUiTapTargets() ?? {};
+    return JSON.stringify({
+      scene: window.__DEFENSEGAME_E2E__?.scene ?? null,
+      run: api?.getSave()?.day?.activeRun != null,
+      auto: api?.getAutoAttackEnabled() ?? null,
+      hps: api?.getLivingEnemyHps() ?? [],
+      targets: Object.keys(targets).sort(),
+    });
+  });
+}
+
 /** Tap the attack button, returning "ended" if the run finished mid-tap. */
 async function tapAttackOrEnded(page: Page): Promise<"ended" | "ok"> {
   try {
@@ -221,7 +262,13 @@ async function waitForAdventureAttackProgress(
       () => window.__DEFENSEGAME_E2E__?.api?.getSave()?.day?.activeRun == null,
     );
     if (ended) return;
+    const paused = await page.evaluate(() => {
+      const targets = window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {};
+      return targets["adventure-resume"] != null;
+    });
+    if (paused) return;
     if (Date.now() >= nextRetryAt) {
+      await ensureAdventureAutoAttack(page);
       const attackUp = await page.evaluate(() => {
         const targets =
           window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {};
@@ -268,6 +315,8 @@ async function advanceAdventureRun(
   objectiveTapIds: string[],
   deadline: number,
 ): Promise<"run-ended" | "loop"> {
+  if (await resumeAdventureIfPaused(page)) return "loop";
+  await ensureAdventureAutoAttack(page);
   if (await tapObjectivesOrEnded(page, objectiveTapIds)) return "run-ended";
 
   const state = await readAdventureHudState(page);
@@ -284,6 +333,13 @@ async function advanceAdventureRun(
     ) {
       return "run-ended";
     }
+    const stillTraveling = await page.evaluate(() => {
+      const targets = window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {};
+      return targets["adventure-travel-continue"] != null;
+    });
+    // A missed Continue tap leaves the card up. Retry instead of waiting
+    // out the next leg's boot timeout.
+    if (stillTraveling) return "loop";
     await waitForAdventureActive(page);
     return "loop";
   }
@@ -329,7 +385,8 @@ export async function attackUntilTown(
       return;
     }
   }
-  throw new Error("Timed out waiting for adventure run to finish");
+  const stall = await readAdventureStallState(page);
+  throw new Error(`Timed out waiting for adventure run to finish: ${stall}`);
 }
 
 export async function waitForActiveRunCleared(
