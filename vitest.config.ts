@@ -159,6 +159,16 @@ export default defineConfig({
         },
       },
       {
+        // CI helper scripts: Pages skip gate and main merge-tree decision.
+        extends: true,
+        test: {
+          name: "scripts",
+          include: ["scripts/**/*.test.mjs"],
+          setupFiles: [],
+          environment: "node",
+        },
+      },
+      {
         extends: true,
         resolve: { alias: { phaser: PHASER_REAL } },
         test: {

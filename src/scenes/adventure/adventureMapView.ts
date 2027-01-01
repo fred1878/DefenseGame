@@ -20,18 +20,21 @@ import { paintSmoothGround } from "./adventureGroundSmooth";
 import {
   adventureGroundOrigin,
   adventureVergeMarginTiles,
+  adventureWorldRect,
 } from "./adventureWorld";
 import {
   adventureDecorNames,
   adventureDecorPath,
   adventurePatchTilesetPath,
   adventureThemeName,
+  adventureVergeExtraSprites,
   buildPatchVertices,
   edgeFrameDecor,
   expandPropSpriteVariants,
   propInstanceVariation,
   scatterAdventureDecor,
   scatterVergeDecor,
+  vergeShadeColor,
   wangIndexFromVertices,
 } from "./adventureDecor";
 
@@ -85,6 +88,17 @@ export function adventurePreloadEntries(
   }
   for (const lm of map.landmarks ?? []) {
     out.push([adventurePropKey(lm.sprite), lm.sprite]);
+  }
+  const verge = adventureVergeMarginTiles(adventureWorldRect(map));
+  if (verge.padCols > 0 || verge.padRows > 0) {
+    const seen = new Set(out.map((entry) => entry[0]));
+    for (const sprite of adventureVergeExtraSprites(map.tileset)) {
+      const key = adventurePropKey(sprite);
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push([key, sprite]);
+      }
+    }
   }
   return out;
 }
@@ -361,7 +375,7 @@ function drawAdventureVerge(
       .setScale(item.scale)
       .setFlipX(item.flipX)
       .setTint(item.tint)
-      .setAlpha(0.82)
+      .setAlpha(0.9)
       .setDepth(1.52);
   }
   for (const item of scattered.props) {
@@ -369,33 +383,82 @@ function drawAdventureVerge(
     if (!scene.textures.exists(key)) continue;
     scene.add
       .image(item.x, item.y, key)
-      .setDisplaySize(42 * item.scale, 42 * item.scale)
+      .setDisplaySize(46 * item.scale, 46 * item.scale)
       .setFlipX(item.flipX)
       .setTint(item.tint)
-      .setAlpha(0.85)
+      .setAlpha(0.92)
       .setDepth(1.55);
   }
+  for (const lm of scattered.landmarks) {
+    const key = adventurePropKey(lm.sprite);
+    if (!scene.textures.exists(key)) continue;
+    scene.add
+      .image(lm.x, lm.y, key)
+      .setDisplaySize(lm.w, lm.h)
+      .setFlipX(lm.flipX)
+      .setTint(lm.tint)
+      .setAlpha(0.92)
+      .setDepth(1.58);
+  }
+  for (const item of scattered.border) {
+    const key = adventurePropKey(item.key);
+    if (!scene.textures.exists(key)) continue;
+    scene.add
+      .image(item.x, item.y, key)
+      .setDisplaySize(48 * item.scale, 48 * item.scale)
+      .setFlipX(item.flipX)
+      .setTint(item.tint)
+      .setAlpha(0.96)
+      .setDepth(1.62);
+  }
 
-  // Subtle shaded frame over the non-playable margin bands so the playable strip
-  // remains unmistakable while no dark void shows.
+  drawVergeShade(scene, {
+    origin,
+    groundW,
+    groundH,
+    padCols,
+    padRows,
+    tileset: boot.map.tileset,
+  });
+}
+
+function drawVergeShade(
+  scene: Phaser.Scene,
+  opts: {
+    origin: { x: number; y: number };
+    groundW: number;
+    groundH: number;
+    padCols: number;
+    padRows: number;
+    tileset: string | undefined;
+  },
+): void {
+  const { origin, groundW, groundH, padCols, padRows, tileset } = opts;
   const padW = padCols * ADVENTURE_TILE_SIZE;
   const padH = padRows * ADVENTURE_TILE_SIZE;
   const outerX = origin.x - padW;
   const outerY = origin.y - padH;
   const outerW = groundW + padW * 2;
   const shade = scene.add.graphics().setDepth(1.7);
-  shade.fillStyle(0x07100c, 0.42);
-  if (padH > 0) {
-    shade.fillRect(outerX, outerY, outerW, padH);
-    shade.fillRect(outerX, origin.y + groundH, outerW, padH);
+  const tint = vergeShadeColor(tileset);
+  const bands: ReadonlyArray<{ inset: number; alpha: number }> = [
+    { inset: 0, alpha: 0.14 },
+    { inset: ADVENTURE_TILE_SIZE * 0.85, alpha: 0.14 },
+    { inset: ADVENTURE_TILE_SIZE * 2.0, alpha: 0.16 },
+  ];
+  for (const band of bands) {
+    shade.fillStyle(tint, band.alpha);
+    if (padH > band.inset) {
+      const h = padH - band.inset;
+      shade.fillRect(outerX, outerY, outerW, h);
+      shade.fillRect(outerX, origin.y + groundH + band.inset, outerW, h);
+    }
+    if (padW > band.inset) {
+      const w = padW - band.inset;
+      shade.fillRect(outerX, origin.y, w, groundH);
+      shade.fillRect(origin.x + groundW + band.inset, origin.y, w, groundH);
+    }
   }
-  if (padW > 0) {
-    shade.fillRect(outerX, origin.y, padW, groundH);
-    shade.fillRect(origin.x + groundW, origin.y, padW, groundH);
-  }
-  shade
-    .lineStyle(2, layout.accent, 0.55)
-    .strokeRect(layout.world.x, layout.world.y, layout.world.w, layout.world.h);
 }
 
 function drawAdventureLandmarks(

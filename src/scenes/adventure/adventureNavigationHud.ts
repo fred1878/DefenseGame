@@ -36,6 +36,8 @@ const MINIMAP_MARGIN = 10;
 const NAV_DEPTH = 43;
 const BORDER_COLOR = 0xb08a4a;
 const EXIT_COLOR = 0xf2c166;
+const POI_COLOR = 0x7dd3c0;
+const STRUCTURE_COLOR = 0x35483d;
 const ENEMY_COLOR = PALETTE.red500;
 const PLAYER_COLOR = PALETTE.white;
 
@@ -243,20 +245,47 @@ export class AdventureNavigationHud {
       }
       this.staticG.strokePath();
     }
+
+    // Light structure footprints + crisp POI diamonds on the static minimap layer
+    for (const lm of map.landmarks ?? []) {
+      const mp = worldToAdventureMinimap(this.world, this.rect, {
+        x: this.world.x + lm.x * this.world.w,
+        y: this.world.y + lm.y * this.world.h,
+      });
+      if (lm.solid) {
+        const sw = Math.max(2, (lm.w / this.world.w) * (this.rect.w - 4));
+        const sh = Math.max(2, (lm.h / this.world.h) * (this.rect.h - 4));
+        this.staticG
+          .fillStyle(STRUCTURE_COLOR, 0.72)
+          .fillRect(mp.x - sw / 2, mp.y - sh / 2, sw, sh);
+      }
+      if (lm.poi) {
+        const r = 2.6;
+        this.staticG.fillStyle(0x0b130f, 0.95).fillCircle(mp.x, mp.y, r + 1);
+        this.staticG
+          .fillStyle(POI_COLOR, 0.95)
+          .fillTriangle(mp.x, mp.y - r, mp.x + r, mp.y, mp.x, mp.y + r)
+          .fillTriangle(mp.x, mp.y - r, mp.x - r, mp.y, mp.x, mp.y + r);
+      }
+    }
   }
 
-  update(deltaMs: number, snap: AdventureNavSnapshot): void {
+  update(
+    deltaMs: number,
+    snap: AdventureNavSnapshot | (() => AdventureNavSnapshot),
+  ): void {
     this.elapsedMs += deltaMs;
     if (this.elapsedMs < ADVENTURE_NAV_REDRAW_MS) return;
     this.elapsedMs = 0;
+    const snapshot = typeof snap === "function" ? snap() : snap;
 
     this.dynamicG.clear();
     for (const badge of this.badges) badge.setVisible(false);
 
     // Camera viewport rect on minimap
     const viewWorld: MinimapRect = {
-      x: MAP.x + snap.scroll.x,
-      y: MAP.y + snap.scroll.y,
+      x: MAP.x + snapshot.scroll.x,
+      y: MAP.y + snapshot.scroll.y,
       w: MAP.w,
       h: MAP.h,
     };
@@ -308,7 +337,7 @@ export class AdventureNavigationHud {
     };
 
     // Exits on minimap + off-screen gold edge arrows
-    for (const ex of snap.exits) {
+    for (const ex of snapshot.exits) {
       const mp = worldToAdventureMinimap(this.world, this.rect, ex);
       const sz = ex.remaining > 0 ? 5 : 4;
       this.dynamicG
@@ -337,11 +366,14 @@ export class AdventureNavigationHud {
     }
 
     // Living enemies on minimap + off-screen red edge arrows
-    for (const enemy of snap.enemies) {
+    for (const enemy of snapshot.enemies) {
       const mp = worldToAdventureMinimap(this.world, this.rect, enemy);
       this.dynamicG.fillStyle(ENEMY_COLOR, 0.95).fillCircle(mp.x, mp.y, 2.2);
     }
-    for (const rawCluster of clusterOffscreenTargets(viewWorld, snap.enemies)) {
+    for (const rawCluster of clusterOffscreenTargets(
+      viewWorld,
+      snapshot.enemies,
+    )) {
       const cluster = avoidMinimapOverlap(rawCluster, this.rect);
       drawChevron(
         this.dynamicG,
@@ -362,7 +394,11 @@ export class AdventureNavigationHud {
     }
 
     // Hero dot on minimap
-    const heroPt = worldToAdventureMinimap(this.world, this.rect, snap.player);
+    const heroPt = worldToAdventureMinimap(
+      this.world,
+      this.rect,
+      snapshot.player,
+    );
     this.dynamicG.fillStyle(0x0b130f, 1).fillCircle(heroPt.x, heroPt.y, 3.6);
     this.dynamicG
       .fillStyle(PLAYER_COLOR, 1)

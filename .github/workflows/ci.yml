@@ -56,37 +56,7 @@ jobs:
               - "tsconfig.*.json"
       - name: Detect conflict-resolution merge on main
         id: conflict
-        run: |
-          if [ "${{ github.event_name }}" != "push" ] || [ "${{ github.ref }}" != "refs/heads/main" ]; then
-            echo "had_manual_merge=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          parents=$(git log -1 --pretty=%P)
-          read -r -a p <<< "$parents"
-          if [ "${#p[@]}" -lt 2 ]; then
-            echo "had_manual_merge=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          p1="${p[0]}"
-          p2="${p[1]}"
-          base=$(git merge-base "$p1" "$p2")
-          set +e
-          auto_tree=$(git merge-tree --write-tree --merge-base="$base" "$p1" "$p2" 2>/dev/null)
-          merge_tree_status=$?
-          merge_tree_log=$(
-            git merge-tree --write-tree --messages --merge-base="$base" "$p1" "$p2" 2>&1 || true
-          )
-          set -e
-          actual_tree=$(git rev-parse "HEAD^{tree}")
-          if echo "$merge_tree_log" | grep -qE "changed in both|CONFLICT"; then
-            echo "had_manual_merge=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [ "$merge_tree_status" -ne 0 ] || [ -z "$auto_tree" ] || [ "$auto_tree" != "$actual_tree" ]; then
-            echo "had_manual_merge=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "had_manual_merge=false" >> "$GITHUB_OUTPUT"
-          fi
+        run: node scripts/ci-detect-manual-merge.mjs
       - name: Plan e2e run
         id: plan
         run: |
@@ -425,6 +395,18 @@ jobs:
           path: playwright-report/report.json
           if-no-files-found: ignore
           retention-days: 3
+
+      # Successful JSON reports are small (~100–200 KiB) and are the input
+      # `scripts/e2e-shard-weights-from-report.mjs` needs to refresh shard
+      # weights without scraping job logs.
+      - name: Upload Playwright timing report
+        if: success() && steps.e2e.outcome == 'success' && needs.changes.outputs.run_e2e == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: playwright-timing-shard-${{ strategy.job-index }}
+          path: playwright-report/report.json
+          if-no-files-found: error
+          retention-days: 7
 
   # Single status for the sharded run (keeps one "e2e" check name).
   e2e:

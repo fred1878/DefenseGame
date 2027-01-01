@@ -3,7 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 import { createNewSave } from "../../core/save/GameState";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { setDataStore } from "../../core/registryKeys";
-import { asScene, fakeGameObject, fakeScene } from "../../test/fakeScene";
+import {
+  asScene,
+  type FakeGameObject,
+  fakeGameObject,
+  fakeScene,
+} from "../../test/fakeScene";
 import {
   structuresFixture,
   useStructuresFixture,
@@ -14,6 +19,7 @@ import {
   setStructuresConfig,
 } from "../../structures/structuresConfig";
 import type { PlacedStructure } from "../../structures/structureTypes";
+import type { Button } from "../../ui/gearPanel/dgPanelKit";
 import { paintRangePreview } from "./fortifyFieldPaint";
 import {
   FortifyLayoutsManager,
@@ -23,6 +29,7 @@ import {
 import { FortifyLayoutsPanel } from "./FortifyLayoutsPanel";
 import {
   FortifyUi,
+  fortifyLayout,
   type FortifyUiHandlers,
   type FortifyUiView,
 } from "./FortifyUi";
@@ -109,6 +116,7 @@ function uiView(over: Partial<FortifyUiView> = {}): FortifyUiView {
     mortar: 0,
     resin: 0,
     trapChargeDiscount: false,
+    routeMode: "on",
     palette: [{ typeId: "palisade", cost: 8, armed: false }],
     card: null,
     repairCost: 0,
@@ -131,6 +139,7 @@ function uiHandlers(): FortifyUiHandlers {
     onRebuild: vi.fn(),
     onUpgrade: vi.fn(),
     onToggleMode: vi.fn(),
+    onCycleRoute: vi.fn(),
     onLayouts: vi.fn(),
     onCopyBase: vi.fn(),
     onClearLayout: vi.fn(),
@@ -303,6 +312,42 @@ describe("FortifyLayoutsPanel edge branches", () => {
   });
 });
 
+describe("FortifyUi route toggle", () => {
+  it("shows the current mode beside the hint and calls its handler", () => {
+    const scene = fakeScene();
+    const handlers = uiHandlers();
+    const roots: Phaser.GameObjects.GameObject[] = [];
+    const ui = new FortifyUi(asScene(scene), cfg(), handlers, (go) =>
+      roots.push(go),
+    );
+    const inner = ui as unknown as {
+      root: Phaser.GameObjects.Container;
+      routeBtn: Button;
+      hintText: Phaser.GameObjects.Text;
+    };
+    for (const [routeMode, label] of [
+      ["on", "Routes: On"],
+      ["off", "Routes: Off"],
+      ["targets", "Targets only"],
+    ] as const) {
+      ui.update(uiView({ routeMode, hint: "Blocked by a rock" }));
+      expect(inner.routeBtn.label.text).toBe(label);
+      expect(
+        (inner.hintText as unknown as FakeGameObject).callsTo("setText").at(-1),
+      ).toEqual(["Blocked by a rock"]);
+      const target = ui.tapTargets().route!;
+      expect(target.y).toBeGreaterThan(
+        fortifyLayout().viewportY + fortifyLayout().viewportH,
+      );
+      inner.routeBtn.tap.zone.emit("pointerup");
+    }
+    expect(handlers.onCycleRoute).toHaveBeenCalledTimes(3);
+    expect(roots).toEqual([inner.root]);
+    expect(inner.routeBtn.box.g.parentContainer).toBe(inner.root);
+    ui.destroy();
+  });
+});
+
 describe("FortifyUi edge branches", () => {
   it("cuts a long sandbox name, toggles mode and arms the active palette card", () => {
     const scene = fakeScene();
@@ -439,6 +484,7 @@ describe("fortifySceneView edge branches", () => {
       { buildings: {} } as never,
     );
     const noYard = fortifyUiView({
+      routeMode: "on",
       ctl,
       registry: scene.registry as unknown as Phaser.Data.DataManager,
       sandbox: null,
@@ -458,6 +504,7 @@ describe("fortifySceneView edge branches", () => {
       } as never,
     );
     const noCost = fortifyUiView({
+      routeMode: "on",
       ctl,
       registry: scene.registry as unknown as Phaser.Data.DataManager,
       sandbox: null,
@@ -477,6 +524,7 @@ describe("fortifySceneView edge branches", () => {
       () => undefined,
     );
     const view = fortifyUiView({
+      routeMode: "on",
       ctl: stocked,
       registry: scene.registry as unknown as Phaser.Data.DataManager,
       sandbox: null,

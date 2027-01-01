@@ -3,7 +3,11 @@ import { adventureActorScale } from "../../config/worldScale";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import type { Damageable } from "../../combat/rules/DamageSystem";
-import { drawDarkAgesBar } from "./darkAgesBar";
+import {
+  BAR_RED,
+  drawDarkAgesBar,
+  type DarkAgesBarColors,
+} from "./darkAgesBar";
 import { uiSmallLabelShadow, uiTextStyle } from "../layout/uiTextStyle";
 import { ensurePlateFont } from "./plateBitmapFont";
 
@@ -23,6 +27,7 @@ export type EnemyNameplate = {
   dying: boolean;
   /** Last painted HP state, so an unchanged frame skips the graphics redraw. */
   lastRatio: number;
+  lastColors: DarkAgesBarColors;
   lastHpLabel: string;
 };
 
@@ -156,13 +161,26 @@ export function createEnemyNameplate(
     barY,
     dying: false,
     lastRatio: -1,
+    lastColors: BAR_RED,
     lastHpLabel: "",
   };
 }
 
-function drawHpBar(plate: EnemyNameplate, ratio: number): void {
+function drawHpBar(
+  plate: EnemyNameplate,
+  ratio: number,
+  colors: DarkAgesBarColors,
+): void {
   const { barGfx, barW, barH, barY } = plate;
-  drawDarkAgesBar(barGfx, Math.round(-barW / 2), barY, barW, barH, ratio);
+  drawDarkAgesBar(
+    barGfx,
+    Math.round(-barW / 2),
+    barY,
+    barW,
+    barH,
+    ratio,
+    colors,
+  );
 }
 
 export function updateEnemyNameplate(
@@ -172,6 +190,7 @@ export function updateEnemyNameplate(
   spriteDisplaySide: number,
   damageable: Damageable,
   alpha = 1,
+  colors: DarkAgesBarColors = BAR_RED,
 ): void {
   if (plate.dying) return;
   const oy = plateOffsetY(spriteDisplaySide);
@@ -179,7 +198,7 @@ export function updateEnemyNameplate(
   plate.container.setAlpha(alpha);
   const hp = Math.max(0, Math.floor(damageable.hp));
   const maxHp = Math.max(1, Math.floor(damageable.maxHp));
-  // The bar is a Graphics clear + repaint, so only redraw when HP moves
+  // The bar is a Graphics clear + repaint, so only redraw when HP or the status colour moves
   // (nameplates are pooled; the last drawing stays valid while HP is static).
   const label = `${hp}/${maxHp}`;
   if (label !== plate.lastHpLabel) {
@@ -187,9 +206,10 @@ export function updateEnemyNameplate(
     plate.hpText.setText(label);
   }
   const ratio = hp / maxHp;
-  if (ratio !== plate.lastRatio) {
+  if (ratio !== plate.lastRatio || colors !== plate.lastColors) {
     plate.lastRatio = ratio;
-    drawHpBar(plate, ratio);
+    plate.lastColors = colors;
+    drawHpBar(plate, ratio, colors);
   }
 }
 

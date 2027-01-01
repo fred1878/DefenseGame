@@ -70,16 +70,25 @@ describe("strategy queue", () => {
 
   it("hands a finished worker the next strategy instead of a static half", async () => {
     // One slow strategy would pin a static split to its half; with one shared
-    // queue the fast worker takes everything else and finishes long before.
+    // queue the fast worker takes everything else and finishes first.
     const strategies: AnyStrategyId[] = ["ranged", "saver", "tank", "hybrid"];
     const counts: number[] = [0, 0];
     let spawned = 0;
+    let releaseSlow: () => void = () => undefined;
+    const slow = new Promise<void>((resolve) => {
+      releaseSlow = resolve;
+    });
     const spawn: SpawnWorker = () => {
       const id = spawned++;
       counts[id] = 0;
       return fakeWorker(async (strategy) => {
         counts[id] = (counts[id] ?? 0) + 1;
-        return answer(strategy === "ranged" ? 200 : 1)(strategy);
+        // Hold the first strategy until the other worker has drained the
+        // queue, so the result does not depend on real timer ordering.
+        if (strategy === "ranged") await slow;
+        else if (strategy === "hybrid") releaseSlow();
+        await Promise.resolve();
+        return { type: "result", strategy, runs: [] };
       });
     };
     const results = await runStrategyQueue(strategies, 2, spawn, config);

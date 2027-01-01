@@ -145,6 +145,43 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     });
   }
 
+  type InteractionAccess = {
+    boot: {
+      map: {
+        id: string;
+        size: { cols: number; rows: number };
+      };
+      encounter?: {
+        interactionPoints?: Record<string, { x: number; y: number }>;
+      };
+    };
+    stage: {
+      player: { sprite: { setPosition: (x: number, y: number) => void } };
+    };
+    e2eGetUiTapTargets(): Record<string, { x: number; y: number }>;
+  };
+
+  /** Stand the hero on an authored interaction spot of the current map. */
+  function moveHeroToInteraction(adv: AdventureScene, id: string): void {
+    const a = adv as unknown as InteractionAccess;
+    const at = a.boot.encounter?.interactionPoints?.[id];
+    if (!at) throw new Error(`no interaction point ${id}`);
+    const w = a.boot.map.size.cols * 32;
+    const hPx = a.boot.map.size.rows * 32;
+    a.stage.player.sprite.setPosition(
+      24 + (492 - w) / 2 + at.x * w,
+      164 + (672 - hPx) / 2 + at.y * hPx,
+    );
+  }
+
+  function tapInteractionButton(adv: AdventureScene, testId: string): void {
+    const t = (adv as unknown as InteractionAccess).e2eGetUiTapTargets()[
+      testId
+    ];
+    if (!t) throw new Error(`no visible ${testId}`);
+    h().tap(t.x, t.y);
+  }
+
   async function enterMistHunt(): Promise<AdventureScene> {
     if (town.e2eGetUiTapTargets()["inv-close"] !== undefined) {
       tapTown(h(), town, "inv-close");
@@ -375,25 +412,25 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
       maxFrames: 600,
     });
-    expect(findText(adv, /^Defeat all groups \(0\/2\)$/)).not.toBeNull();
+    expect(findText(adv, /^Defeat all groups \(0\/2\)/)).not.toBeNull();
     expect(findText(adv, "Loot: none")).not.toBeNull();
 
-    tapText(h(), adv, "Open grove cache");
-    await h().stepUntil(() => findText(adv, "Open grove cache") === null, {
-      maxFrames: 20,
-    });
+    moveHeroToInteraction(adv, "grove_cache");
+    h().step(2);
+    tapInteractionButton(adv, "adventure-use-interactable-grove_cache");
+    h().step(2);
     expect(findText(adv, /^Loot: /)).not.toBeNull();
-    tapText(h(), adv, "Use lantern posts lit");
-    await h().stepUntil(() => findText(adv, "Use lantern posts lit") === null, {
-      maxFrames: 20,
-    });
+    moveHeroToInteraction(adv, "lanternPostsLit");
+    h().step(2);
+    tapInteractionButton(adv, "adventure-use-trigger-lanternPostsLit");
+    h().step(2);
 
     await attackUntil(
       adv,
-      () => findText(adv, /^Defeat all groups \(1\/2\)$/) !== null,
+      () => findText(adv, /^Defeat all groups \(1\/2\)/) !== null,
       3000,
     );
-    expect(findText(adv, /^Defeat all groups \(1\/2\)$/)).not.toBeNull();
+    expect(findText(adv, /^Defeat all groups \(1\/2\)/)).not.toBeNull();
 
     await h().stepUntil(() => findText(adv, "Grunt Veteran") !== null, {
       maxFrames: 1500,
@@ -505,7 +542,7 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
         const adv = await enterMistHunt();
         adv.e2eSetAutoAttackEnabled(false);
         await h().stepUntil(
-          () => findText(adv, "Protect escort: 5/5 HP") !== null,
+          () => findText(adv, /^Protect escort: 5\/5 HP/) !== null,
           { maxFrames: 600 },
         );
         await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
@@ -1346,7 +1383,8 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
           expect(
             Math.hypot(velocity?.x ?? 0, velocity?.y ?? 0),
           ).toBeGreaterThan(0);
-          enemy.sprite.setPosition(ally.sprite.x + 20, ally.sprite.y);
+          // Stand on the ally, well away from the hero beside it.
+          enemy.sprite.setPosition(ally.sprite.x, ally.sprite.y + 6);
           enemy.sprite.body?.reset(enemy.sprite.x, enemy.sprite.y);
           expect(stage.pickEnemyTarget(enemy).allyId).toBe(ally.id);
           const allyHp = ally.damageable.hp;
@@ -1590,6 +1628,160 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     );
   });
 
+  it("keeps the hero's maximum HP across a linked-map transition while hurt", async () => {
+    const store = getDataStore(town.registry);
+    const gate = store.adventureMaps.maps.find(
+      (m) => m.id === "adv-hamlet-gate",
+    )!;
+    const forum = store.adventureMaps.maps.find(
+      (m) => m.id === "adv-lost-hamlet",
+    )!;
+    const enc = store.adventureEncounters.encounters[0]!;
+    town.scene.start("Adventure", {
+      ok: true,
+      activityId: "mist_hunt",
+      activity: {
+        id: "mist_hunt",
+        label: "Mist hunt",
+        kind: "adventure",
+        durationSegments: 1,
+        adventureMapId: gate.id,
+        encounterId: enc.id,
+      },
+      map: gate,
+      encounter: enc,
+      playerHp: 1000,
+      playerHpMax: 1000,
+      route: null,
+    });
+    await waitForScene<AdventureScene>(h(), "Adventure");
+    type Access = {
+      stage: {
+        player: {
+          sprite: { setPosition: (x: number, y: number) => void };
+          damageable: { hp: number; maxHp: number };
+        };
+        playerHp: number;
+        playerHpMax: number;
+      };
+      boot: { map: { id: string } };
+    };
+    const current = () =>
+      h().game.scene.getScene("Adventure") as unknown as Access;
+    const adv = current();
+    adv.stage.player.damageable.hp = 400;
+    const w = gate.size!.cols * 32;
+    const hPx = gate.size!.rows * 32;
+    const wx = 24 + (492 - w) / 2;
+    const wy = 164 + (672 - hPx) / 2;
+    const exit = gate.exits![0]!;
+    adv.stage.player.sprite.setPosition(wx + exit.x * w, wy + exit.y * hPx);
+    await h().stepUntil(
+      () => {
+        const cur = h().game.scene.getScene("Adventure") as unknown as {
+          sys?: { isActive: () => boolean };
+          boot?: { map?: { id: string } };
+        };
+        return Boolean(cur?.sys?.isActive() && cur?.boot?.map?.id === forum.id);
+      },
+      { maxFrames: 400 },
+    );
+    h().step(70);
+    const after = current();
+    expect(after.boot.map.id).toBe(forum.id);
+    expect(after.stage.playerHp).toBe(400);
+    expect(after.stage.playerHpMax).toBe(1000);
+    // Walk back so the return trip is covered too.
+    const back = forum.exits!.find((e) => e.toMap === gate.id)!;
+    const fw = forum.size!.cols * 32;
+    const fh = forum.size!.rows * 32;
+    after.stage.player.sprite.setPosition(
+      24 + (492 - fw) / 2 + back.x * fw,
+      164 + (672 - fh) / 2 + back.y * fh,
+    );
+    await h().stepUntil(
+      () => {
+        const cur = h().game.scene.getScene("Adventure") as unknown as {
+          sys?: { isActive: () => boolean };
+          boot?: { map?: { id: string } };
+        };
+        return Boolean(cur?.sys?.isActive() && cur?.boot?.map?.id === gate.id);
+      },
+      { maxFrames: 400 },
+    );
+    h().step(70);
+    expect(current().stage.playerHp).toBe(400);
+    expect(current().stage.playerHpMax).toBe(1000);
+    h().game.scene.getScene("Adventure").scene.start("Town");
+    await h().stepUntil(
+      () =>
+        h().game.scene.isActive("Town") &&
+        town.e2eGetUiTapTargets()[
+          "town-building-town_special_gallows_square"
+        ] !== undefined,
+      { maxFrames: 600 },
+    );
+  });
+
+  it("shows a Defeat outcome card after a wipe, then returns to Town", async () => {
+    stageCommittedMistHunt(14);
+    const adv = await enterMistHunt();
+    adv.e2eSetAutoAttackEnabled(false);
+    await h().stepUntil(
+      () => adv.e2eGetUiTapTargets()["adventure-outcome-card"] !== undefined,
+      { maxFrames: 2400 },
+    );
+    expect(findText(adv, "DEFEAT")).not.toBeNull();
+    expect(h().game.scene.isActive("Town")).toBe(false);
+    tapTown(h(), adv as unknown as TownScene, "adventure-outcome-card");
+    await h().stepUntil(() => h().game.scene.isActive("Town"), {
+      maxFrames: 600,
+    });
+  });
+
+  it("hides objective buttons until the hero is near, and marks their spots", async () => {
+    stageCommittedMistHunt(1000);
+    const adv = await enterMistHunt();
+    adv.e2eSetAutoAttackEnabled(false);
+    h().step(3);
+    const targets = () => adv.e2eGetUiTapTargets();
+    expect(targets()["adventure-use-trigger-lanternPostsLit"]).toBeUndefined();
+    expect(targets()["adventure-use-interactable-grove_cache"]).toBeUndefined();
+    expect(findText(adv, /Light lantern posts to draw out/)).not.toBeNull();
+    moveHeroToInteraction(adv, "lanternPostsLit");
+    h().step(3);
+    expect(targets()["adventure-use-trigger-lanternPostsLit"]).toBeDefined();
+    expect(targets()["adventure-use-interactable-grove_cache"]).toBeUndefined();
+    tapInteractionButton(adv, "adventure-use-trigger-lanternPostsLit");
+    h().step(3);
+    expect(targets()["adventure-use-trigger-lanternPostsLit"]).toBeUndefined();
+    tapText(h(), adv, "Flee");
+    tapTown(h(), adv as unknown as TownScene, "adventure-outcome-card");
+    await h().stepUntil(() => h().game.scene.isActive("Town"), {
+      maxFrames: 600,
+    });
+  });
+
+  it("shows a Fled outcome card before returning to Town", async () => {
+    stageCommittedMistHunt(1000);
+    const adv = await enterMistHunt();
+    h().step(5);
+    const flee = adv.e2eGetUiTapTargets()["adventure-flee"]!;
+    h().tap(flee.x, flee.y);
+    h().step(5);
+    await h().stepUntil(
+      () => adv.e2eGetUiTapTargets()["adventure-outcome-card"] !== undefined,
+      { maxFrames: 300 },
+    );
+    expect(findText(adv, "FLED")).not.toBeNull();
+    expect(h().game.scene.isActive("Town")).toBe(false);
+    tapTown(h(), adv as unknown as TownScene, "adventure-outcome-card");
+    await h().stepUntil(() => h().game.scene.isActive("Town"), {
+      maxFrames: 600,
+    });
+    expect(h().game.scene.isActive("Town")).toBe(true);
+  });
+
   it("raises a bone wall when a contract ally dies in an adventure", async () => {
     stageCommittedMistHunt(1000);
     const adv = await enterMistHunt();
@@ -1767,9 +1959,17 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     // Jetty west exit -> Undercroft Slip.
     stepToExit(0);
     await waitMap("adv-smuggler-tunnels");
-    expect(current().stage.enemies.filter((e) => e.damageable.alive)).toEqual(
-      [],
+    // Undercroft Slip starts its own configured encounter on first entry.
+    const slip = current().stage.enemies.filter((e) => e.damageable.alive);
+    const slipEncounter = store.adventureEncounters.encounters.find(
+      (e) => e.adventureMapId === "adv-smuggler-tunnels",
+    )!;
+    expect(slip.length).toBe(
+      slipEncounter.groups.reduce((n, g) => n + (g.count ?? 1), 0),
     );
+    expect(slip.some((e) => ids.includes(e.id))).toBe(false);
+    slip[0]!.damageable.hp = 5;
+    const slipIds = slip.map((e) => e.id).sort();
 
     // Slip north exit -> back to the jetty.
     stepToExit(1);
@@ -1779,6 +1979,13 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     expect(restored.map((e) => e.id).sort()).toEqual(ids);
     expect(restored.find((e) => e.id === before[0]!.id)!.damageable.hp).toBe(3);
     expect(back.encounter.status).toBe("running");
+
+    // Back to the Slip: its own enemies return with their saved HP, not respawned.
+    stepToExit(0);
+    await waitMap("adv-smuggler-tunnels");
+    const slipBack = current().stage.enemies.filter((e) => e.damageable.alive);
+    expect(slipBack.map((e) => e.id).sort()).toEqual(slipIds);
+    expect(slipBack.find((e) => e.id === slip[0]!.id)!.damageable.hp).toBe(5);
 
     h().game.scene.getScene("Adventure").scene.start("Town");
     await h().stepUntil(() => h().game.scene.isActive("Town"), {

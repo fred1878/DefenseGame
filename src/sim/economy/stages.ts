@@ -1,6 +1,7 @@
 import type { Rng } from "../../core/rng";
 import {
   calibrationOffset,
+  calibrationSteepness,
   combinedPressureRatio,
   nightPressure,
   winChance,
@@ -176,10 +177,11 @@ export function resolveNightStages(
       p.wallRatio * Math.max(EPS, wall),
       model,
     );
+    const steepness = calibrationSteepness(model, strategy);
     const raw = winChance(
       score,
-      model.steepness,
-      calibrationOffset(model, night.night, strategy),
+      model.steepness * steepness,
+      calibrationOffset(model, night.night, strategy) * steepness,
     );
     const hpShare =
       totalHp > 0 ? Math.max(0, stage.totalHp) / totalHp : 1 / stages.length;

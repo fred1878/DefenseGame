@@ -667,6 +667,85 @@ describe("FortifyScene (real Phaser)", () => {
     expect(fortify.e2eState().hint).toContain("Need 1 resin");
   });
 
+  it("cycles the route preview with real taps and keeps placement feedback", () => {
+    type Inner = {
+      routeMode: string;
+      lastRoute: { lanes: unknown[] };
+      worldCam: Phaser.Cameras.Scene2D.Camera;
+      worldLayer: Phaser.GameObjects.Layer;
+      overlay: Phaser.GameObjects.Graphics;
+      ui: {
+        root: Phaser.GameObjects.Container;
+        hintText: Phaser.GameObjects.Text;
+        routeBtn: {
+          label: { text: string };
+          box: { g: Phaser.GameObjects.Graphics };
+        };
+      };
+    };
+    const inner = fortify as unknown as Inner;
+    fortify.e2eArm(null);
+    const before = fortify.e2eState();
+    expect(inner.routeMode).toBe("on");
+    expect(inner.lastRoute.lanes.length).toBeGreaterThan(0);
+    const rock = [...rockReservedTiles()].find((k) => {
+      const y = Math.floor(k / 1000);
+      return y >= 2 && y <= 9;
+    })!;
+
+    try {
+      for (const [mode, label] of [
+        ["off", "Routes: Off"],
+        ["targets", "Targets only"],
+        ["on", "Routes: On"],
+      ] as const) {
+        fortify.e2eArm(null);
+        const t = fortify.e2eGetUiTapTargets().route!;
+        h().tap(t.x, t.y);
+        expect(inner.routeMode).toBe(mode);
+        expect(inner.ui.routeBtn.label.text).toBe(label);
+        expect(
+          window.localStorage.getItem("defensegame.fortifyRoutePreview"),
+        ).toBe(mode);
+        expect(fortify.e2eState().structures).toEqual(before.structures);
+        expect(fortify.e2eState().gold).toBe(before.gold);
+
+        expect(inner.worldLayer.list).toContain(inner.overlay);
+        expect(inner.worldLayer.list).not.toContain(inner.ui.root);
+        expect(inner.ui.root.cameraFilter & inner.worldCam.id).not.toBe(0);
+
+        fortify.e2eArm("palisade");
+        fortify.e2eHoverTile(
+          freeTileOnRow(
+            6,
+            before.structures.filter((s) => s.tileY === 6).map((s) => s.tileX),
+          ),
+          6,
+        );
+        if (mode === "off") {
+          expect(inner.lastRoute.lanes).toHaveLength(0);
+        } else {
+          expect(inner.lastRoute.lanes.length).toBeGreaterThan(0);
+        }
+        expect(/^(Route|Preview):/.test(inner.ui.hintText.text)).toBe(
+          mode === "on",
+        );
+
+        fortify.e2eTapTile(rock % 1000, Math.floor(rock / 1000));
+        expect(fortify.e2eState().ghost?.problem).toBe("rock");
+        expect(fortify.e2eState().structures).toEqual(before.structures);
+        expect(fortify.e2eState().gold).toBe(before.gold);
+        expect(inner.ui.hintText.text).toBe(fortify.e2eState().hint);
+      }
+      // Leave a non-default choice to check that reopening restores it.
+      const t = fortify.e2eGetUiTapTargets().route!;
+      h().tap(t.x, t.y);
+      expect(inner.routeMode).toBe("off");
+    } finally {
+      fortify.e2eArm(null);
+    }
+  });
+
   it("Close returns to an interactive Town", async () => {
     const close = fortify.e2eGetUiTapTargets().close!;
     h().tap(close.x, close.y);
@@ -674,5 +753,23 @@ describe("FortifyScene (real Phaser)", () => {
       maxFrames: 300,
     });
     expect(town.scene.isPaused()).toBe(false);
+  });
+  it("restores the saved route preview mode when Fortify reopens", async () => {
+    tapTown(h(), town, YARD_ID);
+    fortify = await waitForScene<FortifyScene>(h(), "TownFortify");
+    await h().stepUntil(() => fortify.e2eIsOpen(), { maxFrames: 600 });
+    const inner = fortify as unknown as {
+      routeMode: string;
+      lastRoute: { lanes: unknown[] };
+    };
+    expect(inner.routeMode).toBe("off");
+    expect(inner.lastRoute.lanes).toHaveLength(0);
+    for (let i = 0; i < 2; i++) {
+      const t = fortify.e2eGetUiTapTargets().route!;
+      h().tap(t.x, t.y);
+    }
+    expect(inner.routeMode).toBe("on");
+    expect(inner.lastRoute.lanes.length).toBeGreaterThan(0);
+    window.localStorage.removeItem("defensegame.fortifyRoutePreview");
   });
 });
