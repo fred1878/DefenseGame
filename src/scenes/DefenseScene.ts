@@ -553,7 +553,11 @@ export class DefenseScene extends Phaser.Scene {
     // pruned below instead of freeing a pooled shell mid-iteration.
     gearFlushDeferredHits();
 
-    syncDefenseEnemyNameplates(this.run.enemies, this.registry);
+    syncDefenseEnemyNameplates(
+      this.run.enemies,
+      this.registry,
+      this.run.enemySpellStatus,
+    );
     this.allyNameplates.sync({
       scene: this,
       allies: this.run.allies,

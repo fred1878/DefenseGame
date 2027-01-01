@@ -123,6 +123,7 @@ import {
   destroyEnemyNameplate,
   updateEnemyNameplate,
 } from "../../ui/hud/enemyNameplate";
+import { enemyStatusHpBarColors } from "../../ui/hud/enemyStatusHpBar";
 import { DefenseAllyNameplates } from "../defense/DefenseAllyNameplates";
 import { DefenseContractAllies } from "../defense/DefenseContractAllies";
 import {
@@ -1324,6 +1325,8 @@ export class AdventureCombatStage
         enemy.sprite.y,
         side,
         enemy.damageable,
+        1,
+        enemyStatusHpBarColors(this.enemySpellStatus, enemy),
       );
     }
     this.syncAllyNameplates();

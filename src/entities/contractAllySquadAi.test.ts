@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { EnemyInstance } from "./Enemy";
 import {
   CONTRACT_SUPPORT_ANCHOR_WU,
+  clampPointToRadius,
   decideSupportIntent,
   decideTankIntent,
   estimateThreatDirection,
@@ -63,6 +64,38 @@ describe("contractAllySquadAi", () => {
     );
     expect(front.y).toBe(260);
     expect(squadFrontPoint(hero, [], threat)).toEqual(hero);
+    expect(clampPointToRadius({ x: 10, y: 0 }, { x: 0, y: 0 }, 40)).toEqual({
+      x: 10,
+      y: 0,
+    });
+    expect(clampPointToRadius({ x: 0, y: 0 }, { x: 0, y: 0 }, 40)).toEqual({
+      x: 0,
+      y: 0,
+    });
+    const clamped = clampPointToRadius({ x: 80, y: 0 }, { x: 0, y: 0 }, 40);
+    expect(clamped.x).toBeCloseTo(40);
+    expect(clamped.y).toBeCloseTo(0);
+  });
+
+  it("caps the Charge support front so Hale stays near the hero", () => {
+    const rear = decideSupportIntent({
+      ally: { id: "h", role: "healer", x: 0, y: 0 },
+      hero: { x: 0, y: 0 },
+      enemies: [],
+      threatDir: { x: 0, y: 1 },
+      tanks: [{ id: "t", role: "tank", x: 0, y: 360 }],
+      bounds: BOUNDS,
+      retreatPx: 80,
+      panicPx: 40,
+      anchorPx: 90,
+      lateralPx: 0,
+      frontCapPx: 200,
+    });
+    expect(rear.kind).toBe("move");
+    if (rear.kind === "move") {
+      expect(rear.y).toBeGreaterThan(90);
+      expect(rear.y).toBeLessThan(130);
+    }
   });
 
   it("lets a tank peel a support, intercept the hero, then engage locally", () => {

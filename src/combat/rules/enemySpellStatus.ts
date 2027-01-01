@@ -373,6 +373,11 @@ export class EnemySpellStatusMap {
     return dps > 0 && remainingMs > 0 ? { dps, remainingMs } : null;
   }
 
+  /** Running statuses, read by the nameplate; undefined when there are none. */
+  get(enemyId: string): Readonly<EnemySpellStatus> | undefined {
+    return this.byEnemyId.get(enemyId);
+  }
+
   /** Drop every status for an enemy that left play (pooled or dead). */
   clear(enemyId: string): void {
     this.byEnemyId.delete(enemyId);

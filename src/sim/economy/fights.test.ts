@@ -832,6 +832,36 @@ describe("fights", () => {
     });
   });
 
+  it("applies strategy steepness when fitting calibration offsets", () => {
+    const base = fightSample(data, createNewSave());
+    const model = {
+      ...DEFAULT_POWER_MODEL,
+      nightOffsets: {},
+      strategyOffsets: {},
+      strategySteepness: { "frost-caster": 1.35 },
+    };
+    const samples: FitSample[] = [1, 3].flatMap((night) => {
+      const def = { ...base.night, night };
+      return [0, 1, 2].flatMap((reps) => [
+        { ...base, night: def, strategy: "frost-caster", won: reps < 1 },
+        { ...base, night: def, strategy: "spell-caster", won: reps >= 1 },
+      ]);
+    });
+    const fit = fitCalibrationOffsets(samples, model, {
+      nightLambda: 4,
+      strategyLambda: 1,
+    });
+    expect(fit.logLoss).toBeLessThan(fit.startLogLoss);
+    // The stored offsets are in the strategy's steepness-scaled log-odds, so
+    // scoring the fitted model reproduces the fit's reported log loss.
+    const fitted = {
+      ...model,
+      nightOffsets: fit.nights,
+      strategyOffsets: fit.strategies,
+    };
+    expect(modelLogLoss(samples, fitted)).toBeCloseTo(fit.logLoss, 10);
+  });
+
   it("checks the night ridge on held-out nights", () => {
     const base = fightSample(data, createNewSave());
     const model = {

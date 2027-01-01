@@ -2,7 +2,13 @@ import type Phaser from "phaser";
 import { defenseGroundTileStep, defenseTileCenter } from "../../config/defense";
 import type { PathPoint } from "../../pathfinding/astar";
 import type { PlacedStructure } from "../../structures/structureTypes";
-import type { FortifyRoutePreview, PreviewLane } from "./fortifyRoutePreview";
+import {
+  computeFortifyRoutePreview,
+  type FortifyRoutePreview,
+  type PreviewLane,
+  type RoutePreviewInput,
+} from "./fortifyRoutePreview";
+import type { FortifyRouteMode } from "./fortifyRouteMode";
 
 const COLOR_DETOUR = 0x4dd0e1;
 const COLOR_DETOUR_GHOST = 0x80f0ff;
@@ -120,24 +126,27 @@ function paintLane(
   // Spawn entry dot.
   g.fillStyle(color, 0.85);
   g.fillCircle(lane.spawn.x, lane.spawn.y, 6);
+  paintBreach(g, lane);
+}
 
-  // Explicit breach marker on the exact structure tile enemies will smash through.
-  if (lane.breach) {
-    const { worldX: bx, worldY: by } = lane.breach;
-    const r = 18;
-    g.fillStyle(COLOR_BREACH, 0.25);
-    g.fillCircle(bx, by, r);
-    g.lineStyle(3, COLOR_BREACH, 0.95);
-    g.strokeCircle(bx, by, r);
-    g.lineBetween(bx - 8, by - 8, bx + 8, by + 8);
-    g.lineBetween(bx - 8, by + 8, bx + 8, by - 8);
-  }
+/** Explicit breach marker on the exact structure tile enemies will smash through. */
+function paintBreach(g: Phaser.GameObjects.Graphics, lane: PreviewLane): void {
+  if (!lane.breach) return;
+  const { worldX: bx, worldY: by } = lane.breach;
+  const r = 18;
+  g.fillStyle(COLOR_BREACH, 0.25);
+  g.fillCircle(bx, by, r);
+  g.lineStyle(3, COLOR_BREACH, 0.95);
+  g.strokeCircle(bx, by, r);
+  g.lineBetween(bx - 8, by - 8, bx + 8, by + 8);
+  g.lineBetween(bx - 8, by + 8, bx + 8, by - 8);
 }
 
 export type RoutePaintInput = {
   registry: Phaser.Data.DataManager;
   preview: FortifyRoutePreview;
   structures: readonly PlacedStructure[];
+  mode?: FortifyRouteMode;
 };
 
 /**
@@ -148,6 +157,14 @@ export function paintRoutePreview(
   g: Phaser.GameObjects.Graphics,
   p: RoutePaintInput,
 ): void {
+  const mode = p.mode ?? "on";
+  if (mode === "off") return;
+  if (mode === "targets") {
+    for (const lane of p.preview.lanes) {
+      if (lane.path.length >= 2) paintBreach(g, lane);
+    }
+    return;
+  }
   for (const lane of p.preview.lanes) {
     paintLane(g, lane, p.preview.isGhostPreview);
   }
@@ -175,4 +192,29 @@ export function paintRoutePreview(
       g.strokeRect(left + 5, top + 5, step - 10, step - 10);
     }
   }
+}
+
+/** Compute and paint the chosen preview; Off skips all route computation. */
+export function renderRoutePreview(
+  g: Phaser.GameObjects.Graphics,
+  p: RoutePreviewInput & { registry: Phaser.Data.DataManager },
+  mode: FortifyRouteMode,
+): FortifyRoutePreview {
+  if (mode === "off") {
+    return {
+      lanes: [],
+      detourPct: 0,
+      breachCount: 0,
+      isGhostPreview: false,
+      trapsOnRoute: new Set(),
+    };
+  }
+  const preview = computeFortifyRoutePreview(p);
+  paintRoutePreview(g, {
+    registry: p.registry,
+    preview,
+    structures: p.structures,
+    mode,
+  });
+  return preview;
 }
