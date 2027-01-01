@@ -53,6 +53,11 @@ const ARTIFACT_POLICY = [
     pattern: /^playwright-report-shard-[0-9]+$/,
     ceiling: 3,
   },
+  {
+    name: `playwright-timing-shard-\${{ strategy.job-index }}`,
+    pattern: /^playwright-timing-shard-[0-9]+$/,
+    ceiling: 7,
+  },
   { name: "economy-sim", ceiling: 7 },
   { name: "economy-sim-report", ceiling: 7 },
   { name: "e2e-adapter-coverage", ceiling: 7 },

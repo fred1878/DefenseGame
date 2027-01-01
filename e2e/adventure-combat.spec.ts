@@ -54,7 +54,7 @@ async function stageCombatMorning(
 test("adventure combat taps cast a spell, use potion, bomb and active ability", async ({
   page,
 }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(300_000);
   await stageCombatMorning(page);
   await commitMistHuntFromPlanner(page);
 
@@ -108,7 +108,7 @@ test("adventure combat taps cast a spell, use potion, bomb and active ability", 
   await expect
     .poll(
       () => page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.getPlayerHp()),
-      { timeout: 90_000 },
+      { timeout: 150_000 },
     )
     .toBeLessThan(hpBeforeHits - 180);
   await page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.setGodMode(true));

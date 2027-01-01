@@ -206,15 +206,22 @@ export async function resolveSettledTapTarget(
       let last: Point | null = null;
       let lastSnap: Point | null = null;
       let seen = false;
+      let seenAt = 0;
       while (performance.now() - start < timeoutMs) {
         const pt = read();
         if (pt) {
+          seenAt ||= performance.now();
           seen = true;
           const sn = snap(pt);
           if (lastSnap && sn.x === lastSnap.x && sn.y === lastSnap.y) {
             return { pt, seen: true, last: pt };
           }
           lastSnap = sn;
+          // CI software WebGL can jitter a visible button by a pixel forever.
+          // After 2s on screen, tap the last spot instead of the full timeout.
+          if (tapLast && performance.now() - seenAt >= 2_000) {
+            return { pt, seen: true, last: pt };
+          }
         }
         last = pt;
         await new Promise((resolve) => setTimeout(resolve, 50));

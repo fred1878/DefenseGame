@@ -36,6 +36,7 @@ const TIMEOUT_MS = 300_000;
 const KEY_FILES = [
   "src/combat/rules/DamageSystem.test.ts",
   "src/core/data/DataStore.integration.test.ts",
+  "src/core/data/DataStore.retry.test.ts",
   "src/core/runSeed.test.ts",
   "src/debug/branchCloseG6.test.ts",
   "src/debug/networkDebug.test.ts",

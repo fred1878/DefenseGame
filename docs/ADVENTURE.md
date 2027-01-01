@@ -1397,7 +1397,8 @@ Optional dev helpers (local debugging only, not used in CI night specs):
 | Spec | Asserts |
 |------|---------|
 | `e2e/day-planner-start-night.spec.ts` | Tap Gallows → overlay → `day-start-night` → Defense |
-| `e2e/adventure-mist-hunt.spec.ts` | Commit `mist_hunt` → **win** (loot) → planner → night; second flow or same spec: **Flee** → segments spent, no activity bundle, return planner |
+| `e2e/adventure-mist-hunt.spec.ts` | Commit `mist_hunt` → **win** (loot) |
+| `e2e/adventure-mist-hunt-flee.spec.ts` | **Flee** → segments spent, no activity bundle |
 | `e2e/quest-courier-lost.spec.ts` | **Accept** side quest → hunt → evening turn-in → `quest_*` flag / shop |
 | `e2e/refugee-column.spec.ts` | Commit `refugee_column` → two-leg route → `unlockArea` + ally; `debt_road_patrol` visible after |
 | `e2e/adventure-combat.spec.ts` | Adventure spell, potion, bomb, and ability taps; contract ally spawn, fight, and Flee keeps the contract |
