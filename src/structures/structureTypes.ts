@@ -59,8 +59,13 @@ export type StructureLevelStats = {
   triggerWu?: number | undefined;
 };
 
-export const STRUCTURE_WEAR_STYLES = ["full", "tint", "none"] as const;
-export type StructureWearStyle = (typeof STRUCTURE_WEAR_STYLES)[number];
+export const STRUCTURE_WEAR_MATERIALS = [
+  "stone",
+  "wood",
+  "metal",
+  "barrel",
+] as const;
+export type StructureWearMaterial = (typeof STRUCTURE_WEAR_MATERIALS)[number];
 
 export type StructureDef = {
   label: string;
@@ -84,11 +89,11 @@ export type StructureDef = {
    */
   wonNightChargeWearPct?: number | undefined;
   /**
-   * How a worn structure of this type looks: full = crack marks and
-   * darkening (the default), tint = darkening only (the powder keg), none =
-   * neither.
+   * Material whose wear marks a worn structure of this type shows: stone
+   * chips and cracks, wood splinters and splits, metal dents and scratches,
+   * or barrel stave splits and loose hoops. Absent: stone.
    */
-  wearStyle?: StructureWearStyle | undefined;
+  wearMaterial?: StructureWearMaterial | undefined;
 };
 
 export type BreachConfig = {

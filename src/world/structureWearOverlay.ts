@@ -1,5 +1,8 @@
 import type Phaser from "phaser";
-import type { StructureTypeId } from "../structures/structureTypes";
+import type {
+  StructureTypeId,
+  StructureWearMaterial,
+} from "../structures/structureTypes";
 import { getStructuresConfig } from "../structures/structuresConfig";
 import {
   spikeAnchorCrumbling,
@@ -74,8 +77,9 @@ export function ensureWearOverlayTexture(
   scene: Phaser.Scene,
   baseKey: string,
   stage: WearMarkStage,
+  material: StructureWearMaterial,
 ): string | null {
-  const key = `${OVERLAY_PREFIX}${stage}_${baseKey}`;
+  const key = `${OVERLAY_PREFIX}${material}_${stage}_${baseKey}`;
   const textures = scene.textures;
   if (textures.exists(key)) return key;
   if (!textures.exists(baseKey)) return null;
@@ -114,7 +118,7 @@ export function ensureWearOverlayTexture(
   let seed = 3;
   for (const ch of baseKey) seed = (seed * 31 + ch.charCodeAt(0)) % 9973;
   frames.forEach((f, i) => {
-    paintWearFrame(pixels, stage, seed + i * 5, f.x, f.y, f.w, f.h);
+    paintWearFrame(pixels, material, stage, seed + i * 5, f.x, f.y, f.w, f.h);
   });
   // Keep the marks inside the sprite: alpha = min(mark alpha, body alpha).
   for (let i = 0; i < alpha.length; i++) {
@@ -144,6 +148,7 @@ type WearView = {
   overlay: Phaser.GameObjects.Image | null;
   stage: number;
   baseKey: string;
+  material: StructureWearMaterial;
   spikeWarn: boolean;
 };
 
@@ -188,7 +193,13 @@ export class StructureWearViews {
       live.add(s.uid);
       let view = this.views.get(s.uid);
       if (!view) {
-        view = { overlay: null, stage: -1, baseKey: "", spikeWarn: false };
+        view = {
+          overlay: null,
+          stage: -1,
+          baseKey: "",
+          material: "stone",
+          spikeWarn: false,
+        };
         this.views.set(s.uid, view);
       }
       if (s.typeId === "spike_trap") {
@@ -203,8 +214,8 @@ export class StructureWearViews {
         continue;
       }
       const stage = WEAR_STAGE_INDEX[visibleWearStage(s, cfg)];
-      const cracks = (cfg.types[s.typeId].wearStyle ?? "full") === "full";
-      this.syncSolid(view, body, stage, flashing(s.uid), cracks);
+      const material = cfg.types[s.typeId].wearMaterial ?? "stone";
+      this.syncSolid(view, body, stage, flashing(s.uid), material);
     }
     for (const [uid, view] of this.views) {
       if (live.has(uid)) continue;
@@ -218,19 +229,25 @@ export class StructureWearViews {
     body: ArtLike,
     stage: number,
     flashing: boolean,
-    cracks: boolean,
+    material: StructureWearMaterial,
   ): void {
     const baseKey = body.texture.key;
-    if (stage !== view.stage || baseKey !== view.baseKey) {
+    if (
+      stage !== view.stage ||
+      baseKey !== view.baseKey ||
+      material !== view.material
+    ) {
       view.stage = stage;
       view.baseKey = baseKey;
+      view.material = material;
       view.overlay?.destroy();
       view.overlay = null;
-      if (stage > 0 && cracks) {
+      if (stage > 0) {
         const key = ensureWearOverlayTexture(
           this.scene,
           baseKey,
           stage as WearMarkStage,
+          material,
         );
         if (key) {
           const overlay = this.scene.add.image(body.x, body.y, key);

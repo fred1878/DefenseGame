@@ -37,9 +37,8 @@ export function structureWearStage(
 }
 
 /**
- * The wear stage drawn on a structure itself. Ruins, traps and types with
- * `wearStyle: "none"` draw none. Spike warnings do not use this: they follow
- * their anchor's HP whatever the anchor draws.
+ * The wear stage drawn on a structure itself. Ruins and traps draw none.
+ * Spike warnings do not use this: they follow their anchor's HP.
  */
 export function visibleWearStage(
   s: {
@@ -49,12 +48,9 @@ export function visibleWearStage(
     solid: boolean;
     alive: boolean;
   },
-  cfg: Pick<StructuresConfig, "wearVisuals" | "types">,
+  cfg: Pick<StructuresConfig, "wearVisuals">,
 ): StructureWearStage {
   if (!s.solid || !s.alive) return "clean";
-  if (cfg.types[s.typeId].wearStyle === "none") {
-    return "clean";
-  }
   return structureWearStage(s, cfg.wearVisuals);
 }
 

@@ -548,8 +548,8 @@ window.CONFIG_VALIDATE = (() => {
       if (!t || typeof t !== "object") continue;
       const levels = Array.isArray(t.levels) ? t.levels : [];
       if (typeof t.solid !== "boolean") out.push({ path: `types.${id}.solid`, message: "must be true or false" });
-      if (t.wearStyle !== undefined && !["full", "tint", "none"].includes(t.wearStyle)) {
-        out.push({ path: `types.${id}.wearStyle`, message: "must be full, tint or none" });
+      if (t.wearMaterial !== undefined && !["stone", "wood", "metal", "barrel"].includes(t.wearMaterial)) {
+        out.push({ path: `types.${id}.wearMaterial`, message: "must be stone, wood, metal or barrel" });
       }
       if (!Number.isInteger(t.w) || !Number.isInteger(t.h) || !(t.w > 0) || !(t.h > 0)) {
         out.push({ path: `types.${id}.w`, message: "footprint must be whole tiles" });
