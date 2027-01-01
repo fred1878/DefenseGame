@@ -2217,7 +2217,7 @@
         "projectileSpeedWu": 160,
         "blastRadiusWu": 100,
         "blastDamageScale": 0.92,
-        "impactVfxBlastMul": 3,
+        "impactVfxBlastMul": 2.37,
         "attackMovement": {
           "windupMul": 0,
           "activeMul": 0,
@@ -2258,7 +2258,7 @@
         "projectileSpeedWu": 180,
         "blastRadiusWu": 105,
         "blastDamageScale": 0.92,
-        "impactVfxBlastMul": 3,
+        "impactVfxBlastMul": 2.37,
         "attackMovement": {
           "windupMul": 0,
           "activeMul": 0,
@@ -2301,7 +2301,7 @@
         "projectileSpeedWu": 200,
         "blastRadiusWu": 120,
         "blastDamageScale": 0.92,
-        "impactVfxBlastMul": 3,
+        "impactVfxBlastMul": 2.37,
         "attackMovement": {
           "windupMul": 0,
           "activeMul": 0,
@@ -2345,7 +2345,7 @@
         "projectileSpeedWu": 200,
         "blastRadiusWu": 132,
         "blastDamageScale": 0.92,
-        "impactVfxBlastMul": 3,
+        "impactVfxBlastMul": 2.37,
         "attackMovement": {
           "windupMul": 0,
           "activeMul": 0,
@@ -2389,7 +2389,7 @@
         "projectileSpeedWu": 200,
         "blastRadiusWu": 144,
         "blastDamageScale": 0.92,
-        "impactVfxBlastMul": 3,
+        "impactVfxBlastMul": 2.37,
         "attackMovement": {
           "windupMul": 0,
           "activeMul": 0,
