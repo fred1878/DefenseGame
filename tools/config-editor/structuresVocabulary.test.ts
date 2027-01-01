@@ -47,8 +47,8 @@ describe("Config Studio structures vocabulary matches boot", () => {
     );
   });
 });
-describe("Config Studio structures showsWear", () => {
-  it("accepts an omitted or boolean flag and rejects other values", () => {
+describe("Config Studio structures wearStyle", () => {
+  it("accepts an omitted or known wear style and rejects other values", () => {
     const validator = (() => {
       const loaded = fs.readFileSync(
         path.join(process.cwd(), "tools/config-editor/public/validate.js"),
@@ -75,17 +75,19 @@ describe("Config Studio structures showsWear", () => {
     const issues = () =>
       validator
         .validate("structures.json", shipped)
-        .filter((i) => i.path === "types.powder_keg.showsWear")
+        .filter((i) => i.path === "types.powder_keg.wearStyle")
         .map((i) => i.message);
-    expect(shipped.types.powder_keg.showsWear).toBe(false);
+    expect(shipped.types.powder_keg.wearStyle).toBe("tint");
     expect(issues()).toEqual([]);
-    shipped.types.powder_keg.showsWear = true;
+    for (const good of ["full", "tint", "none"]) {
+      shipped.types.powder_keg.wearStyle = good;
+      expect(issues()).toEqual([]);
+    }
+    delete shipped.types.powder_keg.wearStyle;
     expect(issues()).toEqual([]);
-    delete shipped.types.powder_keg.showsWear;
-    expect(issues()).toEqual([]);
-    for (const bad of ["false", 0, null]) {
-      shipped.types.powder_keg.showsWear = bad;
-      expect(issues()).toContain("must be true or false");
+    for (const bad of ["cracks", false, 0, null]) {
+      shipped.types.powder_keg.wearStyle = bad;
+      expect(issues()).toContain("must be full, tint or none");
     }
   });
 });

@@ -59,6 +59,9 @@ export type StructureLevelStats = {
   triggerWu?: number | undefined;
 };
 
+export const STRUCTURE_WEAR_STYLES = ["full", "tint", "none"] as const;
+export type StructureWearStyle = (typeof STRUCTURE_WEAR_STYLES)[number];
+
 export type StructureDef = {
   label: string;
   /** Footprint in 64 px field tiles. */
@@ -81,10 +84,11 @@ export type StructureDef = {
    */
   wonNightChargeWearPct?: number | undefined;
   /**
-   * false: never draw wear cracks or the wear darkening on this type (the
-   * powder keg). Absent or true: solid structures show their wear.
+   * How a worn structure of this type looks: full = crack marks and
+   * darkening (the default), tint = darkening only (the powder keg), none =
+   * neither.
    */
-  showsWear?: boolean | undefined;
+  wearStyle?: StructureWearStyle | undefined;
 };
 
 export type BreachConfig = {

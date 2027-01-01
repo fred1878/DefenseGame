@@ -203,7 +203,8 @@ export class StructureWearViews {
         continue;
       }
       const stage = WEAR_STAGE_INDEX[visibleWearStage(s, cfg)];
-      this.syncSolid(view, body, stage, flashing(s.uid));
+      const cracks = (cfg.types[s.typeId].wearStyle ?? "full") === "full";
+      this.syncSolid(view, body, stage, flashing(s.uid), cracks);
     }
     for (const [uid, view] of this.views) {
       if (live.has(uid)) continue;
@@ -217,6 +218,7 @@ export class StructureWearViews {
     body: ArtLike,
     stage: number,
     flashing: boolean,
+    cracks: boolean,
   ): void {
     const baseKey = body.texture.key;
     if (stage !== view.stage || baseKey !== view.baseKey) {
@@ -224,7 +226,7 @@ export class StructureWearViews {
       view.baseKey = baseKey;
       view.overlay?.destroy();
       view.overlay = null;
-      if (stage > 0) {
+      if (stage > 0 && cracks) {
         const key = ensureWearOverlayTexture(
           this.scene,
           baseKey,

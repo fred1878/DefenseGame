@@ -461,7 +461,7 @@ describe("StructureWearViews", () => {
     expect(spike.angle).toBe(SPIKE_WARNING_ANGLE);
   });
 
-  it("draws no wear on a powder keg at any HP, but its spike still warns", () => {
+  it("darkens a powder keg without cracks as it wears, and its spike still warns", () => {
     const keg = fakeImage("structure_palisade_l1");
     const spike = fakeImage("structure_spike_trap");
     const wall = fakeImage("structure_palisade_l1");
@@ -481,9 +481,14 @@ describe("StructureWearViews", () => {
       alive: true,
       anchorUid: "k",
     };
-    for (const hp of [100, 70, 40]) {
+    for (const [hp, tint] of [
+      [100, null],
+      [70, WEAR_TINT[1]],
+      [40, WEAR_TINT[2]],
+    ] as const) {
+      keg.clearTint();
       v.sync([solid("k", hp, { typeId: "powder_keg" }), mounted], art);
-      expect(keg.tint).toBeNull();
+      expect(keg.tint).toBe(tint);
       expect(spike.angle).toBe(0);
     }
     keg.setTint(0xffb0a0);
@@ -498,7 +503,7 @@ describe("StructureWearViews", () => {
 
     keg.clearTint();
     v.sync([solid("k", 20, { typeId: "powder_keg" }), mounted], art);
-    expect(keg.tint).toBeNull();
+    expect(keg.tint).toBe(WEAR_TINT[3]);
     expect(f.overlays).toHaveLength(0);
     expect(f.created).toHaveLength(0);
 

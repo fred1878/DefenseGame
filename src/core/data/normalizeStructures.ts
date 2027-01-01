@@ -1,5 +1,6 @@
 import {
   STRUCTURE_TYPE_IDS,
+  STRUCTURE_WEAR_STYLES,
   type BreachConfig,
   type StructureDef,
   type StructureLevelStats,
@@ -13,6 +14,7 @@ import {
   requireBoolean,
   requireFiniteNumber,
   requireNonNegative,
+  requireOneOf,
   requirePositive,
   requireRecord,
   requireString,
@@ -74,7 +76,7 @@ export const STRUCTURES_TYPE_BOOT_KEYS = [
 ] as const;
 export const STRUCTURES_TYPE_OPTIONAL_KEYS = [
   "heroDetonateMul",
-  "showsWear",
+  "wearStyle",
   "rebuyPct",
   "wonNightChargeWearPct",
 ] as const;
@@ -235,8 +237,12 @@ function normalizeType(id: string, raw: unknown): StructureDef {
   if (r.rebuyPct !== undefined) {
     def.rebuyPct = requireNonNegative(r.rebuyPct, `${path}.rebuyPct`);
   }
-  if (r.showsWear !== undefined) {
-    def.showsWear = requireBoolean(r.showsWear, `${path}.showsWear`);
+  if (r.wearStyle !== undefined) {
+    def.wearStyle = requireOneOf(
+      r.wearStyle,
+      STRUCTURE_WEAR_STYLES,
+      `${path}.wearStyle`,
+    );
   }
   if (r.wonNightChargeWearPct !== undefined) {
     const pct = requireNonNegative(

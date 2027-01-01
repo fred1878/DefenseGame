@@ -180,30 +180,29 @@ describe("normalizeStructures wearVisuals", () => {
   });
 });
 
-describe("normalizeStructures showsWear", () => {
-  const withFlag = (value: unknown) => {
+describe("normalizeStructures wearStyle", () => {
+  const withStyle = (value: unknown) => {
     const r = clone();
-    (type(r, "powder_keg") as TypeRaw & { showsWear?: unknown }).showsWear =
+    (type(r, "powder_keg") as TypeRaw & { wearStyle?: unknown }).wearStyle =
       value;
     return r;
   };
 
-  it("keeps the shipped powder keg free of wear visuals", () => {
+  it("ships the powder keg with tint-only wear and leaves other types to the default", () => {
     const cfg = normalizeStructures(raw);
-    expect(cfg.types.powder_keg.showsWear).toBe(false);
-    expect(cfg.types.wall.showsWear).toBeUndefined();
+    expect(cfg.types.powder_keg.wearStyle).toBe("tint");
+    expect(cfg.types.wall.wearStyle).toBeUndefined();
   });
 
-  it("accepts booleans and rejects anything else", () => {
-    expect(normalizeStructures(withFlag(true)).types.powder_keg.showsWear).toBe(
-      true,
-    );
-    expect(
-      normalizeStructures(withFlag(false)).types.powder_keg.showsWear,
-    ).toBe(false);
-    for (const bad of ["false", 0, null]) {
-      expect(() => normalizeStructures(withFlag(bad))).toThrow(
-        /structures\.types\.powder_keg\.showsWear/,
+  it("accepts full, tint and none and rejects anything else", () => {
+    for (const good of ["full", "tint", "none"]) {
+      expect(
+        normalizeStructures(withStyle(good)).types.powder_keg.wearStyle,
+      ).toBe(good);
+    }
+    for (const bad of ["cracks", false, 0, null]) {
+      expect(() => normalizeStructures(withStyle(bad))).toThrow(
+        /structures\.types\.powder_keg\.wearStyle/,
       );
     }
   });
