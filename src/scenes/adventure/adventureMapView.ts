@@ -18,6 +18,7 @@ import {
   buildBuildingBlockGrid,
 } from "./adventureWangGrid";
 import { paintSmoothGround } from "./adventureGroundSmooth";
+import { isCinderfordTileset, varyCinderfordCobbles } from "./cinderfordCobbles";
 import {
   adventureGroundOrigin,
   adventureVergeMarginTiles,
@@ -367,6 +368,9 @@ function bakeWangGroundTexture(
   }
 
   drawBakedGroundTiles(ctx, grid, src, patchSrc, patchVerts, hasBlocks);
+  if (hasBlocks && isCinderfordTileset(tilesetPath)) {
+    varyCinderfordCobbles(ctx, src, grid);
+  }
   canvasTex.refresh();
   trackBakedGround(scene, boot.map.id, bakedKey);
   return bakedKey;
