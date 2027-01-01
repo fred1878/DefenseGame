@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { adventureAllySpawnSpots } from "./adventureAllySpawn";
 import { CombatHostBase } from "../../combat/combatHost";
 import { runCombatTickOrder } from "../../combat/combatTickOrder";
 import {
@@ -321,6 +322,7 @@ export class AdventureCombatStage
     hooks: AdventureCombatHooks,
     save: SaveGame,
     map?: AdventureMapDef,
+    playerHpMax?: number,
   ) {
     const layout = adventureMapLayout(map);
     const world = layout.world;
@@ -355,7 +357,12 @@ export class AdventureCombatStage
     this.navRectIndex = createSolidRectIndex(this.obstacleBlockers);
     scene.physics.world.setBounds(world.x, world.y, world.w, world.h);
     const start = this.layout.playerStart;
-    this.player = new Player(scene, start.x, start.y, playerHp);
+    // `playerHp` is the hero's current HP. On a linked-map transition it can be
+    // below the maximum, so the maximum is passed separately; without it the
+    // hero starts at full HP and `playerHp` is the maximum.
+    const maxHp = Math.max(1, playerHpMax ?? playerHp);
+    this.player = new Player(scene, start.x, start.y, maxHp);
+    this.player.damageable.hp = Math.min(maxHp, Math.max(0, playerHp));
     // Starts movable so props push the hero out; the player/enemy collider
     // marks it immovable during enemy separation (see below).
     const playerBody = this.player.sprite.body as Phaser.Physics.Arcade.Body;
@@ -605,7 +612,37 @@ export class AdventureCombatStage
       alliesCfg,
       enemyDefs,
     );
+    this.placeAlliesNearHero();
     this.syncAllyNameplates();
+  }
+
+  /** Move freshly spawned contract allies beside or behind the hero. */
+  private placeAlliesNearHero(): void {
+    const allies = this.contractAllies.livingAllies();
+    if (allies.length === 0) return;
+    const world = this.layout.world;
+    const radius = this.wu(24);
+    const spots = adventureAllySpawnSpots(
+      { x: this.player.sprite.x, y: this.player.sprite.y },
+      allies.length,
+      this.wu,
+      this.obstacleBlockers,
+      {
+        minX: world.x,
+        maxX: world.x + world.w,
+        minY: world.y,
+        maxY: world.y + world.h,
+      },
+      radius,
+    );
+    allies.forEach((ally, index) => {
+      const spot = spots[index]!;
+      ally.sprite.setPosition(spot.x, spot.y);
+      (ally.sprite.body as Phaser.Physics.Arcade.Body | null)?.reset(
+        spot.x,
+        spot.y,
+      );
+    });
   }
 
   // --- Stage surface --------------------------------------------------------

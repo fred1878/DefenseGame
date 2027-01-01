@@ -128,11 +128,46 @@ describe("AdventureEncounterController", () => {
       },
     });
     expect(controller.interactionTargets()).toEqual([
-      { kind: "trigger", id: "lanterns", label: "Use lanterns" },
-      { kind: "interactable", id: "cache", label: "Open cache" },
-      { kind: "interactable", id: "lever", label: "Open lever" },
-      { kind: "interactable", id: "ward", label: "Use ward" },
-      { kind: "exit", id: "gate", label: "Reach gate" },
+      {
+        kind: "trigger",
+        id: "lanterns",
+        label: "Use lanterns",
+        mapId: "adv-a",
+        at: { x: 0.5, y: 0.5 },
+        chest: false,
+      },
+      {
+        kind: "interactable",
+        id: "cache",
+        label: "Open cache",
+        mapId: "adv-a",
+        at: { x: 0.5, y: 0.5 },
+        chest: false,
+      },
+      {
+        kind: "interactable",
+        id: "lever",
+        label: "Open lever",
+        mapId: "adv-a",
+        at: { x: 0.5, y: 0.5 },
+        chest: false,
+      },
+      {
+        kind: "interactable",
+        id: "ward",
+        label: "Use ward",
+        mapId: "adv-a",
+        at: { x: 0.5, y: 0.5 },
+        chest: false,
+      },
+      {
+        kind: "exit",
+        id: "gate",
+        label: "Reach gate",
+        mapId: "adv-a",
+        at: { x: 0.5, y: 0.5 },
+        chest: false,
+      },
     ]);
 
     const plain = makeController({ encounter: { ...ENCOUNTER, groups: [] } });
@@ -177,7 +212,7 @@ describe("AdventureEncounterController", () => {
     });
     expect(controller.eventLabel).toBe("Event: shrine choice");
     expect(controller.interactionTargets().map((t) => t.label)).toEqual([
-      "Use lantern posts lit",
+      "Light lantern posts",
       "Open grove cache",
       "Use crypt ward",
       "Reach blackwater jetty",
@@ -694,5 +729,281 @@ describe("AdventureEncounterController linked-map spawn ownership", () => {
         ["map-b", 1],
       ]),
     );
+  });
+
+  it("offers interactions only on their own map, near the spot, and until used", () => {
+    const controller = makeController({
+      encounter: {
+        id: "enc_inline",
+        adventureMapId: "adv-inline",
+        objective: { kind: "clearGroups" },
+        groups: [
+          { atSec: 0, enemyId: "grunt" },
+          { atSec: 0, enemyId: "grunt", trigger: "postsLit" },
+        ],
+        chests: [{ id: "inline_cache", loot: chestLoot() }],
+        interactionPoints: {
+          postsLit: { x: 0.5, y: 0.5, label: "Light the posts" },
+          inline_cache: { x: 0.1, y: 0.1 },
+        },
+      },
+    });
+    const toWorld = (at: { x: number; y: number }) => ({
+      x: at.x * 1000,
+      y: at.y * 1000,
+    });
+    const labels = (mapId: string, hero: { x: number; y: number }) =>
+      controller
+        .availableInteractions(mapId, hero, 100, toWorld)
+        .map((t) => t.label);
+    expect(labels("adv-inline", { x: 520, y: 500 })).toEqual([
+      "Light the posts",
+    ]);
+    expect(labels("adv-inline", { x: 800, y: 500 })).toEqual([]);
+    expect(labels("adv-other", { x: 500, y: 500 })).toEqual([]);
+    expect(labels("adv-inline", { x: 100, y: 100 })).toEqual([
+      "Open inline cache",
+    ]);
+    expect(controller.nextStepHint("adv-inline")).toBe(
+      "Light the posts to draw out the next group",
+    );
+    expect(controller.nextStepHint("adv-other")).toBe("");
+
+    const trigger = controller
+      .interactionTargets()
+      .find((t) => t.kind === "trigger")!;
+    controller.useInteraction(trigger);
+    expect(controller.isInteractionDone(trigger)).toBe(true);
+    expect(labels("adv-inline", { x: 500, y: 500 })).toEqual([]);
+    const cache = controller
+      .interactionTargets()
+      .find((t) => t.id === "inline_cache")!;
+    controller.useInteraction(cache);
+    expect(controller.isInteractionDone(cache)).toBe(true);
+  });
+
+  it("hints at required markings and the exit, and reports nothing without an encounter", () => {
+    const markings = makeController({
+      encounter: {
+        id: "enc_marks",
+        adventureMapId: "adv-marks",
+        objective: { kind: "interact", interactables: ["old_ward"] },
+        groups: [],
+      },
+    });
+    expect(markings.nextStepHint("adv-marks")).toBe("Use old ward");
+    const exit = makeController({
+      encounter: {
+        id: "enc_exit",
+        adventureMapId: "adv-exit",
+        objective: { kind: "reachExit", exitZone: "far_dock" },
+        groups: [],
+      },
+    });
+    const exitTarget = exit.interactionTargets()[0]!;
+    expect(exit.nextStepHint("adv-exit")).toBe("Reach far dock");
+    exit.useInteraction(exitTarget);
+    expect(exit.isInteractionDone(exitTarget)).toBe(true);
+    const none = makeController({ encounter: undefined });
+    expect(none.nextStepHint("adv-none")).toBe("");
+    expect(
+      none.availableInteractions("adv-none", { x: 0, y: 0 }, 100, (at) => at),
+    ).toEqual([]);
+    expect(
+      none.isInteractionDone({ kind: "trigger", id: "x", label: "x" }),
+    ).toBe(true);
+  });
+
+  it("starts a linked map's own encounter once and keeps its enemies on that map", () => {
+    const start: EncounterDef = {
+      id: "enc_start",
+      adventureMapId: "map-start",
+      objective: { kind: "clearGroups" },
+      groups: [{ atSec: 0, enemyId: "grunt", count: 2 }],
+    };
+    const linked: EncounterDef = {
+      id: "enc_linked",
+      adventureMapId: "map-linked",
+      objective: { kind: "clearGroups" },
+      groups: [
+        { atSec: 0, enemyId: "grunt", count: 3 },
+        { atSec: 5, enemyId: "grunt", trigger: "bell" },
+      ],
+      chests: [{ id: "linked_cache", loot: chestLoot() }],
+    };
+    const controller = makeController({
+      encounter: start,
+      encounters: [start, linked],
+      startMapId: "map-start",
+    });
+    controller.tick(0);
+    expect(controller.drainSpawns("map-start")).toHaveLength(2);
+    expect(controller.unvisitedEncounterCount("map-linked")).toBe(3);
+    expect(
+      controller.expectedEnemiesByMap(["map-linked"]).get("map-linked"),
+    ).toBe(3);
+
+    controller.enterLinkedMap("map-linked");
+    expect(controller.hasStartedMap("map-linked")).toBe(true);
+    const spawned = controller.drainSpawns("map-linked");
+    expect(spawned).toHaveLength(3);
+    expect(controller.unvisitedEncounterCount("map-linked")).toBe(0);
+    expect(controller.remainingEnemiesByMap().get("map-linked")).toBe(3);
+    expect(
+      controller.interactionTargets().some((t) => t.id === "linked_cache"),
+    ).toBe(true);
+    expect(controller.objectiveLabel()).toBe("Defeat all groups (0/3)");
+
+    // Revisiting does not spawn the encounter again.
+    controller.enterLinkedMap("map-linked");
+    expect(controller.drainSpawns("map-linked")).toHaveLength(0);
+
+    // Unknown or already-started maps are no-ops.
+    controller.enterLinkedMap("map-none");
+    expect(controller.unvisitedEncounterCount("map-unknown")).toBe(0);
+    controller.enterLinkedMap("map-start");
+    expect(controller.unvisitedEncounterCount("map-none")).toBe(0);
+  });
+
+  it("does not start linked encounters without a runner or after the run ended", () => {
+    const none = makeController({ encounter: undefined });
+    none.enterLinkedMap("map-x");
+    expect(none.drainSpawns("map-x")).toHaveLength(0);
+    const ended = makeController({
+      encounters: [
+        {
+          id: "enc_l",
+          adventureMapId: "map-l",
+          objective: { kind: "clearGroups" },
+          groups: [{ atSec: 0, enemyId: "grunt" }],
+        },
+      ],
+    });
+    ended.fail();
+    ended.enterLinkedMap("map-l");
+    expect(ended.drainSpawns("map-l")).toHaveLength(0);
+    expect(ended.expectedEnemiesByMap(["map-l"]).size).toBe(0);
+  });
+
+  it("suggests an optional chest once every group is cleared", () => {
+    const controller = makeController({
+      encounter: {
+        id: "enc_chest",
+        adventureMapId: "adv-chest",
+        objective: { kind: "surviveSec", durationSec: 600 },
+        groups: [],
+        chests: [{ id: "side_cache", loot: chestLoot() }],
+      },
+    });
+    expect(controller.nextStepHint("adv-chest")).toBe(
+      "Open side cache (optional)",
+    );
+  });
+
+  it("merges linked chests and markings without duplicating shared ids", () => {
+    const start: EncounterDef = {
+      id: "enc_s",
+      adventureMapId: "map-s",
+      objective: { kind: "clearGroups" },
+      groups: [{ atSec: 0, enemyId: "grunt" }],
+      chests: [{ id: "shared_cache", loot: chestLoot() }],
+    };
+    const linked: EncounterDef = {
+      id: "enc_l",
+      adventureMapId: "map-l",
+      objective: { kind: "interact", interactables: ["linked_seal"] },
+      groups: [{ atSec: 0, enemyId: "grunt" }],
+      chests: [
+        { id: "shared_cache", loot: chestLoot() },
+        { id: "linked_cache", loot: chestLoot() },
+      ],
+    };
+    const controller = makeController({
+      encounter: start,
+      encounters: [start, linked],
+      startMapId: "map-s",
+    });
+    controller.enterLinkedMap("map-l");
+    controller.enterLinkedMap("map-l2");
+    const ids = controller.interactionTargets().map((t) => t.id);
+    expect(ids.filter((id) => id === "shared_cache")).toHaveLength(1);
+    expect(ids).toContain("linked_cache");
+    expect(ids).toContain("linked_seal");
+    expect(controller.nextStepHint("map-l")).toBe("Open linked cache");
+  });
+
+  it("uses the map centre for interactions without an authored spot", () => {
+    const controller = makeController({
+      encounter: {
+        id: "enc_centre",
+        adventureMapId: "adv-centre",
+        objective: { kind: "clearGroups" },
+        groups: [{ atSec: 0, enemyId: "grunt" }],
+        chests: [{ id: "middle_cache", loot: chestLoot() }],
+      },
+    });
+    const near = controller.availableInteractions(
+      "adv-centre",
+      { x: 0.5, y: 0.55 },
+      0.1,
+      (at) => at,
+    );
+    expect(near.map((t) => t.id)).toEqual(["middle_cache"]);
+  });
+
+  it("keeps earlier pending spawns on their own map when a linked map starts", () => {
+    const start: EncounterDef = {
+      id: "enc_p",
+      adventureMapId: "map-p",
+      objective: { kind: "clearGroups" },
+      groups: [{ atSec: 0, enemyId: "grunt", count: 2 }],
+    };
+    const linked: EncounterDef = {
+      id: "enc_q",
+      adventureMapId: "map-q",
+      objective: { kind: "interact", interactables: ["q_seal"] },
+      groups: [{ atSec: 0, enemyId: "grunt" }],
+    };
+    const controller = makeController({
+      encounter: start,
+      encounters: [start, linked, { ...linked, id: "enc_q2" }],
+      startMapId: "map-p",
+    });
+    controller.tick(0);
+    // Start-map spawns are still queued when the linked map starts.
+    controller.enterLinkedMap("map-q");
+    expect(controller.drainSpawns("map-p")).toHaveLength(2);
+    expect(controller.drainSpawns("map-q")).toHaveLength(1);
+  });
+
+  it("adds a linked interact objective's markings once", () => {
+    const start: EncounterDef = {
+      id: "enc_m",
+      adventureMapId: "map-m",
+      objective: { kind: "interact", interactables: ["m_seal"] },
+      groups: [],
+    };
+    const linked: EncounterDef = {
+      id: "enc_n",
+      adventureMapId: "map-n",
+      objective: { kind: "interact", interactables: ["m_seal", "n_seal"] },
+      groups: [],
+    };
+    const noList: EncounterDef = {
+      id: "enc_o",
+      adventureMapId: "map-o",
+      objective: { kind: "interact" },
+      groups: [],
+    };
+    const controller = makeController({
+      encounter: start,
+      encounters: [start, linked, noList],
+      startMapId: "map-m",
+    });
+    controller.enterLinkedMap("map-n");
+    controller.enterLinkedMap("map-o");
+    const ids = controller.interactionTargets().map((t) => t.id);
+    expect(ids.filter((id) => id === "m_seal")).toHaveLength(1);
+    expect(ids).toContain("n_seal");
   });
 });

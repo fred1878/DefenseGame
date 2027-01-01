@@ -20,6 +20,7 @@ import {
   encounterObjectiveLabel,
   failEncounterRunner,
   fireEncounterTrigger,
+  mergeLinkedEncounter,
   appendEncounterGroup,
   noteEncounterEnemyKilled,
   reachEncounterExit,
@@ -33,9 +34,20 @@ import {
 export type AdventureEncounterStatus = "running" | "won" | "lost";
 
 export type AdventureInteractionTarget =
-  | { kind: "trigger"; id: string; label: string }
-  | { kind: "interactable"; id: string; label: string }
-  | { kind: "exit"; id: string; label: string };
+  | (AdventureInteractionTargetBase & { kind: "trigger" })
+  | (AdventureInteractionTargetBase & { kind: "interactable" })
+  | (AdventureInteractionTargetBase & { kind: "exit" });
+
+type AdventureInteractionTargetBase = {
+  id: string;
+  label: string;
+  /** Map the interaction belongs to (the encounter's own map). */
+  mapId?: string;
+  /** Position on that map as map fractions, when authored. */
+  at?: { x: number; y: number } | undefined;
+  /** True for chests, which are optional loot rather than objective steps. */
+  chest?: boolean;
+};
 
 /** One real enemy body the stage must spawn for a runner group. */
 export type EncounterEnemySpawn = {
@@ -118,13 +130,40 @@ export type AdventureEncounterOptions = {
   randomEvent?: AdventureRandomEventDef | null;
   /** When false, keep the event label but do not spawn, loot, or reapply it. */
   applyEventEffects?: boolean;
+  /** All encounter rows; linked maps entered through exits start their own. */
+  encounters?: readonly EncounterDef[];
+  /** Map the outing starts on; defaults to the encounter's map. */
+  startMapId?: string;
 };
+
+/** Readable button label: authored label, else a verb plus the spaced id. */
+export function interactionLabel(
+  kind: AdventureInteractionTarget["kind"],
+  id: string,
+  isChest: boolean,
+  authored?: string,
+): string {
+  if (authored) return authored;
+  const name = spacedIdLabel(id);
+  if (kind === "exit") return `Reach ${name}`;
+  if (isChest) return `Open ${name}`;
+  if (kind === "trigger" && name.endsWith(" lit")) {
+    return `Light ${name.slice(0, -" lit".length)}`;
+  }
+  return `Use ${name}`;
+}
 
 function buildInteractionTargets(
   encounter: EncounterDef | undefined,
 ): AdventureInteractionTarget[] {
   if (!encounter) return [];
   const targets: AdventureInteractionTarget[] = [];
+  const mapId = encounter.adventureMapId;
+  const points = encounter.interactionPoints ?? {};
+  const place = (id: string) => {
+    const point = points[id];
+    return point ? { x: point.x, y: point.y } : { x: 0.5, y: 0.5 };
+  };
   const triggers = new Set<string>();
   for (const group of encounter.groups) {
     if (group.trigger !== undefined) triggers.add(group.trigger);
@@ -133,7 +172,15 @@ function buildInteractionTargets(
     targets.push({
       kind: "trigger",
       id: trigger,
-      label: `Use ${spacedIdLabel(trigger)}`,
+      label: interactionLabel(
+        "trigger",
+        trigger,
+        false,
+        points[trigger]?.label,
+      ),
+      mapId,
+      at: place(trigger),
+      chest: false,
     });
   }
   const chestIds = (encounter.chests ?? []).map((chest) => chest.id);
@@ -144,7 +191,10 @@ function buildInteractionTargets(
     targets.push({
       kind: "interactable",
       id,
-      label: `${isChest ? "Open" : "Use"} ${spacedIdLabel(id)}`,
+      label: interactionLabel("interactable", id, isChest, points[id]?.label),
+      mapId,
+      at: place(id),
+      chest: isChest && encounter.objective.kind !== "interact",
     });
   }
   if (encounter.objective.exitZone !== undefined) {
@@ -152,7 +202,10 @@ function buildInteractionTargets(
     targets.push({
       kind: "exit",
       id: zone,
-      label: `Reach ${spacedIdLabel(zone)}`,
+      label: interactionLabel("exit", zone, false, points[zone]?.label),
+      mapId,
+      at: place(zone),
+      chest: false,
     });
   }
   return targets;
@@ -170,6 +223,10 @@ export class AdventureEncounterController {
   private readonly catalog: GearCatalog;
   private readonly loot: LootConfig;
   private readonly targets: AdventureInteractionTarget[];
+  /** Maps whose own encounter has been started (the outing's start map first). */
+  private readonly startedMaps = new Set<string>();
+  /** Every encounter definition, so linked maps can start their own. */
+  private readonly linkedEncounters: readonly EncounterDef[];
   private readonly pendingSpawns: EncounterEnemySpawn[] = [];
   private enemySerial = 0;
   /** Map each spawn was first placed on (linked-map transitions). */
@@ -203,6 +260,9 @@ export class AdventureEncounterController {
     this.randomEvent = event;
     this.eventLabel = event ? `Event: ${spacedIdLabel(event.id)}` : "";
     this.targets = buildInteractionTargets(opts.encounter);
+    this.linkedEncounters = opts.encounters ?? [];
+    const startMap = opts.startMapId ?? opts.encounter?.adventureMapId;
+    if (startMap !== undefined) this.startedMaps.add(startMap);
     if (opts.applyEventEffects !== false) this.applyRandomEvent(event);
   }
 
@@ -261,6 +321,66 @@ export class AdventureEncounterController {
     return this.targets;
   }
 
+  /** True once this interaction has been used (or its trigger fired). */
+  isInteractionDone(target: AdventureInteractionTarget): boolean {
+    const runner = this.runner;
+    if (!runner) return true;
+    if (target.kind === "trigger") {
+      return runner.firedTriggers.includes(target.id);
+    }
+    if (target.kind === "exit") return runner.exitReached;
+    return runner.triggeredIds.includes(target.id);
+  }
+
+  /**
+   * Interactions the hero can use right now on `mapId`: those that belong to
+   * that map, are not done yet, and whose spot is within `radiusPx` of the
+   * hero. Positions are map fractions; `toWorld` converts them.
+   */
+  availableInteractions(
+    mapId: string,
+    hero: { x: number; y: number },
+    radiusPx: number,
+    toWorld: (at: { x: number; y: number }) => { x: number; y: number },
+  ): AdventureInteractionTarget[] {
+    if (this.status !== "running") return [];
+    return this.targets.filter((target) => {
+      if (target.mapId !== mapId || this.isInteractionDone(target))
+        return false;
+      const spot = toWorld(target.at!);
+      return Math.hypot(hero.x - spot.x, hero.y - spot.y) <= radiusPx;
+    });
+  }
+
+  /** Short "what to do next" hint for the objective line, or empty. */
+  nextStepHint(mapId: string): string {
+    const runner = this.runner;
+    if (!runner || this.status !== "running") return "";
+    const pending = this.targets.filter(
+      (target) => !this.isInteractionDone(target),
+    );
+    const here = pending.filter((target) => target.mapId === mapId);
+    const waiting = runner.groups.find(
+      (group) =>
+        !group.spawned &&
+        group.trigger !== undefined &&
+        !runner.firedTriggers.includes(group.trigger),
+    );
+    if (waiting) {
+      const trigger = here.find(
+        (target) => target.kind === "trigger" && target.id === waiting.trigger,
+      );
+      if (trigger) return `${trigger.label} to draw out the next group`;
+    }
+    const step = here.find((target) => !target.chest);
+    if (step) return step.label;
+    const chest = here.find((target) => target.chest);
+    if (chest && runner.groups.every((group) => group.cleared)) {
+      return `${chest.label} (optional)`;
+    }
+    return "";
+  }
+
   /** True when enemy attacks must hit the encounter escort, not the hero. */
   isEscortObjective(): boolean {
     return this.runner?.objective.kind === "escortHp";
@@ -274,6 +394,55 @@ export class AdventureEncounterController {
       : [];
     this.applyEvents(events);
     return events;
+  }
+
+  /**
+   * First visit to a linked map: start that map's own configured encounter
+   * once, merged into this run, with its spawns owned by that map. Later
+   * visits restore the saved enemies instead.
+   */
+  enterLinkedMap(mapId: string): void {
+    if (this.startedMaps.has(mapId)) return;
+    this.startedMaps.add(mapId);
+    const runner = this.runner;
+    if (!runner || this.status !== "running") return;
+    const encounter = this.linkedEncounters.find(
+      (row) => row.adventureMapId === mapId,
+    );
+    if (!encounter || encounter.id === runner.encounterId) return;
+    const before = new Set(this.pendingSpawns);
+    mergeLinkedEncounter(runner, encounter);
+    this.applyEvents(tickEncounterRunner(runner, 0));
+    for (const spawn of this.pendingSpawns) {
+      if (!before.has(spawn)) this.spawnMaps.set(spawn.id, mapId);
+    }
+    for (const target of buildInteractionTargets(encounter)) {
+      if (
+        !this.targets.some((t) => t.kind === target.kind && t.id === target.id)
+      ) {
+        this.targets.push(target);
+      }
+    }
+  }
+
+  /** True once `mapId` has started its own encounter. */
+  hasStartedMap(mapId: string): boolean {
+    return this.startedMaps.has(mapId);
+  }
+
+  /**
+   * Enemies a not-yet-visited linked map will hold when first entered, from
+   * its configured encounter (groups without a trigger). 0 once started.
+   */
+  unvisitedEncounterCount(mapId: string): number {
+    if (this.startedMaps.has(mapId)) return 0;
+    const encounter = this.linkedEncounters.find(
+      (row) => row.adventureMapId === mapId,
+    );
+    if (!encounter) return 0;
+    return encounter.groups
+      .filter((group) => group.trigger === undefined)
+      .reduce((sum, group) => sum + (group.count ?? 1), 0);
   }
 
   /**
@@ -337,6 +506,20 @@ export class AdventureEncounterController {
       const owner = this.spawnMaps.get(spawn.id);
       if (!owner) continue;
       counts.set(owner, (counts.get(owner) ?? 0) + 1);
+    }
+    return counts;
+  }
+
+  /**
+   * Like remainingEnemiesByMap, plus the enemies that linked maps not yet
+   * visited will spawn on first entry, so exit labels are honest before then.
+   */
+  expectedEnemiesByMap(linkedMapIds: Iterable<string>): Map<string, number> {
+    const counts = this.remainingEnemiesByMap();
+    if (this.status !== "running") return counts;
+    for (const mapId of linkedMapIds) {
+      const extra = this.unvisitedEncounterCount(mapId);
+      if (extra > 0) counts.set(mapId, (counts.get(mapId) ?? 0) + extra);
     }
     return counts;
   }
