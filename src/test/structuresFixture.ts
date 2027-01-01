@@ -156,6 +156,7 @@ function baseRaw(): Record<string, unknown> {
         maxPerLayout: 4,
         heroDetonateMul: 1.5,
         rebuyPct: 50,
+        showsWear: false,
         levels: [
           {
             hp: 40,

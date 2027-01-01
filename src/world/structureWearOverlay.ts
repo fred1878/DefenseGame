@@ -1,8 +1,9 @@
 import type Phaser from "phaser";
+import type { StructureTypeId } from "../structures/structureTypes";
 import { getStructuresConfig } from "../structures/structuresConfig";
 import {
   spikeAnchorCrumbling,
-  structureWearStage,
+  visibleWearStage,
   WEAR_STAGE_INDEX,
 } from "../structures/structureWear";
 import type { StructureArt } from "./structureArt";
@@ -149,7 +150,7 @@ type WearView = {
 /** What the wear views read about one structure. */
 export type WearSubject = {
   uid: string;
-  typeId: string;
+  typeId: StructureTypeId;
   hp: number;
   hpMax: number;
   solid: boolean;
@@ -201,10 +202,7 @@ export class StructureWearViews {
         );
         continue;
       }
-      const stage =
-        s.solid && s.alive
-          ? WEAR_STAGE_INDEX[structureWearStage(s, cfg.wearVisuals)]
-          : 0;
+      const stage = WEAR_STAGE_INDEX[visibleWearStage(s, cfg)];
       this.syncSolid(view, body, stage, flashing(s.uid));
     }
     for (const [uid, view] of this.views) {

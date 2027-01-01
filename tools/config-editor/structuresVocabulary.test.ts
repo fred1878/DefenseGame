@@ -47,3 +47,45 @@ describe("Config Studio structures vocabulary matches boot", () => {
     );
   });
 });
+describe("Config Studio structures showsWear", () => {
+  it("accepts an omitted or boolean flag and rejects other values", () => {
+    const validator = (() => {
+      const loaded = fs.readFileSync(
+        path.join(process.cwd(), "tools/config-editor/public/validate.js"),
+        "utf8",
+      );
+      new Function(loaded)();
+      return (
+        window as unknown as {
+          CONFIG_VALIDATE: {
+            validate: (
+              file: string,
+              doc: unknown,
+            ) => Array<{ path: string; message: string }>;
+          };
+        }
+      ).CONFIG_VALIDATE;
+    })();
+    const shipped = JSON.parse(
+      fs.readFileSync(
+        path.join(process.cwd(), "public/data/structures.json"),
+        "utf8",
+      ),
+    );
+    const issues = () =>
+      validator
+        .validate("structures.json", shipped)
+        .filter((i) => i.path === "types.powder_keg.showsWear")
+        .map((i) => i.message);
+    expect(shipped.types.powder_keg.showsWear).toBe(false);
+    expect(issues()).toEqual([]);
+    shipped.types.powder_keg.showsWear = true;
+    expect(issues()).toEqual([]);
+    delete shipped.types.powder_keg.showsWear;
+    expect(issues()).toEqual([]);
+    for (const bad of ["false", 0, null]) {
+      shipped.types.powder_keg.showsWear = bad;
+      expect(issues()).toContain("must be true or false");
+    }
+  });
+});

@@ -1,4 +1,8 @@
-import type { StructuresConfig, WearVisualsConfig } from "./structureTypes";
+import type {
+  StructuresConfig,
+  StructureTypeId,
+  WearVisualsConfig,
+} from "./structureTypes";
 
 /**
  * How worn a standing solid structure looks, from its HP share. Ruins are not
@@ -30,6 +34,28 @@ export function structureWearStage(
   if (pct >= wear.crackedBelowPct) return "scuffed";
   if (pct >= wear.crumblingBelowPct) return "cracked";
   return "crumbling";
+}
+
+/**
+ * The wear stage drawn on a structure itself. Ruins, traps and types with
+ * `showsWear: false` draw none. Spike warnings do not use this: they follow
+ * their anchor's HP whatever the anchor draws.
+ */
+export function visibleWearStage(
+  s: {
+    typeId: StructureTypeId;
+    hp: number;
+    hpMax: number;
+    solid: boolean;
+    alive: boolean;
+  },
+  cfg: Pick<StructuresConfig, "wearVisuals" | "types">,
+): StructureWearStage {
+  if (!s.solid || !s.alive) return "clean";
+  if (cfg.types[s.typeId].showsWear === false) {
+    return "clean";
+  }
+  return structureWearStage(s, cfg.wearVisuals);
 }
 
 /**

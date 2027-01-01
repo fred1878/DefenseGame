@@ -74,6 +74,7 @@ export const STRUCTURES_TYPE_BOOT_KEYS = [
 ] as const;
 export const STRUCTURES_TYPE_OPTIONAL_KEYS = [
   "heroDetonateMul",
+  "showsWear",
   "rebuyPct",
   "wonNightChargeWearPct",
 ] as const;
@@ -233,6 +234,9 @@ function normalizeType(id: string, raw: unknown): StructureDef {
   }
   if (r.rebuyPct !== undefined) {
     def.rebuyPct = requireNonNegative(r.rebuyPct, `${path}.rebuyPct`);
+  }
+  if (r.showsWear !== undefined) {
+    def.showsWear = requireBoolean(r.showsWear, `${path}.showsWear`);
   }
   if (r.wonNightChargeWearPct !== undefined) {
     const pct = requireNonNegative(

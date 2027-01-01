@@ -80,6 +80,11 @@ export type StructureDef = {
    * tar pit's upkeep). Absent or 0: charges drop only through use.
    */
   wonNightChargeWearPct?: number | undefined;
+  /**
+   * false: never draw wear cracks or the wear darkening on this type (the
+   * powder keg). Absent or true: solid structures show their wear.
+   */
+  showsWear?: boolean | undefined;
 };
 
 export type BreachConfig = {

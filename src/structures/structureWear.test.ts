@@ -3,6 +3,7 @@ import { structuresFixture } from "../test/structuresFixture";
 import {
   spikeAnchorCrumbling,
   structureWearStage,
+  visibleWearStage,
   WEAR_STAGE_INDEX,
 } from "./structureWear";
 
@@ -96,5 +97,43 @@ describe("spikeAnchorCrumbling", () => {
         cfg,
       ),
     ).toBe(false);
+  });
+});
+
+describe("visibleWearStage", () => {
+  const cfg = structuresFixture();
+  const subject = {
+    typeId: "wall" as const,
+    hp: 20,
+    hpMax: 100,
+    solid: true,
+    alive: true,
+  };
+
+  it("draws the HP stage unless the type opts out", () => {
+    expect(visibleWearStage(subject, cfg)).toBe("crumbling");
+    expect(visibleWearStage({ ...subject, typeId: "powder_keg" }, cfg)).toBe(
+      "clean",
+    );
+    const enabled = structuresFixture({
+      types: { powder_keg: { showsWear: true } },
+    });
+    expect(
+      visibleWearStage({ ...subject, typeId: "powder_keg" }, enabled),
+    ).toBe("crumbling");
+    expect(
+      spikeAnchorCrumbling(
+        { typeId: "spike_trap", anchorUid: "k1" },
+        { hp: 20, hpMax: 100 },
+        cfg,
+      ),
+    ).toBe(true);
+  });
+
+  it("draws nothing on ruins or non-solid structures", () => {
+    expect(visibleWearStage({ ...subject, alive: false }, cfg)).toBe("clean");
+    expect(
+      visibleWearStage({ ...subject, typeId: "tar_pit", solid: false }, cfg),
+    ).toBe("clean");
   });
 });

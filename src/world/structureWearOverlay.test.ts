@@ -191,7 +191,11 @@ function fakeScene(opts: {
   return { scene, created, removed, overlays, canvases };
 }
 
-const solid = (uid: string, hp: number, extra: Partial<WearSubject> = {}) => ({
+const solid = (
+  uid: string,
+  hp: number,
+  extra: Partial<WearSubject> = {},
+): WearSubject => ({
   uid,
   typeId: "palisade",
   hp,
@@ -455,6 +459,57 @@ describe("StructureWearViews", () => {
     );
     expect(spike.tint).toBe(0xffb0a0);
     expect(spike.angle).toBe(SPIKE_WARNING_ANGLE);
+  });
+
+  it("draws no wear on a powder keg at any HP, but its spike still warns", () => {
+    const keg = fakeImage("structure_palisade_l1");
+    const spike = fakeImage("structure_spike_trap");
+    const wall = fakeImage("structure_palisade_l1");
+    const v = views();
+    const art = (uid: string) =>
+      (uid === "s"
+        ? spike
+        : uid === "k"
+          ? keg
+          : wall) as unknown as StructureArt;
+    const mounted: WearSubject = {
+      uid: "s",
+      typeId: "spike_trap",
+      hp: 0,
+      hpMax: 0,
+      solid: false,
+      alive: true,
+      anchorUid: "k",
+    };
+    for (const hp of [100, 70, 40]) {
+      v.sync([solid("k", hp, { typeId: "powder_keg" }), mounted], art);
+      expect(keg.tint).toBeNull();
+      expect(spike.angle).toBe(0);
+    }
+    keg.setTint(0xffb0a0);
+    v.sync(
+      [solid("k", 20, { typeId: "powder_keg" }), mounted],
+      art,
+      (uid) => uid === "k",
+    );
+    expect(keg.tint).toBe(0xffb0a0);
+    expect(spike.angle).toBe(SPIKE_WARNING_ANGLE);
+    expect(spike.tint).toBe(SPIKE_WARNING_TINT);
+
+    keg.clearTint();
+    v.sync([solid("k", 20, { typeId: "powder_keg" }), mounted], art);
+    expect(keg.tint).toBeNull();
+    expect(f.overlays).toHaveLength(0);
+    expect(f.created).toHaveLength(0);
+
+    v.sync(
+      [solid("k", 100, { typeId: "powder_keg" }), solid("a", 20), mounted],
+      art,
+    );
+    expect(spike.angle).toBe(0);
+    expect(spike.tint).toBeNull();
+    expect(wall.tint).toBe(WEAR_TINT[3]);
+    expect(f.overlays).toHaveLength(1);
   });
 
   it("destroys overlays of removed structures and on destroy", () => {

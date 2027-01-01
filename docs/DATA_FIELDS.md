@@ -964,7 +964,7 @@ Breach AI (`breach`): an enemy compares walking around against bashing through a
 | `stallBreachMs` | Time in ms an enemy may stand almost still next to a structure before it bashes it anyway (safety net for physics sticking in a gap). |
 | `sapperTurretPathMarginCells` | Nav cells of breach-aware path-cost slack for fast sappers choosing turret vs wall goals; avoids flip-flopping when costs are nearly tied. |
 
-Wear stages (`wearVisuals`): a standing solid structure shows its wear on the sprite itself (crack overlays and a slight darkening), in Fortify and live during a night. Each threshold is a percent of max HP, above 0 and below 100, and they must strictly decrease (`scuffedBelowPct` > `crackedBelowPct` > `crumblingBelowPct`). Ruins are not a stage; they show the ruin sprite. Spike traps have no HP, but a spike whose anchor is crumbling gets a warning hint (a slight tilt and a warm tint).
+Wear stages (`wearVisuals`): a standing solid structure shows its wear on the sprite itself (crack overlays and a slight darkening), in Fortify and live during a night. Each threshold is a percent of max HP, above 0 and below 100, and they must strictly decrease (`scuffedBelowPct` > `crackedBelowPct` > `crumblingBelowPct`). Ruins are not a stage; they show the ruin sprite. A type with `showsWear: false` shows no wear. Spike traps have no HP, but a spike whose anchor is crumbling gets a warning hint (a slight tilt and a warm tint).
 
 | Field | Meaning |
 |-------|---------|
@@ -985,6 +985,7 @@ Structure type (`types.<id>`):
 | `heroDetonateMul` | Powder keg only: damage multiplier when the hero's attack sets it off. |
 | `rebuyPct` | Consumed structures only (powder keg): percent of the total gold invested in it (build + upgrades, like `ruinRebuildPct`) to put it back after it explodes. |
 | `wonNightChargeWearPct` | Tar pit only: percent of the type's max charges a won night uses up, on top of the charges spent slowing enemies, so the pit pays a repair like the walls; 0 or absent means charges drop only through use. |
+| `showsWear` | Optional boolean. false: this type never shows wear cracks or the wear darkening, in Fortify or at night (shipped: the powder keg, a one-shot consumable). Its HP bar and hit flash stay as they are, and a spike mounted on it still warns when its HP is below `wearVisuals.crumblingBelowPct`. true or absent: solid structures of this type show their wear. |
 | `levels` | Array of 1 or more level rows (tier 1, 2, ...), see below. |
 
 Level row (`levels[i]`):

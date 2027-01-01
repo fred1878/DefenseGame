@@ -548,6 +548,9 @@ window.CONFIG_VALIDATE = (() => {
       if (!t || typeof t !== "object") continue;
       const levels = Array.isArray(t.levels) ? t.levels : [];
       if (typeof t.solid !== "boolean") out.push({ path: `types.${id}.solid`, message: "must be true or false" });
+      if (t.showsWear !== undefined && typeof t.showsWear !== "boolean") {
+        out.push({ path: `types.${id}.showsWear`, message: "must be true or false" });
+      }
       if (!Number.isInteger(t.w) || !Number.isInteger(t.h) || !(t.w > 0) || !(t.h > 0)) {
         out.push({ path: `types.${id}.w`, message: "footprint must be whole tiles" });
       }

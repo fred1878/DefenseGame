@@ -179,3 +179,32 @@ describe("normalizeStructures wearVisuals", () => {
     ).toThrow(/must decrease/);
   });
 });
+
+describe("normalizeStructures showsWear", () => {
+  const withFlag = (value: unknown) => {
+    const r = clone();
+    (type(r, "powder_keg") as TypeRaw & { showsWear?: unknown }).showsWear =
+      value;
+    return r;
+  };
+
+  it("keeps the shipped powder keg free of wear visuals", () => {
+    const cfg = normalizeStructures(raw);
+    expect(cfg.types.powder_keg.showsWear).toBe(false);
+    expect(cfg.types.wall.showsWear).toBeUndefined();
+  });
+
+  it("accepts booleans and rejects anything else", () => {
+    expect(normalizeStructures(withFlag(true)).types.powder_keg.showsWear).toBe(
+      true,
+    );
+    expect(
+      normalizeStructures(withFlag(false)).types.powder_keg.showsWear,
+    ).toBe(false);
+    for (const bad of ["false", 0, null]) {
+      expect(() => normalizeStructures(withFlag(bad))).toThrow(
+        /structures\.types\.powder_keg\.showsWear/,
+      );
+    }
+  });
+});
