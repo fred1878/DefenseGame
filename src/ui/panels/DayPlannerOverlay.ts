@@ -480,7 +480,7 @@ export class DayPlannerOverlay {
     const activeRunId = save.day?.activeRun?.activityId;
     if (this.onResume && activeRunId === id) {
       playPanelSfx(this.kit.scene, "click");
-      this.destroy();
+      this.destroy(true);
       this.onResume(id);
       return;
     }
@@ -494,20 +494,20 @@ export class DayPlannerOverlay {
     playPanelSfx(this.kit.scene, "equip");
     this.onSaveChange(result.save);
     if (result.def.kind === "adventure" || result.def.kind === "defense") {
-      this.destroy();
+      this.destroy(true);
       this.onStartAdventure?.(id);
       return;
     }
     if (result.def.kind === "shopSession") {
       const shopId = result.def.shopId;
       if (shopId && this.options.onOpenShopSession) {
-        this.destroy();
+        this.destroy(true);
         this.options.onOpenShopSession(shopId);
         return;
       }
     }
     if (result.def.id === "talent_lecture") {
-      this.destroy();
+      this.destroy(true);
       this.options.onTalentLecture?.();
       return;
     }
@@ -707,10 +707,10 @@ export class DayPlannerOverlay {
     this.note.setText(this.noteText ?? this.intelText);
   }
 
-  destroy(): void {
+  destroy(silent = false): void {
     if (this.tornDown) return;
     this.tornDown = true;
-    playUiSfx(this.kit.scene, "panelClose");
+    if (!silent) playUiSfx(this.kit.scene, "panelClose");
     stopMusic(this.kit.scene);
     this.lease.release();
     if (this.root.active) this.root.destroy();

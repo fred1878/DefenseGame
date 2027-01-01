@@ -5461,7 +5461,7 @@ window.CONFIG_MOCK = {
         "uiSellVolume": 0.6,
         "uiEquipVolume": 0.6,
         "uiUpgradeVolume": 0.6,
-        "uiErrorVolume": 0.5
+        "uiErrorVolume": 0.85
       }
     },
     "hit-flash": {

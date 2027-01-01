@@ -6,7 +6,11 @@
  * the new window still lacks. Rows outside the window stay built but leave the
  * container, so the mask filter does not draw them.
  */
-import type { EnemyLine, RosterGroupRow } from "./rosterGroupRows";
+import type {
+  EnemyLine,
+  RosterGroupRow,
+  RosterRowPart,
+} from "./rosterGroupRows";
 import { layoutRosterGroupRows } from "./rosterGroupRows";
 
 export type RosterWindowMetrics = {
@@ -198,22 +202,24 @@ export class RosterListWindow<Row extends RosterGroupRow> {
       const top = row.centerY - row.rowH / 2;
       const show = row.visible && top + row.rowH > topEdge && top < bottomEdge;
       for (const part of row.parts) {
-        this.parentPart(part.obj as PartObj, show);
+        this.parentPart(part, show);
       }
     }
   }
 
-  private parentPart(obj: PartObj, show: boolean): void {
+  private parentPart(part: RosterRowPart, show: boolean): void {
+    const obj = part.obj as PartObj;
     const parented = obj.parentContainer === this.container;
     if (show && !parented) {
       obj.setActive?.(true);
-      obj.setVisible(true);
+      obj.setVisible(part.shown);
       this.container.add(obj);
       return;
     }
-    if (!show && parented) {
+    if (!show) {
       obj.setVisible(false);
       obj.setActive?.(false);
+      if (!parented) return;
       // Removing from a container puts the object back on the scene display
       // list. Take it off that list too, or idle-built rows leak into the scene.
       this.container.remove(obj);

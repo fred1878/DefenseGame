@@ -412,6 +412,11 @@ export class FortifyUi {
     this.handlers.onToggleMode();
   }
 
+  /** Hide the editor chrome while a full-screen overlay covers it. */
+  setChromeVisible(visible: boolean): void {
+    this.root.setVisible(visible);
+  }
+
   /** Tap targets for e2e (screen centres). */
   tapTargets(): Record<string, { x: number; y: number }> {
     const out: Record<string, { x: number; y: number }> = {};
