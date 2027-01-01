@@ -463,6 +463,50 @@ describe("organic continuous SDF ground composition", () => {
     expect(red(out, width, 4, midY)).toBeLessThan(100);
   });
 
+  it("scales trail and node radii when trailWidth is specified", () => {
+    const base: AdventureMapDef = {
+      id: "fixture-narrow-alley",
+      locationLabel: "Fixture Alley",
+      spawnZones: ["north"],
+      playerStart: { x: 0.5, y: 0.85 },
+      zonePositions: { north: { x: 0.5, y: 0.15 } },
+      trails: [
+        [
+          { x: 0.5, y: 0.85 },
+          { x: 0.5, y: 0.15 },
+        ],
+      ],
+      size: { cols: 8, rows: 8 },
+    };
+    const narrow: AdventureMapDef = { ...base, trailWidth: 0.7 };
+    const defaultGeom = buildAdventureTrailGeometry(
+      base,
+      adventureMapLayout(base),
+    );
+    const narrowGeom = buildAdventureTrailGeometry(
+      narrow,
+      adventureMapLayout(narrow),
+    );
+    expect(narrowGeom.trailRadiusPx).toBeCloseTo(
+      defaultGeom.trailRadiusPx * 0.7,
+      4,
+    );
+    expect(narrowGeom.nodeRadiusPx).toBeCloseTo(
+      defaultGeom.nodeRadiusPx * 0.7,
+      4,
+    );
+    const narrowVerts = buildAdventureWangVertices(
+      narrow,
+      adventureMapLayout(narrow),
+    );
+    const defaultVerts = buildAdventureWangVertices(
+      base,
+      adventureMapLayout(base),
+    );
+    const countOnes = (v: number[][]) => v.flat().reduce((a, b) => a + b, 0);
+    expect(countOnes(narrowVerts)).toBeLessThanOrEqual(countOnes(defaultVerts));
+  });
+
   it("handles coincident trail segment points and omitted mapId", () => {
     const out = composeSmoothGround({
       width: 64,

@@ -303,6 +303,9 @@ describe("normalizeAdventureMaps", () => {
     );
     expect(() => run({ ground: "green" })).toThrow(/#rrggbb colour/);
     expect(() => run({ accent: "#12345" })).toThrow(/#rrggbb colour/);
+    expect(() => run({ trailWidth: 0.2 })).toThrow(/trailWidth 0\.4\.\.1\.5/);
+    expect(() => run({ trailWidth: 2 })).toThrow(/trailWidth 0\.4\.\.1\.5/);
+    expect(run({ trailWidth: 0.75 }).maps[0]!.trailWidth).toBe(0.75);
   });
 });
 

@@ -33,12 +33,14 @@ function isUpperVertex(
   row: number,
   segments: readonly Seg[],
   nodes: readonly Pt[],
+  trailRadius: number,
+  nodeRadius: number,
 ): number {
   for (const [a, b] of segments) {
-    if (distToSegment(col, row, a, b) <= TRAIL_RADIUS) return 1;
+    if (distToSegment(col, row, a, b) <= trailRadius) return 1;
   }
   for (const node of nodes) {
-    if (Math.hypot(col - node.x, row - node.y) <= NODE_RADIUS) return 1;
+    if (Math.hypot(col - node.x, row - node.y) <= nodeRadius) return 1;
   }
   return 0;
 }
@@ -162,11 +164,12 @@ export function buildAdventureTrailGeometry(
   for (const zone of map.spawnZones) {
     nodes.push(toLocal(layout.zonePosition(zone)));
   }
+  const widthMul = map.trailWidth ?? 1;
   return {
     segments,
     nodes,
-    trailRadiusPx: TRAIL_RADIUS * ADVENTURE_TILE_SIZE * 0.92,
-    nodeRadiusPx: NODE_RADIUS * ADVENTURE_TILE_SIZE * 0.92,
+    trailRadiusPx: TRAIL_RADIUS * widthMul * ADVENTURE_TILE_SIZE * 0.92,
+    nodeRadiusPx: NODE_RADIUS * widthMul * ADVENTURE_TILE_SIZE * 0.92,
   };
 }
 
@@ -200,9 +203,12 @@ export function buildAdventureWangVertices(
     nodes.push(toTilePoint(layout.zonePosition(zone), origin.x, origin.y));
   }
 
+  const widthMul = map.trailWidth ?? 1;
+  const trailRadius = TRAIL_RADIUS * widthMul;
+  const nodeRadius = NODE_RADIUS * widthMul;
   const verts = Array.from({ length: rows + 1 }, (_, r) =>
     Array.from({ length: cols + 1 }, (_, c) =>
-      isUpperVertex(c, r, segments, nodes),
+      isUpperVertex(c, r, segments, nodes, trailRadius, nodeRadius),
     ),
   );
 

@@ -30,6 +30,7 @@ export const ADVENTURE_MAP_ROW_BOOT_KEYS = [
   "entries",
   "exits",
   "actorScale",
+  "trailWidth",
 ] as const;
 
 export type AdventurePointDef = { x: number; y: number };
@@ -92,6 +93,8 @@ export type AdventureMapDef = {
    * gameplay distance and speed, shrink relative to the terrain.
    */
   actorScale?: number;
+  /** Optional trail width multiplier (0.4..1.5, default 1) for narrower alleys or wider roads. */
+  trailWidth?: number;
 };
 
 export type AdventureMapsConfig = {
@@ -299,6 +302,15 @@ function normalizeMapVisuals(
       );
     }
     out.actorScale = scale;
+  }
+  if (row.trailWidth !== undefined) {
+    const width = requireFiniteNumber(row.trailWidth, `${path}.trailWidth`);
+    if (width < 0.4 || width > 1.5) {
+      throw new ConfigLoadError(
+        `Expected trailWidth 0.4..1.5 at ${path}.trailWidth`,
+      );
+    }
+    out.trailWidth = width;
   }
   return out;
 }
