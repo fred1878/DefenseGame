@@ -27,6 +27,7 @@ import {
   type StructureLevelStats,
 } from "../../structures/structureTypes";
 import type { FortifyUiView } from "./FortifyUi";
+import type { FortifyRouteMode } from "./fortifyRouteMode";
 
 /** What the footer needs from the scene's editor state. */
 export type FortifyViewInput = {
@@ -37,6 +38,7 @@ export type FortifyViewInput = {
   hint: string;
   /** Route preview summary shown when `hint` is empty. */
   routeHint?: string;
+  routeMode: FortifyRouteMode;
 };
 
 /** Repaint model for the Fortify header and build sheet. */
@@ -79,6 +81,7 @@ export function fortifyUiView(p: FortifyViewInput): FortifyUiView {
         : 0,
     sandbox: p.sandbox,
     hint: p.hint || p.routeHint || "",
+    routeMode: p.routeMode,
   };
 }
 

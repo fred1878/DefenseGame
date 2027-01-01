@@ -2,6 +2,7 @@ import type { SaveGame } from "../../core/save/saveTypes";
 import { talentBonus } from "../../talents/talentEffects";
 import { talentAbilities } from "../../talents/talentAbilities";
 import {
+  calibrationSteepness,
   consumableBoost,
   DEFAULT_POWER_MODEL,
   nightPressure,
@@ -1144,6 +1145,7 @@ function updateCalibrationGroup(
   rows: readonly number[],
   current: number,
   lambda: number,
+  scales: readonly number[],
 ): number {
   let offset = current;
   for (let iter = 0; iter < 25; iter++) {
@@ -1151,8 +1153,9 @@ function updateCalibrationGroup(
     let information = 0;
     for (const i of rows) {
       const p = sigmoid(eta[i]!);
-      score += (samples[i]!.won ? 1 : 0) - p;
-      information += p * (1 - p);
+      const scale = scales[i]!;
+      score += ((samples[i]!.won ? 1 : 0) - p) * scale;
+      information += p * (1 - p) * scale * scale;
     }
     score -= lambda * offset;
     information += lambda;
@@ -1164,7 +1167,7 @@ function updateCalibrationGroup(
     const delta = next - offset;
     if (Math.abs(delta) < 1e-10) break;
     offset = next;
-    for (const i of rows) eta[i] = eta[i]! + delta;
+    for (const i of rows) eta[i] = eta[i]! + delta * scales[i]!;
   }
   return offset;
 }
@@ -1178,6 +1181,7 @@ function fitCalibrationGroups(
   nightLambda: number,
   strategyLambda: number,
   passes: number,
+  scales: readonly number[],
 ): { nights: Record<string, number>; strategies: Record<string, number> } {
   const nightOffsets: Record<string, number> = {};
   const strategyOffsets: Record<string, number> = {};
@@ -1194,6 +1198,7 @@ function fitCalibrationGroups(
           rows,
           before,
           nightLambda,
+          scales,
         );
         nightOffsets[key] = after;
         moved = Math.max(moved, Math.abs(after - before));
@@ -1207,6 +1212,7 @@ function fitCalibrationGroups(
         rows,
         before,
         strategyLambda,
+        scales,
       );
       strategyOffsets[key] = after;
       moved = Math.max(moved, Math.abs(after - before));
@@ -1240,8 +1246,10 @@ function sortCalibrationRecord(
  * and a strategy offset carries the build's shared surprise.
  *
  * `strategy` is read from each sample; samples without one get only the night
- * offset. Interior nights between observed nights are linearly interpolated so
- * the campaign's unplayed nights do not jump back to zero.
+ * offset. A strategy with a fitted steepness stores its offsets in that
+ * steepness-scaled log-odds, so the fitter scales its gradient by the same
+ * steepness. Interior nights between observed nights are linearly interpolated
+ * so the campaign's unplayed nights do not jump back to zero.
  */
 export function fitCalibrationOffsets(
   samples: readonly FitSample[],
@@ -1265,6 +1273,9 @@ export function fitCalibrationOffsets(
     };
   }
   const eta = samples.map((s) => logit(sampleWinChance(s, baseModel)));
+  const scales = samples.map((s) =>
+    calibrationSteepness(baseModel, s.strategy),
+  );
   const indexes = indexCalibrationSamples(
     samples.map((s) => String(s.night.night)),
     samples.map((s) => s.strategy ?? ""),
@@ -1279,6 +1290,7 @@ export function fitCalibrationOffsets(
     nightLambda,
     strategyLambda,
     passes,
+    scales,
   );
   const filledNights = interpolateNightOffsets(groups.nights);
   const model: PowerModel = {

@@ -245,18 +245,22 @@ export class AdventureNavigationHud {
     }
   }
 
-  update(deltaMs: number, snap: AdventureNavSnapshot): void {
+  update(
+    deltaMs: number,
+    snap: AdventureNavSnapshot | (() => AdventureNavSnapshot),
+  ): void {
     this.elapsedMs += deltaMs;
     if (this.elapsedMs < ADVENTURE_NAV_REDRAW_MS) return;
     this.elapsedMs = 0;
+    const snapshot = typeof snap === "function" ? snap() : snap;
 
     this.dynamicG.clear();
     for (const badge of this.badges) badge.setVisible(false);
 
     // Camera viewport rect on minimap
     const viewWorld: MinimapRect = {
-      x: MAP.x + snap.scroll.x,
-      y: MAP.y + snap.scroll.y,
+      x: MAP.x + snapshot.scroll.x,
+      y: MAP.y + snapshot.scroll.y,
       w: MAP.w,
       h: MAP.h,
     };
@@ -308,7 +312,7 @@ export class AdventureNavigationHud {
     };
 
     // Exits on minimap + off-screen gold edge arrows
-    for (const ex of snap.exits) {
+    for (const ex of snapshot.exits) {
       const mp = worldToAdventureMinimap(this.world, this.rect, ex);
       const sz = ex.remaining > 0 ? 5 : 4;
       this.dynamicG
@@ -337,11 +341,14 @@ export class AdventureNavigationHud {
     }
 
     // Living enemies on minimap + off-screen red edge arrows
-    for (const enemy of snap.enemies) {
+    for (const enemy of snapshot.enemies) {
       const mp = worldToAdventureMinimap(this.world, this.rect, enemy);
       this.dynamicG.fillStyle(ENEMY_COLOR, 0.95).fillCircle(mp.x, mp.y, 2.2);
     }
-    for (const rawCluster of clusterOffscreenTargets(viewWorld, snap.enemies)) {
+    for (const rawCluster of clusterOffscreenTargets(
+      viewWorld,
+      snapshot.enemies,
+    )) {
       const cluster = avoidMinimapOverlap(rawCluster, this.rect);
       drawChevron(
         this.dynamicG,
@@ -362,7 +369,11 @@ export class AdventureNavigationHud {
     }
 
     // Hero dot on minimap
-    const heroPt = worldToAdventureMinimap(this.world, this.rect, snap.player);
+    const heroPt = worldToAdventureMinimap(
+      this.world,
+      this.rect,
+      snapshot.player,
+    );
     this.dynamicG.fillStyle(0x0b130f, 1).fillCircle(heroPt.x, heroPt.y, 3.6);
     this.dynamicG
       .fillStyle(PLAYER_COLOR, 1)
