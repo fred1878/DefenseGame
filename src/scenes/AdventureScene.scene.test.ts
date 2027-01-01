@@ -27,6 +27,7 @@ import { applySaveLoadout } from "../talents/talentRuntime";
 import type { TalentBuffBar } from "../ui/hud/talentBuffBar";
 import { TALENT_ICON_SHEET } from "../ui/talentPanel/talentIcons";
 import {
+  adventureBakedGroundKey,
   adventureMapArtKey,
   drawAdventureMap,
 } from "./adventure/adventureMapView";
@@ -82,6 +83,9 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     expect(adv.textures.exists(adventureMapArtKey("adv-mist-grove"))).toBe(
       true,
     );
+    expect(adv.textures.exists(adventureBakedGroundKey("adv-mist-grove"))).toBe(
+      true,
+    );
     expect(findText(adv, "Mist hunt")).not.toBeNull();
     expect(findText(adv, "North thicket")).not.toBeNull();
     expect(findText(adv, /^HP \d+\/\d+$/)).not.toBeNull();
@@ -119,6 +123,9 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     await h().stepUntil(() => h().game.scene.isActive("Town"), {
       maxFrames: 600,
     });
+    expect(
+      town.textures.exists(adventureBakedGroundKey("adv-mist-grove")),
+    ).toBe(false);
     const after = peekSave(town.registry)!;
     expect(after.day?.activeRun).toBeUndefined();
     expect(after.day?.spent).toEqual(["morning"]);
