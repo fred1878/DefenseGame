@@ -337,34 +337,13 @@ function bakeWangVergeTexture(
   const src = scene.textures.get(tsKey).getSourceImage() as CanvasImageSource;
   if (!ctx || !src) return null;
 
-  const emptyGrid = Array.from({ length: totalRows }, () =>
-    Array.from({ length: totalCols }, () => 0),
-  );
-  const emptyVerts = Array.from({ length: totalRows + 1 }, () =>
-    Array.from({ length: totalCols + 1 }, () => 0),
-  );
-  const patchPath = adventurePatchTilesetPath(tilesetPath);
-  const patchKey = patchPath ? adventureTilesetKey(patchPath) : null;
-  const patchSrc =
-    patchKey && scene.textures.exists(patchKey)
-      ? (scene.textures.get(patchKey).getSourceImage() as CanvasImageSource)
-      : null;
-  const patchVerts = patchSrc
-    ? buildPatchVertices(
-        `${boot.map.id}:verge`,
-        totalCols,
-        totalRows,
-        emptyGrid,
-      )
-    : null;
   const theme = adventureThemeName(tilesetPath);
+  // A verge has no trail and no patches, so the smooth path takes its empty bake fast path.
   const smooth = paintSmoothGround(ctx, {
     width,
     height,
     baseSrc: src,
-    trailVerts: emptyVerts,
-    patchSrc,
-    patchVerts,
+    trailVerts: [],
     mapId: `${boot.map.id}:verge`,
     architectural: theme === "stone_underground" || theme === "churchyard",
   });
