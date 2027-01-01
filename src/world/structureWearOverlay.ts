@@ -268,7 +268,7 @@ export class StructureWearViews {
     const o = view.overlay;
     if (!o) return;
     const frame = body.frame?.name;
-    if (frame !== undefined && o.frame.name !== frame && o.texture.has(frame)) {
+    if (frame !== undefined && o.frame.name !== frame && o.texture.has(String(frame))) {
       o.setFrame(frame);
     }
     o.setPosition(body.x, body.y);
