@@ -466,6 +466,10 @@ export class AdventureScene extends Phaser.Scene {
       .setOrigin(0.5, 1)
       .setDepth(5);
     ring.setData("interactionId", target.id);
+    ring.setData(
+      "testid",
+      `adventure-interaction-spot-${target.kind}-${target.id}`,
+    );
     label.setData("interactionId", target.id);
     this.interactionMarkers.push(ring, label);
   }

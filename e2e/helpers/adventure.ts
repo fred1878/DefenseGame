@@ -135,8 +135,77 @@ export async function tapAdventureIfPresent(
     const targets = window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {};
     return targets[id] !== undefined;
   }, testId);
-  if (!has) return "absent";
+  if (!has) {
+    // Objective buttons only show while the hero stands near their spot, so
+    // walk (teleport) the hero onto the spot and look again.
+    if (!(await standOnInteractionSpot(page, testId))) return "absent";
+    const shown = await page
+      .waitForFunction(
+        (id) =>
+          window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets()?.[id] !==
+          undefined,
+        testId,
+        { timeout: 3_000 },
+      )
+      .then(
+        () => true,
+        () => false,
+      );
+    if (!shown) return "absent";
+  }
   return tapAdventureButton(page, testId, { tapLastIfUnsettled: true });
+}
+
+/**
+ * Move the hero onto the map marker of an objective interaction named by its
+ * button id (`adventure-use-<kind>-<id>`). Returns false when the spot is not
+ * on the current map.
+ */
+async function standOnInteractionSpot(
+  page: Page,
+  testId: string,
+): Promise<boolean> {
+  if (!testId.startsWith("adventure-use-")) return false;
+  const spotId = testId.replace(
+    "adventure-use-",
+    "adventure-interaction-spot-",
+  );
+  return page.evaluate((id) => {
+    type Obj = {
+      active?: boolean;
+      x: number;
+      y: number;
+      getData?: (key: string) => unknown;
+      list?: Obj[];
+    };
+    const scene = (
+      window as unknown as {
+        __DEFENSEGAME_GAME__?: {
+          scene?: { getScene: (key: string) => unknown };
+        };
+      }
+    ).__DEFENSEGAME_GAME__?.scene?.getScene("Adventure") as {
+      sys?: { isActive: () => boolean };
+      children?: { list: Obj[] };
+      stage?: {
+        player?: { sprite?: { setPosition: (x: number, y: number) => void } };
+      };
+    } | null;
+    const sprite = scene?.stage?.player?.sprite;
+    if (!scene?.sys?.isActive() || !sprite || !scene.children) return false;
+    const find = (objects: Obj[]): Obj | undefined => {
+      for (const obj of objects) {
+        if (obj.active !== false && obj.getData?.("testid") === id) return obj;
+        const nested = obj.list ? find(obj.list) : undefined;
+        if (nested) return nested;
+      }
+      return undefined;
+    };
+    const spot = find(scene.children.list);
+    if (!spot) return false;
+    sprite.setPosition(spot.x, spot.y);
+    return true;
+  }, spotId);
 }
 
 /** Tap objective controls, returning true if the run finished mid-tap. */
