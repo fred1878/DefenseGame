@@ -2563,14 +2563,8 @@
       },
       "props": [
         {
-          "x": 0.85,
-          "y": 0.62,
-          "w": 0.04,
-          "h": 0.035
-        },
-        {
-          "x": 0.82,
-          "y": 0.78,
+          "x": 0.8,
+          "y": 0.8,
           "w": 0.035,
           "h": 0.03
         }
@@ -2659,161 +2653,697 @@
       ],
       "landmarks": [
         {
-          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
-          "x": 0.1429,
-          "y": 0.0625,
-          "w": 66,
-          "h": 64,
+          "sprite": "assets/adventure/landmarks/terrace_back_timber.webp",
+          "x": 0.3036,
+          "y": 0.0264,
+          "w": 102,
+          "h": 78,
           "solid": false
         },
         {
-          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
-          "x": 0.2143,
-          "y": 0.0625,
-          "w": 66,
-          "h": 64,
-          "solid": false
-        },
-        {
-          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "sprite": "assets/adventure/landmarks/terrace_back_timber.webp",
           "x": 0.4107,
-          "y": 0.0938,
-          "w": 98,
-          "h": 64,
+          "y": 0.0381,
+          "w": 102,
+          "h": 78,
           "solid": false
         },
         {
-          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "sprite": "assets/adventure/landmarks/terrace_back_stone.webp",
           "x": 0.5179,
-          "y": 0.0938,
-          "w": 98,
-          "h": 64,
-          "solid": false
-        },
-        {
-          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
-          "x": 0.625,
-          "y": 0.0938,
-          "w": 98,
-          "h": 64,
-          "solid": false
-        },
-        {
-          "sprite": "assets/adventure/landmarks/terrace_wall_gate.webp",
-          "x": 0.3036,
-          "y": 0.1875,
-          "w": 98,
-          "h": 64,
+          "y": 0.0381,
+          "w": 102,
+          "h": 78,
           "solid": false
         },
         {
           "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
-          "x": 0.3036,
-          "y": 0.5,
-          "w": 98,
-          "h": 64,
+          "x": 0.625,
+          "y": 0.0381,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_shop_flip.webp",
+          "x": 0.1964,
+          "y": 0.0596,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_timber.webp",
+          "x": 0.0714,
+          "y": 0.0635,
+          "w": 134,
+          "h": 90,
           "solid": false
         },
         {
           "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.9286,
+          "y": 0.0635,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_stone.webp",
+          "x": 0.3036,
+          "y": 0.0791,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
           "x": 0.4107,
-          "y": 0.5,
-          "w": 98,
-          "h": 64,
+          "y": 0.0908,
+          "w": 102,
+          "h": 78,
           "solid": false
         },
         {
           "sprite": "assets/adventure/landmarks/terrace_facade_shop.webp",
           "x": 0.5179,
-          "y": 0.5,
-          "w": 98,
-          "h": 64,
-          "solid": false
-        },
-        {
-          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
-          "x": 0.625,
-          "y": 0.5,
-          "w": 98,
-          "h": 64,
+          "y": 0.0908,
+          "w": 102,
+          "h": 78,
           "solid": false
         },
         {
           "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
-          "x": 0.7321,
-          "y": 0.5,
-          "w": 98,
-          "h": 64,
+          "x": 0.625,
+          "y": 0.0908,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.0714,
+          "y": 0.1162,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable_flip.webp",
+          "x": 0.9286,
+          "y": 0.1162,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.3036,
+          "y": 0.1318,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable_flip.webp",
+          "x": 0.0714,
+          "y": 0.1689,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.9286,
+          "y": 0.1689,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.3036,
+          "y": 0.1846,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.0714,
+          "y": 0.2217,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.9286,
+          "y": 0.2217,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.0714,
+          "y": 0.2744,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.9286,
+          "y": 0.2744,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.0714,
+          "y": 0.3271,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.9286,
+          "y": 0.3271,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.0714,
+          "y": 0.3799,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable_flip.webp",
+          "x": 0.9286,
+          "y": 0.3799,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.3125,
+          "y": 0.3857,
+          "w": 118,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_timber.webp",
+          "x": 0.4375,
+          "y": 0.3857,
+          "w": 118,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_stone.webp",
+          "x": 0.5625,
+          "y": 0.3857,
+          "w": 118,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.6875,
+          "y": 0.3857,
+          "w": 118,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable_flip.webp",
+          "x": 0.0714,
+          "y": 0.4326,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.9286,
+          "y": 0.4326,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.3125,
+          "y": 0.4385,
+          "w": 118,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_stone.webp",
+          "x": 0.4484,
+          "y": 0.4385,
+          "w": 118,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_gable.webp",
+          "x": 0.5734,
+          "y": 0.4385,
+          "w": 118,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.6875,
+          "y": 0.4385,
+          "w": 118,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.0714,
+          "y": 0.4854,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.9286,
+          "y": 0.4854,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_shop.webp",
+          "x": 0.3125,
+          "y": 0.4912,
+          "w": 118,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.4375,
+          "y": 0.4912,
+          "w": 118,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable_flip.webp",
+          "x": 0.5625,
+          "y": 0.4912,
+          "w": 118,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_shop_flip.webp",
+          "x": 0.6875,
+          "y": 0.4912,
+          "w": 118,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.0714,
+          "y": 0.5381,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.9286,
+          "y": 0.5381,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.0714,
+          "y": 0.5908,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.9286,
+          "y": 0.5908,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.0714,
+          "y": 0.6436,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable_flip.webp",
+          "x": 0.9286,
+          "y": 0.6436,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable_flip.webp",
+          "x": 0.0714,
+          "y": 0.6963,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.9286,
+          "y": 0.6963,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.3095,
+          "y": 0.7002,
+          "w": 113,
+          "h": 86,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_gable.webp",
+          "x": 0.4286,
+          "y": 0.7002,
+          "w": 113,
+          "h": 86,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.5476,
+          "y": 0.7002,
+          "w": 113,
+          "h": 86,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.0714,
+          "y": 0.749,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.9286,
+          "y": 0.749,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.3095,
+          "y": 0.7529,
+          "w": 113,
+          "h": 86,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_timber.webp",
+          "x": 0.439,
+          "y": 0.7529,
+          "w": 113,
+          "h": 86,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable_flip.webp",
+          "x": 0.5476,
+          "y": 0.7529,
+          "w": 113,
+          "h": 86,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.0714,
+          "y": 0.8018,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.9286,
+          "y": 0.8018,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.3095,
+          "y": 0.8057,
+          "w": 113,
+          "h": 86,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_stone.webp",
+          "x": 0.4286,
+          "y": 0.8057,
+          "w": 113,
+          "h": 86,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.5476,
+          "y": 0.8057,
+          "w": 113,
+          "h": 86,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.0714,
+          "y": 0.8545,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_timber.webp",
+          "x": 0.9286,
+          "y": 0.8545,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.0714,
+          "y": 0.9072,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_stone.webp",
+          "x": 0.9286,
+          "y": 0.9072,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.3107,
+          "y": 0.9087,
+          "w": 115,
+          "h": 87,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_stone.webp",
+          "x": 0.4321,
+          "y": 0.9087,
+          "w": 115,
+          "h": 87,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_gable.webp",
+          "x": 0.5536,
+          "y": 0.9087,
+          "w": 115,
+          "h": 87,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_timber.webp",
+          "x": 0.675,
+          "y": 0.9087,
+          "w": 115,
+          "h": 87,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_stone.webp",
+          "x": 0.7964,
+          "y": 0.9087,
+          "w": 115,
+          "h": 87,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable_flip.webp",
+          "x": 0.0714,
+          "y": 0.96,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_gable.webp",
+          "x": 0.9286,
+          "y": 0.96,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.3107,
+          "y": 0.9614,
+          "w": 115,
+          "h": 87,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_gable.webp",
+          "x": 0.4321,
+          "y": 0.9614,
+          "w": 115,
+          "h": 87,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_timber.webp",
+          "x": 0.5536,
+          "y": 0.9614,
+          "w": 115,
+          "h": 87,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_stone.webp",
+          "x": 0.675,
+          "y": 0.9614,
+          "w": 115,
+          "h": 87,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_gable.webp",
+          "x": 0.7964,
+          "y": 0.9614,
+          "w": 115,
+          "h": 87,
           "solid": false
         },
         {
           "sprite": "assets/adventure/landmarks/tavern_signpost.webp",
           "x": 0.2214,
-          "y": 0.6,
-          "w": 52,
-          "h": 72,
+          "y": 0.5813,
+          "w": 48,
+          "h": 66,
           "solid": false,
           "poi": true
         },
         {
           "sprite": "assets/adventure/landmarks/stone_village_well.webp",
           "x": 0.7321,
-          "y": 0.7656,
-          "w": 66,
+          "y": 0.7625,
+          "w": 64,
+          "h": 64,
+          "solid": true,
+          "poi": true
+        },
+        {
+          "sprite": "assets/adventure/landmarks/cinderford_market_stall.webp",
+          "x": 0.8143,
+          "y": 0.7,
+          "w": 70,
           "h": 66,
           "solid": true,
           "poi": true
         },
         {
-          "sprite": "assets/adventure/landmarks/medieval_market_stall.webp",
-          "x": 0.8286,
-          "y": 0.725,
-          "w": 74,
-          "h": 70,
-          "solid": true,
-          "poi": true
-        },
-        {
           "sprite": "assets/adventure/landmarks/street_lantern_post.webp",
-          "x": 0.6,
-          "y": 0.6875,
-          "w": 44,
-          "h": 60,
+          "x": 0.6286,
+          "y": 0.675,
+          "w": 42,
+          "h": 58,
           "solid": false
         },
         {
-          "sprite": "assets/adventure/landmarks/medieval_market_stall.webp",
-          "x": 0.1714,
-          "y": 0.1406,
-          "w": 72,
-          "h": 68,
+          "sprite": "assets/adventure/landmarks/cinderford_market_stall.webp",
+          "x": 0.1929,
+          "y": 0.1375,
+          "w": 68,
+          "h": 64,
           "solid": true,
           "poi": true
         },
         {
-          "sprite": "assets/adventure/landmarks/medieval_market_stall.webp",
-          "x": 0.4107,
-          "y": 0.175,
-          "w": 74,
-          "h": 70,
+          "sprite": "assets/adventure/landmarks/cinderford_market_stall.webp",
+          "x": 0.4071,
+          "y": 0.1688,
+          "w": 70,
+          "h": 66,
           "solid": true,
           "poi": true
         },
         {
           "sprite": "assets/adventure/landmarks/street_lantern_post.webp",
-          "x": 0.6357,
-          "y": 0.1625,
-          "w": 44,
-          "h": 60,
+          "x": 0.6429,
+          "y": 0.1563,
+          "w": 42,
+          "h": 58,
           "solid": false,
           "poi": true
         },
         {
           "sprite": "assets/adventure/landmarks/street_lantern_post.webp",
-          "x": 0.85,
-          "y": 0.5687,
-          "w": 44,
-          "h": 60,
+          "x": 0.8214,
+          "y": 0.5563,
+          "w": 42,
+          "h": 58,
           "solid": false
         }
       ],
@@ -2843,37 +3373,37 @@
         {
           "col": 0,
           "row": 0,
-          "cols": 3,
+          "cols": 4,
           "rows": 32
         },
         {
-          "col": 25,
+          "col": 24,
           "row": 0,
-          "cols": 3,
+          "cols": 4,
           "rows": 32
         },
         {
           "col": 7,
           "row": 27,
-          "cols": 18,
+          "cols": 17,
           "rows": 5
         },
         {
           "col": 7,
-          "row": 21,
-          "cols": 9,
-          "rows": 6
+          "row": 20,
+          "cols": 10,
+          "rows": 7
         },
         {
           "col": 7,
-          "row": 11,
-          "cols": 15,
-          "rows": 6
+          "row": 10,
+          "cols": 14,
+          "rows": 7
         },
         {
-          "col": 3,
+          "col": 4,
           "row": 0,
-          "cols": 4,
+          "cols": 3,
           "rows": 3
         },
         {
@@ -2908,16 +3438,10 @@
       },
       "props": [
         {
-          "x": 0.72,
-          "y": 0.83,
-          "w": 0.035,
-          "h": 0.03
-        },
-        {
-          "x": 0.84,
-          "y": 0.34,
-          "w": 0.035,
-          "h": 0.03
+          "x": 0.86,
+          "y": 0.7,
+          "w": 0.025,
+          "h": 0.025
         }
       ],
       "ground": "#1d1916",
@@ -3018,232 +3542,888 @@
       ],
       "landmarks": [
         {
-          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
-          "x": 0.1528,
-          "y": 0.0882,
-          "w": 98,
-          "h": 64,
+          "sprite": "assets/adventure/landmarks/terrace_back_stone.webp",
+          "x": 0.1898,
+          "y": 0.0303,
+          "w": 123,
+          "h": 90,
           "solid": false
         },
         {
-          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
-          "x": 0.2361,
-          "y": 0.0882,
-          "w": 98,
-          "h": 64,
-          "solid": false
-        },
-        {
-          "sprite": "assets/adventure/landmarks/terrace_facade_shop.webp",
-          "x": 0.3194,
-          "y": 0.0882,
-          "w": 98,
-          "h": 64,
-          "solid": false
-        },
-        {
-          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
-          "x": 0.4028,
-          "y": 0.0882,
-          "w": 98,
-          "h": 64,
-          "solid": false
-        },
-        {
-          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
-          "x": 0.5972,
-          "y": 0.0882,
-          "w": 98,
-          "h": 64,
-          "solid": false
-        },
-        {
-          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
-          "x": 0.6806,
-          "y": 0.0882,
-          "w": 98,
-          "h": 64,
-          "solid": false
-        },
-        {
-          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
-          "x": 0.7639,
-          "y": 0.0882,
-          "w": 98,
-          "h": 64,
-          "solid": false
-        },
-        {
-          "sprite": "assets/adventure/landmarks/terrace_wall_gate.webp",
-          "x": 0.8472,
-          "y": 0.0882,
-          "w": 98,
-          "h": 64,
-          "solid": false
-        },
-        {
-          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "sprite": "assets/adventure/landmarks/terrace_back_gable.webp",
           "x": 0.2917,
-          "y": 0.1765,
-          "w": 98,
-          "h": 64,
-          "solid": false
-        },
-        {
-          "sprite": "assets/adventure/landmarks/terrace_facade_shop.webp",
-          "x": 0.375,
-          "y": 0.1765,
-          "w": 98,
-          "h": 64,
+          "y": 0.0303,
+          "w": 123,
+          "h": 90,
           "solid": false
         },
         {
           "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
-          "x": 0.625,
-          "y": 0.1765,
-          "w": 98,
-          "h": 64,
+          "x": 0.3935,
+          "y": 0.0303,
+          "w": 123,
+          "h": 90,
           "solid": false
         },
         {
-          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.6065,
+          "y": 0.0303,
+          "w": 123,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_gable.webp",
           "x": 0.7083,
-          "y": 0.1765,
-          "w": 98,
-          "h": 64,
+          "y": 0.0303,
+          "w": 123,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_timber.webp",
+          "x": 0.8102,
+          "y": 0.0303,
+          "w": 123,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_stone.webp",
+          "x": 0.0694,
+          "y": 0.0689,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_stone.webp",
+          "x": 0.9306,
+          "y": 0.0689,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.1898,
+          "y": 0.08,
+          "w": 123,
+          "h": 90,
           "solid": false
         },
         {
           "sprite": "assets/adventure/landmarks/terrace_facade_shop.webp",
           "x": 0.2917,
-          "y": 0.5588,
-          "w": 98,
-          "h": 64,
+          "y": 0.08,
+          "w": 123,
+          "h": 90,
           "solid": false
         },
         {
-          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
-          "x": 0.7083,
-          "y": 0.5588,
-          "w": 98,
-          "h": 64,
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.3935,
+          "y": 0.08,
+          "w": 123,
+          "h": 90,
           "solid": false
         },
         {
-          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
-          "x": 0.375,
-          "y": 0.7647,
-          "w": 98,
-          "h": 64,
+          "sprite": "assets/adventure/landmarks/terrace_facade_shop_flip.webp",
+          "x": 0.6065,
+          "y": 0.08,
+          "w": 123,
+          "h": 90,
           "solid": false
         },
         {
           "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
-          "x": 0.4583,
-          "y": 0.7647,
-          "w": 98,
-          "h": 64,
+          "x": 0.7083,
+          "y": 0.08,
+          "w": 123,
+          "h": 90,
           "solid": false
         },
         {
-          "sprite": "assets/adventure/landmarks/terrace_facade_shop.webp",
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.8102,
+          "y": 0.08,
+          "w": 123,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable_flip.webp",
+          "x": 0.0694,
+          "y": 0.1186,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.9306,
+          "y": 0.1186,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.0694,
+          "y": 0.1682,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable_flip.webp",
+          "x": 0.9306,
+          "y": 0.1682,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.2708,
+          "y": 0.1682,
+          "w": 118,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.3681,
+          "y": 0.1682,
+          "w": 118,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.6319,
+          "y": 0.1682,
+          "w": 118,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable_flip.webp",
+          "x": 0.7292,
+          "y": 0.1682,
+          "w": 118,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.0694,
+          "y": 0.2178,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.9306,
+          "y": 0.2178,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.0694,
+          "y": 0.2675,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.9306,
+          "y": 0.2675,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.0694,
+          "y": 0.3171,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.9306,
+          "y": 0.3171,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.2639,
+          "y": 0.3575,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable_flip.webp",
+          "x": 0.3472,
+          "y": 0.3575,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.6528,
+          "y": 0.3575,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.7361,
+          "y": 0.3575,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable_flip.webp",
+          "x": 0.0694,
+          "y": 0.3667,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.9306,
+          "y": 0.3667,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.2639,
+          "y": 0.4072,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.3472,
+          "y": 0.4072,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.6528,
+          "y": 0.4072,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.7361,
+          "y": 0.4072,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.0694,
+          "y": 0.4164,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable_flip.webp",
+          "x": 0.9306,
+          "y": 0.4164,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.2639,
+          "y": 0.4568,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.3472,
+          "y": 0.4568,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.6528,
+          "y": 0.4568,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.7361,
+          "y": 0.4568,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.0694,
+          "y": 0.466,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.9306,
+          "y": 0.466,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.2639,
+          "y": 0.5064,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.3472,
+          "y": 0.5064,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable_flip.webp",
+          "x": 0.6528,
+          "y": 0.5064,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.7361,
+          "y": 0.5064,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.0694,
+          "y": 0.5156,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.9306,
+          "y": 0.5156,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_shop_flip.webp",
+          "x": 0.2639,
+          "y": 0.5561,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.3472,
+          "y": 0.5561,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_shop_flip.webp",
+          "x": 0.6528,
+          "y": 0.5561,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.7361,
+          "y": 0.5561,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.0694,
+          "y": 0.5653,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.9306,
+          "y": 0.5653,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable_flip.webp",
+          "x": 0.0694,
+          "y": 0.6149,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.9306,
+          "y": 0.6149,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.0694,
+          "y": 0.6645,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable_flip.webp",
+          "x": 0.9306,
+          "y": 0.6645,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.2685,
+          "y": 0.7086,
+          "w": 113,
+          "h": 86,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_timber.webp",
+          "x": 0.3611,
+          "y": 0.7086,
+          "w": 113,
+          "h": 86,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_stone.webp",
+          "x": 0.4537,
+          "y": 0.7086,
+          "w": 113,
+          "h": 86,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_gable.webp",
+          "x": 0.5463,
+          "y": 0.7086,
+          "w": 113,
+          "h": 86,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_timber.webp",
+          "x": 0.6389,
+          "y": 0.7086,
+          "w": 113,
+          "h": 86,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.7315,
+          "y": 0.7086,
+          "w": 113,
+          "h": 86,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.0694,
+          "y": 0.7142,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.9306,
+          "y": 0.7142,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.2685,
+          "y": 0.7583,
+          "w": 113,
+          "h": 86,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable_flip.webp",
+          "x": 0.3611,
+          "y": 0.7583,
+          "w": 113,
+          "h": 86,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_shop_flip.webp",
+          "x": 0.4537,
+          "y": 0.7583,
+          "w": 113,
+          "h": 86,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.5463,
+          "y": 0.7583,
+          "w": 113,
+          "h": 86,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.6389,
+          "y": 0.7583,
+          "w": 113,
+          "h": 86,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.7315,
+          "y": 0.7583,
+          "w": 113,
+          "h": 86,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.0694,
+          "y": 0.7638,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.9306,
+          "y": 0.7638,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.0694,
+          "y": 0.8134,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.9306,
+          "y": 0.8134,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.2778,
+          "y": 0.8447,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable_flip.webp",
+          "x": 0.0694,
+          "y": 0.8631,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.9306,
+          "y": 0.8631,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.0694,
+          "y": 0.9127,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_timber.webp",
+          "x": 0.9306,
+          "y": 0.9127,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.2679,
+          "y": 0.9154,
+          "w": 111,
+          "h": 84,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_gable.webp",
+          "x": 0.3591,
+          "y": 0.9154,
+          "w": 111,
+          "h": 84,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_timber.webp",
+          "x": 0.4504,
+          "y": 0.9154,
+          "w": 111,
+          "h": 84,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_stone.webp",
           "x": 0.5417,
-          "y": 0.7647,
-          "w": 98,
-          "h": 64,
+          "y": 0.9154,
+          "w": 111,
+          "h": 84,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_gable.webp",
+          "x": 0.6329,
+          "y": 0.9154,
+          "w": 111,
+          "h": 84,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_timber.webp",
+          "x": 0.7242,
+          "y": 0.9154,
+          "w": 111,
+          "h": 84,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_stone.webp",
+          "x": 0.8155,
+          "y": 0.9154,
+          "w": 111,
+          "h": 84,
           "solid": false
         },
         {
           "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
-          "x": 0.625,
-          "y": 0.7647,
-          "w": 98,
-          "h": 64,
+          "x": 0.0694,
+          "y": 0.9623,
+          "w": 136,
+          "h": 90,
           "solid": false
         },
         {
-          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
-          "x": 0.7083,
-          "y": 0.7647,
-          "w": 98,
-          "h": 64,
+          "sprite": "assets/adventure/landmarks/terrace_back_stone.webp",
+          "x": 0.9306,
+          "y": 0.9623,
+          "w": 136,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.2679,
+          "y": 0.9651,
+          "w": 111,
+          "h": 84,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_timber.webp",
+          "x": 0.3591,
+          "y": 0.9651,
+          "w": 111,
+          "h": 84,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_stone.webp",
+          "x": 0.4504,
+          "y": 0.9651,
+          "w": 111,
+          "h": 84,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_gable.webp",
+          "x": 0.5417,
+          "y": 0.9651,
+          "w": 111,
+          "h": 84,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_timber.webp",
+          "x": 0.6329,
+          "y": 0.9651,
+          "w": 111,
+          "h": 84,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_stone.webp",
+          "x": 0.7242,
+          "y": 0.9651,
+          "w": 111,
+          "h": 84,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_gable.webp",
+          "x": 0.8155,
+          "y": 0.9651,
+          "w": 111,
+          "h": 84,
           "solid": false
         },
         {
           "sprite": "assets/adventure/landmarks/stone_village_well.webp",
           "x": 0.5,
-          "y": 0.5147,
-          "w": 68,
-          "h": 68,
+          "y": 0.5176,
+          "w": 66,
+          "h": 66,
           "solid": true,
           "poi": true
         },
         {
-          "sprite": "assets/adventure/landmarks/medieval_market_stall.webp",
-          "x": 0.3889,
-          "y": 0.5441,
-          "w": 76,
-          "h": 72,
+          "sprite": "assets/adventure/landmarks/cinderford_market_stall.webp",
+          "x": 0.4222,
+          "y": 0.5471,
+          "w": 70,
+          "h": 66,
           "solid": true,
           "poi": true
         },
         {
-          "sprite": "assets/adventure/landmarks/medieval_market_stall.webp",
-          "x": 0.3944,
-          "y": 0.2794,
-          "w": 76,
-          "h": 72,
+          "sprite": "assets/adventure/landmarks/cinderford_market_stall.webp",
+          "x": 0.4278,
+          "y": 0.2824,
+          "w": 70,
+          "h": 66,
           "solid": true
         },
         {
           "sprite": "assets/adventure/landmarks/street_lantern_post.webp",
-          "x": 0.6056,
-          "y": 0.2706,
-          "w": 44,
-          "h": 60,
+          "x": 0.5778,
+          "y": 0.2765,
+          "w": 42,
+          "h": 58,
           "solid": false
         },
         {
           "sprite": "assets/adventure/landmarks/street_lantern_post.webp",
-          "x": 0.1444,
-          "y": 0.4265,
-          "w": 46,
-          "h": 62,
+          "x": 0.1667,
+          "y": 0.4353,
+          "w": 44,
+          "h": 60,
           "solid": false,
           "poi": true
         },
         {
           "sprite": "assets/adventure/landmarks/tavern_signpost.webp",
-          "x": 0.85,
+          "x": 0.8278,
           "y": 0.4412,
-          "w": 52,
-          "h": 72,
+          "w": 48,
+          "h": 66,
           "solid": false,
           "poi": true
         },
         {
-          "sprite": "assets/adventure/landmarks/medieval_market_stall.webp",
-          "x": 0.3944,
-          "y": 0.8353,
-          "w": 74,
-          "h": 68,
-          "solid": true,
+          "sprite": "assets/adventure/landmarks/cinderford_market_stall.webp",
+          "x": 0.4028,
+          "y": 0.8382,
+          "w": 64,
+          "h": 60,
+          "solid": false,
           "poi": true
         },
         {
           "sprite": "assets/adventure/landmarks/street_lantern_post.webp",
           "x": 0.4778,
           "y": 0.8294,
-          "w": 44,
-          "h": 60,
+          "w": 42,
+          "h": 58,
           "solid": false
         },
         {
-          "sprite": "assets/adventure/landmarks/medieval_market_stall.webp",
+          "sprite": "assets/adventure/landmarks/cinderford_market_stall.webp",
           "x": 0.8194,
-          "y": 0.1618,
-          "w": 74,
-          "h": 68,
+          "y": 0.1588,
+          "w": 68,
+          "h": 64,
           "solid": true,
           "poi": true
         }
@@ -3283,68 +4463,68 @@
         {
           "col": 0,
           "row": 0,
-          "cols": 4,
+          "cols": 5,
           "rows": 34
         },
         {
-          "col": 32,
+          "col": 31,
           "row": 0,
-          "cols": 4,
+          "cols": 5,
           "rows": 34
         },
         {
-          "col": 9,
+          "col": 8,
           "row": 30,
           "cols": 23,
           "rows": 4
         },
         {
-          "col": 4,
+          "col": 5,
           "row": 0,
-          "cols": 12,
+          "cols": 11,
           "rows": 4
         },
         {
           "col": 20,
           "row": 0,
-          "cols": 12,
+          "cols": 11,
           "rows": 4
         },
         {
-          "col": 9,
+          "col": 8,
           "row": 23,
-          "cols": 18,
+          "cols": 20,
           "rows": 4
         },
         {
-          "col": 9,
+          "col": 8,
           "row": 27,
-          "cols": 3,
+          "cols": 4,
           "rows": 3
         },
         {
-          "col": 9,
+          "col": 8,
           "row": 10,
-          "cols": 3,
-          "rows": 10
-        },
-        {
-          "col": 24,
-          "row": 10,
-          "cols": 3,
-          "rows": 10
-        },
-        {
-          "col": 9,
-          "row": 5,
           "cols": 6,
-          "rows": 2
+          "rows": 10
+        },
+        {
+          "col": 22,
+          "row": 10,
+          "cols": 6,
+          "rows": 10
+        },
+        {
+          "col": 8,
+          "row": 4,
+          "cols": 7,
+          "rows": 3
         },
         {
           "col": 21,
-          "row": 5,
-          "cols": 6,
-          "rows": 2
+          "row": 4,
+          "cols": 7,
+          "rows": 3
         }
       ]
     },
@@ -3366,10 +4546,10 @@
       },
       "props": [
         {
-          "x": 0.72,
-          "y": 0.44,
-          "w": 0.05,
-          "h": 0.04
+          "x": 0.28,
+          "y": 0.64,
+          "w": 0.03,
+          "h": 0.03
         }
       ],
       "ground": "#1a1715",
@@ -3405,43 +4585,211 @@
       ],
       "landmarks": [
         {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.3571,
+          "y": 0.0625,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.6429,
+          "y": 0.0625,
+          "w": 134,
+          "h": 90,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_gable.webp",
+          "x": 0.1071,
+          "y": 0.0879,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_gable.webp",
+          "x": 0.8929,
+          "y": 0.0879,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
           "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.1071,
+          "y": 0.1934,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable_flip.webp",
+          "x": 0.8929,
+          "y": 0.1934,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.1071,
+          "y": 0.2988,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.8929,
+          "y": 0.2988,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_gable.webp",
+          "x": 0.1071,
+          "y": 0.4043,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.8929,
+          "y": 0.4043,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable_flip.webp",
           "x": 0.3214,
-          "y": 0.0625,
-          "w": 98,
-          "h": 64,
+          "y": 0.4941,
+          "w": 102,
+          "h": 78,
           "solid": false
         },
         {
-          "sprite": "assets/adventure/landmarks/terrace_wall_gate.webp",
-          "x": 0.5357,
-          "y": 0.0625,
-          "w": 98,
-          "h": 64,
-          "solid": false
-        },
-        {
-          "sprite": "assets/adventure/landmarks/terrace_facade_shop.webp",
-          "x": 0.7143,
-          "y": 0.0625,
-          "w": 66,
-          "h": 64,
+          "sprite": "assets/adventure/landmarks/terrace_back_timber.webp",
+          "x": 0.1071,
+          "y": 0.5098,
+          "w": 102,
+          "h": 78,
           "solid": false
         },
         {
           "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
-          "x": 0.3214,
-          "y": 0.5,
-          "w": 98,
-          "h": 64,
+          "x": 0.8929,
+          "y": 0.5098,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable_flip.webp",
+          "x": 0.1071,
+          "y": 0.6152,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_gable.webp",
+          "x": 0.8929,
+          "y": 0.6152,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.1071,
+          "y": 0.7207,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_gable.webp",
+          "x": 0.8929,
+          "y": 0.7207,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_timber.webp",
+          "x": 0.1071,
+          "y": 0.8262,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_timber.webp",
+          "x": 0.8929,
+          "y": 0.8262,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.2857,
+          "y": 0.832,
+          "w": 76,
+          "h": 72,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_stone.webp",
+          "x": 0.7143,
+          "y": 0.832,
+          "w": 76,
+          "h": 72,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_stone.webp",
+          "x": 0.1071,
+          "y": 0.9316,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_back_stone.webp",
+          "x": 0.8929,
+          "y": 0.9316,
+          "w": 102,
+          "h": 78,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_timber.webp",
+          "x": 0.2857,
+          "y": 0.9375,
+          "w": 76,
+          "h": 72,
+          "solid": false
+        },
+        {
+          "sprite": "assets/adventure/landmarks/terrace_facade_inn.webp",
+          "x": 0.7143,
+          "y": 0.9375,
+          "w": 76,
+          "h": 72,
           "solid": false
         },
         {
           "sprite": "assets/adventure/landmarks/crypt_altar.webp",
           "x": 0.6786,
           "y": 0.225,
-          "w": 72,
-          "h": 62,
+          "w": 70,
+          "h": 60,
           "solid": true,
           "poi": true
         },
@@ -3449,8 +4797,8 @@
           "sprite": "assets/adventure/landmarks/tavern_signpost.webp",
           "x": 0.7,
           "y": 0.5125,
-          "w": 50,
-          "h": 68,
+          "w": 46,
+          "h": 64,
           "solid": false,
           "poi": true
         },
@@ -3458,8 +4806,8 @@
           "sprite": "assets/adventure/landmarks/street_lantern_post.webp",
           "x": 0.3143,
           "y": 0.1875,
-          "w": 44,
-          "h": 58,
+          "w": 42,
+          "h": 56,
           "solid": false,
           "poi": true
         }
@@ -3509,9 +4857,9 @@
         },
         {
           "col": 9,
-          "row": 10,
+          "row": 11,
           "cols": 2,
-          "rows": 6
+          "rows": 5
         },
         {
           "col": 3,
