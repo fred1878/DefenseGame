@@ -4,6 +4,7 @@ import {
   paintSmoothGround,
   readSheetPixels,
   rimShade,
+  sampleCorners,
   SMOOTH_TILE,
   type SheetPixels,
 } from "./adventureGroundSmooth";
@@ -185,6 +186,71 @@ describe("smooth ground composition", () => {
     expect(red(out, width, 10, rows * T - 4)).toBe(120);
   });
 
+  it("repeats the base tile when the trail and patch are empty", () => {
+    const base = sheet();
+    for (let y = 0; y < T; y++) {
+      for (let x = 0; x < T; x++) {
+        const i = (y * base.width + x) * 4;
+        base.data[i] = x + y;
+        base.data[i + 1] = x + 2 * y;
+        base.data[i + 2] = 2 * x + y;
+      }
+    }
+    const width = T + 10;
+    const height = T + 10;
+    const emptyVerts = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+    const out = composeSmoothGround({
+      width,
+      height,
+      base,
+      trailVerts: emptyVerts,
+      patch: { sheet: sheet(10), verts: emptyVerts },
+    });
+    for (const [x, y] of [
+      [0, 0],
+      [T - 1, T - 1],
+      [T, T],
+      [width - 1, height - 1],
+    ] as const) {
+      const px = x % T;
+      const py = y % T;
+      const o = (y * width + x) * 4;
+      expect(out[o]).toBe(px + py);
+      expect(out[o + 1]).toBe(px + 2 * py);
+      expect(out[o + 2]).toBe(2 * px + py);
+      expect(out[o + 3]).toBe(255);
+    }
+  });
+
+  it("keeps patch ground when the trail is empty", () => {
+    const cols = 2;
+    const rows = 2;
+    const width = cols * T;
+    const patch = sheet();
+    for (let y = 0; y < T; y++) {
+      for (let x = 0; x < T; x++) {
+        const i = ((3 * T + y) * patch.width + 3 * T + x) * 4;
+        patch.data[i] = 120;
+      }
+    }
+    const allPatch = Array.from({ length: rows + 1 }, () =>
+      Array<number>(cols + 1).fill(1),
+    );
+    const out = composeSmoothGround({
+      width,
+      height: rows * T,
+      base: sheet(),
+      trailVerts: [],
+      patch: { sheet: patch, verts: allPatch },
+    });
+    expect(red(out, width, 10, 10)).toBe(120);
+  });
+
+  it("samples empty corner grids as zero", () => {
+    expect(sampleCorners([], 0, 0)).toBe(0);
+    expect(sampleCorners([[], []], 0, 0)).toBe(0);
+  });
+
   it("shades patch ground beside the trail and patch edges", () => {
     const cols = 4;
     const rows = 6;
@@ -278,6 +344,18 @@ describe("smooth ground canvas access", () => {
     expect(readSheetPixels(bigSrc)).toBeNull();
   });
 
+  it("reuses tileset pixel reads for the same source image", () => {
+    const pixels = sheet();
+    const getImageData = vi.fn(() => ({ data: pixels.data }));
+    stubCanvas({ drawImage: () => undefined, getImageData });
+    const src = { width: 128, height: 128 } as unknown as CanvasImageSource;
+    const first = readSheetPixels(src);
+    const second = readSheetPixels(src);
+    expect(first).not.toBeNull();
+    expect(second).toBe(first);
+    expect(getImageData).toHaveBeenCalledTimes(1);
+  });
+
   it("reads sheet pixels and paints the smooth ground", () => {
     const pixels = sheet();
     stubCanvas({
@@ -333,6 +411,20 @@ describe("smooth ground canvas access", () => {
         baseSrc: bigSrc,
         trailVerts: verts,
         patchSrc: bigSrc,
+      }),
+    ).toBe(true);
+    // A patch sheet with all-zero corners is ignored too.
+    expect(
+      paintSmoothGround(ctx, {
+        width: 128,
+        height: 128,
+        baseSrc: bigSrc,
+        trailVerts: verts,
+        patchSrc: bigSrc,
+        patchVerts: [
+          [0, 0],
+          [0, 0],
+        ],
       }),
     ).toBe(true);
   });

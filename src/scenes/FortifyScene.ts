@@ -27,7 +27,7 @@ import {
 import type { PlacementError } from "../structures/placement";
 import { structureBuildCost, yardLevel } from "../structures/structureEconomy";
 import { getStructuresConfig } from "../structures/structuresConfig";
-import type { StructureTypeId } from "../structures/structureTypes";
+import { levelStats, type StructureTypeId } from "../structures/structureTypes";
 import { upgradeYard } from "../systems/townBuildingMenu";
 import type { StructureArt } from "../world/structureArt";
 import { reportFatal } from "../ui/panels/FatalErrorPanel";
@@ -70,6 +70,7 @@ import {
   fortifyUiView,
 } from "./fortify/fortifySceneView";
 import { syncStructureArt } from "./fortify/fortifyStructureArt";
+import { StructureWearViews } from "../world/structureWearOverlay";
 import {
   FortifyUi,
   fortifyLayout,
@@ -106,6 +107,7 @@ export class FortifyScene extends Phaser.Scene {
   private worldLayer!: Phaser.GameObjects.Layer;
   private overlay!: Phaser.GameObjects.Graphics;
   private readonly art = new Map<string, StructureArt>();
+  private wear: StructureWearViews | null = null;
   /** Panel controls of the layouts manager act only while its layer is on top. */
   private readonly guardLayouts: GuardLayer = <A extends unknown[]>(
     fn: (...a: A) => void,
@@ -203,6 +205,10 @@ export class FortifyScene extends Phaser.Scene {
     const world = buildFortifyWorld(this, layout, this.realSave);
     this.worldCam = world.worldCam;
     this.worldLayer = world.worldLayer;
+    const layer = this.worldLayer;
+    this.wear = new StructureWearViews(this, (go) => {
+      layer.add(go);
+    });
     this.overlay = world.overlay;
     this.ghostLabel = world.ghostLabel;
     this.zoom = world.zoom;
@@ -706,6 +712,19 @@ export class FortifyScene extends Phaser.Scene {
       structures: this.ctl.save.defense.structures,
       movingUid: this.ctl.movingUid,
     });
+    const cfg = getStructuresConfig();
+    this.wear?.sync(
+      this.ctl.save.defense.structures.map((s) => ({
+        uid: s.uid,
+        typeId: s.typeId,
+        hp: s.hp,
+        hpMax: levelStats(cfg.types[s.typeId], s.level).hp,
+        solid: cfg.types[s.typeId].solid,
+        alive: s.ruined !== true,
+        ...(s.anchorUid === undefined ? {} : { anchorUid: s.anchorUid }),
+      })),
+      (uid) => this.art.get(uid),
+    );
   }
 
   private drawOverlay(): void {

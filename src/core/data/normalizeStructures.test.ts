@@ -116,3 +116,94 @@ describe("normalizeStructures", () => {
     expect(() => normalizeStructures(f)).toThrow(/inverted/);
   });
 });
+
+describe("normalizeStructures wearVisuals", () => {
+  const withWear = (wear: unknown) => {
+    const r = clone() as Raw & { wearVisuals?: unknown };
+    r.wearVisuals = wear;
+    return r;
+  };
+
+  it("reads the shipped wear-stage thresholds", () => {
+    expect(normalizeStructures(raw).wearVisuals).toEqual({
+      scuffedBelowPct: 80,
+      crackedBelowPct: 55,
+      crumblingBelowPct: 30,
+    });
+  });
+
+  it("rejects missing, out-of-range or non-decreasing thresholds", () => {
+    expect(() => normalizeStructures(withWear(undefined))).toThrow(
+      /structures\.wearVisuals/,
+    );
+    expect(() =>
+      normalizeStructures(
+        withWear({ scuffedBelowPct: 80, crackedBelowPct: 55 }),
+      ),
+    ).toThrow(/wearVisuals\.crumblingBelowPct/);
+    expect(() =>
+      normalizeStructures(
+        withWear({
+          scuffedBelowPct: 100,
+          crackedBelowPct: 55,
+          crumblingBelowPct: 30,
+        }),
+      ),
+    ).toThrow(/below 100 at structures\.wearVisuals\.scuffedBelowPct/);
+    expect(() =>
+      normalizeStructures(
+        withWear({
+          scuffedBelowPct: 80,
+          crackedBelowPct: 0,
+          crumblingBelowPct: 30,
+        }),
+      ),
+    ).toThrow(/wearVisuals\.crackedBelowPct/);
+    expect(() =>
+      normalizeStructures(
+        withWear({
+          scuffedBelowPct: 50,
+          crackedBelowPct: 55,
+          crumblingBelowPct: 30,
+        }),
+      ),
+    ).toThrow(/must decrease/);
+    expect(() =>
+      normalizeStructures(
+        withWear({
+          scuffedBelowPct: 80,
+          crackedBelowPct: 30,
+          crumblingBelowPct: 30,
+        }),
+      ),
+    ).toThrow(/must decrease/);
+  });
+});
+
+describe("normalizeStructures wearStyle", () => {
+  const withStyle = (value: unknown) => {
+    const r = clone();
+    (type(r, "powder_keg") as TypeRaw & { wearStyle?: unknown }).wearStyle =
+      value;
+    return r;
+  };
+
+  it("ships the powder keg with tint-only wear and leaves other types to the default", () => {
+    const cfg = normalizeStructures(raw);
+    expect(cfg.types.powder_keg.wearStyle).toBe("tint");
+    expect(cfg.types.wall.wearStyle).toBeUndefined();
+  });
+
+  it("accepts full, tint and none and rejects anything else", () => {
+    for (const good of ["full", "tint", "none"]) {
+      expect(
+        normalizeStructures(withStyle(good)).types.powder_keg.wearStyle,
+      ).toBe(good);
+    }
+    for (const bad of ["cracks", false, 0, null]) {
+      expect(() => normalizeStructures(withStyle(bad))).toThrow(
+        /structures\.types\.powder_keg\.wearStyle/,
+      );
+    }
+  });
+});

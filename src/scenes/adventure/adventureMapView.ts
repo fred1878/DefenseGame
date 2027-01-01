@@ -258,41 +258,127 @@ function chooseGroundFrame(
   return { frame: patchFrame, sheet: patchSrc };
 }
 
-/** One map's baked ground keys, oldest bake first. */
-type BakedGroundEntry = { mapId: string; keys: string[] };
+/** One baked ground or verge texture and its estimated RGBA memory. */
+type BakedGroundTexture = { key: string; bytes: number };
 
-/** Baked ground and verge keys per scene, oldest map first, so old maps can be released. */
+/** One map's baked textures, oldest bake first. */
+type BakedGroundEntry = { mapId: string; textures: BakedGroundTexture[] };
+
+/** Baked ground and verge textures per scene, oldest map first. */
 const bakedGroundByScene = new WeakMap<Phaser.Scene, BakedGroundEntry[]>();
 
-/** How many maps keep their baked ground and verge textures in memory. */
-export const ADVENTURE_BAKED_GROUND_CACHE_LIMIT = 2;
+/** Scenes that already listen for shutdown to release their baked textures. */
+const bakedGroundShutdownHooked = new WeakSet<Phaser.Scene>();
+
+/** Scenes that keep their baked textures when they restart on another map. */
+const keepBakedGroundOnShutdown = new WeakSet<Phaser.Scene>();
+
+/** Estimated RGBA bytes per pixel of a baked canvas texture. */
+const BAKED_GROUND_BYTES_PER_PIXEL = 4;
 
 /**
- * Marks a map as most recently used and releases the oldest maps' baked
- * textures above the cap, so long routes do not keep every map's canvas alive.
- * Textures still drawn on the scene stay until a later bake can drop them.
+ * Memory budget for baked ground and verge textures in one scene (24 MiB).
+ * Fits two large maps such as 52×50 tiles, or two narrow maps with a verge.
+ */
+export const ADVENTURE_BAKED_GROUND_CACHE_BUDGET_BYTES = 24 * 1024 * 1024;
+
+/** Estimated RGBA memory of one baked texture. */
+function bakedTexture(
+  key: string,
+  width: number,
+  height: number,
+): BakedGroundTexture {
+  return {
+    key,
+    bytes: width * height * BAKED_GROUND_BYTES_PER_PIXEL,
+  };
+}
+
+/**
+ * Keeps this scene's baked textures when it restarts on another adventure map.
+ * Without this call, shutdown releases them (for example when returning to Town).
+ */
+export function keepAdventureBakedGroundOnRestart(scene: Phaser.Scene): void {
+  keepBakedGroundOnShutdown.add(scene);
+}
+
+/** Releases this scene's baked textures and cache entries on shutdown. */
+function onBakedGroundShutdown(scene: Phaser.Scene): void {
+  bakedGroundShutdownHooked.delete(scene);
+  if (keepBakedGroundOnShutdown.delete(scene)) return;
+  const entries = bakedGroundByScene.get(scene)!;
+  bakedGroundByScene.delete(scene);
+  for (const entry of entries) {
+    for (const texture of entry.textures) {
+      scene.textures.remove?.(texture.key);
+    }
+  }
+}
+
+/** Registers one shutdown listener per scene to release its baked textures. */
+function hookBakedGroundShutdown(scene: Phaser.Scene): void {
+  if (bakedGroundShutdownHooked.has(scene)) return;
+  const events = scene.events;
+  if (!events?.once) return;
+  bakedGroundShutdownHooked.add(scene);
+  events.once("shutdown", () => onBakedGroundShutdown(scene));
+}
+
+/** Total estimated memory of a scene's baked textures. */
+function bakedGroundBytes(entries: BakedGroundEntry[]): number {
+  let total = 0;
+  for (const entry of entries) {
+    for (const texture of entry.textures) total += texture.bytes;
+  }
+  return total;
+}
+
+/**
+ * Drops least-recently-used maps until the baked textures fit the memory
+ * budget. The map just baked stays even if it alone is over budget. Textures
+ * still drawn on the scene stay until a later bake can drop them.
+ */
+function evictBakedGround(
+  scene: Phaser.Scene,
+  entries: BakedGroundEntry[],
+): void {
+  let bytes = bakedGroundBytes(entries);
+  while (bytes > ADVENTURE_BAKED_GROUND_CACHE_BUDGET_BYTES) {
+    const evictable = entries.findIndex(
+      (entry, index) =>
+        index < entries.length - 1 &&
+        !entry.textures.some((texture) => isTextureInUse(scene, texture.key)),
+    );
+    if (evictable < 0) break;
+    const oldest = entries.splice(evictable, 1)[0]!;
+    for (const texture of oldest.textures) {
+      bytes -= texture.bytes;
+      scene.textures.remove?.(texture.key);
+    }
+  }
+}
+
+/**
+ * Marks a map as most recently used and releases old maps' baked textures
+ * above the memory budget, so long routes do not keep every map's canvas alive.
  */
 function trackBakedGround(
   scene: Phaser.Scene,
   mapId: string,
-  key?: string,
+  texture?: BakedGroundTexture,
 ): void {
+  hookBakedGroundShutdown(scene);
   const entries = bakedGroundByScene.get(scene) ?? [];
   let entry = entries.find((item) => item.mapId === mapId);
   if (entry) {
     entries.splice(entries.indexOf(entry), 1);
   } else {
-    entry = { mapId, keys: [] };
+    entry = { mapId, textures: [] };
   }
-  if (key) entry.keys.push(key);
+  if (texture) entry.textures.push(texture);
   entries.push(entry);
   bakedGroundByScene.set(scene, entries);
-  while (entries.length > ADVENTURE_BAKED_GROUND_CACHE_LIMIT) {
-    const oldest = entries[0]!;
-    if (oldest.keys.some((old) => isTextureInUse(scene, old))) break;
-    entries.shift();
-    for (const old of oldest.keys) scene.textures.remove?.(old);
-  }
+  evictBakedGround(scene, entries);
 }
 
 /** Whether any display object on the scene still draws with `key`. */
@@ -366,7 +452,7 @@ function bakeWangGroundTexture(
       });
   if (smooth) {
     canvasTex.refresh();
-    trackBakedGround(scene, boot.map.id, bakedKey);
+    trackBakedGround(scene, boot.map.id, bakedTexture(bakedKey, width, height));
     return bakedKey;
   }
 
@@ -375,7 +461,7 @@ function bakeWangGroundTexture(
     varyCinderfordCobbles(ctx, src, grid);
   }
   canvasTex.refresh();
-  trackBakedGround(scene, boot.map.id, bakedKey);
+  trackBakedGround(scene, boot.map.id, bakedTexture(bakedKey, width, height));
   return bakedKey;
 }
 
@@ -444,13 +530,13 @@ function bakeWangVergeTexture(
       });
   if (smooth) {
     canvasTex.refresh();
-    trackBakedGround(scene, boot.map.id, vergeKey);
+    trackBakedGround(scene, boot.map.id, bakedTexture(vergeKey, width, height));
     return vergeKey;
   }
 
   drawBakedVergeTiles(ctx, totalCols, totalRows, src, patchSrc, hasBlocks);
   canvasTex.refresh();
-  trackBakedGround(scene, boot.map.id, vergeKey);
+  trackBakedGround(scene, boot.map.id, bakedTexture(vergeKey, width, height));
   return vergeKey;
 }
 
