@@ -319,6 +319,33 @@ describe("FortifyScene (real Phaser)", () => {
     tap("mode");
   });
 
+  it("ignores main controls while the layouts panel is on top", () => {
+    const ui = (
+      fortify as unknown as {
+        ui: {
+          routeBtn: {
+            label: { text: string };
+            tap: { zone: { emit(event: string): void } };
+          };
+        };
+      }
+    ).ui;
+    const tap = (name: string) => {
+      const t = fortify.e2eGetUiTapTargets()[name];
+      expect(t, name).toBeDefined();
+      h().tap(t!.x, t!.y);
+      h().step(2);
+    };
+    tap("mode");
+    const label = ui.routeBtn.label.text;
+    tap("layouts");
+    ui.routeBtn.tap.zone.emit("pointerup");
+    expect(ui.routeBtn.label.text).toBe(label);
+    tap("layouts:close");
+    expect(fortify.e2eSandbox().panelOpen).toBe(false);
+    tap("mode");
+  });
+
   it("upgrades a structure's tier, gated by the Yard level", () => {
     type Inner = {
       ctl: { save: SaveGame; replaceSave(s: SaveGame): void };
