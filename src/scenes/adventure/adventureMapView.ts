@@ -171,6 +171,51 @@ function chooseGroundFrame(
   return { frame: patchFrame, sheet: patchSrc };
 }
 
+/** One map's baked ground keys, oldest bake first. */
+type BakedGroundEntry = { mapId: string; keys: string[] };
+
+/** Baked ground and verge keys per scene, oldest map first, so old maps can be released. */
+const bakedGroundByScene = new WeakMap<Phaser.Scene, BakedGroundEntry[]>();
+
+/** How many maps keep their baked ground and verge textures in memory. */
+export const ADVENTURE_BAKED_GROUND_CACHE_LIMIT = 2;
+
+/**
+ * Marks a map as most recently used and releases the oldest maps' baked
+ * textures above the cap, so long routes do not keep every map's canvas alive.
+ * Textures still drawn on the scene stay until a later bake can drop them.
+ */
+function trackBakedGround(
+  scene: Phaser.Scene,
+  mapId: string,
+  key?: string,
+): void {
+  const entries = bakedGroundByScene.get(scene) ?? [];
+  let entry = entries.find((item) => item.mapId === mapId);
+  if (entry) {
+    entries.splice(entries.indexOf(entry), 1);
+  } else {
+    entry = { mapId, keys: [] };
+  }
+  if (key) entry.keys.push(key);
+  entries.push(entry);
+  bakedGroundByScene.set(scene, entries);
+  while (entries.length > ADVENTURE_BAKED_GROUND_CACHE_LIMIT) {
+    const oldest = entries[0]!;
+    if (oldest.keys.some((old) => isTextureInUse(scene, old))) break;
+    entries.shift();
+    for (const old of oldest.keys) scene.textures.remove?.(old);
+  }
+}
+
+/** Whether any display object on the scene still draws with `key`. */
+function isTextureInUse(scene: Phaser.Scene, key: string): boolean {
+  const children: unknown[] = scene.children?.list ?? [];
+  return children.some(
+    (child) => (child as { texture?: { key?: string } }).texture?.key === key,
+  );
+}
+
 function bakeWangGroundTexture(
   scene: Phaser.Scene,
   boot: AdventureBootstrapOk,
@@ -182,7 +227,10 @@ function bakeWangGroundTexture(
   if (!scene.textures.exists(tsKey)) return null;
 
   const bakedKey = adventureBakedGroundKey(boot.map.id);
-  if (scene.textures.exists(bakedKey)) return bakedKey;
+  if (scene.textures.exists(bakedKey)) {
+    trackBakedGround(scene, boot.map.id);
+    return bakedKey;
+  }
 
   const width = layout.world.cols * ADVENTURE_TILE_SIZE;
   const height = layout.world.rows * ADVENTURE_TILE_SIZE;
@@ -222,6 +270,7 @@ function bakeWangGroundTexture(
   });
   if (smooth) {
     canvasTex.refresh();
+    trackBakedGround(scene, boot.map.id, bakedKey);
     return bakedKey;
   }
 
@@ -255,6 +304,7 @@ function bakeWangGroundTexture(
     }
   }
   canvasTex.refresh();
+  trackBakedGround(scene, boot.map.id, bakedKey);
   return bakedKey;
 }
 
@@ -271,7 +321,10 @@ function bakeWangVergeTexture(
   if (!scene.textures.exists(tsKey)) return null;
 
   const vergeKey = adventureBakedVergeKey(boot.map.id);
-  if (scene.textures.exists(vergeKey)) return vergeKey;
+  if (scene.textures.exists(vergeKey)) {
+    trackBakedGround(scene, boot.map.id);
+    return vergeKey;
+  }
 
   const totalCols = layout.world.cols + padCols * 2;
   const totalRows = layout.world.rows + padRows * 2;
@@ -317,6 +370,7 @@ function bakeWangVergeTexture(
   });
   if (smooth) {
     canvasTex.refresh();
+    trackBakedGround(scene, boot.map.id, vergeKey);
     return vergeKey;
   }
 
@@ -337,6 +391,7 @@ function bakeWangVergeTexture(
     }
   }
   canvasTex.refresh();
+  trackBakedGround(scene, boot.map.id, vergeKey);
   return vergeKey;
 }
 
