@@ -892,3 +892,105 @@ describe("narrow and small map verge backdrop", () => {
     }
   });
 });
+
+describe("drawAdventureMap buildingBlocks", () => {
+  it("bakes crisp Wang rooftop blocks with alternating patch bays and solid rooftop verge", () => {
+    const drawImageCalls: Array<{ sx: number; sy: number; sheet: unknown }> =
+      [];
+    const baseSheet = { id: "base" };
+    const patchSheet = { id: "patch" };
+    const fakeCtx = {
+      imageSmoothingEnabled: true,
+      drawImage: (sheet: unknown, sx: number, sy: number) => {
+        drawImageCalls.push({ sx, sy, sheet });
+      },
+    };
+    const createdCanvases = new Map<string, boolean>();
+    const graphicsObj = {
+      setDepth: () => graphicsObj,
+      setScrollFactor: () => graphicsObj,
+      fillStyle: () => graphicsObj,
+      fillRect: () => graphicsObj,
+      fillRoundedRect: () => graphicsObj,
+      lineStyle: () => graphicsObj,
+      strokeRoundedRect: () => graphicsObj,
+      fillCircle: () => graphicsObj,
+      strokeCircle: () => graphicsObj,
+      beginPath: () => graphicsObj,
+      moveTo: () => graphicsObj,
+      lineTo: () => graphicsObj,
+      strokePath: () => graphicsObj,
+    };
+    const fakeScene = {
+      cameras: { main: { setBackgroundColor: () => undefined } },
+      textures: {
+        exists: (k: string) =>
+          k.includes("cinderford_rooftops") || createdCanvases.has(k),
+        get: (k: string) => ({
+          getSourceImage: () =>
+            k.includes("_patch_") ? patchSheet : baseSheet,
+        }),
+        createCanvas: (k: string) => {
+          createdCanvases.set(k, true);
+          return { getContext: () => fakeCtx, refresh: () => undefined };
+        },
+        remove: (k: string) => {
+          createdCanvases.delete(k);
+        },
+      },
+      add: {
+        graphics: () => graphicsObj,
+        image: () => {
+          const item = {
+            setDisplaySize: () => item,
+            setFlipX: () => item,
+            setTint: () => item,
+            setDepth: () => item,
+            setScale: () => item,
+            setAlpha: () => item,
+          };
+          return item;
+        },
+        text: () => ({
+          width: 40,
+          height: 14,
+          setOrigin: function () {
+            return this;
+          },
+          setDepth: function () {
+            return this;
+          },
+          setScrollFactor: function () {
+            return this;
+          },
+          setPosition: function () {
+            return this;
+          },
+        }),
+      },
+      scale: { width: 540, height: 1200 },
+      game: { renderer: { type: 0 } },
+      registry: { get: () => undefined },
+    } as never;
+
+    const blockMap: AdventureMapDef = {
+      id: "fixture-city-blocks",
+      locationLabel: "Fixture City",
+      spawnZones: [],
+      tileset: "assets/adventure/tilesets/cinderford_rooftops.webp",
+      size: { cols: 10, rows: 10 },
+      props: [],
+      buildingBlocks: [{ col: 0, row: 0, cols: 6, rows: 8 }],
+    };
+    drawAdventureMap(fakeScene, {
+      map: blockMap,
+      locationLabel: blockMap.locationLabel,
+      activity: { label: "Patrol" },
+      encounter: { id: "e", label: "E", groups: [] },
+      playerHp: 100,
+      playerHpMax: 100,
+    } as never);
+    expect(drawImageCalls.some((c) => c.sheet === baseSheet)).toBe(true);
+    expect(drawImageCalls.some((c) => c.sheet === patchSheet)).toBe(true);
+  });
+});

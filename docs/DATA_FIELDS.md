@@ -1766,6 +1766,7 @@ Adventure map catalog (`docs/ADVENTURE.md`). Each row carries the map id, place 
 | `exits` | Optional walk-through exit zones `{ x, y, w, h, toMap, toEntry?, label? }` in normalized coordinates. |
 | `actorScale` | Optional actor scale, 0.25..1 (default 1). Scales adventure actors, projectiles, combat FX and gameplay distances and speeds relative to the terrain; the terrain itself is unchanged. Name and HP plates never shrink below 0.6. Resets to 1 when the adventure ends. |
 | `trailWidth` | Optional trail width multiplier, 0.4..1.5 (default 1). Scales the baked Wang road/lane width and node radius for tighter town alleys or wider avenues. |
+| `buildingBlocks` | Optional array of tile-aligned `{ col, row, cols, rows }` solid building blocks. Paints as continuous upper Wang rooftop terrain on the baked ground, generates exact obstacle hitboxes, and draws block footprints on the minimap. |
 
 ---
 

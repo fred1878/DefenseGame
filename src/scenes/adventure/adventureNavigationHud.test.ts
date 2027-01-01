@@ -244,6 +244,7 @@ describe("AdventureNavigationHud class", () => {
       locationLabel: "Nav Test",
       spawnZones: [],
       size: { cols: 40, rows: 40 },
+      buildingBlocks: [{ col: 0, row: 0, cols: 4, rows: 6 }],
       trails: [
         [{ x: 0.5, y: 0.5 }], // too short, skipped
         [
@@ -284,7 +285,7 @@ describe("AdventureNavigationHud class", () => {
     const world = adventureWorldRect(map);
     const hud = new AdventureNavigationHud(scene, map, world);
     expect(graphicsList[0]!.strokePath).toHaveBeenCalledTimes(1);
-    expect(graphicsList[0]!.fillRect).toHaveBeenCalledTimes(1);
+    expect(graphicsList[0]!.fillRect).toHaveBeenCalledTimes(2);
     expect(graphicsList[0]!.fillTriangle).toHaveBeenCalledTimes(4);
 
     const snap = {

@@ -31,9 +31,16 @@ export const ADVENTURE_MAP_ROW_BOOT_KEYS = [
   "exits",
   "actorScale",
   "trailWidth",
+  "buildingBlocks",
 ] as const;
 
 export type AdventurePointDef = { x: number; y: number };
+export type AdventureBuildingBlockDef = {
+  col: number;
+  row: number;
+  cols: number;
+  rows: number;
+};
 export type AdventurePropDef = { x: number; y: number; w: number; h: number };
 export type AdventureLandmarkDef = {
   sprite: string;
@@ -95,6 +102,8 @@ export type AdventureMapDef = {
   actorScale?: number;
   /** Optional trail width multiplier (0.4..1.5, default 1) for narrower alleys or wider roads. */
   trailWidth?: number;
+  /** Optional tile-aligned solid building blocks painted as upper Wang rooftop terrain with matching hitboxes. */
+  buildingBlocks?: AdventureBuildingBlockDef[];
 };
 
 export type AdventureMapsConfig = {
@@ -311,6 +320,34 @@ function normalizeMapVisuals(
       );
     }
     out.trailWidth = width;
+  }
+  if (row.buildingBlocks !== undefined) {
+    out.buildingBlocks = requireArray(
+      row.buildingBlocks,
+      `${path}.buildingBlocks`,
+    ).map((entry, index) => {
+      const bPath = `${path}.buildingBlocks[${index}]`;
+      const b = requireRecord(entry, bPath);
+      const col = requireFiniteNumber(b.col, `${bPath}.col`);
+      const r = requireFiniteNumber(b.row, `${bPath}.row`);
+      const cols = requireFiniteNumber(b.cols, `${bPath}.cols`);
+      const rows = requireFiniteNumber(b.rows, `${bPath}.rows`);
+      if (
+        !Number.isInteger(col) ||
+        !Number.isInteger(r) ||
+        !Number.isInteger(cols) ||
+        !Number.isInteger(rows) ||
+        col < 0 ||
+        r < 0 ||
+        cols < 1 ||
+        rows < 1
+      ) {
+        throw new ConfigLoadError(
+          `Expected non-negative integer col/row and positive cols/rows at ${bPath}`,
+        );
+      }
+      return { col, row: r, cols, rows };
+    });
   }
   return out;
 }

@@ -306,6 +306,16 @@ describe("normalizeAdventureMaps", () => {
     expect(() => run({ trailWidth: 0.2 })).toThrow(/trailWidth 0\.4\.\.1\.5/);
     expect(() => run({ trailWidth: 2 })).toThrow(/trailWidth 0\.4\.\.1\.5/);
     expect(run({ trailWidth: 0.75 }).maps[0]!.trailWidth).toBe(0.75);
+    expect(() =>
+      run({ buildingBlocks: [{ col: -1, row: 0, cols: 2, rows: 2 }] }),
+    ).toThrow(/non-negative integer/);
+    expect(() =>
+      run({ buildingBlocks: [{ col: 0, row: 0, cols: 0, rows: 2 }] }),
+    ).toThrow(/non-negative integer/);
+    expect(
+      run({ buildingBlocks: [{ col: 1, row: 2, cols: 3, rows: 4 }] }).maps[0]!
+        .buildingBlocks,
+    ).toEqual([{ col: 1, row: 2, cols: 3, rows: 4 }]);
   });
 });
 
