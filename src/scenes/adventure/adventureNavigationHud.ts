@@ -36,6 +36,8 @@ const MINIMAP_MARGIN = 10;
 const NAV_DEPTH = 43;
 const BORDER_COLOR = 0xb08a4a;
 const EXIT_COLOR = 0xf2c166;
+const POI_COLOR = 0x7dd3c0;
+const STRUCTURE_COLOR = 0x35483d;
 const ENEMY_COLOR = PALETTE.red500;
 const PLAYER_COLOR = PALETTE.white;
 
@@ -242,6 +244,29 @@ export class AdventureNavigationHud {
         else this.staticG.lineTo(mp.x, mp.y);
       }
       this.staticG.strokePath();
+    }
+
+    // Light structure footprints + crisp POI diamonds on the static minimap layer
+    for (const lm of map.landmarks ?? []) {
+      const mp = worldToAdventureMinimap(this.world, this.rect, {
+        x: this.world.x + lm.x * this.world.w,
+        y: this.world.y + lm.y * this.world.h,
+      });
+      if (lm.solid) {
+        const sw = Math.max(2, (lm.w / this.world.w) * (this.rect.w - 4));
+        const sh = Math.max(2, (lm.h / this.world.h) * (this.rect.h - 4));
+        this.staticG
+          .fillStyle(STRUCTURE_COLOR, 0.72)
+          .fillRect(mp.x - sw / 2, mp.y - sh / 2, sw, sh);
+      }
+      if (lm.poi) {
+        const r = 2.6;
+        this.staticG.fillStyle(0x0b130f, 0.95).fillCircle(mp.x, mp.y, r + 1);
+        this.staticG
+          .fillStyle(POI_COLOR, 0.95)
+          .fillTriangle(mp.x, mp.y - r, mp.x + r, mp.y, mp.x, mp.y + r)
+          .fillTriangle(mp.x, mp.y - r, mp.x - r, mp.y, mp.x, mp.y + r);
+      }
     }
   }
 
