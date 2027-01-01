@@ -14,6 +14,18 @@ import { FakeEmitter } from "./fakeInput";
 
 type Fn = (...args: unknown[]) => unknown;
 
+/** All UI clips, so `playUiSfx` reaches the recording `sound.play`. */
+export const UI_AUDIO_KEYS: string[] = [
+  "sfx_ui_panel_open",
+  "sfx_ui_panel_close",
+  "sfx_ui_click",
+  "sfx_ui_tab",
+  "sfx_ui_sell",
+  "sfx_ui_equip",
+  "sfx_ui_upgrade",
+  "sfx_ui_error",
+];
+
 export type FakeGameObject = {
   kind: string;
   args: unknown[];

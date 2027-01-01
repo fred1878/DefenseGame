@@ -295,19 +295,54 @@ describe("FortifyScene (real Phaser)", () => {
     fortify.e2eTapTile(freeTileOnRow(6), 6);
     fortify.e2eArm(null);
     const count = () => fortify.e2eState().structures.length;
+    const uiRoot = (
+      fortify as unknown as { ui: { root: { visible: boolean } } }
+    ).ui.root;
     const before = count();
     expect(before).toBeGreaterThan(0);
     tap("layouts");
+    expect(uiRoot.visible).toBe(false);
     // Closing, and Rename's Cancel, share their spot with Clear / controls below.
     tap("layouts:close");
+    expect(uiRoot.visible).toBe(true);
     expect(count()).toBe(before);
     tap("layouts");
+    expect(uiRoot.visible).toBe(false);
     tap(`layouts:row:${fortify.e2eSandbox().layouts[0]!.id}`);
     tap("layouts:rename");
     tap("rename:cancel");
     expect(fortify.e2eSandbox().panelOpen).toBe(true);
+    expect(uiRoot.visible).toBe(false);
     tap("layouts:close");
+    expect(uiRoot.visible).toBe(true);
     expect(count()).toBe(before);
+    tap("mode");
+  });
+
+  it("ignores main controls while the layouts panel is on top", () => {
+    const ui = (
+      fortify as unknown as {
+        ui: {
+          routeBtn: {
+            label: { text: string };
+            tap: { zone: { emit(event: string): void } };
+          };
+        };
+      }
+    ).ui;
+    const tap = (name: string) => {
+      const t = fortify.e2eGetUiTapTargets()[name];
+      expect(t, name).toBeDefined();
+      h().tap(t!.x, t!.y);
+      h().step(2);
+    };
+    tap("mode");
+    const label = ui.routeBtn.label.text;
+    tap("layouts");
+    ui.routeBtn.tap.zone.emit("pointerup");
+    expect(ui.routeBtn.label.text).toBe(label);
+    tap("layouts:close");
+    expect(fortify.e2eSandbox().panelOpen).toBe(false);
     tap("mode");
   });
 

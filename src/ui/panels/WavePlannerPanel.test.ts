@@ -15,6 +15,7 @@ type Row = {
   check: FakeGameObject;
   chevron: FakeGameObject | null;
   visible: boolean;
+  parts: Array<{ obj: FakeGameObject; shown: boolean }>;
   minus: Record<NumField, FakeGameObject>;
   plus: Record<NumField, FakeGameObject>;
   minusArt: Record<NumField, FakeGameObject | null>;
@@ -218,6 +219,22 @@ describe("WavePlannerPanel", () => {
     panel.reopen(); // already open: no-op
     panel.destroy();
     expect(onDismiss).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps rows pumped below the list window hidden and inactive", () => {
+    const many = Array.from({ length: 30 }, (_, i) => `enemy${i}`);
+    const { panel, ui } = open(many);
+    const before = ui.rows.length;
+    expect(before).toBeLessThan(many.length);
+    panel.pumpIdle();
+    panel.pumpIdle();
+    const offscreen = ui.rows[before]!;
+    expect(offscreen.parts.every((part) => part.obj.visible === false)).toBe(
+      true,
+    );
+    expect(offscreen.parts.every((part) => part.obj.active === false)).toBe(
+      true,
+    );
   });
 
   it("exposes Start / Close tap targets on screen", () => {

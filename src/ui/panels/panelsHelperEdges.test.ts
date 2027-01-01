@@ -1,6 +1,11 @@
 import type Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
-import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
+import {
+  asScene,
+  fakeGameObject,
+  fakeScene,
+  type FakeGameObject,
+} from "../../test/fakeScene";
 import { DG_THEME } from "../theme/dgTheme";
 import { DgKit } from "../gearPanel/dgPanelKit";
 import type { CodexSetRow } from "../gearPanel/codexView";
@@ -168,6 +173,75 @@ describe("RosterListWindow edge shapes", () => {
     );
     win.sync(0);
     expect(rows.map((r) => r.enemyId)).toEqual(["grunt", "ward"]);
+  });
+
+  it("keeps a row that left the window hidden after a later layout pass", () => {
+    const rows: RosterGroupRow[] = [];
+    const parent = fakeScene().add.container!(0, 0);
+    const list = parent as unknown as {
+      add(child: unknown): unknown;
+      remove(child: unknown): unknown;
+    };
+    const win = new RosterListWindow(
+      ["a", "b", "c", "d"].map((id) => ({ baseId: id, ids: [id] })),
+      rows,
+      (enemyId) => {
+        const obj = fakeGameObject("rectangle", [0, 0, 40, 40]);
+        list.add(obj);
+        return {
+          ...row(enemyId, enemyId, true),
+          parts: [{ obj, dy: 0, shown: true }],
+        } as unknown as RosterGroupRow;
+      },
+      list,
+      { rowH: 40, rowStride: 50, gap: 10, viewportH: 100 },
+    );
+    win.sync(0);
+    win.pump();
+    const gone = rows.find((r) => r.enemyId === "d")!;
+    const part = gone.parts[0]!.obj as unknown as FakeGameObject;
+    expect(part.visible).toBe(false);
+    win.sync(0);
+    expect(part.visible).toBe(false);
+    expect(part.parentContainer).toBeUndefined();
+  });
+
+  it("keeps a hidden fallback part hidden when its row re-enters the window", () => {
+    const rows: RosterGroupRow[] = [];
+    const parent = fakeScene().add.container!(0, 0);
+    const list = parent as unknown as {
+      add(child: unknown): unknown;
+      remove(child: unknown): unknown;
+    };
+    const win = new RosterListWindow(
+      ["a", "b", "c", "d"].map((id) => ({ baseId: id, ids: [id] })),
+      rows,
+      (enemyId) => {
+        const shown = fakeGameObject("rectangle", [0, 0, 40, 40]);
+        const fallback = fakeGameObject("rectangle", [0, 0, 20, 20]);
+        list.add(shown);
+        list.add(fallback);
+        fallback.setVisible(false);
+        return {
+          ...row(enemyId, enemyId, true),
+          parts: [
+            { obj: shown, dy: 0, shown: true },
+            { obj: fallback, dy: 0, shown: false },
+          ],
+        } as unknown as RosterGroupRow;
+      },
+      list,
+      { rowH: 40, rowStride: 50, gap: 10, viewportH: 100 },
+    );
+    win.sync(0);
+    const rowB = rows.find((r) => r.enemyId === "b")!;
+    const fallback = rowB.parts[1]!.obj as unknown as FakeGameObject;
+    win.sync(200);
+    expect(fallback.visible).toBe(false);
+    expect(fallback.parentContainer).toBeUndefined();
+    win.sync(0);
+    expect(fallback.visible).toBe(false);
+    expect(fallback.parentContainer).toBe(parent);
   });
 });
 

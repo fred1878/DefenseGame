@@ -8,7 +8,7 @@ import {
   getDayActivitiesConfig,
   setDayActivitiesConfig,
 } from "../../content/dayActivitiesConfig";
-import { asScene, fakeScene } from "../../test/fakeScene";
+import { asScene, fakeScene, UI_AUDIO_KEYS } from "../../test/fakeScene";
 import { DG_THEME } from "../theme/dgTheme";
 import { DayPlannerOverlay } from "./DayPlannerOverlay";
 
@@ -233,6 +233,7 @@ function open(start: SaveGame, cfg: typeof BASIC_CFG, opts: OpenOpts = {}) {
   setDayActivitiesConfig(cfg);
   const scene = fakeScene({
     textures: ["ui_icons_24", "ui_icons_48", "ui_atk_circle"],
+    audio: UI_AUDIO_KEYS,
   });
   let save = start;
   const onChange = vi.fn((next: SaveGame) => {
@@ -711,6 +712,57 @@ describe("DayPlannerOverlay resume and active run", () => {
     expect(onResume).not.toHaveBeenCalled();
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(texts()).toContain("Well Blessing — Time spent.");
+  });
+});
+
+describe("DayPlannerOverlay closing sounds", () => {
+  const playedKeys = (scene: ReturnType<typeof fakeScene>) =>
+    vi.mocked(scene.sound.play).mock.calls.map(([key]) => key);
+
+  it("plays only the action clip when committing or resuming a card closes the panel", () => {
+    const commit = open(withDay({}), HUNT_CFG, { onStartAdventure: vi.fn() });
+    vi.mocked(commit.scene.sound.play).mockClear();
+    commit.tap("day-activity-commit-hunt");
+    expect(playedKeys(commit.scene)).toEqual(["sfx_ui_equip"]);
+
+    const resume = open(
+      withDay({ activeRun: { activityId: "hunt" } }),
+      HUNT_CFG,
+      {
+        onResume: vi.fn(),
+      },
+    );
+    vi.mocked(resume.scene.sound.play).mockClear();
+    resume.tap("day-activity-commit-hunt");
+    expect(playedKeys(resume.scene)).toEqual(["sfx_ui_click"]);
+
+    const shop = open(
+      withDay({ segment: "morning" }, { flags: ["quest_courier_lost"] }),
+      SHOP_CFG,
+      { onOpenShopSession: vi.fn() },
+    );
+    vi.mocked(shop.scene.sound.play).mockClear();
+    shop.tap("day-activity-commit-stall");
+    expect(playedKeys(shop.scene)).toEqual(["sfx_ui_equip"]);
+
+    const lecture = open(withDay({ segment: "afternoon" }), TALENT_CFG, {
+      onTalentLecture: vi.fn(),
+    });
+    vi.mocked(lecture.scene.sound.play).mockClear();
+    lecture.tap("day-activity-commit-talent_lecture");
+    expect(playedKeys(lecture.scene)).toEqual(["sfx_ui_equip"]);
+  });
+
+  it("keeps the panel close clip for a plain close and start-night close", () => {
+    const close = open(withDay({}), BASIC_CFG);
+    vi.mocked(close.scene.sound.play).mockClear();
+    close.tap("day-planner-close");
+    expect(playedKeys(close.scene)).toEqual(["sfx_ui_panel_close"]);
+
+    const night = open(withDay({}), BASIC_CFG);
+    vi.mocked(night.scene.sound.play).mockClear();
+    night.tap("day-start-night");
+    expect(playedKeys(night.scene)).toEqual(["sfx_ui_panel_close"]);
   });
 });
 

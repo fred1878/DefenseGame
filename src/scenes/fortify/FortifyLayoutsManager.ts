@@ -33,6 +33,8 @@ export type FortifyLayoutsHost = {
   openInEditor(id: string): void;
   /** Rebuild the editor (its controller changed). */
   resetEditor(): void;
+  /** Hide or show the editor chrome under the full-screen layouts panels. */
+  setOverlayOpen(open: boolean): void;
 };
 
 /**
@@ -81,6 +83,7 @@ export class FortifyLayoutsManager {
       },
       this.registerUi,
     );
+    this.host.setOverlayOpen(true);
     playUiSfx(this.scene, "panelOpen");
     this.update();
   }
@@ -91,10 +94,12 @@ export class FortifyLayoutsManager {
 
   /** `silent`: the action that led here already played its own clip. */
   private closePanel(silent: boolean): void {
+    const wasOpen = this.panel !== null;
     this.closeRename();
     if (this.panel && !silent) playUiSfx(this.scene, "panelClose");
     this.panel?.destroy();
     this.panel = null;
+    if (wasOpen) this.host.setOverlayOpen(false);
   }
 
   closeRename(): void {
