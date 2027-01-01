@@ -79,6 +79,7 @@ function managerFixture(
       active = id;
     }),
     resetEditor: vi.fn(),
+    setOverlayOpen: vi.fn(),
   };
   const guard: GuardLayer = (fn) => fn;
   const manager = new FortifyLayoutsManager(
@@ -150,6 +151,24 @@ describe("FortifyLayoutsManager edge branches", () => {
     f.manager.open();
     expect(f.manager.isOpen()).toBe(true);
     f.manager.close();
+  });
+
+  it("hides the editor chrome while the panel is open and restores it on close", () => {
+    const f = managerFixture(saveWithLayouts(["l1"]), "l1");
+    const overlay = vi.mocked(f.host.setOverlayOpen);
+    f.manager.open();
+    expect(overlay).toHaveBeenLastCalledWith(true);
+    f.manager.close();
+    expect(overlay).toHaveBeenLastCalledWith(false);
+
+    // Deleting the last layout closes the panel silently and still restores it.
+    f.manager.open();
+    expect(overlay).toHaveBeenLastCalledWith(true);
+    const inner = f.manager as unknown as { remove(): void };
+    inner.remove();
+    overlay.mockClear();
+    inner.remove();
+    expect(overlay).toHaveBeenLastCalledWith(false);
   });
 
   it("ignores edit, rename, duplicate and delete without a selection", () => {
@@ -318,6 +337,23 @@ describe("FortifyUi edge branches", () => {
     cards[1]!.tap.zone.emit("pointerup");
     expect(handlers.onArm).toHaveBeenNthCalledWith(1, "palisade");
     expect(handlers.onArm).toHaveBeenNthCalledWith(2, null);
+    ui.destroy();
+  });
+
+  it("hides the editor chrome and shows it again", () => {
+    const scene = fakeScene();
+    const ui = new FortifyUi(
+      asScene(scene),
+      cfg(),
+      uiHandlers(),
+      () => undefined,
+    );
+    const root = (ui as unknown as { root: { visible: boolean } }).root;
+    expect(root.visible).toBe(true);
+    ui.setChromeVisible(false);
+    expect(root.visible).toBe(false);
+    ui.setChromeVisible(true);
+    expect(root.visible).toBe(true);
     ui.destroy();
   });
 

@@ -192,10 +192,9 @@ export class SaveMenuPanel {
           letterSpacing: 1,
         },
       );
-      const tap = kit.tap(x, cy - l.rowH / 2, l.rowW, l.rowH, () => {
-        playPanelSfx(this.kit.scene, "click");
-        this.dispatch({ type: "select", index: slot.index });
-      });
+      const tap = kit.tap(x, cy - l.rowH / 2, l.rowW, l.rowH, () =>
+        this.dispatch({ type: "select", index: slot.index }),
+      );
       this.rows.push({
         index: slot.index,
         bg,

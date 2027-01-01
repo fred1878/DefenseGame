@@ -211,6 +211,7 @@ export class FortifyScene extends Phaser.Scene {
         },
         openInEditor: (id) => this.openLayoutInEditor(id),
         resetEditor: () => this.resetEditor(),
+        setOverlayOpen: (open) => this.ui?.setChromeVisible(!open),
       } satisfies FortifyLayoutsHost,
       (go) => this.hideFromWorld(go),
       this.guardLayouts,

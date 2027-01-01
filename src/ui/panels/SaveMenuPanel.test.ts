@@ -3,7 +3,7 @@ import { setActiveSaveSlot } from "../../core/save/activeSlot";
 import { createNewSave } from "../../core/save/GameState";
 import { clearSaveFailure } from "../../core/save/saveHealth";
 import { deleteSaveSlot, writeSaveSlot } from "../../core/save/saveSlots";
-import { asScene, fakeScene } from "../../test/fakeScene";
+import { asScene, fakeScene, UI_AUDIO_KEYS } from "../../test/fakeScene";
 import type { Box, Button, Tap } from "../gearPanel/dgPanelKit";
 import { SaveMenuPanel } from "./SaveMenuPanel";
 import { restoreFontLoading, stubFontLoading } from "../../test/fontLoading";
@@ -39,7 +39,7 @@ function stubStorage(): void {
 }
 
 function openPanel(save = createNewSave()) {
-  const scene = fakeScene();
+  const scene = fakeScene({ audio: UI_AUDIO_KEYS });
   const onLoad = vi.fn();
   const onStartNew = vi.fn();
   const onDismiss = vi.fn();
@@ -84,6 +84,16 @@ describe("SaveMenuPanel", () => {
     expect((panel as unknown as Internals).rows).toHaveLength(rowsBefore);
     tapZone(ui.closeTap);
     expect(panel.e2eTapTargets()).toEqual({});
+  });
+
+  it("plays one click when a row is selected", () => {
+    stubStorage();
+    const { scene, ui, tapZone } = openPanel();
+    const play = vi.mocked(scene.sound.play);
+    play.mockClear();
+    tapZone(ui.rows[1]!.tap);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(play).toHaveBeenCalledWith("sfx_ui_click", expect.anything());
   });
 
   it("offers Start New Save on a blank slot and starts the run there", () => {
