@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import type { DataStore } from "../../core/data/DataStore";
 import { getSave } from "../../core/registryKeys";
 import { resolveAdventureBootstrap } from "../../systems/adventureBootstrap";
+import { keepAdventureBakedGroundOnRestart } from "./adventureMapView";
 
 /**
  * Resume the active route from the persisted `activeRun.routeLeg`: restart the
@@ -13,6 +14,7 @@ export function continueAdventureRoute(
 ): void {
   const boot = resolveAdventureBootstrap(getSave(scene.registry), store);
   if (boot.ok) {
+    keepAdventureBakedGroundOnRestart(scene);
     scene.scene.restart(boot);
     return;
   }

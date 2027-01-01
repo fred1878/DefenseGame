@@ -8,7 +8,7 @@ import {
   adventureMapLayout,
 } from "./adventureLayout";
 import {
-  ADVENTURE_BAKED_GROUND_CACHE_LIMIT,
+  ADVENTURE_BAKED_GROUND_CACHE_BUDGET_BYTES,
   adventureBakedGroundKey,
   adventureBakedVergeKey,
   adventureMapArtKey,
@@ -16,6 +16,7 @@ import {
   adventurePropKey,
   adventureTilesetKey,
   drawAdventureMap,
+  keepAdventureBakedGroundOnRestart,
   maskAdventureMapArt,
 } from "./adventureMapView";
 import { buildAdventureWangGrid } from "./adventureWangGrid";
@@ -308,6 +309,13 @@ describe("drawAdventureMap", () => {
 });
 
 describe("baked ground texture cache", () => {
+  const TILE = 32;
+  /** Ground-only map: about 10 MiB, so two fit the budget and three do not. */
+  const BIG = { cols: 64, rows: 40 };
+  const BIG_BYTES = BIG.cols * TILE * BIG.rows * TILE * 4;
+  /** Long narrow map: ground plus verge is about 8.5 MiB. */
+  const NARROW = { cols: 64, rows: 10 };
+
   function cachedScene() {
     const tileset = "assets/adventure/tilesets/forest.webp";
     const existing = new Set([adventureTilesetKey(tileset)]);
@@ -344,10 +352,19 @@ describe("baked ground texture cache", () => {
       makeBoot({ id, tileset, ...(size ? { size } : {}) }),
     );
 
-  it("releases the oldest baked ground texture once the cache is full", () => {
+  it("fits two large maps in the memory budget but three", () => {
+    expect(BIG_BYTES * 2).toBeLessThanOrEqual(
+      ADVENTURE_BAKED_GROUND_CACHE_BUDGET_BYTES,
+    );
+    expect(BIG_BYTES * 3).toBeGreaterThan(
+      ADVENTURE_BAKED_GROUND_CACHE_BUDGET_BYTES,
+    );
+  });
+
+  it("releases the oldest baked ground texture when the cache exceeds its memory budget", () => {
     const { scene, existing, removed, tileset } = cachedScene();
-    for (let i = 1; i <= ADVENTURE_BAKED_GROUND_CACHE_LIMIT + 1; i++) {
-      draw(scene, `cache-${i}`, tileset);
+    for (let i = 1; i <= 3; i++) {
+      draw(scene, `cache-${i}`, tileset, BIG);
     }
     expect(removed).toEqual([adventureBakedGroundKey("cache-1")]);
     expect(existing.has(adventureBakedGroundKey("cache-1"))).toBe(false);
@@ -357,19 +374,19 @@ describe("baked ground texture cache", () => {
 
   it("keeps a reused map recent and releases the map it passed", () => {
     const { scene, existing, removed, tileset } = cachedScene();
-    draw(scene, "cache-a", tileset);
-    draw(scene, "cache-b", tileset);
-    draw(scene, "cache-a", tileset);
-    draw(scene, "cache-c", tileset);
+    draw(scene, "cache-a", tileset, BIG);
+    draw(scene, "cache-b", tileset, BIG);
+    draw(scene, "cache-a", tileset, BIG);
+    draw(scene, "cache-c", tileset, BIG);
     expect(removed).toEqual([adventureBakedGroundKey("cache-b")]);
     expect(existing.has(adventureBakedGroundKey("cache-a"))).toBe(true);
     expect(existing.has(adventureBakedGroundKey("cache-c"))).toBe(true);
   });
 
   it("defers eviction while a baked ground texture is still drawn on the scene", () => {
-    const { scene, removed, tileset } = cachedScene();
-    draw(scene, "cache-a", tileset);
-    draw(scene, "cache-b", tileset);
+    const { scene, existing, removed, tileset } = cachedScene();
+    draw(scene, "cache-a", tileset, BIG);
+    draw(scene, "cache-b", tileset, BIG);
     (scene as unknown as { children: { list: unknown[] } }).children = {
       list: [
         {},
@@ -377,14 +394,29 @@ describe("baked ground texture cache", () => {
         { texture: { key: adventureBakedGroundKey("cache-a") } },
       ],
     };
-    draw(scene, "cache-c", tileset);
+    draw(scene, "cache-c", tileset, BIG);
+    expect(removed).toEqual([adventureBakedGroundKey("cache-b")]);
+    expect(existing.has(adventureBakedGroundKey("cache-a"))).toBe(true);
+  });
+
+  it("keeps all textures when every older texture is still drawn", () => {
+    const { scene, removed, tileset } = cachedScene();
+    draw(scene, "locked-a", tileset, BIG);
+    draw(scene, "locked-b", tileset, BIG);
+    (scene as unknown as { children: { list: unknown[] } }).children = {
+      list: [
+        { texture: { key: adventureBakedGroundKey("locked-a") } },
+        { texture: { key: adventureBakedGroundKey("locked-b") } },
+      ],
+    };
+    draw(scene, "locked-c", tileset, BIG);
     expect(removed).toEqual([]);
   });
 
   it("releases both the ground and verge textures of an old narrow map", () => {
     const { scene, existing, removed, tileset } = cachedScene();
-    for (let i = 1; i <= ADVENTURE_BAKED_GROUND_CACHE_LIMIT + 1; i++) {
-      draw(scene, `narrow-${i}`, tileset, { cols: 10, rows: 10 });
+    for (let i = 1; i <= 3; i++) {
+      draw(scene, `narrow-${i}`, tileset, NARROW);
     }
     expect(removed).toEqual([
       adventureBakedVergeKey("narrow-1"),
@@ -394,13 +426,44 @@ describe("baked ground texture cache", () => {
     expect(existing.has(adventureBakedGroundKey("narrow-1"))).toBe(false);
   });
 
+  it("releases every baked texture when the scene shuts down to leave adventure mode", () => {
+    const { scene, existing, removed, tileset } = cachedScene();
+    draw(scene, "leave-a", tileset, BIG);
+    draw(scene, "leave-b", tileset, BIG);
+    scene.events.emit("shutdown");
+    expect(removed).toEqual([
+      adventureBakedGroundKey("leave-a"),
+      adventureBakedGroundKey("leave-b"),
+    ]);
+    expect(existing.has(adventureBakedGroundKey("leave-a"))).toBe(false);
+    expect(existing.has(adventureBakedGroundKey("leave-b"))).toBe(false);
+  });
+
+  it("keeps baked textures across a map restart, then releases them on shutdown", () => {
+    const { scene, existing, removed, tileset } = cachedScene();
+    draw(scene, "keep-a", tileset, BIG);
+    keepAdventureBakedGroundOnRestart(scene as unknown as Phaser.Scene);
+    scene.events.emit("shutdown");
+    expect(removed).toEqual([]);
+    expect(existing.has(adventureBakedGroundKey("keep-a"))).toBe(true);
+    draw(scene, "keep-b", tileset, BIG);
+    scene.events.emit("shutdown");
+    expect(removed).toEqual([
+      adventureBakedGroundKey("keep-a"),
+      adventureBakedGroundKey("keep-b"),
+    ]);
+  });
+
   it("skips removal when the texture manager has no remove method", () => {
-    const { scene, existing, tileset } = cachedScene();
+    const { scene, existing, removed, tileset } = cachedScene();
     delete (scene.textures as unknown as Record<string, unknown>).remove;
-    for (let i = 1; i <= ADVENTURE_BAKED_GROUND_CACHE_LIMIT + 1; i++) {
-      draw(scene, `no-remove-${i}`, tileset);
+    for (let i = 1; i <= 3; i++) {
+      draw(scene, `no-remove-${i}`, tileset, BIG);
     }
     expect(existing.has(adventureBakedGroundKey("no-remove-1"))).toBe(true);
+    scene.events.emit("shutdown");
+    expect(existing.has(adventureBakedGroundKey("no-remove-1"))).toBe(true);
+    expect(removed).toEqual([]);
   });
 });
 
