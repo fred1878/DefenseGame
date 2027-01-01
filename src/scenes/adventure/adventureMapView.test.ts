@@ -8,6 +8,7 @@ import {
   adventureMapLayout,
 } from "./adventureLayout";
 import {
+  ADVENTURE_BAKED_GROUND_CACHE_LIMIT,
   adventureBakedGroundKey,
   adventureBakedVergeKey,
   adventureMapArtKey,
@@ -303,6 +304,103 @@ describe("drawAdventureMap", () => {
       refresh: vi.fn(),
     });
     drawAdventureMap(s4 as unknown as Phaser.Scene, boot);
+  });
+});
+
+describe("baked ground texture cache", () => {
+  function cachedScene() {
+    const tileset = "assets/adventure/tilesets/forest.webp";
+    const existing = new Set([adventureTilesetKey(tileset)]);
+    const removed: string[] = [];
+    const scene = mapScene();
+    const textures = scene.textures as unknown as Record<string, unknown>;
+    textures.exists = (k: string) => existing.has(k);
+    textures.get = () => ({ getSourceImage: () => ({}) });
+    textures.createCanvas = (k: string) => {
+      existing.add(k);
+      return {
+        getContext: () => ({
+          imageSmoothingEnabled: true,
+          drawImage: () => undefined,
+        }),
+        refresh: () => undefined,
+      };
+    };
+    textures.remove = (k: string) => {
+      removed.push(k);
+      existing.delete(k);
+    };
+    return { scene, existing, removed, tileset };
+  }
+
+  const draw = (
+    scene: ReturnType<typeof mapScene>,
+    id: string,
+    tileset: string,
+    size?: { cols: number; rows: number },
+  ) =>
+    drawAdventureMap(
+      scene as unknown as Phaser.Scene,
+      makeBoot({ id, tileset, ...(size ? { size } : {}) }),
+    );
+
+  it("releases the oldest baked ground texture once the cache is full", () => {
+    const { scene, existing, removed, tileset } = cachedScene();
+    for (let i = 1; i <= ADVENTURE_BAKED_GROUND_CACHE_LIMIT + 1; i++) {
+      draw(scene, `cache-${i}`, tileset);
+    }
+    expect(removed).toEqual([adventureBakedGroundKey("cache-1")]);
+    expect(existing.has(adventureBakedGroundKey("cache-1"))).toBe(false);
+    expect(existing.has(adventureBakedGroundKey("cache-2"))).toBe(true);
+    expect(existing.has(adventureBakedGroundKey("cache-3"))).toBe(true);
+  });
+
+  it("keeps a reused map recent and releases the map it passed", () => {
+    const { scene, existing, removed, tileset } = cachedScene();
+    draw(scene, "cache-a", tileset);
+    draw(scene, "cache-b", tileset);
+    draw(scene, "cache-a", tileset);
+    draw(scene, "cache-c", tileset);
+    expect(removed).toEqual([adventureBakedGroundKey("cache-b")]);
+    expect(existing.has(adventureBakedGroundKey("cache-a"))).toBe(true);
+    expect(existing.has(adventureBakedGroundKey("cache-c"))).toBe(true);
+  });
+
+  it("defers eviction while a baked ground texture is still drawn on the scene", () => {
+    const { scene, removed, tileset } = cachedScene();
+    draw(scene, "cache-a", tileset);
+    draw(scene, "cache-b", tileset);
+    (scene as unknown as { children: { list: unknown[] } }).children = {
+      list: [
+        {},
+        { texture: { key: "other" } },
+        { texture: { key: adventureBakedGroundKey("cache-a") } },
+      ],
+    };
+    draw(scene, "cache-c", tileset);
+    expect(removed).toEqual([]);
+  });
+
+  it("releases both the ground and verge textures of an old narrow map", () => {
+    const { scene, existing, removed, tileset } = cachedScene();
+    for (let i = 1; i <= ADVENTURE_BAKED_GROUND_CACHE_LIMIT + 1; i++) {
+      draw(scene, `narrow-${i}`, tileset, { cols: 10, rows: 10 });
+    }
+    expect(removed).toEqual([
+      adventureBakedVergeKey("narrow-1"),
+      adventureBakedGroundKey("narrow-1"),
+    ]);
+    expect(existing.has(adventureBakedVergeKey("narrow-1"))).toBe(false);
+    expect(existing.has(adventureBakedGroundKey("narrow-1"))).toBe(false);
+  });
+
+  it("skips removal when the texture manager has no remove method", () => {
+    const { scene, existing, tileset } = cachedScene();
+    delete (scene.textures as unknown as Record<string, unknown>).remove;
+    for (let i = 1; i <= ADVENTURE_BAKED_GROUND_CACHE_LIMIT + 1; i++) {
+      draw(scene, `no-remove-${i}`, tileset);
+    }
+    expect(existing.has(adventureBakedGroundKey("no-remove-1"))).toBe(true);
   });
 });
 
