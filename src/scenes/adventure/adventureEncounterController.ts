@@ -38,7 +38,6 @@ export type AdventureInteractionTarget =
   | (AdventureInteractionTargetBase & { kind: "interactable" })
   | (AdventureInteractionTargetBase & { kind: "exit" });
 
-
 type AdventureInteractionTargetBase = {
   id: string;
   label: string;
