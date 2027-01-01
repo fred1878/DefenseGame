@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { BAR_RED } from "./darkAgesBar";
 import {
   destroyEnemyNameplate,
   prepareEnemyNameplateForRespawn,
@@ -31,6 +32,7 @@ function mockPlate(): EnemyNameplate {
     barY: 3,
     dying: false,
     lastRatio: -1,
+    lastColors: BAR_RED,
     lastHpLabel: "",
   };
 }

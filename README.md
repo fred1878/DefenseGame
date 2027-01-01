@@ -90,6 +90,10 @@ See [ROADMAP.md](./ROADMAP.md) for checklist milestones.
 
 In both adventure combat and night defense, a gently pulsing cyan ellipse with inward-pointing side chevrons marks the ground under the hero's current target (`src/scenes/defense/CurrentTargetRing.ts`). It follows the visible focused enemy while that enemy is in attack range, and otherwise the nearest visible enemy in range for the current attack mode. If no enemy is in range, it marks a visible manual focus if there is one. When the target dies, the ring moves to the next target or hides if none remain. It is drawn above the ground and below actors and nameplates, and scales with the map's `actorScale`. Each combat scene creates one ring and reuses it. The existing amber manual-focus marker, elite auras and spell aim reticle are unchanged.
 
+### Enemy HP bars and status effects
+
+In both adventure combat and night defense, an enemy's nameplate HP bar changes colour while the enemy has a status effect: icy cyan for stun and root, pale blue for slow, frost damage over time and Brittle, purple for curse and shadow damage over time, orange for burn, and dark red for bleed and physical damage over time. If several are active, the bar shows the highest-priority status; see [enemy HP bars](./docs/DAMAGE.md#enemy-hp-bars). The bar returns to its normal red when no such status remains.
+
 ### Adventures
 
 Adventures use the same spell bar and loadout as Defense. **Flee** ends the run as a failure and keeps the time spent. **Pause** opens Resume, Settings and **Abandon outing**; abandoning restores the day to before the commitment.
