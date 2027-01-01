@@ -12,6 +12,11 @@
   "repairHpPct": 50,
   "repairChargePct": 30,
   "structureWinWearPct": 8,
+  "wearVisuals": {
+    "scuffedBelowPct": 80,
+    "crackedBelowPct": 55,
+    "crumblingBelowPct": 30
+  },
   "yardUnlockNight": 3,
   "maxStructuresByYardLevel": [
     24,
@@ -145,6 +150,7 @@
       "maxPerLayout": 4,
       "heroDetonateMul": 1.5,
       "rebuyPct": 50,
+      "wearStyle": "tint",
       "levels": [
         {
           "hp": 40,

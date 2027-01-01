@@ -29,6 +29,7 @@
     "src/gear/uniqueSets.ts": "lookup table built once at module load from the constant UNIQUE_SETS; holds no per-test state",
     "src/pathfinding/grid.ts": "WeakMap scratch keyed by per-test nav grids; resetNavScratch() clears entries",
     "src/pathfinding/pathStats.ts": "perf stats cleared by resetPathStats() in tests",
+    "src/scenes/adventure/adventureGroundSmooth.ts": "WeakMap caches keyed by per-test tileset source and sheet objects",
     "src/scenes/adventure/adventureMapView.ts": "WeakMap bake cache keyed by per-test scene objects",
     "src/scenes/defense/DefenseEnemySpawner.ts": "WeakMap pools keyed by per-test scene objects",
     "src/scenes/defense/DefenseEnemyTick.ts": "WeakMap keyed by per-test enemies; wallScanRows is a scratch buffer rewritten per scan",

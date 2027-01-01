@@ -59,6 +59,9 @@ export type StructureLevelStats = {
   triggerWu?: number | undefined;
 };
 
+export const STRUCTURE_WEAR_STYLES = ["full", "tint", "none"] as const;
+export type StructureWearStyle = (typeof STRUCTURE_WEAR_STYLES)[number];
+
 export type StructureDef = {
   label: string;
   /** Footprint in 64 px field tiles. */
@@ -80,6 +83,12 @@ export type StructureDef = {
    * tar pit's upkeep). Absent or 0: charges drop only through use.
    */
   wonNightChargeWearPct?: number | undefined;
+  /**
+   * How a worn structure of this type looks: full = crack marks and
+   * darkening (the default), tint = darkening only (the powder keg), none =
+   * neither.
+   */
+  wearStyle?: StructureWearStyle | undefined;
 };
 
 export type BreachConfig = {
@@ -110,6 +119,17 @@ export type BreachConfig = {
   sapperTurretPathMarginCells: number;
 };
 
+/**
+ * HP-share thresholds (percent of max HP) for the wear stages shown on solid
+ * structures: clean >= scuffedBelowPct > scuffed >= crackedBelowPct > cracked
+ * >= crumblingBelowPct > crumbling.
+ */
+export type WearVisualsConfig = {
+  scuffedBelowPct: number;
+  crackedBelowPct: number;
+  crumblingBelowPct: number;
+};
+
 export type StructuresConfig = {
   buildRowMin: number;
   buildRowMax: number;
@@ -125,6 +145,8 @@ export type StructuresConfig = {
   repairHpPct: number;
   repairChargePct: number;
   structureWinWearPct: number;
+  /** HP-share thresholds (percent) of the wear stages drawn on structures. */
+  wearVisuals: WearVisualsConfig;
   /** Night the Yard becomes buildable. */
   yardUnlockNight: number;
   /** Structure cap, one entry per Yard level (at least 3). */
