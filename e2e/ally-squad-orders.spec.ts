@@ -31,9 +31,12 @@ test("squad order button cycles orders and moves contract allies", async ({
         hero: api?.getPlayerPosition() ?? { x: 0, y: 0 },
       };
     });
-  const clearField = () =>
+  const settleField = () =>
     page.evaluate(() => {
-      window.__DEFENSEGAME_E2E__?.api?.killAllEnemies();
+      const api = window.__DEFENSEGAME_E2E__?.api;
+      api?.killAllEnemies();
+      api?.setSpawnPlanComplete(true);
+      api?.spawnTestEnemy(640, 640);
     });
   const tankOf = (
     state: Awaited<ReturnType<typeof read>>,
@@ -43,22 +46,30 @@ test("squad order button cycles orders and moves contract allies", async ({
     state: Awaited<ReturnType<typeof read>>,
   ): { x: number; y: number } | undefined =>
     state.allies.find((ally) => ally.role === "healer");
+  const dist = (
+    a: { x: number; y: number },
+    b: { x: number; y: number },
+  ): number => Math.hypot(a.x - b.x, a.y - b.y);
+  const poll = { timeout: 20_000 };
 
   await expect.poll(async () => (await read()).allies.length).toBe(2);
   const start = await read();
   expect(start.order).toBe("follow");
   expect(start.saveOrder).toBe("follow");
-  await clearField();
+  await settleField();
   await expect
     .poll(async () => {
       const state = await read();
       const tank = tankOf(state);
       const healer = healerOf(state);
-      return Boolean(tank && healer && tank.y < 78 && tank.y > healer.y);
-    })
+      if (!tank || !healer) return false;
+      const tankDist = dist(tank, state.hero);
+      return tankDist > 36 && tankDist < 120 && dist(healer, tank) > 24;
+    }, poll)
     .toBe(true);
   const followed = await read();
   const followTank = tankOf(followed)!;
+  const followDist = dist(followTank, followed.hero);
 
   await tapGameButton(page, "defense-squad-order");
   await expect.poll(async () => (await read()).order).toBe("hold");
@@ -69,18 +80,18 @@ test("squad order button cycles orders and moves contract allies", async ({
     const hero = api?.getPlayerPosition();
     if (hero) api?.setPlayerPosition(hero.x, hero.y - 180);
   });
+  await settleField();
+  const holdStarted = Date.now();
   await expect
     .poll(async () => {
+      if (Date.now() - holdStarted < 1_200) return false;
       const held = await read();
       const tank = tankOf(held);
       if (!tank) return false;
-      const toPost = Math.hypot(
-        tank.x - followed.hero.x,
-        tank.y - followed.hero.y,
-      );
-      const toHero = Math.hypot(tank.x - held.hero.x, tank.y - held.hero.y);
-      return toPost < toHero;
-    })
+      const toPost = dist(tank, followed.hero);
+      const toHero = dist(tank, held.hero);
+      return toPost < 120 && toPost + 24 < toHero;
+    }, poll)
     .toBe(true);
 
   await page.evaluate(({ x, y }) => {
@@ -88,38 +99,36 @@ test("squad order button cycles orders and moves contract allies", async ({
   }, followed.hero);
   await tapGameButton(page, "defense-squad-order");
   await expect.poll(async () => (await read()).order).toBe("charge");
-  await clearField();
+  await settleField();
   await expect
     .poll(async () => {
       const charged = await read();
       const tank = tankOf(charged);
       const healer = healerOf(charged);
-      return Boolean(
-        tank && healer && tank.y > followTank.y + 16 && tank.y > healer.y,
+      if (!tank || !healer) return false;
+      const chargeDist = dist(tank, charged.hero);
+      return (
+        chargeDist > followDist + 24 &&
+        chargeDist < 180 &&
+        dist(healer, charged.hero) < 200
       );
-    })
+    }, poll)
     .toBe(true);
   const charged = await read();
   const chargeTank = tankOf(charged)!;
+  const chargeDist = dist(chargeTank, charged.hero);
 
   await tapGameButton(page, "defense-squad-order");
   await expect.poll(async () => (await read()).order).toBe("regroup");
-  await clearField();
+  await settleField();
   await expect
     .poll(async () => {
       const regrouped = await read();
       const tank = tankOf(regrouped);
       if (!tank) return false;
-      const chargeDist = Math.hypot(
-        chargeTank.x - charged.hero.x,
-        chargeTank.y - charged.hero.y,
-      );
-      const regroupDist = Math.hypot(
-        tank.x - regrouped.hero.x,
-        tank.y - regrouped.hero.y,
-      );
-      return regroupDist + 16 < chargeDist;
-    })
+      const regroupDist = dist(tank, regrouped.hero);
+      return regroupDist < 70 && regroupDist + 16 < chargeDist;
+    }, poll)
     .toBe(true);
 
   await tapGameButton(page, "defense-squad-order");

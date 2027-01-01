@@ -877,4 +877,19 @@ describe("DefenseContractAllies", () => {
     expect(allies.currentHoldPost()).not.toBeNull();
     allies.clear();
   });
+
+  it("reads a saved Charge order when Adventure or Defense spawns the squad", () => {
+    const { host } = setUp();
+    const allies = new DefenseContractAllies({
+      ...host,
+      squadOrder: () => "charge",
+    });
+    allies.spawnNight(
+      [{ allyId: "militia-captain", nightsLeft: 1 }],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    expect(allies.currentOrder()).toBe("charge");
+    allies.clear();
+  });
 });

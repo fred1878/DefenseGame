@@ -308,16 +308,19 @@ describe("AdventureNavigationHud class", () => {
     expect(graphicsList[1]!.clear).toHaveBeenCalledTimes(1);
     expect(texts.map((t) => t.text)).toEqual(["3", "2"]);
 
-    // Throttled when elapsed < ADVENTURE_NAV_REDRAW_MS
-    hud.update(16, snap);
-    expect(graphicsList[1]!.clear).toHaveBeenCalledTimes(1);
-
-    // Second redraw reuses existing badge text objects
-    hud.update(ADVENTURE_NAV_REDRAW_MS, {
+    // Throttled when elapsed < ADVENTURE_NAV_REDRAW_MS: snapshot is not built
+    const buildSnap = vi.fn(() => ({
       ...snap,
       exits: [{ x: MAP.x + 200, y: MAP.y - 400, remaining: 1 }],
       enemies: [],
-    });
+    }));
+    hud.update(16, buildSnap);
+    expect(graphicsList[1]!.clear).toHaveBeenCalledTimes(1);
+    expect(buildSnap).not.toHaveBeenCalled();
+
+    // Second redraw reuses existing badge text objects
+    hud.update(ADVENTURE_NAV_REDRAW_MS, buildSnap);
+    expect(buildSnap).toHaveBeenCalledTimes(1);
     expect(graphicsList[1]!.clear).toHaveBeenCalledTimes(2);
     expect(texts[0]!.text).toBe("1");
     expect(texts[0]!.visible).toBe(true);

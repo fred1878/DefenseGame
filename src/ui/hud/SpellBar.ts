@@ -249,6 +249,19 @@ export class SpellBar {
     return this.slotChrome.map((s) => s.button.container);
   }
 
+  /** Every top-level slot object, including cooldown and auto-cast indicators. */
+  getUiObjects(): Phaser.GameObjects.GameObject[] {
+    return [
+      ...this.getUiContainers(),
+      ...this.slotChrome.flatMap((s) => [
+        s.autoBorder,
+        s.autoTag,
+        ...s.aimFrame,
+      ]),
+      ...this.cooldownVisuals.flatMap((v) => [v.overlay, v.label]),
+    ];
+  }
+
   /**
    * Place and scale the whole 4×2 grid for a viewport (Adventure HUD layout).
    * Buttons, aim frames, auto-cast marks, cooldown covers and labels move and

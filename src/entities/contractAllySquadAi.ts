@@ -63,6 +63,21 @@ function dist(a: RolePoint, b: RolePoint): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
+/** Pull `point` back onto the circle of `radiusPx` around `origin`. */
+export function clampPointToRadius(
+  point: RolePoint,
+  origin: RolePoint,
+  radiusPx: number,
+): RolePoint {
+  const d = dist(point, origin);
+  if (d <= radiusPx || d < 1e-6) return point;
+  const t = radiusPx / d;
+  return {
+    x: origin.x + (point.x - origin.x) * t,
+    y: origin.y + (point.y - origin.y) * t,
+  };
+}
+
 function livingEnemies(enemies: readonly EnemyInstance[]): EnemyInstance[] {
   return enemies.filter((enemy) => enemy.damageable.alive);
 }
@@ -338,10 +353,15 @@ export type SupportIntentInput = {
   healPx?: number;
   patient?: HealTarget;
   chaseHealPx?: number;
+  /** Charge: keep the support front this close to the hero. */
+  frontCapPx?: number;
 };
 
 function rearAnchor(input: SupportIntentInput): RolePoint {
-  const front = squadFrontPoint(input.hero, input.tanks, input.threatDir);
+  let front = squadFrontPoint(input.hero, input.tanks, input.threatDir);
+  if (input.frontCapPx !== undefined) {
+    front = clampPointToRadius(front, input.hero, input.frontCapPx);
+  }
   return supportAnchorPoint(
     front,
     input.threatDir,

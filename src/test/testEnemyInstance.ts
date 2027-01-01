@@ -1,3 +1,4 @@
+import { BAR_RED } from "../ui/hud/darkAgesBar";
 import { vi } from "vitest";
 import { createEnemyNav } from "../ai/brainShared";
 import {
@@ -108,6 +109,7 @@ export function mockEnemyInstance(
       barY: 3,
       dying: false,
       lastRatio: -1,
+      lastColors: BAR_RED,
       lastHpLabel: "",
     },
     sprite: {
