@@ -404,6 +404,7 @@ window.CONFIG_VALIDATE = (() => {
     "repairHpPct",
     "repairChargePct",
     "structureWinWearPct",
+    "wearVisuals",
     "yardUnlockNight",
     "maxStructuresByYardLevel",
     "tierByYardLevel",
@@ -520,6 +521,26 @@ window.CONFIG_VALIDATE = (() => {
       }
       if (Number.isFinite(breach.defaultDetourCells) && Number.isFinite(breach.maxDetourCells) && breach.defaultDetourCells > breach.maxDetourCells) {
         out.push({ path: "breach.defaultDetourCells", message: "must not exceed breach.maxDetourCells" });
+      }
+    }
+
+    const wear = doc.wearVisuals;
+    if (wear && typeof wear === "object") {
+      const keys = ["scuffedBelowPct", "crackedBelowPct", "crumblingBelowPct"];
+      for (const key of keys) {
+        if (!(key in wear)) out.push({ path: `wearVisuals.${key}`, message: "is required by boot" });
+        const v = wear[key];
+        if (Number.isFinite(v) && !(v > 0 && v < 100)) {
+          out.push({ path: `wearVisuals.${key}`, message: "must be a percent above 0 and below 100" });
+        }
+      }
+      if (
+        Number.isFinite(wear.scuffedBelowPct) &&
+        Number.isFinite(wear.crackedBelowPct) &&
+        Number.isFinite(wear.crumblingBelowPct) &&
+        !(wear.scuffedBelowPct > wear.crackedBelowPct && wear.crackedBelowPct > wear.crumblingBelowPct)
+      ) {
+        out.push({ path: "wearVisuals", message: "thresholds must decrease: scuffedBelowPct > crackedBelowPct > crumblingBelowPct" });
       }
     }
 

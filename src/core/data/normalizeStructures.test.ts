@@ -116,3 +116,66 @@ describe("normalizeStructures", () => {
     expect(() => normalizeStructures(f)).toThrow(/inverted/);
   });
 });
+
+describe("normalizeStructures wearVisuals", () => {
+  const withWear = (wear: unknown) => {
+    const r = clone() as Raw & { wearVisuals?: unknown };
+    r.wearVisuals = wear;
+    return r;
+  };
+
+  it("reads the shipped wear-stage thresholds", () => {
+    expect(normalizeStructures(raw).wearVisuals).toEqual({
+      scuffedBelowPct: 80,
+      crackedBelowPct: 55,
+      crumblingBelowPct: 30,
+    });
+  });
+
+  it("rejects missing, out-of-range or non-decreasing thresholds", () => {
+    expect(() => normalizeStructures(withWear(undefined))).toThrow(
+      /structures\.wearVisuals/,
+    );
+    expect(() =>
+      normalizeStructures(
+        withWear({ scuffedBelowPct: 80, crackedBelowPct: 55 }),
+      ),
+    ).toThrow(/wearVisuals\.crumblingBelowPct/);
+    expect(() =>
+      normalizeStructures(
+        withWear({
+          scuffedBelowPct: 100,
+          crackedBelowPct: 55,
+          crumblingBelowPct: 30,
+        }),
+      ),
+    ).toThrow(/below 100 at structures\.wearVisuals\.scuffedBelowPct/);
+    expect(() =>
+      normalizeStructures(
+        withWear({
+          scuffedBelowPct: 80,
+          crackedBelowPct: 0,
+          crumblingBelowPct: 30,
+        }),
+      ),
+    ).toThrow(/wearVisuals\.crackedBelowPct/);
+    expect(() =>
+      normalizeStructures(
+        withWear({
+          scuffedBelowPct: 50,
+          crackedBelowPct: 55,
+          crumblingBelowPct: 30,
+        }),
+      ),
+    ).toThrow(/must decrease/);
+    expect(() =>
+      normalizeStructures(
+        withWear({
+          scuffedBelowPct: 80,
+          crackedBelowPct: 30,
+          crumblingBelowPct: 30,
+        }),
+      ),
+    ).toThrow(/must decrease/);
+  });
+});

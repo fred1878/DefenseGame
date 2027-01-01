@@ -72,6 +72,7 @@ import {
   wallLinkMasks,
   wallTileKey,
 } from "../../structures/wallConnections";
+import { StructureWearViews } from "../../world/structureWearOverlay";
 
 /** What traps and kegs need from the running night (wired by the scene). */
 export type StructureCombatHost = {
@@ -116,6 +117,8 @@ type StructureEntry = {
   blocker: DefenseObstacleRect | null;
   /** HP bar of a solid structure (shown once it is damaged). */
   bar: Phaser.GameObjects.Graphics | null;
+  /** A hit flash is showing on the art (its tint wins over the wear tint). */
+  flashing: boolean;
 };
 
 export type DefenseStructuresInput = {
@@ -155,6 +158,8 @@ export class DefenseStructures {
   private readonly solidIndex: Map<string, number>;
   /** Wall link masks by tile (`wallTileKey`): which sides each wall joins. */
   private wallMasks = new Map<string, number>();
+  /** Wear overlays and tints, and the spike warning hint. */
+  private readonly wear: StructureWearViews;
   private field: NavBreachField | null = null;
   private combat: StructureCombatHost | null = null;
 
@@ -168,7 +173,28 @@ export class DefenseStructures {
     this.hpBuckets = this.solids.map((r) => hpBucket(r.hp, r.hpMax));
     this.solidIndex = new Map(this.solids.map((r, i) => [r.uid, i]));
     this.wallMasks = this.computeWallMasks();
+    this.wear = new StructureWearViews(input.scene, (go) =>
+      input.registerWorld(go),
+    );
     for (const runtime of this.runtimes) this.create(runtime);
+    this.syncWear();
+  }
+
+  /** Redraw wear overlays, tints and spike hints from the current HP. */
+  private syncWear(): void {
+    this.wear.sync(
+      this.runtimes.map((r) => ({
+        uid: r.uid,
+        typeId: r.typeId,
+        hp: r.hp,
+        hpMax: r.hpMax,
+        solid: r.solid,
+        alive: r.alive,
+        ...(r.anchorUid === undefined ? {} : { anchorUid: r.anchorUid }),
+      })),
+      (uid) => this.entries.get(uid)?.art,
+      (uid) => this.entries.get(uid)?.flashing === true,
+    );
   }
 
   /** Link masks of the walls still standing (a fallen wall does not join). */
@@ -308,6 +334,7 @@ export class DefenseStructures {
     }
     this.animateSpikes(entry, dtMs);
     this.refreshSpent(entry);
+    this.wear.followFrames();
   }
 
   private tickShooter(
@@ -354,6 +381,7 @@ export class DefenseStructures {
       if (entry.fireMs <= 0) entry.fireMs = 1;
     }
     this.animateAttack(entry, dtMs, frames);
+    this.wear.followFrames();
   }
 
   private tickKeg(
@@ -685,6 +713,7 @@ export class DefenseStructures {
       collider: null,
       blocker: null,
       bar: null,
+      flashing: false,
     };
     this.entries.set(runtime.uid, entry);
 
@@ -751,6 +780,7 @@ export class DefenseStructures {
       connections: this.wallMask(runtime.tileX, runtime.tileY),
     });
     this.refreshDepth(entry);
+    this.syncWear();
   }
 
   /**
@@ -789,9 +819,11 @@ export class DefenseStructures {
   private flash(entry: StructureEntry): void {
     const { art } = entry;
     if (!("setTint" in art)) return;
+    entry.flashing = true;
     art.setTint(0xffb0a0);
     this.input.scene.time.delayedCall(70, () => {
       // Destroyed meanwhile: the art is the ruin now and keeps no tint.
+      entry.flashing = false;
       if (!art.active || !entry.runtime.alive) return;
       this.refreshArt(entry);
     });

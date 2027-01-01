@@ -110,6 +110,17 @@ export type BreachConfig = {
   sapperTurretPathMarginCells: number;
 };
 
+/**
+ * HP-share thresholds (percent of max HP) for the wear stages shown on solid
+ * structures: clean >= scuffedBelowPct > scuffed >= crackedBelowPct > cracked
+ * >= crumblingBelowPct > crumbling.
+ */
+export type WearVisualsConfig = {
+  scuffedBelowPct: number;
+  crackedBelowPct: number;
+  crumblingBelowPct: number;
+};
+
 export type StructuresConfig = {
   buildRowMin: number;
   buildRowMax: number;
@@ -125,6 +136,8 @@ export type StructuresConfig = {
   repairHpPct: number;
   repairChargePct: number;
   structureWinWearPct: number;
+  /** HP-share thresholds (percent) of the wear stages drawn on structures. */
+  wearVisuals: WearVisualsConfig;
   /** Night the Yard becomes buildable. */
   yardUnlockNight: number;
   /** Structure cap, one entry per Yard level (at least 3). */

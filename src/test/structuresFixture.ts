@@ -56,6 +56,11 @@ function baseRaw(): Record<string, unknown> {
     repairHpPct: 50,
     repairChargePct: 30,
     structureWinWearPct: 10,
+    wearVisuals: {
+      scuffedBelowPct: 80,
+      crackedBelowPct: 55,
+      crumblingBelowPct: 30,
+    },
     yardUnlockNight: 3,
     maxStructuresByYardLevel: [8, 14, 20],
     tierByYardLevel: [1, 2, 3],

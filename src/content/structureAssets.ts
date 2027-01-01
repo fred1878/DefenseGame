@@ -1,5 +1,5 @@
-import type { StructureTypeId } from "../structures/structureTypes";
 import { isWallTileType } from "../structures/wallConnections";
+import type { StructureTypeId } from "../structures/structureTypes";
 
 /**
  * Fortify structure art under `public/assets/structures/`: Pixor CC0 sprites,
@@ -261,10 +261,7 @@ export function structureBodyTexture(
   return wallConnectTexture(typeId, level, connections) ?? plain;
 }
 
-/** Autotiling wall bodies swap to the cracked sprite below this HP share. */
-export const STRUCTURE_DAMAGED_HP_SHARE = 0.5;
-
-/** Texture for a structure as it looks right now: ruin, cracked, or its normal body. */
+/** Texture for a structure as it looks right now: the ruin sprite, or its normal body (wear is drawn on top by `StructureWearViews`). */
 export function structureArtKey(s: {
   typeId: StructureTypeId;
   level: number;
@@ -276,8 +273,5 @@ export function structureArtKey(s: {
 }): string {
   if (s.ruined) return STRUCTURE_TEXTURE.ruin;
   const body = structureBodyTexture(s.typeId, s.level, s.connections ?? 0);
-  if (isWallTileType(s.typeId) && s.hp < s.hpMax * STRUCTURE_DAMAGED_HP_SHARE) {
-    return STRUCTURE_TEXTURE.damaged;
-  }
   return body;
 }

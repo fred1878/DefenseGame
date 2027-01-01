@@ -4,6 +4,7 @@ import {
   type StructureDef,
   type StructureLevelStats,
   type StructuresConfig,
+  type WearVisualsConfig,
   type StructureTypeId,
 } from "../../structures/structureTypes";
 import {
@@ -33,6 +34,7 @@ export const STRUCTURES_ROOT_BOOT_KEYS = [
   "repairHpPct",
   "repairChargePct",
   "structureWinWearPct",
+  "wearVisuals",
   "yardUnlockNight",
   "maxStructuresByYardLevel",
   "tierByYardLevel",
@@ -42,6 +44,12 @@ export const STRUCTURES_ROOT_BOOT_KEYS = [
   "turretBoltSpeedWu",
   "breach",
   "types",
+] as const;
+
+export const STRUCTURES_WEAR_VISUALS_BOOT_KEYS = [
+  "scuffedBelowPct",
+  "crackedBelowPct",
+  "crumblingBelowPct",
 ] as const;
 
 export const STRUCTURES_BREACH_BOOT_KEYS = [
@@ -136,6 +144,32 @@ function normalizeBreach(
   if (out.defaultDetourCells > out.maxDetourCells) {
     throw new ConfigLoadError(
       `${path}.defaultDetourCells must be <= ${path}.maxDetourCells`,
+    );
+  }
+  return out;
+}
+
+/** Wear-stage thresholds: percents strictly decreasing inside (0, 100). */
+function normalizeWearVisuals(raw: unknown, path: string): WearVisualsConfig {
+  const r = requireRecord(raw, path);
+  const pct = (k: (typeof STRUCTURES_WEAR_VISUALS_BOOT_KEYS)[number]) => {
+    const v = requirePositive(r[k], `${path}.${k}`);
+    if (v >= 100) {
+      throw new ConfigLoadError(`Expected a percent below 100 at ${path}.${k}`);
+    }
+    return v;
+  };
+  const out: WearVisualsConfig = {
+    scuffedBelowPct: pct("scuffedBelowPct"),
+    crackedBelowPct: pct("crackedBelowPct"),
+    crumblingBelowPct: pct("crumblingBelowPct"),
+  };
+  if (
+    !(out.scuffedBelowPct > out.crackedBelowPct) ||
+    !(out.crackedBelowPct > out.crumblingBelowPct)
+  ) {
+    throw new ConfigLoadError(
+      `${path} thresholds must decrease: scuffedBelowPct > crackedBelowPct > crumblingBelowPct`,
     );
   }
   return out;
@@ -236,6 +270,7 @@ export function normalizeStructures(raw: unknown): StructuresConfig {
     repairHpPct: nn("repairHpPct"),
     repairChargePct: nn("repairChargePct"),
     structureWinWearPct: nn("structureWinWearPct"),
+    wearVisuals: normalizeWearVisuals(r.wearVisuals, "structures.wearVisuals"),
     yardUnlockNight: whole("yardUnlockNight"),
     maxStructuresByYardLevel: yardLevels(
       r.maxStructuresByYardLevel,

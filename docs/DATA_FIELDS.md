@@ -947,6 +947,7 @@ Daytime build mode: the Gravewright's Yard and the Fortify scene let the player 
 | `layoutNameMaxLen` | Longest saved layout name, in characters. |
 | `sandboxMaxStructures` | Structure cap in the sandbox layout editor (every type and tier is unlocked there). |
 | `turretBoltSpeedWu` | Flight speed of arrow turret, ballista and catapult bolts, in world units per second. Structure bolts never knock enemies back. |
+| `wearVisuals` | HP-share thresholds for the wear drawn on solid structures (below). |
 | `breach` | Enemy breach AI settings (below). |
 | `types` | Structure type id to its definition (below). |
 
@@ -962,6 +963,14 @@ Breach AI (`breach`): an enemy compares walking around against bashing through a
 | `structureDmgMul` | Multiplier applied to an enemy's wall damage when it hits a structure instead of the town wall. |
 | `stallBreachMs` | Time in ms an enemy may stand almost still next to a structure before it bashes it anyway (safety net for physics sticking in a gap). |
 | `sapperTurretPathMarginCells` | Nav cells of breach-aware path-cost slack for fast sappers choosing turret vs wall goals; avoids flip-flopping when costs are nearly tied. |
+
+Wear stages (`wearVisuals`): a standing solid structure shows its wear on the sprite itself (crack overlays and a slight darkening), in Fortify and live during a night. Each threshold is a percent of max HP, above 0 and below 100, and they must strictly decrease (`scuffedBelowPct` > `crackedBelowPct` > `crumblingBelowPct`). Ruins are not a stage; they show the ruin sprite. Spike traps have no HP, but a spike whose anchor is crumbling gets a warning hint (a slight tilt and a warm tint).
+
+| Field | Meaning |
+|-------|---------|
+| `scuffedBelowPct` | Below this HP share the structure looks scuffed: a few hairline cracks and scratches, slightly darkened. At or above it the structure looks clean. |
+| `crackedBelowPct` | Below this HP share (and at or above `crumblingBelowPct`) the structure looks cracked: longer cracks with branches and a chipped corner, darker. |
+| `crumblingBelowPct` | Below this HP share the structure looks crumbling: cracks across the whole body, missing chunks, a broken top edge and the darkest tint. Spikes mounted on it show the warning hint. |
 
 Structure type (`types.<id>`):
 
