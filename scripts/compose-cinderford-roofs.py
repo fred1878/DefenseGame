@@ -1,279 +1,271 @@
 #!/usr/bin/env python3
 """
-Deterministic local composer for Cinderford Pass-4 tessellated 3/4 rooftops.
-Uses ONLY existing repo facade sprites (zero external/API calls).
+Deterministic local composer for Cinderford pass-5 rooftops.
+Zero external/API calls: uses only the roof bands of existing terrace facade sprites.
 
-Sources (all under public/assets/adventure/landmarks/):
-  - terrace_facade_gable.webp  (weathered teal-slate shingles + brick/stone chimney)
-  - terrace_facade_timber.webp (dark plum-slate shingles + brick chimney + ridge cap)
-  - terrace_facade_inn.webp    (deep charcoal-indigo shingles)
-  - terrace_facade_stone.webp  (weathered ashlar grey ridge cap)
+For every building block on the three Cinderford maps this writes ONE roof image
+(split into <=400px pieces only when a block is larger than the landmark size limit),
+so each block gets a single continuous ridge along its long axis instead of bays.
 
-Outputs under public/assets/adventure/landmarks/:
-  - roof_ew_{teal,plum,slate,grey}.webp  (96x96 seamless E-W double-pitched roof bay)
-  - roof_ns_{teal,plum,slate,grey}.webp  (64x96 seamless N-S double-pitched roof bay)
-  - roof_chimney_{a,b}.webp              (24x24 tightly cropped, roof-grounded chimneys)
+Outputs: public/assets/adventure/landmarks/roofblk_<map>_<n>[_p<k>].webp
 """
-
+import json
+import math
 from pathlib import Path
-from PIL import Image, ImageEnhance, ImageOps
+from PIL import Image, ImageFilter, ImageEnhance
 
 REPO = Path(__file__).resolve().parent.parent
 LANDMARKS = REPO / "public" / "assets" / "adventure" / "landmarks"
+MAPS = REPO / "public" / "data" / "adventure-maps.json"
+T = 32
+MAX_PIECE = 400
+
+MAP_KEYS = {
+    "adv-hamlet-gate": "gate",
+    "adv-lost-hamlet": "forum",
+    "adv-hamlet-reliquary": "reliquary",
+}
+
+# Whole-block warm accent, used sparingly (block index per map).
+ACCENT_BLOCKS = {
+    "gate": set(),
+    "forum": set(),
+    "reliquary": set(),
+}
 
 
-def load_rgba(name: str) -> Image.Image:
-    return Image.open(LANDMARKS / name).convert("RGBA")
+def roof_band(name: str, box) -> Image.Image:
+    im = Image.open(LANDMARKS / name).convert("RGB")
+    return im.crop(box)
 
 
-def normalize_luma(img: Image.Image, target_mean: float) -> Image.Image:
-    """Normalize an RGB image's average brightness to target_mean so all 4 roof tones
-    share a cohesive dark-medieval value range (no pitch-black blocks, no glowing stripes)."""
-    rgb = img.convert("RGB")
-    px = rgb.load()
-    w, h = rgb.size
-    total = 0.0
-    for y in range(h):
-        for x in range(w):
+def subtle_texture(band: Image.Image, w: int, h: int, seed: int) -> Image.Image:
+    """Downscale + blur + low contrast + staggered tiling => subtle slate grain."""
+    small = band.resize((max(4, band.width // 2), max(2, band.height // 2)), Image.BOX)
+    small = small.filter(ImageFilter.GaussianBlur(0.8))
+    small = ImageEnhance.Contrast(small).enhance(0.45)
+    # normalise mean luminance
+    px = small.load()
+    sw, sh = small.size
+    tot = 0.0
+    for y in range(sh):
+        for x in range(sw):
             r, g, b = px[x, y]
-            total += 0.299 * r + 0.587 * g + 0.114 * b
-    mean = max(1.0, total / (w * h))
-    scale = target_mean / mean
+            tot += 0.299 * r + 0.587 * g + 0.114 * b
+    mean = max(1.0, tot / (sw * sh))
+    out = Image.new("RGB", (w, h))
+    op = out.load()
+    course = 7  # px per shingle course
     for y in range(h):
+        band_i = y // course
+        off = ((band_i * 37 + seed * 11) % sw)
+        flip = band_i % 2 == 1
         for x in range(w):
-            r, g, b = px[x, y]
-            px[x, y] = (
-                max(0, min(255, int(r * scale))),
-                max(0, min(255, int(g * scale))),
-                max(0, min(255, int(b * scale))),
-            )
-    rgba = rgb.convert("RGBA")
-    rgba.putalpha(img.getchannel("A"))
-    return rgba
+            sx = (x + off) % sw
+            if flip:
+                sx = sw - 1 - sx
+            sy = (y % course) * sh // course
+            op[x, y] = px[sx, sy]
+    return out, mean
 
 
-def tile_seamless_patch(patch: Image.Image, target_w: int, target_h: int) -> Image.Image:
-    """Tile a shingle band horizontally and vertically with prime horizontal staggers
-    and soft 5px seam cross-fading so there is no visible grid or mirror symmetry."""
-    pw, ph = patch.size
-    mirrored = ImageOps.mirror(patch)
-    strip = Image.new("RGBA", (pw * 2, ph))
-    strip.paste(patch, (0, 0))
-    strip.paste(mirrored, (pw, 0))
-
-    sp = strip.load()
-    fade = min(5, pw // 4)
-    for dy in range(ph):
-        for i in range(fade):
-            t = (i + 1) / (fade + 1)
-            x1 = pw - fade + i
-            x2 = pw + fade - 1 - i
-            r1, g1, b1, _ = sp[x1, dy]
-            r2, g2, b2, _ = sp[x2, dy]
-            sp[x1, dy] = (
-                int(r1 * (1 - t * 0.5) + r2 * (t * 0.5)),
-                int(g1 * (1 - t * 0.5) + g2 * (t * 0.5)),
-                int(b1 * (1 - t * 0.5) + b2 * (t * 0.5)),
-                255,
-            )
-
-    out = Image.new("RGBA", (target_w, target_h))
-    staggers = [0, 23, 47, 13, 37, 59, 17, 41, 7, 29]
-    y = 0
-    row_idx = 0
-    while y < target_h:
-        offset_x = staggers[row_idx % len(staggers)] % (pw * 2)
-        src = ImageOps.mirror(strip) if (row_idx % 2 == 1) else strip
-        for x in range(-offset_x, target_w, pw * 2):
-            out.paste(src, (x, y))
-        y += ph
-        row_idx += 1
-    return out
-
-
-def tint_sat(img: Image.Image, tint=(1.0, 1.0, 1.0), sat=1.0, contrast=1.0) -> Image.Image:
-    rgb = img.convert("RGB")
-    if sat != 1.0:
-        rgb = ImageEnhance.Color(rgb).enhance(sat)
-    if contrast != 1.0:
-        rgb = ImageEnhance.Contrast(rgb).enhance(contrast)
-    px = rgb.load()
-    w, h = rgb.size
-    tr, tg, tb = tint
-    for y in range(h):
-        for x in range(w):
-            r, g, b = px[x, y]
-            px[x, y] = (
-                max(0, min(255, int(r * tr))),
-                max(0, min(255, int(g * tg))),
-                max(0, min(255, int(b * tb))),
-            )
-    rgba = rgb.convert("RGBA")
-    rgba.putalpha(img.getchannel("A"))
-    return rgba
-
-
-def build_pitched_roof(
-    shingle_patch: Image.Image,
-    ridge_patch: Image.Image,
-    W: int,
-    H: int,
-    tone_cfg: dict,
-) -> Image.Image:
-    """Build a 3/4 double-pitched roof bay (ridge running horizontally across W):
-    - Top (north) eave lip + shadow
-    - North-facing back slope (~42% of H, shaded ~74% brightness, flipped shingles)
-    - Unified weathered stone/slate ridge cap (~6px tall, harmonized across all tones!)
-    - South-facing front slope (~50% of H, full brightness, crisp shingle courses)
-    - Bottom (south) eave trim
-    - Subtle 1-2px stone party-wall / roof-bay verge at x=0 and x=W-1
+def build_roof(w: int, h: int, orient: str, edges: dict, accent: bool, seed: int,
+               seams: list, facade_h: int) -> Image.Image:
+    """orient 'ew': ridge horizontal; 'ns': ridge vertical.
+    edges: which sides are exterior (draw eave outline): n,s,e,w booleans.
+    seams: positions (px) along the ridge axis of faint party-wall lines.
+    facade_h: height of the front row below (0 if none) -> south eave drawn at roof bottom.
     """
-    ridge_y = int(H * 0.44)
-    ridge_h = 6
-    back_h = ridge_y - 3
-    front_y = ridge_y + ridge_h
-    front_h = H - front_y - 3
+    src = roof_band("terrace_facade_gable.webp", (20, 9, 76, 25))
+    tex, mean = subtle_texture(src, w, h, seed)
+    tp = tex.load()
 
-    # Harmonize base shingle brightness across all 4 tones (target luma ~52 on lit slope, ~37 on back slope)
-    base_norm = normalize_luma(shingle_patch, 52.0)
-    lit_tex = tint_sat(
-        tile_seamless_patch(base_norm, W, front_h + 4),
-        tone_cfg["tint"],
-        tone_cfg["sat"],
-        tone_cfg["contrast"],
-    )
-    back_norm = normalize_luma(shingle_patch, 37.0)
-    back_tex = tint_sat(
-        ImageOps.flip(tile_seamless_patch(back_norm, W, back_h + 4)),
-        (tone_cfg["tint"][0] * 0.94, tone_cfg["tint"][1] * 0.96, tone_cfg["tint"][2] * 1.03),
-        tone_cfg["sat"] * 0.85,
-        tone_cfg["contrast"] * 0.95,
-    )
+    if accent:
+        base = (62, 56, 60)      # slightly warmer slate
+        tint = (1.04, 0.98, 0.94)
+    else:
+        base = (54, 60, 70)      # dark blue-grey slate
+        tint = (0.96, 1.0, 1.06)
 
-    # Unified weathered slate ridge cap (target luma ~70 so it reads crisply on ALL 4 tones without looking like a silver bar)
-    ridge_norm = normalize_luma(ridge_patch, 68.0)
-    ridge_tex = tint_sat(
-        tile_seamless_patch(ridge_norm, W, ridge_h),
-        (
-            0.5 + 0.5 * tone_cfg["tint"][0],
-            0.5 + 0.5 * tone_cfg["tint"][1],
-            0.5 + 0.5 * tone_cfg["tint"][2],
-        ),
-        0.38,
-        1.05,
-    )
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 255))
+    ip = img.load()
 
-    out = Image.new("RGBA", (W, H), (14, 15, 20, 255))
-    out.paste(back_tex.crop((0, 0, W, back_h)), (0, 3))
-    out.paste(ridge_tex.crop((0, 0, W, ridge_h)), (0, ridge_y))
-    out.paste(lit_tex.crop((0, 0, W, front_h)), (0, front_y))
+    # cross-axis coordinate: distance from ridge
+    if orient == "ew":
+        cross = h
+    else:
+        cross = w
+    ridge_c = cross * (0.42 if orient == "ew" else 0.5)
 
-    px = out.load()
-    for y in range(H):
-        for x in range(W):
-            r, g, b, _ = px[x, y]
-            if y == 0:
-                px[x, y] = (13, 14, 19, 255)
-            elif y in (1, 2):
-                px[x, y] = (int(r * 0.58), int(g * 0.58), int(b * 0.62), 255)
-            elif 3 <= y < ridge_y:
-                t = (y - 3) / max(1, back_h)
-                f = 0.84 + 0.16 * t
-                px[x, y] = (int(r * f), int(g * f), int(b * f), 255)
-            elif y == ridge_y:
-                px[x, y] = (int(r * 0.58), int(g * 0.58), int(b * 0.62), 255)
-            elif y in (ridge_y + 2, ridge_y + 3):
-                px[x, y] = (min(255, int(r * 1.14 + 4)), min(255, int(g * 1.14 + 4)), min(255, int(b * 1.14 + 4)), 255)
-            elif y == ridge_y + ridge_h - 1:
-                px[x, y] = (int(r * 0.66), int(g * 0.66), int(b * 0.70), 255)
-            elif front_y <= y < H - 3:
-                t = (y - front_y) / max(1, front_h)
-                f = 1.05 - 0.15 * t
-                px[x, y] = (min(255, int(r * f)), min(255, int(g * f)), min(255, int(b * f)), 255)
-            elif y in (H - 3, H - 2):
-                px[x, y] = (int(r * 0.60), int(g * 0.60), int(b * 0.64), 255)
+    def shade(c):
+        # c: position across the roof
+        if c < ridge_c:
+            t = c / max(1.0, ridge_c)            # 0 at back eave -> 1 at ridge
+            return 0.62 + 0.18 * t               # shadowed back slope
+        t = (c - ridge_c) / max(1.0, cross - ridge_c)
+        return 1.14 - 0.18 * t                   # lit front slope
+
+    for y in range(h):
+        for x in range(w):
+            c = y if orient == "ew" else x
+            f = shade(c + 0.5)
+            tr, tg, tb = tp[x, y]
+            # grain: deviation from source mean, heavily reduced
+            lum = 0.299 * tr + 0.587 * tg + 0.114 * tb
+            dev = (lum - mean) * 0.55
+            r = (base[0] + dev) * f * tint[0]
+            g = (base[1] + dev) * f * tint[1]
+            b = (base[2] + dev) * f * tint[2]
+            ip[x, y] = (int(max(0, min(255, r))), int(max(0, min(255, g))), int(max(0, min(255, b))), 255)
+
+    def mul(x, y, f, add=0):
+        if 0 <= x < w and 0 <= y < h:
+            r, g, b, a = ip[x, y]
+            ip[x, y] = (int(min(255, r * f + add)), int(min(255, g * f + add)), int(min(255, b * f + add)), 255)
+
+    # ridge line: dark line on the back side, lighter cap, soft highlight
+    rc = int(round(ridge_c))
+    if orient == "ew":
+        for x in range(w):
+            mul(x, rc - 2, 0.72)
+            mul(x, rc - 1, 1.0, 46)
+            mul(x, rc, 1.0, 36)
+            mul(x, rc + 1, 0.78)
+    else:
+        for y in range(h):
+            mul(rc - 2, y, 0.72)
+            mul(rc - 1, y, 1.0, 44)
+            mul(rc, y, 1.0, 34)
+            mul(rc + 1, y, 0.80)
+
+    # faint party-wall seams (no tone change)
+    for s in seams:
+        s = int(round(s))
+        if orient == "ew":
+            for y in range(h):
+                mul(s, y, 0.80)
+        else:
+            for x in range(w):
+                mul(x, s, 0.80)
+
+    # eaves: thin dark outline + shadow where roof meets street, only on exterior sides
+    OUT = 0.38
+    if edges["n"]:
+        for x in range(w):
+            mul(x, 0, OUT)
+            mul(x, 1, 0.70)
+    if edges["s"] and facade_h == 0:
+        for x in range(w):
+            mul(x, h - 1, OUT)
+            mul(x, h - 2, 0.62)
+            mul(x, h - 3, 0.82)
+    if edges["w"]:
+        for y in range(h):
+            mul(0, y, OUT)
+            mul(1, y, 0.72)
+    if edges["e"]:
+        for y in range(h):
+            mul(w - 1, y, OUT)
+            mul(w - 2, y, 0.72)
+    return img
+
+
+def main():
+    raw = json.loads(MAPS.read_text())
+    manifest = {}
+    for stale in LANDMARKS.glob("roofblk_*.webp"):
+        stale.unlink()
+    for m in raw["maps"]:
+        key = MAP_KEYS.get(m["id"])
+        if not key:
+            continue
+        cols, rows = m["size"]["cols"], m["size"]["rows"]
+        blocks = m["buildingBlocks"]
+        solid = [[False] * cols for _ in range(rows)]
+        owner = [[-1] * cols for _ in range(rows)]
+        for bi, b in enumerate(blocks):
+            for r in range(b["row"], min(rows, b["row"] + b["rows"])):
+                for c in range(b["col"], min(cols, b["col"] + b["cols"])):
+                    solid[r][c] = True
+                    owner[r][c] = bi
+
+        def is_block(c, r):
+            if c < 0 or r < 0 or c >= cols or r >= rows:
+                return False
+            return solid[r][c]
+
+        entries = []
+        for bi, b in enumerate(blocks):
+            x0, y0 = b["col"] * T, b["row"] * T
+            bw, bh = b["cols"] * T, b["rows"] * T
+            sr = b["row"] + b["rows"]
+            south_street = sr < rows and any(not solid[sr][c] for c in range(b["col"], b["col"] + b["cols"]))
+            south_edge_of_map = sr >= rows
+            has_front = south_street or south_edge_of_map
+
+            target_bay = 104
+            nb = max(1, round(bw / target_bay))
+            bay_w = bw / nb
+            fdw = round(min(132, max(76, bay_w + 4)))
+            fdh = round(min(82, max(66, fdw * 0.72)))
+            if has_front:
+                wall = min(bh, fdh - 14)
+                roof_bottom = max(y0 + 24, y1_ := y0 + bh - wall + 10)
             else:
-                px[x, y] = (13, 14, 19, 255)
+                fdh = 0
+                roof_bottom = y0 + bh
+            rh = roof_bottom - y0
+            orient = "ns" if bh > bw * 1.15 else "ew"
 
-            # Subtle stone party-wall / gable-verge edge on x=0..1 and x=W-2..W-1
-            if x == 0 or x == W - 1:
-                r2, g2, b2, _ = px[x, y]
-                px[x, y] = (int(r2 * 0.55), int(g2 * 0.55), int(b2 * 0.58), 255)
-            elif x == 1 or x == W - 2:
-                r2, g2, b2, _ = px[x, y]
-                px[x, y] = (int(r2 * 0.80), int(g2 * 0.80), int(b2 * 0.82), 255)
+            # exterior edges
+            top_ext = not all(is_block(c, b["row"] - 1) for c in range(b["col"], b["col"] + b["cols"]))
+            bot_ext = not has_front and not all(is_block(c, sr) for c in range(b["col"], b["col"] + b["cols"]))
+            left_ext = not all(is_block(b["col"] - 1, r) for r in range(b["row"], b["row"] + b["rows"]))
+            right_ext = not all(is_block(b["col"] + b["cols"], r) for r in range(b["row"], b["row"] + b["rows"]))
+            edges = {"n": top_ext or b["row"] == 0, "s": bot_ext or sr >= rows, "w": left_ext, "e": right_ext}
 
-    return out
+            seams = []
+            if orient == "ew":
+                seams = [i * bay_w for i in range(1, nb)]
+            else:
+                step = 96
+                k = 1
+                while k * step < rh - 24:
+                    seams.append(k * step)
+                    k += 1
+
+            accent = bi in ACCENT_BLOCKS[key]
+            img = build_roof(bw, rh, orient, edges, accent, bi + len(key), seams, fdh if has_front else 0)
+
+            # split if needed (along the longer dimension)
+            pieces = []
+            if bw <= MAX_PIECE and rh <= MAX_PIECE:
+                pieces.append((0, 0, bw, rh))
+            elif bw > rh:
+                n = math.ceil(bw / MAX_PIECE)
+                for k in range(n):
+                    a = round(k * bw / n)
+                    z = round((k + 1) * bw / n)
+                    pieces.append((a, 0, z, rh))
+            else:
+                n = math.ceil(rh / MAX_PIECE)
+                for k in range(n):
+                    a = round(k * rh / n)
+                    z = round((k + 1) * rh / n)
+                    pieces.append((0, a, bw, z))
+            out_pieces = []
+            for k, (a, c0, z, d0) in enumerate(pieces):
+                name = f"roofblk_{key}_{bi}" + (f"_p{k}" if len(pieces) > 1 else "") + ".webp"
+                img.crop((a, c0, z, d0)).save(LANDMARKS / name, "WEBP", lossless=True)
+                out_pieces.append({"sprite": "assets/adventure/landmarks/" + name,
+                                   "x": x0 + a, "y": y0 + c0, "w": z - a, "h": d0 - c0})
+            entries.append({"block": bi, "orient": orient, "hasFront": has_front,
+                            "southStreet": south_street, "roofBottom": roof_bottom,
+                            "facadeH": fdh if has_front else 0, "bays": nb, "pieces": out_pieces})
+            print(key, bi, b, orient, "front" if has_front else "nofront", f"{bw}x{rh}", len(pieces))
+        manifest[key] = entries
+    (Path(__file__).resolve().parent / "cinderford-roofs-manifest.json").write_text(json.dumps(manifest, indent=1))
 
 
-def extract_chimney(src: Image.Image, box: tuple[int, int, int, int]) -> Image.Image:
-    """Crop tightly to chimney masonry, scale cleanly to fill 24x24 with a grounded base shadow."""
-    crop = src.crop(box)
-    # Trim any transparent outer rows/cols
-    bb = crop.getbbox()
-    if bb:
-        crop = crop.crop(bb)
-    # Scale up ~1.6x with NEAREST so pixel art stays crisp and readable on rooftops
-    tw = min(20, max(12, int(round(crop.width * 1.5))))
-    th = min(18, max(12, int(round(crop.height * 1.5))))
-    scaled = crop.resize((tw, th), Image.Resampling.NEAREST)
-
-    out = Image.new("RGBA", (24, 24), (0, 0, 0, 0))
-    ox = (24 - tw) // 2
-    oy = (24 - th) // 2 - 1
-
-    # Subtle dark contact shadow seated under the chimney base
-    px = out.load()
-    for y in range(oy + th - 2, min(24, oy + th + 3)):
-        for x in range(max(0, ox - 1), min(24, ox + tw + 1)):
-            px[x, y] = (10, 11, 16, 175)
-
-    out.paste(scaled, (ox, oy), scaled)
-    return out
-
-
-def main() -> None:
-    gable = load_rgba("terrace_facade_gable.webp")
-    timber = load_rgba("terrace_facade_timber.webp")
-    inn = load_rgba("terrace_facade_inn.webp")
-    stone = load_rgba("terrace_facade_stone.webp")
-
-    gable_shingles = gable.crop((24, 11, 74, 23))     # weathered teal-slate shingles
-    timber_shingles = timber.crop((12, 10, 68, 21))   # dark plum-slate shingles
-    inn_shingles = inn.crop((12, 9, 72, 20))          # deep indigo-slate shingles
-    stone_ridge = stone.crop((14, 3, 76, 8))          # cool stone ridge cap
-
-    # Cohesive dark-medieval slate palette (all normalized to matching luma, subtle hue differences)
-    tones = {
-        "teal": {
-            "shingles": gable_shingles,
-            "tint": (0.92, 1.01, 1.03),
-            "sat": 0.54,
-            "contrast": 1.06,
-        },
-        "plum": {
-            "shingles": timber_shingles,
-            "tint": (1.03, 0.96, 0.96),
-            "sat": 0.40,
-            "contrast": 1.08,
-        },
-        "slate": {
-            "shingles": inn_shingles,
-            "tint": (0.94, 0.97, 1.05),
-            "sat": 0.48,
-            "contrast": 1.08,
-        },
-        "grey": {
-            "shingles": gable_shingles,
-            "tint": (1.00, 1.00, 1.01),
-            "sat": 0.18,
-            "contrast": 1.06,
-        },
-    }
-
-    for name, cfg in tones.items():
-        ew = build_pitched_roof(cfg["shingles"], stone_ridge, 96, 96, cfg)
-        ns = build_pitched_roof(cfg["shingles"], stone_ridge, 96, 64, cfg).rotate(90, expand=True)
-        ew.save(LANDMARKS / f"roof_ew_{name}.webp", "WEBP", lossless=True)
-        ns.save(LANDMARKS / f"roof_ns_{name}.webp", "WEBP", lossless=True)
-        print(f"Wrote roof_ew_{name}.webp ({ew.size}) and roof_ns_{name}.webp ({ns.size})")
+if __name__ == "__main__":
+    main()
