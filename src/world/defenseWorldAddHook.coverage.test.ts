@@ -91,3 +91,34 @@ describe("Defense world-layer hook covers every factory the game uses", () => {
     expect(missing).toEqual([]);
   });
 });
+
+describe("Defense world-layer hook only lists factories in the trimmed Phaser build", () => {
+  it("has no entries for factories the custom build removed", () => {
+    const hook = readFileSync(HOOK, "utf8");
+    const vendor = readFileSync(
+      path.resolve(SRC, "../vendor/phaser-defense.js"),
+      "utf8",
+    );
+    const display = new Set(
+      [...vendor.matchAll(/GameObjectFactory\.register\('([A-Za-z]+)'/g)].map(
+        (m) => m[1]!,
+      ),
+    );
+    const documented = new Set(
+      [...vendor.matchAll(/@method Phaser\.(\S+#\w+)/g)].map((m) => m[1]!),
+    );
+    const missing = [
+      ...[...listedMethods(hook, "ADD_WORLD_FACTORY_METHODS")]
+        .filter(
+          (name) =>
+            !display.has(name) &&
+            !documented.has(`GameObjects.GameObjectFactory#${name}`),
+        )
+        .map((name) => `scene.add: ${name}`),
+      ...[...listedMethods(hook, "PHYSICS_ADD_WORLD_METHODS")]
+        .filter((name) => !documented.has(`Physics.Arcade.Factory#${name}`))
+        .map((name) => `scene.physics.add: ${name}`),
+    ];
+    expect(missing).toEqual([]);
+  });
+});

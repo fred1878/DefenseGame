@@ -22,7 +22,6 @@ const ADD_WORLD_FACTORY_METHODS = [
   "graphics",
   "image",
   "sprite",
-  "particles",
   "circle",
   "rectangle",
   "ellipse",
@@ -32,12 +31,10 @@ const ADD_WORLD_FACTORY_METHODS = [
   // Damage numbers are BitmapText; without this the UI camera drew each one a
   // second time at its world coordinates (a ghost up and left of the hit).
   "bitmapText",
-  "tileSprite",
   "renderTexture",
   "zone",
   "star",
   "polygon",
-  "mesh",
   "nineslice",
 ] as const;
 
