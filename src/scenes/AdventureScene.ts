@@ -470,6 +470,16 @@ export class AdventureScene extends Phaser.Scene {
     this.interactionMarkers.push(ring, label);
   }
 
+  /** Remove the map markers of an interaction once it has been used. */
+  private clearInteractionMarkers(target: AdventureInteractionTarget): void {
+    if (!this.encounter.isInteractionDone(target)) return;
+    for (const marker of this.interactionMarkers) {
+      if (marker.active && marker.getData("interactionId") === target.id) {
+        marker.destroy();
+      }
+    }
+  }
+
   /** Show each interaction button only while the hero stands near its spot. */
   private refreshInteractionButtons(): void {
     const world = this.mapLayout.world;
@@ -491,16 +501,7 @@ export class AdventureScene extends Phaser.Scene {
     let slot = 0;
     for (const row of this.interactionButtons) {
       const container = row.button.container;
-      if (this.encounter.isInteractionDone(row.target)) {
-        for (const marker of this.interactionMarkers) {
-          if (
-            marker.active &&
-            marker.getData("interactionId") === row.target.id
-          ) {
-            marker.destroy();
-          }
-        }
-      }
+      this.clearInteractionMarkers(row.target);
       if (!container.active) continue;
       const show = available.has(row.target);
       container.setVisible(show);
