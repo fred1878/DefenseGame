@@ -404,6 +404,7 @@ window.CONFIG_VALIDATE = (() => {
     "repairHpPct",
     "repairChargePct",
     "structureWinWearPct",
+    "wearVisuals",
     "yardUnlockNight",
     "maxStructuresByYardLevel",
     "tierByYardLevel",
@@ -523,10 +524,33 @@ window.CONFIG_VALIDATE = (() => {
       }
     }
 
+    const wear = doc.wearVisuals;
+    if (wear && typeof wear === "object") {
+      const keys = ["scuffedBelowPct", "crackedBelowPct", "crumblingBelowPct"];
+      for (const key of keys) {
+        if (!(key in wear)) out.push({ path: `wearVisuals.${key}`, message: "is required by boot" });
+        const v = wear[key];
+        if (Number.isFinite(v) && !(v > 0 && v < 100)) {
+          out.push({ path: `wearVisuals.${key}`, message: "must be a percent above 0 and below 100" });
+        }
+      }
+      if (
+        Number.isFinite(wear.scuffedBelowPct) &&
+        Number.isFinite(wear.crackedBelowPct) &&
+        Number.isFinite(wear.crumblingBelowPct) &&
+        !(wear.scuffedBelowPct > wear.crackedBelowPct && wear.crackedBelowPct > wear.crumblingBelowPct)
+      ) {
+        out.push({ path: "wearVisuals", message: "thresholds must decrease: scuffedBelowPct > crackedBelowPct > crumblingBelowPct" });
+      }
+    }
+
     for (const [id, t] of Object.entries(doc.types || {})) {
       if (!t || typeof t !== "object") continue;
       const levels = Array.isArray(t.levels) ? t.levels : [];
       if (typeof t.solid !== "boolean") out.push({ path: `types.${id}.solid`, message: "must be true or false" });
+      if (t.wearStyle !== undefined && !["full", "tint", "none"].includes(t.wearStyle)) {
+        out.push({ path: `types.${id}.wearStyle`, message: "must be full, tint or none" });
+      }
       if (!Number.isInteger(t.w) || !Number.isInteger(t.h) || !(t.w > 0) || !(t.h > 0)) {
         out.push({ path: `types.${id}.w`, message: "footprint must be whole tiles" });
       }
