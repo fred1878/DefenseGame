@@ -1,4 +1,5 @@
 import { getDayActivitiesConfig } from "../../content/dayActivitiesConfig";
+import { reverseSiegePlaceName } from "../../content/reverseSiegePlaces";
 import type { DataStore } from "../../core/data/DataStore";
 import { effectiveWallHpMax } from "../../systems/applyNightBuffMods";
 import type { CampaignNightLossReason } from "../../systems/nightEndMessaging";
@@ -35,7 +36,7 @@ export type DefenseRunModeStrategy = {
   readonly kind: DefenseRunModeKind;
   hudHeader(ctx: DefenseRunModeContext): string;
   /** Top-HUD subtitle under the header. */
-  readonly hudSubtitle: string;
+  readonly hudSubtitle: string | ((ctx: DefenseRunModeContext) => string);
   /** Run won/lost by the normal rules (or an E2E force-win). */
   endNight(
     ctx: DefenseRunModeContext,
@@ -121,7 +122,7 @@ function reverseSiegeHudHeader(ctx: DefenseRunModeContext): string {
 
 const REVERSE_SIEGE: DefenseRunModeStrategy = {
   kind: "reverseSiege",
-  hudSubtitle: "Market street",
+  hudSubtitle: (ctx) => reverseSiegePlaceName(ctx.run.reverseSiegeActivityId),
   hudHeader: reverseSiegeHudHeader,
   endNight: (ctx, won, lossReason) =>
     runDefenseReverseSiegeEnd(ctx.nightEnd(), {

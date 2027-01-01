@@ -2,6 +2,7 @@ import dayActivitiesJson from "../../public/data/day_activities.json";
 import questsJson from "../../public/data/quests.json";
 import dayRewardProfilesJson from "../../public/data/day_reward_profiles.json";
 import dayShopsJson from "../../public/data/day_shops.json";
+import permanentsJson from "../../public/data/permanents.json";
 import { setDayActivitiesConfig } from "../content/dayActivitiesConfig";
 import { setQuestsConfig } from "../content/questsConfig";
 import { normalizeQuests } from "../core/data/normalizeQuests";
@@ -10,6 +11,8 @@ import { setDayShopsConfig } from "../content/dayShopsConfig";
 import { normalizeDayActivities } from "../core/data/normalizeDayActivities";
 import { normalizeDayRewardProfiles } from "../core/data/normalizeDayRewardProfiles";
 import { normalizeDayShops } from "../core/data/normalizeDayShops";
+import { normalizePermanents } from "../core/data/normalizePermanents";
+import { setPermanentsConfig } from "../content/permanentsConfig";
 import type { SaveGame } from "../core/save/saveTypes";
 import * as dayRules from "./dayRules";
 
@@ -31,6 +34,7 @@ function ensureDayCatalogs(): void {
   setQuestsConfig(normalizeQuests(questsJson));
   setDayRewardProfilesConfig(normalizeDayRewardProfiles(dayRewardProfilesJson));
   setDayShopsConfig(normalizeDayShops(dayShopsJson));
+  setPermanentsConfig(normalizePermanents(permanentsJson));
 }
 
 /**

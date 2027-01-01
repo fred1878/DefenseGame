@@ -410,7 +410,7 @@
       "nightMax": 22,
       "cooldownNights": 2,
       "mapSize": "large",
-      "defenseMapId": "town-market-street",
+      "defenseMapId": "town-lantern-lane",
       "defenseEncounterId": "reverse_siege_press",
       "rewards": [
         { "kind": "gold", "amountNightScale": 55 },
