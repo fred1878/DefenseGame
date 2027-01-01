@@ -141,6 +141,7 @@ export class AdventureScene extends Phaser.Scene {
     button: TouchButtonHandle;
   }[] = [];
   private interactionMarkers: Phaser.GameObjects.GameObject[] = [];
+  private fxHitboxes: FxHitboxOverlay | null = null;
   private mapLayout!: AdventureMapLayout;
   private enemyCounts: Map<string, number> | null = null;
   private countsStale = true;
