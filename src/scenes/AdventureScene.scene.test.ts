@@ -1383,7 +1383,8 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
           expect(
             Math.hypot(velocity?.x ?? 0, velocity?.y ?? 0),
           ).toBeGreaterThan(0);
-          enemy.sprite.setPosition(ally.sprite.x + 20, ally.sprite.y);
+          // Stand on the ally, well away from the hero beside it.
+          enemy.sprite.setPosition(ally.sprite.x, ally.sprite.y + 6);
           enemy.sprite.body?.reset(enemy.sprite.x, enemy.sprite.y);
           expect(stage.pickEnemyTarget(enemy).allyId).toBe(ally.id);
           const allyHp = ally.damageable.hp;
@@ -1720,6 +1721,45 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
         ] !== undefined,
       { maxFrames: 600 },
     );
+  });
+
+  it("shows a Defeat outcome card after a wipe, then returns to Town", async () => {
+    stageCommittedMistHunt(14);
+    const adv = await enterMistHunt();
+    adv.e2eSetAutoAttackEnabled(false);
+    await h().stepUntil(
+      () => adv.e2eGetUiTapTargets()["adventure-outcome-card"] !== undefined,
+      { maxFrames: 2400 },
+    );
+    expect(findText(adv, "DEFEAT")).not.toBeNull();
+    expect(h().game.scene.isActive("Town")).toBe(false);
+    tapTown(h(), adv as unknown as TownScene, "adventure-outcome-card");
+    await h().stepUntil(() => h().game.scene.isActive("Town"), {
+      maxFrames: 600,
+    });
+  });
+
+  it("hides objective buttons until the hero is near, and marks their spots", async () => {
+    stageCommittedMistHunt(1000);
+    const adv = await enterMistHunt();
+    adv.e2eSetAutoAttackEnabled(false);
+    h().step(3);
+    const targets = () => adv.e2eGetUiTapTargets();
+    expect(targets()["adventure-use-trigger-lanternPostsLit"]).toBeUndefined();
+    expect(targets()["adventure-use-interactable-grove_cache"]).toBeUndefined();
+    expect(findText(adv, /Light lantern posts to draw out/)).not.toBeNull();
+    moveHeroToInteraction(adv, "lanternPostsLit");
+    h().step(3);
+    expect(targets()["adventure-use-trigger-lanternPostsLit"]).toBeDefined();
+    expect(targets()["adventure-use-interactable-grove_cache"]).toBeUndefined();
+    tapInteractionButton(adv, "adventure-use-trigger-lanternPostsLit");
+    h().step(3);
+    expect(targets()["adventure-use-trigger-lanternPostsLit"]).toBeUndefined();
+    tapText(h(), adv, "Flee");
+    tapTown(h(), adv as unknown as TownScene, "adventure-outcome-card");
+    await h().stepUntil(() => h().game.scene.isActive("Town"), {
+      maxFrames: 600,
+    });
   });
 
   it("shows a Fled outcome card before returning to Town", async () => {

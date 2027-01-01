@@ -381,9 +381,8 @@ export class SaveMenuPanel {
   /** Blank slot: Start New Save moves right of Save; otherwise full width. */
   private layoutStartNew(blank: boolean): void {
     const buttons = this.layout.buttons;
-    const startNew = buttons.find((b) => b.id === "startNew");
-    const save = buttons.find((b) => b.id === "save");
-    if (!startNew || !save) return;
+    const startNew = buttons.find((b) => b.id === "startNew")!;
+    const save = buttons.find((b) => b.id === "save")!;
     if (blank) {
       const left = save.x + save.width + 8;
       const right = startNew.x + startNew.width;

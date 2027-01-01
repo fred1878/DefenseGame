@@ -330,6 +330,7 @@ export class AdventureScene extends Phaser.Scene {
     });
     this.playerHpText = mapView.playerHpText;
     this.finished = false;
+    this.fled = false;
     const introKey = adventureMapArtKey(this.boot.map.id);
     if (
       !this.transition &&
@@ -397,7 +398,8 @@ export class AdventureScene extends Phaser.Scene {
     this.interactionMarkers = [];
     const markerWorld = adventureMapLayout(this.boot.map).world;
     this.encounter.interactionTargets().forEach((target, index) => {
-      if ((target.mapId ?? this.boot.map.id) !== this.boot.map.id) return;
+      if (target.mapId !== undefined && target.mapId !== this.boot.map.id)
+        return;
       const pos = adventureInteractionPosition(index);
       const button = createTouchButton(
         this,
@@ -431,8 +433,7 @@ export class AdventureScene extends Phaser.Scene {
     target: AdventureInteractionTarget,
     world: { x: number; y: number; w: number; h: number },
   ): void {
-    if (this.encounter.isInteractionDone(target)) return;
-    const at = target.at ?? { x: 0.5, y: 0.5 };
+    const at = target.at!;
     const x = world.x + at.x * world.w;
     const y = world.y + at.y * world.h;
     const radius = worldUnit(ADVENTURE_INTERACT_RADIUS_WU, this.registry);
@@ -475,6 +476,16 @@ export class AdventureScene extends Phaser.Scene {
     let slot = 0;
     for (const row of this.interactionButtons) {
       const container = row.button.container;
+      if (this.encounter.isInteractionDone(row.target)) {
+        for (const marker of this.interactionMarkers) {
+          if (
+            marker.active &&
+            marker.getData("interactionId") === row.target.id
+          ) {
+            marker.destroy();
+          }
+        }
+      }
       if (!container.active) continue;
       const show = available.has(row.target);
       container.setVisible(show);
@@ -484,13 +495,6 @@ export class AdventureScene extends Phaser.Scene {
         if (!container.input?.enabled) container.setInteractive();
       } else if (container.input?.enabled) {
         container.disableInteractive();
-      }
-      if (this.encounter.isInteractionDone(row.target)) {
-        for (const marker of this.interactionMarkers) {
-          if (marker.getData("interactionId") === row.target.id) {
-            marker.destroy();
-          }
-        }
       }
     }
   }

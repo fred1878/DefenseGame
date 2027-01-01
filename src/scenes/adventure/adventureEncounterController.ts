@@ -38,6 +38,7 @@ export type AdventureInteractionTarget =
   | (AdventureInteractionTargetBase & { kind: "interactable" })
   | (AdventureInteractionTargetBase & { kind: "exit" });
 
+
 type AdventureInteractionTargetBase = {
   id: string;
   label: string;
@@ -162,7 +163,7 @@ function buildInteractionTargets(
   const points = encounter.interactionPoints ?? {};
   const place = (id: string) => {
     const point = points[id];
-    return point ? { x: point.x, y: point.y } : undefined;
+    return point ? { x: point.x, y: point.y } : { x: 0.5, y: 0.5 };
   };
   const triggers = new Set<string>();
   for (const group of encounter.groups) {
@@ -347,7 +348,7 @@ export class AdventureEncounterController {
     return this.targets.filter((target) => {
       if (target.mapId !== mapId || this.isInteractionDone(target))
         return false;
-      const spot = toWorld(target.at ?? { x: 0.5, y: 0.5 });
+      const spot = toWorld(target.at!);
       return Math.hypot(hero.x - spot.x, hero.y - spot.y) <= radiusPx;
     });
   }

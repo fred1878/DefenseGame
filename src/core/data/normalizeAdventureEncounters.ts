@@ -24,6 +24,7 @@ export const ADVENTURE_ENCOUNTER_ROW_BOOT_KEYS = [
   "groups",
   "chests",
   "lootOnComplete",
+  "interactionPoints",
 ] as const;
 export const ADVENTURE_ENCOUNTER_OBJECTIVE_BOOT_KEYS = [
   "kind",

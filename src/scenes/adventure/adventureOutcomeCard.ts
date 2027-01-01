@@ -129,7 +129,7 @@ export function showAdventureOutcomeCard(
     dismissed = true;
     timer?.remove(false);
     timer = null;
-    for (const obj of objects) if (obj.active) obj.destroy();
+    for (const obj of objects) obj.destroy();
     input.onDismiss();
   };
   scrim.once("pointerdown", dismiss);
