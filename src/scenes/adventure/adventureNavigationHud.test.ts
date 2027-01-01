@@ -252,10 +252,40 @@ describe("AdventureNavigationHud class", () => {
           { x: 0.9, y: 0.1 },
         ],
       ],
+      landmarks: [
+        {
+          sprite: "assets/adventure/landmarks/military_camp_tent.webp",
+          x: 0.3,
+          y: 0.3,
+          w: 140,
+          h: 120,
+          solid: true,
+          poi: true,
+        },
+        {
+          sprite: "assets/adventure/landmarks/standing_stone_circle.webp",
+          x: 0.6,
+          y: 0.6,
+          w: 160,
+          h: 160,
+          solid: false,
+          poi: true,
+        },
+        {
+          sprite: "assets/adventure/landmarks/fallen_log.webp",
+          x: 0.8,
+          y: 0.8,
+          w: 96,
+          h: 64,
+          solid: false,
+        },
+      ],
     };
     const world = adventureWorldRect(map);
     const hud = new AdventureNavigationHud(scene, map, world);
     expect(graphicsList[0]!.strokePath).toHaveBeenCalledTimes(1);
+    expect(graphicsList[0]!.fillRect).toHaveBeenCalledTimes(1);
+    expect(graphicsList[0]!.fillTriangle).toHaveBeenCalledTimes(4);
 
     const snap = {
       scroll: { x: 0, y: 0 },

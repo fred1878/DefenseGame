@@ -514,6 +514,12 @@ Some activities use **more than one** `adventureMapId` in sequence. Player clear
 
 Single-map activities (`mist_hunt`, `quarry_run`, …) keep one `adventureMapId` and one location.
 
+### Map polish: streets, verges and points of interest
+
+- **Cinderford streets** (`adv-hamlet-gate`, `adv-lost-hamlet`, `adv-hamlet-reliquary`): dense medieval town blocks (townhouses, cottages, ruined chapel walls, market stalls, barricades, tavern signposts and village wells) frame narrow 2–3 hero-width crooked lanes and open into combat plazas, with every entry, spawn zone and exit verified reachable by A*.
+- **Themed edge scenery (verge)**: narrow and small maps surround the playable strip with a non-playable themed verge (continuous boundary props such as hedgerows, dock pilings or stone walls, denser clustered props and ground decor, peeking landmarks, and a soft multi-band themed shadow gradient) without altering collision.
+- **Large-map points of interest & minimap**: multi-screen maps preserve hero movement speed and `actorScale` while placing landmark POI clusters roughly every screen of travel. Solid landmarks sketch lightly onto the multi-screen minimap, and landmarks marked `poi: true` render as teal diamond POI markers.
+
 ### Runtime
 
 - **`AdventureScene`** (lazy-loaded): top-down real-time like Defense, but win condition is **node/area objectives**, not `townWallHp`.

@@ -542,8 +542,25 @@ describe("narrow and small map verge backdrop", () => {
     const existing = new Set<string>([
       adventureTilesetKey("assets/adventure/tilesets/road.webp"),
       adventurePropKey("assets/adventure/props/pine_stump.webp"),
+      adventurePropKey("assets/adventure/props/hedgerow_bush.webp"),
+      adventurePropKey("assets/adventure/landmarks/ancient_oak_tree.webp"),
+      adventurePropKey("assets/adventure/landmarks/burned_cottage_ruin.webp"),
+      adventurePropKey("assets/adventure/landmarks/overturned_coach.webp"),
+      adventurePropKey("assets/adventure/landmarks/fallen_log.webp"),
+      adventurePropKey("assets/adventure/landmarks/roadside_gallows_sign.webp"),
       adventurePropKey("assets/adventure/decor/grass_tuft.webp"),
     ]);
+    const narrowPreload = adventurePreloadEntries({
+      id: "fixture-narrow-preload",
+      locationLabel: "Narrow Preload",
+      spawnZones: [],
+      size: { cols: 24, rows: 10 },
+      tileset: "assets/adventure/tilesets/road.webp",
+      propSprites: ["assets/adventure/props/pine_stump.webp"],
+    });
+    expect(
+      narrowPreload.some(([, p]) => p.endsWith("hedgerow_bush.webp")),
+    ).toBe(true);
     const images: Array<{ key: string; depth?: number }> = [];
     const graphicsFillRects: number[][] = [];
     const makeG = () => {

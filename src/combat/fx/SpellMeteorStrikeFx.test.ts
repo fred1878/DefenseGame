@@ -30,6 +30,7 @@ function mockScene() {
         sprite.setBlendMode = chain;
         sprite.setAlpha = chain;
         sprite.setDisplaySize = chain;
+        sprite.setOrigin = chain;
         return sprite;
       }),
     },

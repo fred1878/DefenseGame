@@ -149,6 +149,8 @@ import {
 } from "./defense/DefenseSceneLifecycle";
 import { getDataStore } from "../core/registryKeys";
 import type { DefenseDebugOverlays } from "./defense/DefenseDebugOverlays";
+import { FxHitboxOverlay } from "../debug/FxHitboxOverlay";
+import { fxHitboxOverlayEnabled } from "../debug/fxHitboxOverlayFlag";
 
 import type { DefenseWaveProgress } from "./defense/DefenseSpawnPlan";
 import {
@@ -215,6 +217,7 @@ export class DefenseScene extends Phaser.Scene {
   /** Rock footprints only; structures enter the nav grid separately. */
   private rockBlockers: DefenseObstacleRect[] = [];
   private debugOverlays!: DefenseDebugOverlays;
+  private fxHitboxes: FxHitboxOverlay | null = null;
   private targetIndicator!: TargetIndicator;
   debugBtn!: TouchButtonHandle;
   potionBtn?: TouchButtonHandle;
@@ -508,6 +511,11 @@ export class DefenseScene extends Phaser.Scene {
         this.spellDirector = handles.services.spellDirector;
         this.frameHost = handles.services.frameHost;
         this.debugOverlays = handles.services.debugOverlays;
+        // Dev-only ?hitboxes=1: outline gameplay hit areas over the effect art.
+        if (fxHitboxOverlayEnabled()) {
+          this.fxHitboxes = new FxHitboxOverlay(this);
+          this.registerWorldDraw(this.fxHitboxes.graphics());
+        }
     }
   }
 
@@ -560,6 +568,13 @@ export class DefenseScene extends Phaser.Scene {
     this.updateTalentFeedback();
 
     this.debugOverlays.draw(delta);
+    this.fxHitboxes?.draw(delta, {
+      groundZones: this.run.spellGroundZones,
+      projectiles: this.run.projectiles,
+      enemyProjectiles: this.run.enemyProjectiles,
+      enemies: this.run.enemies,
+      iceWalls: this.run.iceWallExpires,
+    });
     this.minimap.draw(
       this.minimapLayout,
       this.run.player.sprite.x,
