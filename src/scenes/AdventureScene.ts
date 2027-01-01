@@ -66,6 +66,7 @@ import {
   adventurePreloadEntries,
   drawAdventureMap,
   drawAdventureViewportFrame,
+  keepAdventureBakedGroundOnRestart,
 } from "./adventure/adventureMapView";
 import {
   adventureCameraScroll,
@@ -633,6 +634,7 @@ export class AdventureScene extends Phaser.Scene {
     };
     const cam = this.cameras.main;
     cam.once("camerafadeoutcomplete", () => {
+      keepAdventureBakedGroundOnRestart(this);
       this.scene.restart(nextData);
     });
     cam.fadeOut(220, 10, 16, 14);
