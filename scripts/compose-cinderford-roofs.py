@@ -13,18 +13,18 @@ Sources (all under public/assets/adventure/landmarks/):
 Outputs under public/assets/adventure/landmarks/:
   - roof_ew_{teal,plum,slate,grey}.webp  (96x96 seamless E-W double-pitched roof bay)
   - roof_ns_{teal,plum,slate,grey}.webp  (64x96 seamless N-S double-pitched roof bay)
-  - roof_chimney_{a,b}.webp              (36x36 frames, roof-grounded chimneys)
+  - roof_chimney_{a,b}.webp              (24x24 tightly cropped, roof-grounded chimneys; existing images are preserved)
 """
 
 import json
 import sys
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageEnhance, ImageOps
+from PIL import Image, ImageEnhance, ImageOps
 
 REPO = Path(__file__).resolve().parent.parent
 LANDMARKS = REPO / "public" / "assets" / "adventure" / "landmarks"
 MAPS = REPO / "public" / "data" / "adventure-maps.json"
-CHIMNEY_SOURCE = REPO / "scripts" / "assets" / "cinderford-chimney-source.webp"
+CHIMNEY_DRAW_SIZE = 26
 RIDGE_H = 6
 EW_SIZE = (96, 96)
 NS_SOURCE_SIZE = (96, 64)  # rotated 90 degrees counter-clockwise for N-S roofs
@@ -218,68 +218,6 @@ def build_pitched_roof(
     return out
 
 
-def build_chimney_native_a(source: Image.Image) -> Image.Image:
-    rows = [0, 1, 2, 3, 4, 4, 3, 4, 4]
-    native = Image.new("RGBA", (11, len(rows)), (0, 0, 0, 0))
-    for i, y in enumerate(rows):
-        native.paste(source.crop((0, y, 11, y + 1)), (0, i))
-    return native
-
-
-def build_chimney(source: Image.Image, variant: str) -> Image.Image:
-    """Use only the masonry cropped from the original facade chimneys, extend the
-    shaft with the same brick courses, upscale by an integer factor and add a
-    contact shadow."""
-    native = build_chimney_native_a(source)
-    if variant == "b":
-        # Darker variant with the timber chimney's brick colours and capped shape.
-        def luma(px):
-            return 0.299 * px[0] + 0.587 * px[1] + 0.114 * px[2]
-
-        palette = sorted(
-            {
-                source.getpixel((x, y))
-                for y in range(0, 4)
-                for x in range(11, 17)
-                if source.getpixel((x, y))[3]
-            },
-            key=luma,
-        )
-        for y in range(native.height):
-            for x in range(native.width):
-                px = native.getpixel((x, y))
-                if px[3] and luma(px) >= 35:
-                    t = max(0.0, min(1.0, (luma(px) - 35) / 105))
-                    # Avoid the darkest timber shade for the brick faces.
-                    idx = 1 + round(t * (len(palette) - 2))
-                    native.putpixel((x, y), palette[idx])
-
-    scale = 3
-    scaled = native.resize(
-        (native.width * scale, native.height * scale), Image.Resampling.NEAREST
-    )
-    # Square frame; placement uses the actual masonry bounds inside it.
-    size = 36
-    out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    ox = (size - scaled.width) // 2
-    oy = (size - scaled.height) // 2 - 1
-    shadow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(shadow)
-    inset = 3
-    draw.rectangle(
-        (
-            max(0, ox + inset - 1),
-            oy + scaled.height - 2,
-            min(size - 1, ox + scaled.width - inset + 1),
-            min(size - 1, oy + scaled.height + 2),
-        ),
-        fill=(10, 11, 16, 175),
-    )
-    out.alpha_composite(shadow)
-    out.alpha_composite(scaled, (ox, oy))
-    return out
-
-
 def remove_facade_chimneys() -> None:
     """Remove chimneys painted on the front eaves of the facade sprites.
     Chimneys are placed only as separate landmarks on the roof ridges."""
@@ -308,14 +246,6 @@ def remove_facade_chimneys() -> None:
     timber.save(
         LANDMARKS / "terrace_facade_timber.webp", "WEBP", lossless=True, exact=True
     )
-
-
-def write_chimneys() -> None:
-    source = Image.open(CHIMNEY_SOURCE).convert("RGBA")
-    for variant in ("a", "b"):
-        build_chimney(source, variant).save(
-            LANDMARKS / f"roof_chimney_{variant}.webp", "WEBP", lossless=True, exact=True
-        )
 
 
 Rect = tuple[float, float, float, float]
@@ -366,9 +296,18 @@ def chimney_position(
 ) -> dict:
     left, top, right, bottom = landmark_rect(roof, width, height)
     sprite = load_rgba(chimney["sprite"].split("/")[-1])
-    sw, sh = sprite.size
-    body = sprite.getchannel("A").point(lambda a: 255 if a == 255 else 0).getbbox()
-    vis = sprite.getbbox()
+    sw = sh = CHIMNEY_DRAW_SIZE
+    sx, sy = sw / sprite.width, sh / sprite.height
+
+    def scaled(bounds: tuple[int, int, int, int] | None) -> Rect:
+        if bounds is None:
+            raise ValueError(f"Empty chimney sprite: {chimney['sprite']}")
+        return bounds[0] * sx, bounds[1] * sy, bounds[2] * sx, bounds[3] * sy
+
+    body = scaled(
+        sprite.getchannel("A").point(lambda a: 255 if a == 255 else 0).getbbox()
+    )
+    vis = scaled(sprite.getbbox())
     out = dict(chimney)
     out["w"], out["h"] = sw, sh
     ridge_a, ridge_b = roof_ridge(roof, width, height)
@@ -516,7 +455,6 @@ def main() -> None:
         ns.save(LANDMARKS / f"roof_ns_{name}.webp", "WEBP", lossless=True)
         print(f"Wrote roof_ew_{name}.webp ({ew.size}) and roof_ns_{name}.webp ({ns.size})")
     remove_facade_chimneys()
-    write_chimneys()
 
 
 if __name__ == "__main__":
