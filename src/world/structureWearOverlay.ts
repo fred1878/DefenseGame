@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import type {
   StructureTypeId,
+  StructureWearAppearance,
   StructureWearMaterial,
 } from "../structures/structureTypes";
 import { getStructuresConfig } from "../structures/structuresConfig";
@@ -148,7 +149,7 @@ type WearView = {
   overlay: Phaser.GameObjects.Image | null;
   stage: number;
   baseKey: string;
-  material: StructureWearMaterial;
+  material: StructureWearAppearance;
   spikeWarn: boolean;
 };
 
@@ -229,7 +230,7 @@ export class StructureWearViews {
     body: ArtLike,
     stage: number,
     flashing: boolean,
-    material: StructureWearMaterial,
+    material: StructureWearAppearance,
   ): void {
     const baseKey = body.texture.key;
     if (
@@ -242,7 +243,7 @@ export class StructureWearViews {
       view.material = material;
       view.overlay?.destroy();
       view.overlay = null;
-      if (stage > 0) {
+      if (stage > 0 && material !== "tint") {
         const key = ensureWearOverlayTexture(
           this.scene,
           baseKey,

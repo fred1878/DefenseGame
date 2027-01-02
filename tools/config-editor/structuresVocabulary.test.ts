@@ -77,17 +77,17 @@ describe("Config Studio structures wearMaterial", () => {
         .validate("structures.json", shipped)
         .filter((i) => i.path === "types.powder_keg.wearMaterial")
         .map((i) => i.message);
-    expect(shipped.types.powder_keg.wearMaterial).toBe("barrel");
+    expect(shipped.types.powder_keg.wearMaterial).toBe("tint");
     expect(issues()).toEqual([]);
-    for (const good of ["stone", "wood", "metal", "barrel"]) {
+    for (const good of ["stone", "wood", "metal", "tint"]) {
       shipped.types.powder_keg.wearMaterial = good;
       expect(issues()).toEqual([]);
     }
     delete shipped.types.powder_keg.wearMaterial;
     expect(issues()).toEqual([]);
-    for (const bad of ["tint", "none", false, 0, null]) {
+    for (const bad of ["barrel", "none", false, 0, null]) {
       shipped.types.powder_keg.wearMaterial = bad;
-      expect(issues()).toContain("must be stone, wood, metal or barrel");
+      expect(issues()).toContain("must be stone, wood, metal or tint");
     }
   });
 });

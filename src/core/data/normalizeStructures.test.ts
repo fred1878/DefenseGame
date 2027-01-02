@@ -191,7 +191,7 @@ describe("normalizeStructures wearMaterial", () => {
 
   it("ships each solid type with its material", () => {
     const cfg = normalizeStructures(raw);
-    expect(cfg.types.powder_keg.wearMaterial).toBe("barrel");
+    expect(cfg.types.powder_keg.wearMaterial).toBe("tint");
     expect(cfg.types.wall.wearMaterial).toBe("stone");
     expect(cfg.types.palisade.wearMaterial).toBe("wood");
     expect(cfg.types.arrow_turret.wearMaterial).toBe("wood");
@@ -199,8 +199,8 @@ describe("normalizeStructures wearMaterial", () => {
     expect(cfg.types.catapult.wearMaterial).toBe("wood");
   });
 
-  it("accepts stone, wood, metal and barrel, or none, and rejects anything else", () => {
-    for (const good of ["stone", "wood", "metal", "barrel"]) {
+  it("accepts stone, wood, metal and tint, or none, and rejects anything else", () => {
+    for (const good of ["stone", "wood", "metal", "tint"]) {
       expect(
         normalizeStructures(withMaterial(good)).types.powder_keg.wearMaterial,
       ).toBe(good);
@@ -211,7 +211,7 @@ describe("normalizeStructures wearMaterial", () => {
     expect(
       normalizeStructures(omitted).types.powder_keg.wearMaterial,
     ).toBeUndefined();
-    for (const bad of ["tint", "none", false, 0, null]) {
+    for (const bad of ["barrel", "none", false, 0, null]) {
       expect(() => normalizeStructures(withMaterial(bad))).toThrow(
         /structures\.types\.powder_keg\.wearMaterial/,
       );

@@ -481,7 +481,7 @@ describe("StructureWearViews", () => {
     expect(spike.angle).toBe(SPIKE_WARNING_ANGLE);
   });
 
-  it("draws barrel wear on a powder keg as it wears, and its spike still warns", () => {
+  it("only darkens a powder keg as it wears, and its spike still warns", () => {
     const keg = fakeImage("structure_palisade_l1");
     const spike = fakeImage("structure_spike_trap");
     const wall = fakeImage("structure_palisade_l1");
@@ -511,10 +511,8 @@ describe("StructureWearViews", () => {
       expect(keg.tint).toBe(tint);
       expect(spike.angle).toBe(0);
     }
-    expect(f.overlays.map((o) => o.texture.key)).toEqual([
-      "structure_wear_barrel_1_structure_palisade_l1",
-      "structure_wear_barrel_2_structure_palisade_l1",
-    ]);
+    expect(f.overlays).toEqual([]);
+    expect(f.created).toEqual([]);
     keg.setTint(0xffb0a0);
     v.sync(
       [solid("k", 20, { typeId: "powder_keg" }), mounted],
@@ -528,9 +526,8 @@ describe("StructureWearViews", () => {
     keg.clearTint();
     v.sync([solid("k", 20, { typeId: "powder_keg" }), mounted], art);
     expect(keg.tint).toBe(WEAR_TINT[3]);
-    expect(f.overlays[2]!.texture.key).toBe(
-      "structure_wear_barrel_3_structure_palisade_l1",
-    );
+    expect(f.overlays).toEqual([]);
+    expect(f.created).toEqual([]);
 
     v.sync(
       [solid("k", 100, { typeId: "powder_keg" }), solid("a", 20), mounted],
@@ -557,6 +554,13 @@ describe("StructureWearViews", () => {
     expect(f.overlays[1]!.texture.key).toBe(
       "structure_wear_wood_2_structure_palisade_l1",
     );
+    setStructuresConfig(
+      structuresFixture({ types: { palisade: { wearMaterial: "tint" } } }),
+    );
+    v.sync([solid("a", 40)], art);
+    expect(f.overlays[1]!.destroyed).toBe(true);
+    expect(f.overlays).toHaveLength(2);
+    expect(body.tint).toBe(WEAR_TINT[2]);
   });
 
   it("destroys overlays of removed structures and on destroy", () => {

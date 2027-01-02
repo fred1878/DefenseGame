@@ -59,13 +59,16 @@ export type StructureLevelStats = {
   triggerWu?: number | undefined;
 };
 
-export const STRUCTURE_WEAR_MATERIALS = [
-  "stone",
-  "wood",
-  "metal",
-  "barrel",
-] as const;
+export const STRUCTURE_WEAR_MATERIALS = ["stone", "wood", "metal"] as const;
 export type StructureWearMaterial = (typeof STRUCTURE_WEAR_MATERIALS)[number];
+
+/** A material's wear marks, or "tint" for darkening only. */
+export const STRUCTURE_WEAR_APPEARANCES = [
+  ...STRUCTURE_WEAR_MATERIALS,
+  "tint",
+] as const;
+export type StructureWearAppearance =
+  (typeof STRUCTURE_WEAR_APPEARANCES)[number];
 
 export type StructureDef = {
   label: string;
@@ -90,10 +93,10 @@ export type StructureDef = {
   wonNightChargeWearPct?: number | undefined;
   /**
    * Material whose wear marks a worn structure of this type shows: stone
-   * chips and cracks, wood splinters and splits, metal dents and scratches,
-   * or barrel stave splits and loose hoops. Absent: stone.
+   * chips and cracks, wood splinters and splits, or metal dents and scratches.
+   * "tint" only darkens the structure, with no marks. Absent: stone.
    */
-  wearMaterial?: StructureWearMaterial | undefined;
+  wearMaterial?: StructureWearAppearance | undefined;
 };
 
 export type BreachConfig = {

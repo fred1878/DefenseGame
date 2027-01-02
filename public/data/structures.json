@@ -148,7 +148,7 @@
       "w": 1,
       "h": 1,
       "solid": true,
-      "wearMaterial": "barrel",
+      "wearMaterial": "tint",
       "yardLevel": 2,
       "maxPerLayout": 4,
       "heroDetonateMul": 1.5,

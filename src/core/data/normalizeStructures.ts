@@ -1,6 +1,6 @@
 import {
   STRUCTURE_TYPE_IDS,
-  STRUCTURE_WEAR_MATERIALS,
+  STRUCTURE_WEAR_APPEARANCES,
   type BreachConfig,
   type StructureDef,
   type StructureLevelStats,
@@ -240,7 +240,7 @@ function normalizeType(id: string, raw: unknown): StructureDef {
   if (r.wearMaterial !== undefined) {
     def.wearMaterial = requireOneOf(
       r.wearMaterial,
-      STRUCTURE_WEAR_MATERIALS,
+      STRUCTURE_WEAR_APPEARANCES,
       `${path}.wearMaterial`,
     );
   }

@@ -7,9 +7,7 @@
  *   chunks missing from the edges;
  * - wood: splinters along the grain with a pale lifted fibre, split planks,
  *   diagonal gouges and snapped-off stake tips;
- * - metal: dents with a lit rim, bright scratches and bent plate edges;
- * - barrel: split staves, a dented top rim, a hoop that slips down and
- *   breaks, and powder specks leaking out at the worse stages.
+ * - metal: dents with a lit rim, bright scratches and bent plate edges.
  *
  * One 64 px tile of marks per wear stage, in the structure palette. The marks
  * are deterministic for a seed, so a tile always wears the same way.
@@ -32,9 +30,6 @@ const LIP: Rgba = [0x84, 0x83, 0x82, 220];
 const STONE: Rgba = [0x6a, 0x65, 0x61, 230];
 const WOOD_LIT: Rgba = [0x85, 0x7b, 0x61, 235];
 const WOOD_MID: Rgba = [0x73, 0x63, 0x54, 230];
-const HOOP: Rgba = [0x44, 0x43, 0x45, 255];
-const HOOP_DARK: Rgba = [0x25, 0x26, 0x2b, 255];
-const POWDER: Rgba = [0x5e, 0x4e, 0x43, 255];
 const METAL: Rgba = [0x53, 0x6c, 0x80, 230];
 
 /** Small deterministic hash to [0, 1). */
@@ -272,94 +267,6 @@ const paintWood: Painter = (pen, stage, seed) => {
   gouge(pen, 24, 48, 8);
 };
 
-// --------------------------------------------------------------- barrel
-
-/** A stave split open: a dark gap with a pale splintered edge. */
-function staveSplit(pen: Pen, x: number, y0: number, y1: number): void {
-  for (let y = y0; y < y1; y++) {
-    pen(x, y, HOLE);
-    pen(x + 1, y, HOLE);
-    pen(x + 2, y, WOOD_LIT);
-  }
-}
-
-/** A short crack along a stave. */
-function staveCrack(
-  pen: Pen,
-  x: number,
-  y0: number,
-  len: number,
-  seed: number,
-): void {
-  for (const [cx, cy] of jagged(x, y0, len, seed, 1)) {
-    pen(cx, cy, HOLE);
-    pen(cx + 1, cy, WOOD_LIT);
-  }
-}
-
-/** A hoop that slipped down and sits lower, tilted, with a broken gap. */
-function looseHoop(
-  pen: Pen,
-  y: number,
-  drop: number,
-  gap: readonly [number, number],
-): void {
-  const x0 = 13;
-  const x1 = 51;
-  for (let x = x0; x < x1; x++) {
-    if (x >= gap[0] && x < gap[1]) continue;
-    const sag = Math.round(drop * (0.4 + (0.6 * (x - x0)) / (x1 - x0)));
-    pen(x, y + sag, HOOP);
-    pen(x, y + sag + 1, HOOP_DARK);
-    pen(x, y + sag + 2, LIP);
-  }
-}
-
-/** A dent in the top rim. */
-function dentRim(pen: Pen, cx: number, y: number): void {
-  for (let ox = -4; ox <= 4; ox++) {
-    const d = Math.floor(Math.abs(ox) / 2);
-    pen(cx + ox, y + d, HOLE);
-    pen(cx + ox, y + d + 1, DARK);
-  }
-  for (let ox = -3; ox <= 3; ox++) {
-    pen(cx + ox, y + 3 + Math.floor(Math.abs(ox) / 2), WOOD_LIT);
-  }
-}
-
-/** Powder leaking out around the foot of the barrel. */
-function powderSpecks(pen: Pen, n: number, seed: number): void {
-  for (let i = 0; i < n; i++) {
-    const x = 12 + jitter(seed, i * 2, 40);
-    const y = 46 + jitter(seed, i * 2 + 1, 16);
-    pen(x, y, i % 2 ? POWDER : WOOD_LIT);
-  }
-}
-
-const paintBarrel: Painter = (pen, stage, seed) => {
-  if (stage === 1) {
-    staveCrack(pen, 25, 26, 8, seed + 1);
-    dentRim(pen, 40, 3);
-    return;
-  }
-  if (stage === 2) {
-    staveSplit(pen, 22, 24, 42);
-    staveCrack(pen, 38, 8, 11, seed + 2);
-    looseHoop(pen, 45, 3, [30, 34]);
-    dentRim(pen, 30, 2);
-    powderSpecks(pen, 5, seed);
-    return;
-  }
-  staveSplit(pen, 20, 6, 58);
-  staveSplit(pen, 34, 10, 56);
-  staveCrack(pen, 44, 24, 14, seed + 3);
-  looseHoop(pen, 21, 3, [20, 25]);
-  looseHoop(pen, 45, 4, [38, 43]);
-  dentRim(pen, 26, 2);
-  dentRim(pen, 42, 3);
-  powderSpecks(pen, 16, seed);
-};
-
 // ---------------------------------------------------------------- metal
 
 /** A dent: a dark hollow with a lit lower rim. */
@@ -424,7 +331,6 @@ const PAINTERS: Record<StructureWearMaterial, Painter> = {
   stone: paintStone,
   wood: paintWood,
   metal: paintMetal,
-  barrel: paintBarrel,
 };
 
 /** Paint one 64 px tile of \`material\` wear marks for \`stage\` at (ox, oy). */

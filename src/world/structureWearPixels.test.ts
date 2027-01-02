@@ -54,7 +54,7 @@ describe("structure wear pixels", () => {
     expect(painted(c)).toBeGreaterThan(0);
     // Offsets partly outside the buffer are clipped, not written out of range.
     const edge = canvas(64, 64);
-    paintWearTile(edge, "barrel", 3, 9, -20, 40);
+    paintWearTile(edge, "wood", 3, 9, -20, 40);
     paintWearTile(edge, "metal", 3, 9, 50, -30);
     paintWearTile(edge, "stone", 2, 9, 200, 200);
   });
@@ -84,7 +84,7 @@ describe("structure wear pixels", () => {
 
   it("paints frames at an offset inside a sheet", () => {
     const sheet = canvas(64, 128);
-    paintWearFrame(sheet, "barrel", 1, 4, 0, 64, 64, 64);
+    paintWearFrame(sheet, "wood", 1, 4, 0, 64, 64, 64);
     let top = 0;
     for (let i = 3; i < 64 * 64 * 4; i += 4) if (sheet.data[i]! > 0) top++;
     expect(top).toBe(0);
