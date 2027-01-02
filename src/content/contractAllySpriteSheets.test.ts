@@ -62,6 +62,23 @@ function verticalExtents(
   return { top, bottom };
 }
 
+function cardinalNeighborCount(
+  data: Uint8ClampedArray,
+  width: number,
+  cell: number,
+  x0: number,
+  y0: number,
+  x: number,
+  y: number,
+): number {
+  let neighbors = 0;
+  if (x > 0 && opaqueAt(data, width, x0, y0, x - 1, y)) neighbors++;
+  if (x < cell - 1 && opaqueAt(data, width, x0, y0, x + 1, y)) neighbors++;
+  if (y > 0 && opaqueAt(data, width, x0, y0, x, y - 1)) neighbors++;
+  if (y < cell - 1 && opaqueAt(data, width, x0, y0, x, y + 1)) neighbors++;
+  return neighbors;
+}
+
 function countIsolatedPixels(
   data: Uint8ClampedArray,
   width: number,
@@ -73,12 +90,9 @@ function countIsolatedPixels(
   for (let y = 0; y < cell; y++) {
     for (let x = 0; x < cell; x++) {
       if (!opaqueAt(data, width, x0, y0, x, y)) continue;
-      const neighbors =
-        (x > 0 && opaqueAt(data, width, x0, y0, x - 1, y) ? 1 : 0) +
-        (x < cell - 1 && opaqueAt(data, width, x0, y0, x + 1, y) ? 1 : 0) +
-        (y > 0 && opaqueAt(data, width, x0, y0, x, y - 1) ? 1 : 0) +
-        (y < cell - 1 && opaqueAt(data, width, x0, y0, x, y + 1) ? 1 : 0);
-      if (neighbors === 0) strayPixels++;
+      if (cardinalNeighborCount(data, width, cell, x0, y0, x, y) === 0) {
+        strayPixels++;
+      }
     }
   }
   return strayPixels;
@@ -160,6 +174,44 @@ function expectIdleFootLine(feet: number[], direction: string): void {
   }
 }
 
+function validateSheetRows(
+  data: Uint8ClampedArray,
+  width: number,
+  columns: number,
+  allyId: string,
+  clip: string,
+): void {
+  for (let row = 0; row < CONTRACT_ALLY_DIRECTIONS.length; row++) {
+    const direction = CONTRACT_ALLY_DIRECTIONS[row]!;
+    const feet: number[] = [];
+    for (let col = 0; col < columns; col++) {
+      const scan = scanFrame(data, width, col, row);
+      const label = `${direction} f${col}`;
+      expectFrameMargins(scan, data, width, col, row, label, allyId, clip);
+      if (scan.bottom >= 0) feet.push(scan.bottom);
+    }
+    if (clip === "idle") expectIdleFootLine(feet, direction);
+  }
+}
+
+async function assertContractAllySheet(
+  file: string,
+  columns: number,
+  allyId: string,
+  clip: string,
+): Promise<void> {
+  const img = await loadImage(readFileSync(file));
+  expect(img.width).toBe(columns * CONTRACT_ALLY_SHEET_CELL);
+  expect(img.height).toBe(
+    CONTRACT_ALLY_DIRECTIONS.length * CONTRACT_ALLY_SHEET_CELL,
+  );
+  const canvas = createCanvas(img.width, img.height);
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(img, 0, 0);
+  const { data } = ctx.getImageData(0, 0, img.width, img.height);
+  validateSheetRows(data, img.width, columns, allyId, clip);
+}
+
 describe("contract ally packed sheets", () => {
   for (const allyId of CONTRACT_ALLY_SPRITE_IDS) {
     for (const clip of CONTRACT_ALLY_ANIM_CLIPS) {
@@ -167,36 +219,7 @@ describe("contract ally packed sheets", () => {
       const columns = CLIP_COLUMNS[clip];
 
       it(`${file}: 96px grid and safe top margin`, async () => {
-        const img = await loadImage(readFileSync(file));
-        expect(img.width).toBe(columns * CONTRACT_ALLY_SHEET_CELL);
-        expect(img.height).toBe(
-          CONTRACT_ALLY_DIRECTIONS.length * CONTRACT_ALLY_SHEET_CELL,
-        );
-        const canvas = createCanvas(img.width, img.height);
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0);
-        const { data } = ctx.getImageData(0, 0, img.width, img.height);
-
-        for (let row = 0; row < CONTRACT_ALLY_DIRECTIONS.length; row++) {
-          const direction = CONTRACT_ALLY_DIRECTIONS[row]!;
-          const feet: number[] = [];
-          for (let col = 0; col < columns; col++) {
-            const scan = scanFrame(data, img.width, col, row);
-            const label = `${direction} f${col}`;
-            expectFrameMargins(
-              scan,
-              data,
-              img.width,
-              col,
-              row,
-              label,
-              allyId,
-              clip,
-            );
-            if (scan.bottom >= 0) feet.push(scan.bottom);
-          }
-          if (clip === "idle") expectIdleFootLine(feet, direction);
-        }
+        await assertContractAllySheet(file, columns, allyId, clip);
       });
     }
   }
