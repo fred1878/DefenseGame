@@ -106,11 +106,11 @@ describe("SaveMenuPanel", () => {
     expect(panel.e2eSlotMeta(0)).toBe("Empty");
     // Nothing is autosaving yet, so no slot claims the live badge.
     expect(panel.e2eSlotBadge(0)).toBe("");
-    expect(ui.saveBtn.visible).toBe(false);
+    expect(ui.saveBtn.visible).toBe(true);
     expect(ui.loadBtn.visible).toBe(false);
     expect(ui.startNewBtn.visible).toBe(true);
     expect(panel.e2eTapTargets()["save-menu-start-new"]).toBeTruthy();
-    expect(panel.e2eTapTargets()["save-menu-save"]).toBeUndefined();
+    expect(panel.e2eTapTargets()["save-menu-save"]).toBeTruthy();
     expect(panel.e2eTapTargets()["save-menu-close"]).toBeTruthy();
 
     tapButton(ui.startNewBtn);

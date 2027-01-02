@@ -2,8 +2,12 @@ import type Phaser from "phaser";
 import { playUiSfx } from "../../audio/uiSfx";
 import { playPanelSfx } from "../gearPanel/panelSfx";
 import { GAME } from "../../config";
-import { readActiveSaveSlot } from "../../core/save/activeSlot";
+import {
+  readActiveSaveSlot,
+  setActiveSaveSlot,
+} from "../../core/save/activeSlot";
 import { saveFailure, saveFailureMessage } from "../../core/save/saveHealth";
+import { persistSave } from "../../core/save/saveRepository";
 import type { SaveGame } from "../../core/save/saveTypes";
 import {
   deleteSaveSlot,
@@ -86,7 +90,7 @@ export class SaveMenuPanel {
   private readonly onLoad: (save: SaveGame, slotIndex: number) => void;
   private readonly onStartNew: (slotIndex: number) => void;
   private readonly onDismiss: (() => void) | undefined;
-  private readonly getSave: () => SaveGame;
+  private readonly getSave: () => SaveGame | null | undefined;
   private state: SaveMenuState;
   private readonly layout: ReturnType<typeof saveMenuLayout>;
   /** Closed but kept built; the next open is `reopen()`. */
@@ -95,7 +99,7 @@ export class SaveMenuPanel {
 
   constructor(
     scene: Phaser.Scene,
-    getSave: () => SaveGame,
+    getSave: () => SaveGame | null | undefined,
     onLoad: (save: SaveGame, slotIndex: number) => void,
     onStartNew: (slotIndex: number) => void,
     onDismiss?: () => void,
@@ -255,8 +259,18 @@ export class SaveMenuPanel {
     const { state, effect } = reduceSaveMenu(this.state, command);
     this.state = state;
     if (effect.type === "write") {
+      const save = this.getSave();
+      if (!save) {
+        this.refresh();
+        return;
+      }
       playPanelSfx(this.kit.scene, "equip");
-      const result = writeSaveSlot(effect.index, this.getSave());
+      const result = writeSaveSlot(effect.index, save);
+      if (result.written) {
+        // Later autosaves follow the run into the slot just saved.
+        setActiveSaveSlot(effect.index);
+        persistSave(save);
+      }
       this.state = applyWriteResult(
         this.state,
         result.slot,
@@ -365,19 +379,24 @@ export class SaveMenuPanel {
       : DG_THEME.textSecondary;
     this.promptText.setText(prompt).setColor(promptColor);
     this.promptText.fit(prompt, this.layout.promptWrapW);
-    // A blank slot has nothing to save over or load: offer to start a new save there.
+    // A blank slot can take the current run, or start a new one there.
     const blank = isBlankSlotSelected(this.state);
+    const hasRun = Boolean(this.getSave());
     const showSlotActions = !confirming && !blank;
-    this.show(this.saveBtn, showSlotActions, canSaveToSelected(this.state));
+    this.show(
+      this.saveBtn,
+      !confirming && hasRun,
+      canSaveToSelected(this.state),
+    );
     this.show(this.loadBtn, showSlotActions, canLoadSelected(this.state));
     this.show(this.deleteBtn, showSlotActions, canDeleteSelected(this.state));
     this.show(this.startNewBtn, !confirming && blank);
-    this.layoutStartNew(blank);
+    this.layoutStartNew(blank && hasRun);
     this.show(this.confirmBtn, confirming);
     this.show(this.cancelBtn, confirming);
   }
 
-  /** Blank slot: Start New Save moves right of Save; otherwise full width. */
+  /** Blank slot with a current run: Start New Save moves right of Save; otherwise full width. */
   private layoutStartNew(blank: boolean): void {
     const buttons = this.layout.buttons;
     const startNew = buttons.find((b) => b.id === "startNew")!;
