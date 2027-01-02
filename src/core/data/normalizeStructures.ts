@@ -1,6 +1,10 @@
 import {
   STRUCTURE_TYPE_IDS,
+  STRUCTURE_DEBRIS_KINDS,
+  STRUCTURE_DESTROY_STYLES,
+  STRUCTURE_SOUND_FAMILIES,
   STRUCTURE_WEAR_APPEARANCES,
+  type MaterialFeedbackConfig,
   type BreachConfig,
   type StructureDef,
   type StructureLevelStats,
@@ -48,6 +52,15 @@ export const STRUCTURES_ROOT_BOOT_KEYS = [
   "types",
 ] as const;
 
+/** Optional root keys of `structures.json`. */
+export const STRUCTURES_ROOT_OPTIONAL_KEYS = ["materialFeedback"] as const;
+
+export const STRUCTURES_MATERIAL_FEEDBACK_KEYS = [
+  "debris",
+  "sound",
+  "destroy",
+] as const;
+
 export const STRUCTURES_WEAR_VISUALS_BOOT_KEYS = [
   "scuffedBelowPct",
   "crackedBelowPct",
@@ -77,6 +90,7 @@ export const STRUCTURES_TYPE_BOOT_KEYS = [
 export const STRUCTURES_TYPE_OPTIONAL_KEYS = [
   "heroDetonateMul",
   "wearMaterial",
+  "destroyStyle",
   "rebuyPct",
   "wonNightChargeWearPct",
 ] as const;
@@ -234,6 +248,13 @@ function normalizeType(id: string, raw: unknown): StructureDef {
       `${path}.heroDetonateMul`,
     );
   }
+  if (r.destroyStyle !== undefined) {
+    def.destroyStyle = requireOneOf(
+      r.destroyStyle,
+      STRUCTURE_DESTROY_STYLES,
+      `${path}.destroyStyle`,
+    );
+  }
   if (r.rebuyPct !== undefined) {
     def.rebuyPct = requireNonNegative(r.rebuyPct, `${path}.rebuyPct`);
   }
@@ -257,6 +278,66 @@ function normalizeType(id: string, raw: unknown): StructureDef {
     def.wonNightChargeWearPct = pct;
   }
   return def;
+}
+
+/**
+ * Shipped feedback per material, used when `materialFeedback` (or one of its
+ * materials) is absent. The keg ("tint") is a wooden barrel: wood splinters
+ * and a wood knock, and no destruction burst because it explodes.
+ */
+export const DEFAULT_MATERIAL_FEEDBACK: MaterialFeedbackConfig = {
+  stone: { debris: "chips", sound: "stone", destroy: "rubble" },
+  wood: { debris: "splinters", sound: "wood", destroy: "splinters" },
+  metal: { debris: "sparks", sound: "metal", destroy: "plates" },
+  tint: { debris: "splinters", sound: "wood", destroy: "none" },
+};
+
+function normalizeMaterialFeedback(
+  raw: unknown,
+  path: string,
+): MaterialFeedbackConfig {
+  const out = {} as MaterialFeedbackConfig;
+  const r = raw === undefined ? {} : requireRecord(raw, path);
+  for (const key of Object.keys(r)) {
+    if (!(STRUCTURE_WEAR_APPEARANCES as readonly string[]).includes(key)) {
+      throw new ConfigLoadError(`Unknown material "${key}" at ${path}`);
+    }
+  }
+  for (const material of STRUCTURE_WEAR_APPEARANCES) {
+    const fallback = DEFAULT_MATERIAL_FEEDBACK[material];
+    if (r[material] === undefined) {
+      out[material] = { ...fallback };
+      continue;
+    }
+    const at = `${path}.${material}`;
+    const row = requireRecord(r[material], at);
+    for (const key of Object.keys(row)) {
+      if (
+        !(STRUCTURES_MATERIAL_FEEDBACK_KEYS as readonly string[]).includes(key)
+      ) {
+        throw new ConfigLoadError(`Unknown key "${key}" at ${at}`);
+      }
+    }
+    out[material] = {
+      debris:
+        row.debris === undefined
+          ? fallback.debris
+          : requireOneOf(row.debris, STRUCTURE_DEBRIS_KINDS, `${at}.debris`),
+      sound:
+        row.sound === undefined
+          ? fallback.sound
+          : requireOneOf(row.sound, STRUCTURE_SOUND_FAMILIES, `${at}.sound`),
+      destroy:
+        row.destroy === undefined
+          ? fallback.destroy
+          : requireOneOf(
+              row.destroy,
+              STRUCTURE_DESTROY_STYLES,
+              `${at}.destroy`,
+            ),
+    };
+  }
+  return out;
 }
 
 /** Validate `structures.json`; throws `ConfigLoadError` with the JSON path. */
@@ -336,5 +417,9 @@ export function normalizeStructures(raw: unknown): StructuresConfig {
     "structures.breach",
     types.palisade.levels[0]!.hp,
   );
-  return { ...cfg, breach, types };
+  const materialFeedback = normalizeMaterialFeedback(
+    r.materialFeedback,
+    "structures.materialFeedback",
+  );
+  return { ...cfg, breach, materialFeedback, types };
 }

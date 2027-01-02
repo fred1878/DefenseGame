@@ -42,6 +42,12 @@
     "stallBreachMs": 1500,
     "sapperTurretPathMarginCells": 4
   },
+  "materialFeedback": {
+    "stone": { "debris": "chips", "sound": "stone", "destroy": "rubble" },
+    "wood": { "debris": "splinters", "sound": "wood", "destroy": "splinters" },
+    "metal": { "debris": "sparks", "sound": "metal", "destroy": "plates" },
+    "tint": { "debris": "splinters", "sound": "wood", "destroy": "none" }
+  },
   "types": {
     "palisade": {
       "label": "Palisade",
@@ -49,6 +55,7 @@
       "h": 1,
       "solid": true,
       "wearMaterial": "wood",
+      "destroyStyle": "planks",
       "yardLevel": 1,
       "maxPerLayout": 0,
       "levels": [

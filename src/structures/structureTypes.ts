@@ -97,7 +97,47 @@ export type StructureDef = {
    * "tint" only darkens the structure, with no marks. Absent: stone.
    */
   wearMaterial?: StructureWearAppearance | undefined;
+  /**
+   * How this type breaks apart when destroyed, overriding its material's
+   * `materialFeedback.<material>.destroy`. Absent: the material's style.
+   */
+  destroyStyle?: StructureDestroyStyle | undefined;
 };
+
+/** Debris a hit knocks off a structure: stone chips and dust, wood splinters, or metal sparks. */
+export const STRUCTURE_DEBRIS_KINDS = ["chips", "splinters", "sparks"] as const;
+export type StructureDebrisKind = (typeof STRUCTURE_DEBRIS_KINDS)[number];
+
+/** Sound family of a material: stone thud, wood knock / crack, or metal clang. */
+export const STRUCTURE_SOUND_FAMILIES = ["stone", "wood", "metal"] as const;
+export type StructureSoundFamily = (typeof STRUCTURE_SOUND_FAMILIES)[number];
+
+/**
+ * How a destroyed structure breaks apart: a rubble burst with dust (stone),
+ * flying planks or stakes (palisades), splintering pieces (wooden turrets),
+ * bent plates and shards (metal), or nothing extra ("none": the powder keg
+ * keeps only its explosion).
+ */
+export const STRUCTURE_DESTROY_STYLES = [
+  "rubble",
+  "planks",
+  "splinters",
+  "plates",
+  "none",
+] as const;
+export type StructureDestroyStyle = (typeof STRUCTURE_DESTROY_STYLES)[number];
+
+/** Hit and destruction feedback of one material (`structures.json` -> `materialFeedback`). */
+export type MaterialFeedbackProfile = {
+  debris: StructureDebrisKind;
+  sound: StructureSoundFamily;
+  destroy: StructureDestroyStyle;
+};
+
+export type MaterialFeedbackConfig = Record<
+  StructureWearAppearance,
+  MaterialFeedbackProfile
+>;
 
 export type BreachConfig = {
   /** Fallback `breachDetourCells` for enemies without the field. */
@@ -167,6 +207,8 @@ export type StructuresConfig = {
   /** Flight speed of arrow-turret and ballista bolts (WU/s); hero gear and talents never change it. */
   turretBoltSpeedWu: number;
   breach: BreachConfig;
+  /** Hit debris, hit sounds and destruction style per `wearMaterial`. */
+  materialFeedback: MaterialFeedbackConfig;
   types: Record<StructureTypeId, StructureDef>;
 };
 

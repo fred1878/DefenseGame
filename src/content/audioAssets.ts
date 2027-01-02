@@ -32,6 +32,25 @@ export const WALL_DEFENSE_SFX_ASSETS = [
   { key: "sfx_beacon_flare_01", file: "beacon_flare_01.wav" },
 ] as const;
 
+/** Structure hit, wear stage-drop and destruction cues per material (synthesized locally, CC0). */
+export const STRUCTURE_MATERIAL_SFX_ASSETS = [
+  { key: "sfx_structure_stone_hit", file: "structure_stone_hit_01.wav" },
+  { key: "sfx_structure_stone_stage", file: "structure_stone_stage_01.wav" },
+  {
+    key: "sfx_structure_stone_destroy",
+    file: "structure_stone_destroy_01.wav",
+  },
+  { key: "sfx_structure_wood_hit", file: "structure_wood_hit_01.wav" },
+  { key: "sfx_structure_wood_stage", file: "structure_wood_stage_01.wav" },
+  { key: "sfx_structure_wood_destroy", file: "structure_wood_destroy_01.wav" },
+  { key: "sfx_structure_metal_hit", file: "structure_metal_hit_01.wav" },
+  { key: "sfx_structure_metal_stage", file: "structure_metal_stage_01.wav" },
+  {
+    key: "sfx_structure_metal_destroy",
+    file: "structure_metal_destroy_01.wav",
+  },
+] as const;
+
 export const UI_SFX_ASSETS = [
   { key: "sfx_ui_panel_open", file: "ui_panel_open_01.mp3" },
   { key: "sfx_ui_panel_close", file: "ui_panel_close_01.mp3" },
@@ -72,6 +91,7 @@ export const SFX_ASSETS = [
   ...ECONOMY_SFX_ASSETS,
   ...SPELL_SFX_ASSETS,
   ...WALL_DEFENSE_SFX_ASSETS,
+  ...STRUCTURE_MATERIAL_SFX_ASSETS,
   ...UI_SFX_ASSETS,
   ...MUSIC_ASSETS,
 ] as const;

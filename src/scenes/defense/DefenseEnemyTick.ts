@@ -398,8 +398,8 @@ function wallHitHandler(
 ): () => void {
   return () => {
     if (breachAttack) {
+      // The structure's own material debris and sound come from `damage`.
       host.structures?.damage(breachAttack.uid, breachAttack.hitDamage);
-      host.onWallImpact?.(breachAttack.x, breachAttack.y, "wood");
       return;
     }
     const wallDamage = e.combatTuning.wall.damage;
