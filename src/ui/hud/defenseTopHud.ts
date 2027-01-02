@@ -44,6 +44,10 @@ export type DefenseTopHudLayout = {
   progW: number;
   enemiesX: number;
   enemiesW: number;
+  settingsX: number;
+  settingsY: number;
+  settingsW: number;
+  settingsH: number;
   debugX: number;
   debugW: number;
   debugY: number;
@@ -63,9 +67,12 @@ export function defenseTopHudLayout(
   const height = Math.max(96, bandHeight - safeTop);
   const pad = 12;
   const debugW = 58;
+  const settingsW = 58;
+  const settingsGap = 6;
   const enemiesW = 112;
   const debugX = width - pad - debugW;
-  const enemiesX = debugX - 8 - enemiesW;
+  const settingsX = debugX - settingsGap - settingsW;
+  const enemiesX = settingsX - 8 - enemiesW;
   const row1Y = top + 10;
   const barH = 28;
   const progressY = top + height - 24;
@@ -87,6 +94,10 @@ export function defenseTopHudLayout(
     progW,
     enemiesX,
     enemiesW,
+    settingsX,
+    settingsY: row1Y,
+    settingsW,
+    settingsH: row1H,
     debugX,
     debugW,
     debugY: row1Y,

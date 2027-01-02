@@ -95,7 +95,7 @@ export class SettingsOverlay {
     kit.text(
       270,
       930,
-      "Changes apply at once. Music volume and combat effects are saved on this device.",
+      "Changes apply at once. Sound volume and combat effects are saved on this device.",
       {
         size: 12,
         color: DG_THEME.textSecondary,

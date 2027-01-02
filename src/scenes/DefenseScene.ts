@@ -24,6 +24,7 @@ import { applyWeaponHitEffects } from "../gear/gearProcs";
 import { showArcBombDetonationFx } from "../combat/fx/ArcBombDetonationFx";
 import { destroyBattlefieldDecals } from "../combat/fx/BattlefieldDecals";
 import { playMusic, stopMusic } from "../audio/music";
+import { SettingsOverlay } from "../ui/panels/SettingsOverlay";
 
 import {
   gearActiveCooldownRemaining,
@@ -220,6 +221,8 @@ export class DefenseScene extends Phaser.Scene {
   private fxHitboxes: FxHitboxOverlay | null = null;
   private targetIndicator!: TargetIndicator;
   debugBtn!: TouchButtonHandle;
+  settingsBtn!: TouchButtonHandle;
+  private settingsOverlay: SettingsOverlay | null = null;
   potionBtn?: TouchButtonHandle;
   bombBtn?: TouchButtonHandle;
   private activeAbilityBtns: ActiveAbilityButton[] = [];
@@ -252,6 +255,21 @@ export class DefenseScene extends Phaser.Scene {
       returnToTownBtn: this.run.returnToTownBtn,
       debugBtn: this.debugBtn,
     });
+  /** Open the sound settings sheet, freezing the fight while it shows. */
+  openSettings(): void {
+    if (this.settingsOverlay || this.run.nightEnded) return;
+    this.setHudChromeVisible(false);
+    this.physics.world.pause();
+    this.tweens.pauseAll();
+    this.time.paused = true;
+    this.settingsOverlay = new SettingsOverlay(this, () => {
+      this.settingsOverlay = null;
+      this.time.paused = false;
+      this.tweens.resumeAll();
+      this.physics.world.resume();
+      this.setHudChromeVisible(true);
+    });
+  }
   /** @internal Surface read by `DefenseSceneSetup`. */
   onDebugMenuClose = (): void => {
     popInputModality(this, INPUT_MODALITY.debugMenu.id);
@@ -267,6 +285,7 @@ export class DefenseScene extends Phaser.Scene {
     this.talentFx?.destroy();
     this.talentFx = null;
     this.talentBuffBar = null;
+    this.settingsOverlay = null;
     this.events.off(INPUT_MODALITY_CHANGED, this.onInputModalityChanged);
     this.game.events.off(DEBUG_MENU_CLOSE, this.onDebugMenuClose);
     clearInputModalities(this);
@@ -497,6 +516,7 @@ export class DefenseScene extends Phaser.Scene {
         this.modeToggle = build.modeToggle;
         this.autoToggle = build.autoToggle;
         this.debugBtn = build.debugBtn;
+        this.settingsBtn = build.settingsBtn;
         this.potionBtn = build.potionBtn;
         this.bombBtn = build.bombBtn;
         this.activeAbilityBtns = build.activeAbilityBtns;
@@ -520,6 +540,7 @@ export class DefenseScene extends Phaser.Scene {
   }
 
   override update(_time: number, delta: number): void {
+    if (this.settingsOverlay) return;
     const hitFeel = this.run.hitFeel;
     if (hitFeel && !hitFeel.destroyed) {
       hitFeel.applyGameplayClock();

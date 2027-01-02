@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { playUiSfx } from "../../audio/uiSfx";
 import { townSpellBarIconDisplayPx } from "../../config";
 import {
   autoCastFlagsForSlots,
@@ -123,6 +124,7 @@ export class SpellBarSortPanel {
     });
     this.root = modal.root;
     this.modal = modal;
+    playUiSfx(scene, "panelOpen");
 
     const ui = buildSpellBarSortPanelUi(scene, this.root, this.state, {
       onSlotTap: (slotIndex) => this.onSlotTap(slotIndex),
@@ -501,6 +503,7 @@ export class SpellBarSortPanel {
   /** Hide the sheet but keep everything built, releasing the modal input. */
   close(): void {
     if (this.destroyed || this.modal.suspended) return;
+    playUiSfx(this.scene, "panelClose");
     this.closeNameInput?.();
     this.closeNameInput = null;
     this.dragCtl.reset();
@@ -521,6 +524,7 @@ export class SpellBarSortPanel {
     if (this.destroyed)
       throw new Error("SpellBarSortPanel.reopen after destroy");
     if (this.isOpen) return;
+    playUiSfx(this.scene, "panelOpen");
     const next = spellBarPages(spellBar);
     this.state.pages = next.pages;
     this.state.activePage = Math.min(

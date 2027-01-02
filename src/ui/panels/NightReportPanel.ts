@@ -57,6 +57,7 @@ export class NightReportPanel {
     this.report = report;
     this.onClose = onClose;
     this.root = runDefenseUiFactory(scene, () => this.build());
+    playUiSfx(scene, "panelOpen");
     this.unbindKeys = this.bindEscape();
     this.shutdownHandler = () => this.destroy();
     scene.events.once("shutdown", this.shutdownHandler);
@@ -144,6 +145,7 @@ export class NightReportPanel {
   show(): void {
     if (this.state !== "hidden") return;
     this.state = "open";
+    playUiSfx(this.scene, "panelOpen");
     // A reopened report starts on Overview again, like a fresh open: the card's
     // link is the report's cover, not the board the player last read.
     this.showTab("overview");

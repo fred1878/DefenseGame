@@ -99,7 +99,10 @@ export class LayoutPicker {
           left + pickW + gap + editW / 2,
           y,
           "Edit",
-          this.onEdit,
+          () => {
+            playUiSfx(this.scene, "click");
+            this.onEdit?.();
+          },
           { ...style, width: editW },
         )
       : null;

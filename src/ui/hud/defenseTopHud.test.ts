@@ -16,7 +16,9 @@ describe("defenseTopHud", () => {
     expect(L.top).toBe(20);
     expect(L.height).toBe(126);
     expect(L.debugX + L.debugW).toBe(540 - L.pad);
-    expect(L.enemiesX + L.enemiesW).toBeLessThan(L.debugX);
+    expect(L.settingsX + L.settingsW).toBeLessThan(L.debugX);
+    expect(L.enemiesX + L.enemiesW).toBeLessThan(L.settingsX);
+    expect(L.settingsH).toBe(L.row1H);
     expect(L.barsY).toBeGreaterThan(L.row1Y + 40);
     expect(L.progressY).toBeGreaterThan(L.barsY + L.barH);
     expect(L.progressY + 14).toBeLessThanOrEqual(L.top + L.height);
