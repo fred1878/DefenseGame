@@ -920,6 +920,33 @@ export class AdventureScene extends Phaser.Scene {
       .map((enemy) => enemy.damageable.hp);
   }
 
+  e2eLivingEnemyPositions(): Array<{ x: number; y: number; hp: number }> {
+    return this.stage.enemies
+      .filter((enemy) => enemy.damageable.alive)
+      .map((enemy) => ({
+        x: enemy.sprite.x,
+        y: enemy.sprite.y,
+        hp: enemy.damageable.hp,
+      }));
+  }
+
+  e2ePlayerPosition(): { x: number; y: number } {
+    return {
+      x: this.stage.player.sprite.x,
+      y: this.stage.player.sprite.y,
+    };
+  }
+
+  e2eSetPlayerPosition(x: number, y: number): void {
+    const sprite = this.stage.player.sprite;
+    const body = sprite.body as Phaser.Physics.Arcade.Body | null;
+    sprite.setPosition(x, y);
+    body?.reset(x, y);
+    body?.setVelocity(0, 0);
+    body?.updateCenter();
+    this.followAdventureCamera();
+  }
+
   e2eLivingAllyHps(): number[] {
     return this.stage.contractAllies
       .livingAllies()

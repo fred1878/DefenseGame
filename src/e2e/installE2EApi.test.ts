@@ -281,6 +281,9 @@ function makeGame(opts: {
     })),
     e2ePlayerHp: vi.fn(() => 77),
     e2eLivingEnemyHps: vi.fn(() => [12, 5]),
+    e2eLivingEnemyPositions: vi.fn(() => [{ x: 40, y: 50, hp: 12 }]),
+    e2ePlayerPosition: vi.fn(() => ({ x: 8, y: 9 })),
+    e2eSetPlayerPosition: vi.fn(),
     e2eLivingAllyHps: vi.fn(() => [250, 120]),
     e2eLivingAllyNames: vi.fn(() => ["Captain Thess", "South Guard"]),
     e2eContractAllyPositions: vi.fn(() => [
@@ -770,6 +773,10 @@ describe("buildApi", () => {
     });
     expect(api.getPlayerHp()).toBe(77);
     expect(api.getLivingEnemyHps()).toEqual([12, 5]);
+    expect(api.getLivingEnemyPositions()).toEqual([{ x: 40, y: 50, hp: 12 }]);
+    expect(api.getPlayerPosition()).toEqual({ x: 8, y: 9 });
+    api.setPlayerPosition(21, 22);
+    expect(game.adventure.e2eSetPlayerPosition).toHaveBeenCalledWith(21, 22);
     expect(api.getAdventureAllyHps()).toEqual([250, 120]);
     expect(api.getAdventureAllyNames()).toEqual([
       "Captain Thess",

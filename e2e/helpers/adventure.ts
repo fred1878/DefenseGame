@@ -170,7 +170,7 @@ async function standOnInteractionSpot(
     "adventure-use-",
     "adventure-interaction-spot-",
   );
-  return page.evaluate((id) => {
+  const spot = await page.evaluate((id) => {
     type Obj = {
       active?: boolean;
       x: number;
@@ -187,12 +187,8 @@ async function standOnInteractionSpot(
     ).__DEFENSEGAME_GAME__?.scene?.getScene("Adventure") as {
       sys?: { isActive: () => boolean };
       children?: { list: Obj[] };
-      stage?: {
-        player?: { sprite?: { setPosition: (x: number, y: number) => void } };
-      };
     } | null;
-    const sprite = scene?.stage?.player?.sprite;
-    if (!scene?.sys?.isActive() || !sprite || !scene.children) return false;
+    if (!scene?.sys?.isActive() || !scene.children) return null;
     const find = (objects: Obj[]): Obj | undefined => {
       for (const obj of objects) {
         if (obj.active !== false && obj.getData?.("testid") === id) return obj;
@@ -201,11 +197,51 @@ async function standOnInteractionSpot(
       }
       return undefined;
     };
-    const spot = find(scene.children.list);
-    if (!spot) return false;
-    sprite.setPosition(spot.x, spot.y);
-    return true;
+    const found = find(scene.children.list);
+    if (!found) return null;
+    return { x: found.x, y: found.y };
   }, spotId);
+  if (!spot) return false;
+  await page.evaluate(({ x, y }) => {
+    window.__DEFENSEGAME_E2E__?.api?.setPlayerPosition(x, y);
+  }, spot);
+  return true;
+}
+
+/** Melee reach on adventure maps is short; stand this close before swinging. */
+const ADVENTURE_ENGAGE_PX = 72;
+
+/**
+ * Put the hero next to the nearest living adventure enemy. Large maps use
+ * actorScale 0.5, so a bruiser can take a minute to walk in; CI frame time
+ * stretches that further and the outing then hits the 180s attack loop.
+ * The fight itself still has to kill every group.
+ */
+async function closeOnNearestAdventureEnemy(page: Page): Promise<void> {
+  await page.evaluate((engagePx) => {
+    const api = window.__DEFENSEGAME_E2E__?.api;
+    if (!api) return;
+    const enemies = api.getLivingEnemyPositions();
+    if (enemies.length === 0) return;
+    const player = api.getPlayerPosition();
+    let nearest = enemies[0]!;
+    let best = Math.hypot(nearest.x - player.x, nearest.y - player.y);
+    for (const enemy of enemies) {
+      const d = Math.hypot(enemy.x - player.x, enemy.y - player.y);
+      if (d < best) {
+        best = d;
+        nearest = enemy;
+      }
+    }
+    if (best <= engagePx) return;
+    const dx = player.x - nearest.x;
+    const dy = player.y - nearest.y;
+    const len = Math.hypot(dx, dy) || 1;
+    api.setPlayerPosition(
+      nearest.x + (dx / len) * (engagePx * 0.45),
+      nearest.y + (dy / len) * (engagePx * 0.45),
+    );
+  }, ADVENTURE_ENGAGE_PX);
 }
 
 /** Tap objective controls, returning true if the run finished mid-tap. */
@@ -413,6 +449,16 @@ async function advanceAdventureRun(
     return "loop";
   }
   if (state.attack) {
+    await closeOnNearestAdventureEnemy(page);
+    const living = await page.evaluate(
+      () => window.__DEFENSEGAME_E2E__?.api?.getLivingEnemyHps() ?? [],
+    );
+    // Delayed groups (mist_hunt's 20s lantern wave) leave Attack up with no
+    // targets. Poll instead of waiting out the 45s swing-progress timeout.
+    if (living.length === 0) {
+      await page.waitForTimeout(100);
+      return "loop";
+    }
     const before = await readAdventureCombatSignature(page, objectiveTapIds);
     if ((await tapAttackOrEnded(page)) === "ended") return "run-ended";
     await waitForAdventureAttackProgress(

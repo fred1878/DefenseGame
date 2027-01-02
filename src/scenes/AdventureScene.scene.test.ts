@@ -78,6 +78,16 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
       maxFrames: 120,
     });
     expect(adv.e2eLivingEnemyHps().length).toBeGreaterThan(0);
+    const enemyPos = adv.e2eLivingEnemyPositions();
+    expect(enemyPos.length).toBe(adv.e2eLivingEnemyHps().length);
+    expect(enemyPos[0]?.hp).toBe(adv.e2eLivingEnemyHps()[0]);
+    const start = adv.e2ePlayerPosition();
+    adv.e2eSetPlayerPosition(start.x + 12, start.y - 8);
+    expect(adv.e2ePlayerPosition()).toEqual({
+      x: start.x + 12,
+      y: start.y - 8,
+    });
+    adv.e2eSetPlayerPosition(start.x, start.y);
 
     expect(h().game.scene.isActive("Adventure")).toBe(true);
     expect(adv.textures.exists(adventureMapArtKey("adv-mist-grove"))).toBe(

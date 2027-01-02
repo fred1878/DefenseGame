@@ -264,7 +264,11 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
       activeDefenseE2e(game)?.setAttackMode(mode);
     },
     getLivingEnemyPositions() {
-      return activeDefenseE2e(game)?.livingEnemyPositions() ?? [];
+      return (
+        activeDefenseE2e(game)?.livingEnemyPositions() ??
+        activeAdventure(game)?.e2eLivingEnemyPositions() ??
+        []
+      );
     },
     getCombatTally() {
       return combatTally();
@@ -365,10 +369,18 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
       activeDefenseE2e(game)?.setSpawnPlanComplete(complete);
     },
     setPlayerPosition(x: number, y: number) {
-      activeDefenseE2e(game)?.setPlayerPosition(x, y);
+      const defense = activeDefenseE2e(game);
+      if (defense) {
+        defense.setPlayerPosition(x, y);
+        return;
+      }
+      activeAdventure(game)?.e2eSetPlayerPosition(x, y);
     },
     getPlayerPosition() {
-      return activeDefenseE2e(game)?.playerPosition() ?? { x: 0, y: 0 };
+      return (
+        activeDefenseE2e(game)?.playerPosition() ??
+        activeAdventure(game)?.e2ePlayerPosition() ?? { x: 0, y: 0 }
+      );
     },
     countSpritesByTexture(textureKey: string) {
       const scene = activeDefense(game);
