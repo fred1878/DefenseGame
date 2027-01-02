@@ -3,7 +3,7 @@ import type { AdventureMapDef } from "../../core/data/normalizeAdventureMaps";
 import { uiSmallLabelShadow, uiTextStyle } from "../../ui/layout/uiTextStyle";
 import { PALETTE, PALETTE_CSS } from "../../ui/theme/uiPalette";
 import { ADVENTURE_MAP_RECT as MAP } from "./adventureLayout";
-import type { AdventureWorldRect } from "./adventureWorld";
+import { ADVENTURE_TILE_SIZE, type AdventureWorldRect } from "./adventureWorld";
 
 export const ADVENTURE_NAV_REDRAW_MS = 100;
 
@@ -247,6 +247,23 @@ export class AdventureNavigationHud {
     }
 
     // Light structure footprints + crisp POI diamonds on the static minimap layer
+    for (const b of map.buildingBlocks ?? []) {
+      const mp = worldToAdventureMinimap(this.world, this.rect, {
+        x: this.world.x + (b.col + b.cols / 2) * ADVENTURE_TILE_SIZE,
+        y: this.world.y + (b.row + b.rows / 2) * ADVENTURE_TILE_SIZE,
+      });
+      const sw = Math.max(
+        2,
+        ((b.cols * ADVENTURE_TILE_SIZE) / this.world.w) * (this.rect.w - 4),
+      );
+      const sh = Math.max(
+        2,
+        ((b.rows * ADVENTURE_TILE_SIZE) / this.world.h) * (this.rect.h - 4),
+      );
+      this.staticG
+        .fillStyle(STRUCTURE_COLOR, 0.78)
+        .fillRect(mp.x - sw / 2, mp.y - sh / 2, sw, sh);
+    }
     for (const lm of map.landmarks ?? []) {
       const mp = worldToAdventureMinimap(this.world, this.rect, {
         x: this.world.x + lm.x * this.world.w,

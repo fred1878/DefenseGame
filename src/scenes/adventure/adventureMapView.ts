@@ -15,8 +15,13 @@ import {
   buildAdventureTrailGeometry,
   buildAdventureWangGrid,
   buildAdventureWangVertices,
+  buildBuildingBlockGrid,
 } from "./adventureWangGrid";
 import { paintSmoothGround } from "./adventureGroundSmooth";
+import {
+  isCinderfordTileset,
+  varyCinderfordCobbles,
+} from "./cinderfordCobbles";
 import {
   adventureGroundOrigin,
   adventureVergeMarginTiles,
@@ -153,6 +158,88 @@ export function maskAdventureMapArt(
   const filters = img.filters;
   if (filters) filters.internal.addMask(maskG);
   else img.setMask(maskG.createGeometryMask());
+}
+
+function drawBakedGroundTiles(
+  ctx: CanvasRenderingContext2D,
+  grid: readonly (readonly number[])[],
+  src: CanvasImageSource,
+  patchSrc: CanvasImageSource | null,
+  patchVerts: number[][] | null,
+  hasBlocks: boolean,
+): void {
+  ctx.imageSmoothingEnabled = false;
+  for (let r = 0; r < grid.length; r++) {
+    const row = grid[r]!;
+    for (let c = 0; c < row.length; c++) {
+      const rawFrame = row[c]!;
+      const chosen = hasBlocks
+        ? chooseBlockTile(rawFrame, src, patchSrc, c, r)
+        : chooseGroundFrame(rawFrame, src, patchSrc, patchVerts, c, r);
+      const sx = (chosen.frame % 4) * ADVENTURE_TILE_SIZE;
+      const sy = Math.floor(chosen.frame / 4) * ADVENTURE_TILE_SIZE;
+      ctx.drawImage(
+        chosen.sheet,
+        sx,
+        sy,
+        ADVENTURE_TILE_SIZE,
+        ADVENTURE_TILE_SIZE,
+        c * ADVENTURE_TILE_SIZE,
+        r * ADVENTURE_TILE_SIZE,
+        ADVENTURE_TILE_SIZE,
+        ADVENTURE_TILE_SIZE,
+      );
+    }
+  }
+}
+
+function drawBakedVergeTiles(
+  ctx: CanvasRenderingContext2D,
+  totalCols: number,
+  totalRows: number,
+  src: CanvasImageSource,
+  patchSrc: CanvasImageSource | null,
+  hasBlocks: boolean,
+): void {
+  ctx.imageSmoothingEnabled = false;
+  const vergeFrame = hasBlocks ? 15 : 0;
+  const sx = (vergeFrame % 4) * ADVENTURE_TILE_SIZE;
+  const sy = Math.floor(vergeFrame / 4) * ADVENTURE_TILE_SIZE;
+  for (let r = 0; r < totalRows; r++) {
+    for (let c = 0; c < totalCols; c++) {
+      const sheet = hasBlocks
+        ? chooseBlockTile(15, src, patchSrc, c, r).sheet
+        : src;
+      ctx.drawImage(
+        sheet,
+        sx,
+        sy,
+        ADVENTURE_TILE_SIZE,
+        ADVENTURE_TILE_SIZE,
+        c * ADVENTURE_TILE_SIZE,
+        r * ADVENTURE_TILE_SIZE,
+        ADVENTURE_TILE_SIZE,
+        ADVENTURE_TILE_SIZE,
+      );
+    }
+  }
+}
+
+function chooseBlockTile(
+  frame: number,
+  src: CanvasImageSource,
+  patchSrc: CanvasImageSource | null,
+  col: number,
+  row: number,
+): { frame: number; sheet: CanvasImageSource } {
+  if (
+    frame === 15 &&
+    patchSrc &&
+    (Math.floor(col / 3) + Math.floor(row / 4)) % 2 === 1
+  ) {
+    return { frame: 15, sheet: patchSrc };
+  }
+  return { frame, sheet: src };
 }
 
 function chooseGroundFrame(
@@ -327,7 +414,14 @@ function bakeWangGroundTexture(
   const src = scene.textures.get(tsKey).getSourceImage() as CanvasImageSource;
   if (!ctx || !src) return null;
 
-  const grid = buildAdventureWangGrid(boot.map, layout);
+  const hasBlocks = (boot.map.buildingBlocks?.length ?? 0) > 0;
+  const grid = hasBlocks
+    ? buildBuildingBlockGrid(
+        boot.map.buildingBlocks!,
+        layout.world.cols,
+        layout.world.rows,
+      )
+    : buildAdventureWangGrid(boot.map, layout);
   const patchPath = adventurePatchTilesetPath(tilesetPath);
   const patchKey = patchPath ? adventureTilesetKey(patchPath) : null;
   const patchSrc =
@@ -343,51 +437,28 @@ function bakeWangGroundTexture(
       )
     : null;
   const theme = adventureThemeName(tilesetPath);
-  const smooth = paintSmoothGround(ctx, {
-    width,
-    height,
-    baseSrc: src,
-    trailVerts: buildAdventureWangVertices(boot.map, layout),
-    patchSrc,
-    patchVerts,
-    trailGeometry: buildAdventureTrailGeometry(boot.map, layout),
-    mapId: boot.map.id,
-    architectural: theme === "stone_underground" || theme === "churchyard",
-  });
+  const smooth = hasBlocks
+    ? false
+    : paintSmoothGround(ctx, {
+        width,
+        height,
+        baseSrc: src,
+        trailVerts: buildAdventureWangVertices(boot.map, layout),
+        patchSrc,
+        patchVerts,
+        trailGeometry: buildAdventureTrailGeometry(boot.map, layout),
+        mapId: boot.map.id,
+        architectural: theme === "stone_underground" || theme === "churchyard",
+      });
   if (smooth) {
     canvasTex.refresh();
     trackBakedGround(scene, boot.map.id, bakedTexture(bakedKey, width, height));
     return bakedKey;
   }
 
-  ctx.imageSmoothingEnabled = false;
-  for (let r = 0; r < grid.length; r++) {
-    const row = grid[r]!;
-    for (let c = 0; c < row.length; c++) {
-      const chosen = chooseGroundFrame(
-        row[c]!,
-        src,
-        patchSrc,
-        patchVerts,
-        c,
-        r,
-      );
-      const frame = chosen.frame;
-      const sheet = chosen.sheet;
-      const sx = (frame % 4) * ADVENTURE_TILE_SIZE;
-      const sy = Math.floor(frame / 4) * ADVENTURE_TILE_SIZE;
-      ctx.drawImage(
-        sheet,
-        sx,
-        sy,
-        ADVENTURE_TILE_SIZE,
-        ADVENTURE_TILE_SIZE,
-        c * ADVENTURE_TILE_SIZE,
-        r * ADVENTURE_TILE_SIZE,
-        ADVENTURE_TILE_SIZE,
-        ADVENTURE_TILE_SIZE,
-      );
-    }
+  drawBakedGroundTiles(ctx, grid, src, patchSrc, patchVerts, hasBlocks);
+  if (hasBlocks && isCinderfordTileset(tilesetPath)) {
+    varyCinderfordCobbles(ctx, src, grid);
   }
   canvasTex.refresh();
   trackBakedGround(scene, boot.map.id, bakedTexture(bakedKey, width, height));
@@ -423,38 +494,47 @@ function bakeWangVergeTexture(
   const src = scene.textures.get(tsKey).getSourceImage() as CanvasImageSource;
   if (!ctx || !src) return null;
 
+  const emptyGrid = Array.from({ length: totalRows }, () =>
+    Array.from({ length: totalCols }, () => 0),
+  );
+  const emptyVerts = Array.from({ length: totalRows + 1 }, () =>
+    Array.from({ length: totalCols + 1 }, () => 0),
+  );
+  const patchPath = adventurePatchTilesetPath(tilesetPath);
+  const patchKey = patchPath ? adventureTilesetKey(patchPath) : null;
+  const patchSrc =
+    patchKey && scene.textures.exists(patchKey)
+      ? (scene.textures.get(patchKey).getSourceImage() as CanvasImageSource)
+      : null;
+  const patchVerts = patchSrc
+    ? buildPatchVertices(
+        `${boot.map.id}:verge`,
+        totalCols,
+        totalRows,
+        emptyGrid,
+      )
+    : null;
   const theme = adventureThemeName(tilesetPath);
-  // A verge has no trail and no patches, so the smooth path takes its empty bake fast path.
-  const smooth = paintSmoothGround(ctx, {
-    width,
-    height,
-    baseSrc: src,
-    trailVerts: [],
-    mapId: `${boot.map.id}:verge`,
-    architectural: theme === "stone_underground" || theme === "churchyard",
-  });
+  const hasBlocks = (boot.map.buildingBlocks?.length ?? 0) > 0;
+  const smooth = hasBlocks
+    ? false
+    : paintSmoothGround(ctx, {
+        width,
+        height,
+        baseSrc: src,
+        trailVerts: emptyVerts,
+        patchSrc,
+        patchVerts,
+        mapId: `${boot.map.id}:verge`,
+        architectural: theme === "stone_underground" || theme === "churchyard",
+      });
   if (smooth) {
     canvasTex.refresh();
     trackBakedGround(scene, boot.map.id, bakedTexture(vergeKey, width, height));
     return vergeKey;
   }
 
-  ctx.imageSmoothingEnabled = false;
-  for (let r = 0; r < totalRows; r++) {
-    for (let c = 0; c < totalCols; c++) {
-      ctx.drawImage(
-        src,
-        0,
-        0,
-        ADVENTURE_TILE_SIZE,
-        ADVENTURE_TILE_SIZE,
-        c * ADVENTURE_TILE_SIZE,
-        r * ADVENTURE_TILE_SIZE,
-        ADVENTURE_TILE_SIZE,
-        ADVENTURE_TILE_SIZE,
-      );
-    }
-  }
+  drawBakedVergeTiles(ctx, totalCols, totalRows, src, patchSrc, hasBlocks);
   canvasTex.refresh();
   trackBakedGround(scene, boot.map.id, bakedTexture(vergeKey, width, height));
   return vergeKey;
@@ -477,6 +557,7 @@ function drawAdventureVerge(
   scene.add
     .image(origin.x + groundW / 2, origin.y + groundH / 2, vergeKey)
     .setDepth(0.8);
+  if (boot.map.buildingBlocks?.length) return;
 
   const scattered = scatterVergeDecor({
     map: boot.map,
@@ -881,6 +962,7 @@ function drawAdventureDecor(
       .setTint(item.tint)
       .setDepth(1.4);
   }
+  if (map.buildingBlocks?.length) return;
   const edges = edgeFrameDecor({
     map,
     origin,

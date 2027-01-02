@@ -2,7 +2,11 @@ import { GAME } from "../../config";
 import type { DefenseObstacleRect } from "../../config/defense";
 import type { AdventureMapDef } from "../../core/data/normalizeAdventureMaps";
 import { propInstanceVariation } from "./adventureDecor";
-import { type AdventureWorldRect, adventureWorldRect } from "./adventureWorld";
+import {
+  ADVENTURE_TILE_SIZE,
+  type AdventureWorldRect,
+  adventureWorldRect,
+} from "./adventureWorld";
 
 /** Stage rectangle inside the 540×1200 UI canvas. */
 export const ADVENTURE_MAP_RECT = {
@@ -136,6 +140,14 @@ function stageProps(
           h: prop.h * ADVENTURE_MAP_RECT.h * scale,
         };
       });
+  for (const b of map?.buildingBlocks ?? []) {
+    base.push({
+      x: world.x + (b.col + b.cols / 2) * ADVENTURE_TILE_SIZE,
+      y: world.y + (b.row + b.rows / 2) * ADVENTURE_TILE_SIZE,
+      w: b.cols * ADVENTURE_TILE_SIZE,
+      h: b.rows * ADVENTURE_TILE_SIZE,
+    });
+  }
   for (const lm of map?.landmarks ?? []) {
     if (!lm.solid) continue;
     base.push({

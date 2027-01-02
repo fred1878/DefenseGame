@@ -13,6 +13,7 @@ import {
   buildAdventureTrailGeometry,
   buildAdventureWangGrid,
   buildAdventureWangVertices,
+  buildBuildingBlockGrid,
 } from "./adventureWangGrid";
 import type { AdventureMapDef } from "../../core/data/normalizeAdventureMaps";
 
@@ -553,6 +554,83 @@ describe("organic continuous SDF ground composition", () => {
     const midY = Math.round(height / 2);
     expect(red(out, width, midX, midY)).toBeGreaterThan(150);
     expect(red(out, width, 4, midY)).toBeLessThan(100);
+  });
+
+  it("scales trail and node radii when trailWidth is specified", () => {
+    const base: AdventureMapDef = {
+      id: "fixture-narrow-alley",
+      locationLabel: "Fixture Alley",
+      spawnZones: ["north"],
+      playerStart: { x: 0.5, y: 0.85 },
+      zonePositions: { north: { x: 0.5, y: 0.15 } },
+      trails: [
+        [
+          { x: 0.5, y: 0.85 },
+          { x: 0.5, y: 0.15 },
+        ],
+      ],
+      size: { cols: 8, rows: 8 },
+    };
+    const narrow: AdventureMapDef = { ...base, trailWidth: 0.7 };
+    const defaultGeom = buildAdventureTrailGeometry(
+      base,
+      adventureMapLayout(base),
+    );
+    const narrowGeom = buildAdventureTrailGeometry(
+      narrow,
+      adventureMapLayout(narrow),
+    );
+    expect(narrowGeom.trailRadiusPx).toBeCloseTo(
+      defaultGeom.trailRadiusPx * 0.7,
+      4,
+    );
+    expect(narrowGeom.nodeRadiusPx).toBeCloseTo(
+      defaultGeom.nodeRadiusPx * 0.7,
+      4,
+    );
+    const narrowVerts = buildAdventureWangVertices(
+      narrow,
+      adventureMapLayout(narrow),
+    );
+    const defaultVerts = buildAdventureWangVertices(
+      base,
+      adventureMapLayout(base),
+    );
+    const countOnes = (v: number[][]) => v.flat().reduce((a, b) => a + b, 0);
+    expect(countOnes(narrowVerts)).toBeLessThanOrEqual(countOnes(defaultVerts));
+  });
+
+  it("builds continuous Wang rooftop grids and solid hitboxes from buildingBlocks", () => {
+    const grid = buildBuildingBlockGrid(
+      [
+        { col: 0, row: 0, cols: 3, rows: 4 },
+        { col: 5, row: 1, cols: 3, rows: 3 },
+      ],
+      8,
+      6,
+    );
+    expect(grid).toHaveLength(6);
+    expect(grid[0]).toHaveLength(8);
+    // Perimeter interior tile is full upper roof (15), street tile is pure lower (0)
+    expect(grid[1]![1]).toBe(15);
+    expect(grid[2]![4]).toBe(0);
+
+    const map: AdventureMapDef = {
+      id: "fixture-blocks",
+      locationLabel: "Fixture Blocks",
+      spawnZones: [],
+      size: { cols: 8, rows: 6 },
+      props: [],
+      buildingBlocks: [{ col: 0, row: 0, cols: 3, rows: 4 }],
+    };
+    const layout = adventureMapLayout(map);
+    expect(layout.props).toHaveLength(1);
+    expect(layout.props[0]).toEqual({
+      x: layout.world.x + 1.5 * 32,
+      y: layout.world.y + 2 * 32,
+      w: 3 * 32,
+      h: 4 * 32,
+    });
   });
 
   it("handles coincident trail segment points and omitted mapId", () => {

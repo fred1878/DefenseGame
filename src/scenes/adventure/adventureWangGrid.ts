@@ -1,4 +1,7 @@
-import type { AdventureMapDef } from "../../core/data/normalizeAdventureMaps";
+import type {
+  AdventureBuildingBlockDef,
+  AdventureMapDef,
+} from "../../core/data/normalizeAdventureMaps";
 import type { AdventureMapLayout } from "./adventureLayout";
 import { ADVENTURE_TILE_SIZE, adventureGroundOrigin } from "./adventureWorld";
 
@@ -33,12 +36,14 @@ function isUpperVertex(
   row: number,
   segments: readonly Seg[],
   nodes: readonly Pt[],
+  trailRadius: number,
+  nodeRadius: number,
 ): number {
   for (const [a, b] of segments) {
-    if (distToSegment(col, row, a, b) <= TRAIL_RADIUS) return 1;
+    if (distToSegment(col, row, a, b) <= trailRadius) return 1;
   }
   for (const node of nodes) {
-    if (Math.hypot(col - node.x, row - node.y) <= NODE_RADIUS) return 1;
+    if (Math.hypot(col - node.x, row - node.y) <= nodeRadius) return 1;
   }
   return 0;
 }
@@ -162,11 +167,12 @@ export function buildAdventureTrailGeometry(
   for (const zone of map.spawnZones) {
     nodes.push(toLocal(layout.zonePosition(zone)));
   }
+  const widthMul = map.trailWidth ?? 1;
   return {
     segments,
     nodes,
-    trailRadiusPx: TRAIL_RADIUS * ADVENTURE_TILE_SIZE * 0.92,
-    nodeRadiusPx: NODE_RADIUS * ADVENTURE_TILE_SIZE * 0.92,
+    trailRadiusPx: TRAIL_RADIUS * widthMul * ADVENTURE_TILE_SIZE * 0.92,
+    nodeRadiusPx: NODE_RADIUS * widthMul * ADVENTURE_TILE_SIZE * 0.92,
   };
 }
 
@@ -200,9 +206,12 @@ export function buildAdventureWangVertices(
     nodes.push(toTilePoint(layout.zonePosition(zone), origin.x, origin.y));
   }
 
+  const widthMul = map.trailWidth ?? 1;
+  const trailRadius = TRAIL_RADIUS * widthMul;
+  const nodeRadius = NODE_RADIUS * widthMul;
   const verts = Array.from({ length: rows + 1 }, (_, r) =>
     Array.from({ length: cols + 1 }, (_, c) =>
-      isUpperVertex(c, r, segments, nodes),
+      isUpperVertex(c, r, segments, nodes, trailRadius, nodeRadius),
     ),
   );
 
@@ -214,6 +223,54 @@ export function buildAdventureWangVertices(
  * adventure map. Corner bits are `(NW<<3) | (NE<<2) | (SW<<1) | SE`, where `0`
  * is lower (base ground) and `1` is upper (trail/path following the map layout).
  */
+/**
+ * Compute a `rows × cols` Wang tile grid where `blocks` paint as upper terrain
+ * (continuous building rooftops/walls) and open space paints as lower terrain
+ * (cobbled streets). Vertices clamp at map borders so perimeter blocks extend
+ * cleanly to the map edge.
+ */
+export function buildBuildingBlockGrid(
+  blocks: readonly AdventureBuildingBlockDef[],
+  cols: number,
+  rows: number,
+): number[][] {
+  const solid = Array.from({ length: rows }, () =>
+    Array.from({ length: cols }, () => false),
+  );
+  for (const b of blocks) {
+    const r0 = Math.max(0, b.row);
+    const r1 = Math.min(rows, b.row + b.rows);
+    const c0 = Math.max(0, b.col);
+    const c1 = Math.min(cols, b.col + b.cols);
+    for (let r = r0; r < r1; r++) {
+      const rowArr = solid[r]!;
+      for (let c = c0; c < c1; c++) rowArr[c] = true;
+    }
+  }
+  const cellAt = (c: number, r: number): boolean => {
+    const cc = Math.min(cols - 1, Math.max(0, c));
+    const rr = Math.min(rows - 1, Math.max(0, r));
+    return solid[rr]![cc]!;
+  };
+  const verts = Array.from({ length: rows + 1 }, (_, r) =>
+    Array.from({ length: cols + 1 }, (_, c) =>
+      cellAt(c - 1, r - 1) &&
+      cellAt(c, r - 1) &&
+      cellAt(c - 1, r) &&
+      cellAt(c, r)
+        ? 1
+        : 0,
+    ),
+  );
+  return Array.from({ length: rows }, (_, r) =>
+    Array.from({ length: cols }, (_, c) => {
+      const top = verts[r]!;
+      const bot = verts[r + 1]!;
+      return (top[c]! << 3) | (top[c + 1]! << 2) | (bot[c]! << 1) | bot[c + 1]!;
+    }),
+  );
+}
+
 export function buildAdventureWangGrid(
   map: AdventureMapDef,
   layout: AdventureMapLayout,
