@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { playUiSfx } from "../../audio/uiSfx";
 import { GAME } from "../../config";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import { saveSlotName } from "../../core/save/saveSlots";
@@ -53,7 +54,7 @@ export class SaveRecoveryPanel {
   private closed = false;
 
   constructor(
-    scene: Phaser.Scene,
+    private readonly scene: Phaser.Scene,
     private readonly notice: SaveReadNotice,
     private readonly onClose?: () => void,
   ) {
@@ -132,6 +133,7 @@ export class SaveRecoveryPanel {
     );
     proceed.container.setData("testid", "save-recovery-continue");
     this.buttons.push(proceed);
+    playUiSfx(scene, "panelOpen");
     scene.events.once("shutdown", () => this.destroy());
   }
 
@@ -141,6 +143,7 @@ export class SaveRecoveryPanel {
 
   private finish(): void {
     if (this.closed) return;
+    playUiSfx(this.scene, "panelClose");
     clearSaveReadFailure();
     this.destroy();
     this.onClose?.();

@@ -465,6 +465,7 @@ function buildNightHud(
     onGroundCastArm: (id, pointer) => scene.onGroundCastArm(id, pointer),
     onGroundCastCancel: () => scene.cancelPendingGroundCast(),
     onOpenDebugMenu: () => scene.openDebugMenu(),
+    onOpenSettings: () => scene.openSettings(),
     onLeaveEndless: () => scene.leaveTrainingRun(),
     onUsePotion: () => access.consumables()?.use("heal"),
     onUseBomb: () => access.consumables()?.use("bomb"),

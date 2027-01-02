@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { createNewSave } from "../../core/save/GameState";
 import { setShowMinimap } from "../../debug/DebugState";
-import { asScene, type FakeGameObject, fakeScene } from "../../test/fakeScene";
+import {
+  asScene,
+  type FakeGameObject,
+  fakeScene,
+  UI_AUDIO_KEYS,
+} from "../../test/fakeScene";
 import type { ActiveAbilityDef } from "../../gear/gearTypes";
 import {
   type UiRoundedRect,
@@ -79,6 +84,7 @@ const build = (
   opts: {
     scene?: ReturnType<typeof fakeScene>;
     onUseActive?: (abilityId: string) => void;
+    onOpenSettings?: () => void;
   } = {},
 ) => {
   gear.actives = actives;
@@ -102,6 +108,7 @@ const build = (
     onGroundCastArm: () => undefined,
     onGroundCastCancel: () => undefined,
     onOpenDebugMenu: () => undefined,
+    onOpenSettings: opts.onOpenSettings ?? (() => undefined),
     onLeaveEndless: () => undefined,
     onUsePotion: () => undefined,
     onUseBomb: () => undefined,
@@ -603,6 +610,7 @@ describe("createDefenseHudController minimap visibility", () => {
       onGroundCastArm: () => undefined,
       onGroundCastCancel: () => undefined,
       onOpenDebugMenu: () => undefined,
+      onOpenSettings: () => undefined,
       onLeaveEndless: () => undefined,
       onUsePotion: () => undefined,
       onUseBomb: () => undefined,
@@ -667,6 +675,7 @@ describe("createDefenseHudController squad order button", () => {
       onGroundCastArm: () => undefined,
       onGroundCastCancel: () => undefined,
       onOpenDebugMenu: () => undefined,
+      onOpenSettings: () => undefined,
       onLeaveEndless: () => undefined,
       onUsePotion: () => undefined,
       onUseBomb: () => undefined,
@@ -703,6 +712,7 @@ describe("createDefenseHudController squad order button", () => {
       onGroundCastArm: () => undefined,
       onGroundCastCancel: () => undefined,
       onOpenDebugMenu: () => undefined,
+      onOpenSettings: () => undefined,
       onLeaveEndless: () => undefined,
       onUsePotion: () => undefined,
       onUseBomb: () => undefined,
@@ -749,5 +759,27 @@ describe("createDefenseHudController squad order button", () => {
       (adventure.squadOrderBtn!.btn.container as unknown as FakeGameObject)
         .visible,
     ).toBe(false);
+  });
+});
+
+describe("defense settings button", () => {
+  it("opens Settings from the top bar with one click sound", () => {
+    const onOpenSettings = vi.fn();
+    const scene = fakeScene({ audio: UI_AUDIO_KEYS });
+    Object.assign(scene.textures, { createCanvas: () => null });
+    const hud = build([], { scene, onOpenSettings });
+    const container = hud.settingsBtn.container as unknown as FakeGameObject;
+    expect(container.last("setData")).toEqual(["testid", "defense-settings"]);
+    const pointer = { id: 1, x: 0, y: 0, isDown: true } as never;
+    scene.input.hitTestPointer.mockReturnValue([container]);
+    container.emit("pointerdown", pointer, 0, 0, {
+      stopPropagation: () => undefined,
+    });
+    scene.input.emit("pointerup", pointer);
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+    expect(scene.sound.play).toHaveBeenCalledExactlyOnceWith(
+      "sfx_ui_click",
+      expect.anything(),
+    );
   });
 });

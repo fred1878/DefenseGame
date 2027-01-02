@@ -1,35 +1,41 @@
 /** Tiny event emitter + pointer fakes for UI input tests (Phaser stub has none). */
 type Handler = (...args: never[]) => void;
 
-export class FakeEmitter {
-  private readonly handlers = new Map<string, Set<Handler>>();
+type Listener = { fn: Handler; ctx: unknown };
 
-  on(event: string, fn: Handler): this {
+export class FakeEmitter {
+  private readonly handlers = new Map<string, Set<Listener>>();
+
+  on(event: string, fn: Handler, ctx?: unknown): this {
     let set = this.handlers.get(event);
     if (!set) {
       set = new Set();
       this.handlers.set(event, set);
     }
-    set.add(fn);
+    set.add({ fn, ctx });
     return this;
   }
 
-  once(event: string, fn: Handler): this {
+  once(event: string, fn: Handler, ctx?: unknown): this {
     const wrapped = ((...args: never[]) => {
       this.off(event, wrapped);
-      fn(...args);
+      (fn as (...a: unknown[]) => void).apply(ctx, args);
     }) as Handler;
     return this.on(event, wrapped);
   }
 
   off(event: string, fn: Handler): this {
-    this.handlers.get(event)?.delete(fn);
+    const set = this.handlers.get(event);
+    if (!set) return this;
+    for (const entry of [...set]) {
+      if (entry.fn === fn) set.delete(entry);
+    }
     return this;
   }
 
   emit(event: string, ...args: unknown[]): void {
-    for (const fn of [...(this.handlers.get(event) ?? [])]) {
-      (fn as (...a: unknown[]) => void)(...args);
+    for (const entry of [...(this.handlers.get(event) ?? [])]) {
+      (entry.fn as (...a: unknown[]) => void).apply(entry.ctx, args);
     }
   }
 

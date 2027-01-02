@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { playUiSfx } from "../../audio/uiSfx";
 import { GAME } from "../../config";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import { formatErrorReport } from "../../core/loading/errorReport";
@@ -173,6 +174,7 @@ export class FatalErrorPanel {
       close.container.setData("testid", "fatal-error-close");
       this.buttons.push(close);
     }
+    playUiSfx(scene, "panelOpen");
     scene.events.once("shutdown", () => this.destroy());
   }
 
@@ -191,6 +193,7 @@ export class FatalErrorPanel {
 
   private finish(then: () => void): void {
     if (this.closed) return;
+    playUiSfx(this.scene, "panelClose");
     this.destroy();
     // An explicit Retry (or Close) clears the session's failed optional keys.
     clearDeferredAssetFailures();

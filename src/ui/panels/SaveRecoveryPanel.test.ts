@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeEventData, fakePointer } from "../../test/fakeInput";
-import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
+import {
+  asScene,
+  fakeScene,
+  type FakeGameObject,
+  UI_AUDIO_KEYS,
+} from "../../test/fakeScene";
+import { clearPlayedUiSfx, playedUiSfx } from "../../test/uiSound";
 import {
   noteSaveReadFailure,
   pendingSaveReadFailure,
@@ -104,6 +110,36 @@ describe("SaveRecoveryPanel", () => {
     // A second tap after the panel closed does nothing.
     tap(scene, buttons[1]!.container);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("plays open on show, close on Continue, and stays quiet on teardown", () => {
+    const scene = fakeScene({ audio: UI_AUDIO_KEYS });
+    const onClose = vi.fn();
+    const panel = new SaveRecoveryPanel(
+      asScene(scene),
+      AUTOSAVE_NOTICE,
+      onClose,
+    );
+    expect(playedUiSfx(scene)).toEqual(["sfx_ui_panel_open"]);
+    clearPlayedUiSfx(scene);
+    scene.time.now += 200;
+
+    const buttons = (panel as unknown as PanelInternals).buttons;
+    tap(scene, buttons[1]!.container);
+    expect(playedUiSfx(scene)).toEqual(["sfx_ui_panel_close"]);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    clearPlayedUiSfx(scene);
+    panel.destroy();
+    expect(playedUiSfx(scene)).toEqual([]);
+
+    // Scene shutdown of an open recovery panel is silent.
+    const tornScene = fakeScene({ audio: UI_AUDIO_KEYS });
+    const torn = new SaveRecoveryPanel(asScene(tornScene), SLOT_NOTICE);
+    clearPlayedUiSfx(tornScene);
+    tornScene.time.now += 200;
+    tornScene.events.emit("shutdown");
+    expect(torn.isOpen).toBe(false);
+    expect(playedUiSfx(tornScene)).toEqual([]);
   });
 
   it("closes on destroy, skips already-inactive buttons and is idempotent", () => {

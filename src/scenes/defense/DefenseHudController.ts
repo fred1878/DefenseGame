@@ -103,6 +103,7 @@ export type DefenseHudControllerDeps = {
   onGroundCastArm: (spellId: string, pointer: Phaser.Input.Pointer) => void;
   onGroundCastCancel: () => void;
   onOpenDebugMenu: () => void;
+  onOpenSettings: () => void;
   onLeaveEndless: () => void;
   onUsePotion: () => void;
   onUseBomb: () => void;
@@ -131,6 +132,7 @@ export type DefenseHudBuild = {
   talentBuffBar: TalentBuffBar;
 
   debugBtn: TouchButtonHandle;
+  settingsBtn: TouchButtonHandle;
   potionBtn: TouchButtonHandle;
   bombBtn: TouchButtonHandle;
   /** Present only while the equipped gear grants an active ability. */
@@ -698,6 +700,55 @@ function buildDefenseHudController(
   );
   registerUi(debugBtn.container);
   uiBlockers.push(debugBtn.container);
+  const settingsBtn = createTouchButton(
+    scene,
+    tl.settingsX + tl.settingsW / 2,
+    tl.settingsY + tl.settingsH / 2,
+    "",
+    () => {
+      playUiSfx(scene, "click");
+      deps.onOpenSettings();
+    },
+    {
+      width: tl.settingsW,
+      height: tl.settingsH,
+      depth: DEFENSE_UI_DEPTH.hud,
+      fontSize: "9px",
+      fillColor: 0x1c1714,
+      strokeColor: 0x1c1714,
+      tapPadding: 6,
+    },
+  );
+  frameTouchButton(
+    scene,
+    settingsBtn.container,
+    "btn",
+    tl.settingsW,
+    tl.settingsH,
+  );
+  if (hasUiPart(scene, "dg-update")) {
+    settingsBtn.container.add(
+      scene.add.image(0, -8, uiPartKey("dg-update")).setDisplaySize(22, 22),
+    );
+  }
+  settingsBtn.container.add(
+    scene.add
+      .text(
+        0,
+        tl.settingsH / 2 - 11,
+        "SETTINGS",
+        uiTextStyle(scene, {
+          fontSize: "9px",
+          color: "#cdbf9f",
+          stroke: "#0b0806",
+          strokeThickness: 2,
+        }),
+      )
+      .setOrigin(0.5),
+  );
+  settingsBtn.container.setData("testid", "defense-settings");
+  registerUi(settingsBtn.container);
+  uiBlockers.push(settingsBtn.container);
   const { potionBtn, bombBtn, leaveEndlessBtn } = createDefenseHudActionButtons(
     {
       scene,
@@ -833,6 +884,7 @@ function buildDefenseHudController(
     topHud.setVisible(visible);
     talentBuffBar.setVisible(visible);
     debugBtn.container.setVisible(visible);
+    settingsBtn.container.setVisible(visible);
     for (const btn of activeAbilityBtns) btn.setVisible(visible);
     reviveBtn?.setChromeVisible(visible);
     squadOrderBtn?.setChromeVisible(visible);
@@ -881,6 +933,7 @@ function buildDefenseHudController(
     topHud,
     talentBuffBar,
     debugBtn,
+    settingsBtn,
     potionBtn,
     bombBtn,
     activeAbilityBtns,

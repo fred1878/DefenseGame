@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeEventData, fakePointer } from "../../test/fakeInput";
-import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
+import {
+  asScene,
+  fakeScene,
+  type FakeGameObject,
+  UI_AUDIO_KEYS,
+} from "../../test/fakeScene";
+import { clearPlayedUiSfx, playedUiSfx } from "../../test/uiSound";
 import { AssetLoadError } from "../../core/loading/loadFailure";
 import { FatalErrorPanel, reportFatal } from "./FatalErrorPanel";
 
@@ -32,6 +38,36 @@ describe("FatalErrorPanel", () => {
     expect(texts).toContain("Try again.");
     expect((panel as unknown as Internals).buttons).toHaveLength(2);
     expect(panel.isOpen).toBe(true);
+  });
+
+  it("plays open on show, close on Retry, and stays quiet on teardown", () => {
+    const scene = fakeScene({ audio: UI_AUDIO_KEYS });
+    const panel = new FatalErrorPanel(asScene(scene), {
+      title: "x",
+      onRetry: vi.fn(),
+    });
+    expect(playedUiSfx(scene)).toEqual(["sfx_ui_panel_open"]);
+    clearPlayedUiSfx(scene);
+    scene.time.now += 200;
+
+    const retry = (panel as unknown as Internals).buttons[0]!;
+    tap(scene, retry.container);
+    expect(playedUiSfx(scene)).toEqual(["sfx_ui_panel_close"]);
+    clearPlayedUiSfx(scene);
+    panel.destroy();
+    expect(playedUiSfx(scene)).toEqual([]);
+
+    // Scene shutdown of an open fatal panel is silent.
+    const tornScene = fakeScene({ audio: UI_AUDIO_KEYS });
+    const torn = new FatalErrorPanel(asScene(tornScene), {
+      title: "x",
+      onRetry: vi.fn(),
+    });
+    clearPlayedUiSfx(tornScene);
+    tornScene.time.now += 200;
+    tornScene.events.emit("shutdown");
+    expect(torn.isOpen).toBe(false);
+    expect(playedUiSfx(tornScene)).toEqual([]);
   });
 
   it("Retry closes the panel and then retries once", () => {

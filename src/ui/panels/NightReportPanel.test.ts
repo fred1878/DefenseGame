@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NightLootSummary } from "../../gear/nightLootSummary";
 import { buildNightReport, type NightReport } from "../../gear/nightReportView";
-import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
+import {
+  asScene,
+  fakeScene,
+  type FakeGameObject,
+  UI_AUDIO_KEYS,
+} from "../../test/fakeScene";
+import { clearPlayedUiSfx, playedUiSfx } from "../../test/uiSound";
 import { NightReportPanel } from "./NightReportPanel";
 
 function summary(patch: Partial<NightLootSummary> = {}): NightLootSummary {
@@ -450,6 +456,27 @@ describe("NightReportPanel", () => {
     expect(scene.created.length).toBe(built);
     panel.show();
     expect(panel.isOpen).toBe(true);
+  });
+
+  it("plays open and close sounds, and open again on show", () => {
+    const scene = fakeScene({ audio: UI_AUDIO_KEYS });
+    const onClose = vi.fn();
+    const panel = new NightReportPanel(asScene(scene), richReport(), onClose);
+    expect(playedUiSfx(scene)).toEqual(["sfx_ui_panel_open"]);
+    clearPlayedUiSfx(scene);
+    scene.time.now += 200;
+
+    tap(scene, "defense-report-close");
+    expect(playedUiSfx(scene)).toEqual(["sfx_ui_panel_close"]);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    clearPlayedUiSfx(scene);
+    scene.time.now += 200;
+
+    panel.show();
+    expect(playedUiSfx(scene)).toEqual(["sfx_ui_panel_open"]);
+    clearPlayedUiSfx(scene);
+    panel.destroy();
+    expect(playedUiSfx(scene)).toEqual([]);
   });
 
   it("tears down once on scene shutdown and destroys once", () => {

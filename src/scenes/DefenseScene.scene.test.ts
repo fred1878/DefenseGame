@@ -118,6 +118,32 @@ describe("DefenseScene (real Phaser, jsdom + canvas)", () => {
     const hps = e2e.livingEnemyHps();
     expect(hps.length === 0 || (hps[0] ?? 0) < hp0).toBe(true);
   });
+
+  it("opens Settings from the HUD, freezes the fight, and resumes on close", () => {
+    const inner = defense as unknown as {
+      settingsOverlay: { destroy(): void } | null;
+    };
+    defense.run.nightEnded = true;
+    defense.openSettings();
+    expect(inner.settingsOverlay).toBeNull();
+    defense.run.nightEnded = false;
+    // Tap the top-bar Settings button wired by the HUD build.
+    boot.h.tap(
+      defense.settingsBtn.container.x,
+      defense.settingsBtn.container.y,
+    );
+    expect(inner.settingsOverlay).not.toBeNull();
+    expect(defense.time.paused).toBe(true);
+    expect(defense.physics.world.isPaused).toBe(true);
+    // A second open while the sheet shows is a no-op.
+    defense.openSettings();
+    // The update loop holds the fight while the sheet is open.
+    defense.update(0, 16);
+    inner.settingsOverlay!.destroy();
+    expect(inner.settingsOverlay).toBeNull();
+    expect(defense.time.paused).toBe(false);
+    expect(defense.physics.world.isPaused).toBe(false);
+  });
 });
 
 describe("DefenseScene determinism", () => {
