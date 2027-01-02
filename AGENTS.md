@@ -41,6 +41,19 @@ Read **[docs/AGENTS.md](./docs/AGENTS.md)** for architecture, data formats, and 
 
 Release and CI: **[docs/CI_RELEASES.md](./docs/CI_RELEASES.md)**.
 
+## Cursor entrypoints (`.cursor/`)
+
+Project-local skills, subagents, and shell hooks. Existing **`.cursor/rules/*.mdc`** are unchanged.
+
+| Kind | Invoke | Path |
+|------|--------|------|
+| Slash skills (user-only) | `/setup`, `/branch`, `/verify`, `/sync-docs`, `/open-pr`, `/play`, `/capture-ui`, `/ci`, `/add-enemy`, `/add-spell`, `/author-night` | `.cursor/skills/<name>/SKILL.md` |
+| Workflow skills (agent may apply) | `land-pr`, `edit-game-data`, `save-migration`, `add-talent-node` | `.cursor/skills/<name>/SKILL.md` |
+| Subagents | `/data-auditor`, `/ui-reviewer` | `.cursor/agents/*.md` |
+| Shell guard | (automatic on shell tools) | `.cursor/hooks.json` → `.cursor/hooks/guard-shell.py` |
+
+Slash skills set `disable-model-invocation: true` so only you trigger them. The hook **denies** `npm ci`, `npm install`, and `npm run knip`; **asks** before `test:sim` and `sim:*` scripts. Economy sim is not a slash skill (`/sim` intentionally omitted).
+
 **knip is CI-only.** Do not run `npm run knip` in agent sessions; the `verify` job in `.github/workflows/ci.yml` runs it. `npm run verify` does not include it.
 
 **The economy sim is opt-in.** Nothing schedules it: the only workflow that runs it is the hand-dispatched `sim.yml`, and you should not run `npm run test:sim`, `npm run sim:economy`, `npm run sim:bands`, `npm run sim:fights` or `npm run sim:structures` unless the user explicitly asks for a sim run. Prefer `npm run sim:economy` only when a task is about balance tuning, and send big sweeps to `sim.yml` rather than an agent container.
