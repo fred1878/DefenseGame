@@ -116,10 +116,11 @@ describe("objective text fitting", () => {
   });
 
   it("shrinks further when padding keeps the proportional size too wide", () => {
-    const f = fakeLabel(true, 10);
+    const f = fakeLabel(true, 40);
     const text = "x".repeat(20);
-    setAdventureObjectiveText(f.phaser, text, 130, 16);
-    expect(f.state).toEqual({ text, font: 12 });
+    setAdventureObjectiveText(f.phaser, text, 150, 16);
+    expect(f.state).toEqual({ text, font: 11 });
+    expect(f.label.width).toBeLessThanOrEqual(150);
   });
 
   it.each([true, false])(
