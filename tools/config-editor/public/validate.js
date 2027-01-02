@@ -544,12 +544,45 @@ window.CONFIG_VALIDATE = (() => {
       }
     }
 
+    const feedback = doc.materialFeedback;
+    if (feedback !== undefined) {
+      if (!feedback || typeof feedback !== "object" || Array.isArray(feedback)) {
+        out.push({ path: "materialFeedback", message: "must be an object keyed by material" });
+      } else {
+        const choices = {
+          debris: ["chips", "splinters", "sparks"],
+          sound: ["stone", "wood", "metal"],
+          destroy: ["rubble", "planks", "splinters", "plates", "none"],
+        };
+        for (const [material, row] of Object.entries(feedback)) {
+          if (!["stone", "wood", "metal", "tint"].includes(material)) {
+            out.push({ path: `materialFeedback.${material}`, message: "must be stone, wood, metal or tint" });
+            continue;
+          }
+          if (!row || typeof row !== "object" || Array.isArray(row)) {
+            out.push({ path: `materialFeedback.${material}`, message: "must be an object" });
+            continue;
+          }
+          for (const [key, value] of Object.entries(row)) {
+            if (!(key in choices)) {
+              out.push({ path: `materialFeedback.${material}.${key}`, message: "is not a known field" });
+            } else if (!choices[key].includes(value)) {
+              out.push({ path: `materialFeedback.${material}.${key}`, message: `must be ${choices[key].join(", ")}` });
+            }
+          }
+        }
+      }
+    }
+
     for (const [id, t] of Object.entries(doc.types || {})) {
       if (!t || typeof t !== "object") continue;
       const levels = Array.isArray(t.levels) ? t.levels : [];
       if (typeof t.solid !== "boolean") out.push({ path: `types.${id}.solid`, message: "must be true or false" });
       if (t.wearMaterial !== undefined && !["stone", "wood", "metal", "tint"].includes(t.wearMaterial)) {
         out.push({ path: `types.${id}.wearMaterial`, message: "must be stone, wood, metal or tint" });
+      }
+      if (t.destroyStyle !== undefined && !["rubble", "planks", "splinters", "plates", "none"].includes(t.destroyStyle)) {
+        out.push({ path: `types.${id}.destroyStyle`, message: "must be rubble, planks, splinters, plates or none" });
       }
       if (!Number.isInteger(t.w) || !Number.isInteger(t.h) || !(t.w > 0) || !(t.h > 0)) {
         out.push({ path: `types.${id}.w`, message: "footprint must be whole tiles" });

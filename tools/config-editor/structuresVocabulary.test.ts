@@ -91,3 +91,58 @@ describe("Config Studio structures wearMaterial", () => {
     }
   });
 });
+
+describe("Config Studio structures material feedback", () => {
+  it("accepts known debris, sound and destruction choices and rejects others", () => {
+    const loaded = fs.readFileSync(
+      path.join(process.cwd(), "tools/config-editor/public/validate.js"),
+      "utf8",
+    );
+    new Function(loaded)();
+    const validator = (
+      window as unknown as {
+        CONFIG_VALIDATE: {
+          validate: (
+            file: string,
+            doc: unknown,
+          ) => Array<{ path: string; message: string }>;
+        };
+      }
+    ).CONFIG_VALIDATE;
+    const shipped = JSON.parse(
+      fs.readFileSync(
+        path.join(process.cwd(), "public/data/structures.json"),
+        "utf8",
+      ),
+    );
+    const issues = () =>
+      validator
+        .validate("structures.json", shipped)
+        .filter(
+          (i) =>
+            i.path.startsWith("materialFeedback") ||
+            i.path.endsWith(".destroyStyle"),
+        )
+        .map((i) => i.path);
+    expect(issues()).toEqual([]);
+    shipped.materialFeedback.stone.debris = "dust";
+    shipped.materialFeedback.glass = {};
+    shipped.materialFeedback.wood.colour = 1;
+    shipped.materialFeedback.metal = 4;
+    shipped.types.wall.destroyStyle = "boom";
+    expect(issues().sort()).toEqual(
+      [
+        "materialFeedback.glass",
+        "materialFeedback.metal",
+        "materialFeedback.stone.debris",
+        "materialFeedback.wood.colour",
+        "types.wall.destroyStyle",
+      ].sort(),
+    );
+    shipped.materialFeedback = 3;
+    expect(issues()).toContain("materialFeedback");
+    delete shipped.materialFeedback;
+    delete shipped.types.wall.destroyStyle;
+    expect(issues()).toEqual([]);
+  });
+});

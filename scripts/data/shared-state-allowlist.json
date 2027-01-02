@@ -6,6 +6,7 @@
     "src/combat/fx/BattlefieldDecals.ts": "WeakMap cache keyed by per-test scene objects",
     "src/combat/fx/GruntSlashFx.ts": "WeakMap cache keyed by per-test FX objects",
     "src/combat/fx/ImpactDebrisFx.ts": "WeakMap pools keyed by per-test scene objects",
+    "src/combat/fx/structureMaterialFx.ts": "WeakMap pools keyed by per-test scene objects",
     "src/combat/fx/meleeFxPool.ts": "WeakMap pools keyed by per-test scene and sprite objects",
     "src/combat/rules/DamageSystem.ts": "combat hooks cleared by resetGearRuntime() each file; tests set them per case",
     "src/combat/rules/allyAggro.ts": "player-damaged-enemy sink set per scene; scene setup replaces it",

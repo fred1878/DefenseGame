@@ -72,6 +72,7 @@ import {
   wallTileKey,
 } from "../../structures/wallConnections";
 import { StructureWearViews } from "../../world/structureWearOverlay";
+import { StructureMaterialFeedback } from "./structureMaterialFeedback";
 
 /** What traps and kegs need from the running night (wired by the scene). */
 export type StructureCombatHost = {
@@ -157,6 +158,8 @@ export class DefenseStructures {
   private wallMasks = new Map<string, number>();
   /** Wear overlays and tints, and the spike warning hint. */
   private readonly wear: StructureWearViews;
+  /** Material hit debris, hit sounds and destruction bursts. */
+  private readonly feedback: StructureMaterialFeedback;
   private field: NavBreachField | null = null;
   private combat: StructureCombatHost | null = null;
 
@@ -171,6 +174,9 @@ export class DefenseStructures {
     this.solidIndex = new Map(this.solids.map((r, i) => [r.uid, i]));
     this.wallMasks = this.computeWallMasks();
     this.wear = new StructureWearViews(input.scene, (go) =>
+      input.registerWorld(go),
+    );
+    this.feedback = new StructureMaterialFeedback(input.scene, (go) =>
       input.registerWorld(go),
     );
     for (const runtime of this.runtimes) this.create(runtime);
@@ -678,6 +684,9 @@ export class DefenseStructures {
         this.hpBuckets[solidIndex] = bucket;
         this.field?.invalidate();
       }
+    }
+    if (runtime.hp < hpBefore) {
+      this.feedback.onDamaged(runtime, hpBefore, runtime.hp, destroyed);
     }
     if (destroyed) {
       this.onDestroyed(entry);

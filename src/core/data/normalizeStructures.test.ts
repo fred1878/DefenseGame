@@ -218,3 +218,95 @@ describe("normalizeStructures wearMaterial", () => {
     }
   });
 });
+
+describe("normalizeStructures materialFeedback", () => {
+  type FeedbackRaw = Raw & {
+    materialFeedback?: unknown;
+  };
+  const withFeedback = (value: unknown) => {
+    const r = clone() as FeedbackRaw;
+    r.materialFeedback = value;
+    return r;
+  };
+
+  it("reads the shipped material feedback and the palisade planks", () => {
+    const cfg = normalizeStructures(raw);
+    expect(cfg.materialFeedback.stone).toEqual({
+      debris: "chips",
+      sound: "stone",
+      destroy: "rubble",
+    });
+    expect(cfg.materialFeedback.tint.destroy).toBe("none");
+    expect(cfg.materialFeedback.metal.debris).toBe("sparks");
+    expect(cfg.types.palisade.destroyStyle).toBe("planks");
+    expect(cfg.types.wall.destroyStyle).toBeUndefined();
+  });
+
+  it("fills defaults when the section, a material or a field is absent", () => {
+    const none = clone() as FeedbackRaw;
+    delete none.materialFeedback;
+    expect(normalizeStructures(none).materialFeedback.wood.sound).toBe("wood");
+    const partial = normalizeStructures(
+      withFeedback({ wood: { destroy: "planks" } }),
+    ).materialFeedback;
+    expect(partial.wood).toEqual({
+      debris: "splinters",
+      sound: "wood",
+      destroy: "planks",
+    });
+    expect(partial.stone.debris).toBe("chips");
+  });
+
+  it("fills only the absent fields of a partial row", () => {
+    const partial = normalizeStructures(
+      withFeedback({
+        stone: { debris: "sparks", sound: "metal" },
+        metal: { sound: "stone", destroy: "rubble" },
+      }),
+    ).materialFeedback;
+    expect(partial.stone).toEqual({
+      debris: "sparks",
+      sound: "metal",
+      destroy: "rubble",
+    });
+    expect(partial.metal).toEqual({
+      debris: "sparks",
+      sound: "stone",
+      destroy: "rubble",
+    });
+  });
+
+  it("rejects unknown materials, fields and values", () => {
+    expect(() => normalizeStructures(withFeedback({ glass: {} }))).toThrow(
+      /Unknown material "glass" at structures\.materialFeedback/,
+    );
+    expect(() => normalizeStructures(withFeedback([]))).toThrow(
+      /structures\.materialFeedback/,
+    );
+    expect(() =>
+      normalizeStructures(withFeedback({ stone: { colour: "grey" } })),
+    ).toThrow(/Unknown key "colour" at structures\.materialFeedback\.stone/);
+    expect(() =>
+      normalizeStructures(withFeedback({ stone: { debris: "dust" } })),
+    ).toThrow(/structures\.materialFeedback\.stone\.debris/);
+    expect(() =>
+      normalizeStructures(withFeedback({ stone: { sound: "glass" } })),
+    ).toThrow(/structures\.materialFeedback\.stone\.sound/);
+    expect(() =>
+      normalizeStructures(withFeedback({ stone: { destroy: "boom" } })),
+    ).toThrow(/structures\.materialFeedback\.stone\.destroy/);
+    expect(() => normalizeStructures(withFeedback({ stone: 3 }))).toThrow(
+      /structures\.materialFeedback\.stone/,
+    );
+    const bad = clone();
+    (type(bad, "wall") as TypeRaw & { destroyStyle?: unknown }).destroyStyle =
+      "boom";
+    expect(() => normalizeStructures(bad)).toThrow(
+      /structures\.types\.wall\.destroyStyle/,
+    );
+    const good = clone();
+    (type(good, "wall") as TypeRaw & { destroyStyle?: unknown }).destroyStyle =
+      "plates";
+    expect(normalizeStructures(good).types.wall.destroyStyle).toBe("plates");
+  });
+});

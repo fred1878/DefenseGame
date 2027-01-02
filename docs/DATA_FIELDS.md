@@ -949,6 +949,7 @@ Daytime build mode: the Gravewright's Yard and the Fortify scene let the player 
 | `turretBoltSpeedWu` | Flight speed of arrow turret, ballista and catapult bolts, in world units per second. Structure bolts never knock enemies back. |
 | `wearVisuals` | HP-share thresholds for the wear drawn on solid structures (below). |
 | `breach` | Enemy breach AI settings (below). |
+| `materialFeedback` | Optional. Hit debris, hit sounds and destruction style per `wearMaterial` (below). Absent materials, or an absent section, use the shipped defaults. |
 | `types` | Structure type id to its definition (below). |
 
 Breach AI (`breach`): an enemy compares walking around against bashing through a solid structure. Each enemy's own `breachDetourCells` in `enemies.json` is its threshold; these values shape the cost model.
@@ -986,6 +987,15 @@ Structure type (`types.<id>`):
 | `rebuyPct` | Consumed structures only (powder keg): percent of the total gold invested in it (build + upgrades, like `ruinRebuildPct`) to put it back after it explodes. |
 | `wonNightChargeWearPct` | Tar pit only: percent of the type's max charges a won night uses up, on top of the charges spent slowing enemies, so the pit pays a repair like the walls; 0 or absent means charges drop only through use. |
 | `wearMaterial` | Optional. Material of the wear marks drawn on a worn solid structure of this type, in Fortify and at night: `stone` (cracks, chips, missing edge chunks; shipped: `wall`), `wood` (splinters, split planks, gouges, broken stake tips; shipped: `palisade`, `arrow_turret`, `ballista`, `catapult`), `metal` (dents, scratches, bent plates; no shipped type) or `tint` (no marks, only the darkening; shipped: `powder_keg`). Absent: `stone`. Every worn stage also darkens the body by the same amount for that stage, and the hit flash still overrides the darkening while it flashes. A spike mounted on it still warns when its HP is below `wearVisuals.crumblingBelowPct`. |
+
+Material feedback (`materialFeedback.<material>`, material `stone`, `wood`, `metal` or `tint`): what a night hit on a structure of that `wearMaterial` looks and sounds like, and how it breaks when destroyed. Every field is optional and falls back to the shipped default.
+
+| Field | Meaning |
+| --- | --- |
+| `debris` | Pieces a hit knocks off: `chips` (grey stone chips and dust; default for `stone`), `splinters` (pale wood splinters; default for `wood` and `tint`, the wooden keg) or `sparks` (bright sparks and metal flakes; default for `metal`). |
+| `sound` | Sound family: `stone` (thud), `wood` (knock, and a crack on a stage drop) or `metal` (clang). Defaults: `stone` for `stone`, `wood` for `wood` and `tint`, `metal` for `metal`. A hit that drops the structure a wear stage plays the heavier variant; destruction plays the family's collapse cue. |
+| `destroy` | Destruction burst: `rubble` (stone chunks and dust; default for `stone`), `planks` (flying planks or stakes), `splinters` (pieces flying apart; default for `wood`), `plates` (bent plates, shards and sparks; default for `metal`) or `none` (nothing extra; default for `tint`, so the keg keeps only its explosion and gets no destruction cue). |
+| `destroyStyle` | Optional. How this type breaks apart when destroyed, overriding `materialFeedback.<wearMaterial>.destroy`: `rubble`, `planks`, `splinters`, `plates` or `none`. Shipped: `palisade` uses `planks`. Absent: the material's style. |
 | `levels` | Array of 1 or more level rows (tier 1, 2, ...), see below. |
 
 Level row (`levels[i]`):
