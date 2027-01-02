@@ -8,7 +8,6 @@ import type {
 } from "../../structures/structureTypes";
 import { DgKit, type Button, type Tap } from "../../ui/gearPanel/dgPanelKit";
 import type { CardLabel } from "../../ui/gearPanel/cardLabelAtlas";
-import { BAR_AMBER, drawDarkAgesBar } from "../../ui/hud/darkAgesBar";
 import { DG_THEME, hexToInt } from "../../ui/theme/dgTheme";
 import { TRAP_CHARGE_DISCOUNT_PCT } from "../../systems/materialCaps";
 import {
@@ -88,8 +87,6 @@ export type FortifyUiView = {
     title: string;
     detail: string;
     refund: number;
-    /** HP share of a solid structure (0..1), or null for traps. */
-    hpRatio: number | null;
     /** Gold repairing just this structure costs (0 hides the button). */
     repairCost: number;
     /** Gold to rebuild a selected ruin (null: not a ruin). */
@@ -148,7 +145,6 @@ export class FortifyUi {
   private readonly cardBox: ReturnType<DgKit["box"]>;
   private readonly cardTitle: CardLabel;
   private readonly cardDetail: CardLabel;
-  private readonly cardBar: Phaser.GameObjects.Graphics;
   private readonly sellBtn: Button;
   private readonly upgradeBtn: Button;
   private readonly doneBtn: Button;
@@ -295,8 +291,6 @@ export class FortifyUi {
       size: 13,
       color: DG_THEME.textSecondary,
     });
-    this.cardBar = scene.add.graphics();
-    this.root.add(this.cardBar);
 
     const by = fy + 284 + HINT_ROW_EXTRA;
     const w4 = 118;
@@ -528,7 +522,6 @@ export class FortifyUi {
     this.cardBox.g.setVisible(card !== null);
     this.cardTitle.setVisible(card !== null);
     this.cardDetail.setVisible(card !== null);
-    this.cardBar.clear().setVisible(card !== null);
     this.sellBtn.set({ visible: card !== null });
     this.rebuildBtn.set({ visible: card !== null && ruin });
     this.repairOneBtn.set({
@@ -545,17 +538,6 @@ export class FortifyUi {
     }
     this.cardTitle.setText(card.title);
     this.cardDetail.setText(card.detail);
-    if (card.hpRatio !== null) {
-      drawDarkAgesBar(
-        this.cardBar,
-        GAME.width - PAD - 18 - 120,
-        GAME.height - this.layout.footerH + 216 + HINT_ROW_EXTRA + 24,
-        120,
-        10,
-        card.hpRatio,
-        BAR_AMBER,
-      );
-    }
     this.sellBtn.set({ label: sellLabel(card.refund, sandbox !== null) });
     if (upgrade) {
       this.upgradeBtn.set({ label: upgradeLabel(upgrade, sandbox !== null) });

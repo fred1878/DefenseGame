@@ -13,7 +13,7 @@
  * | 3.5 | caster windup flare (behind the hero) |
  * | 4 | hero reference layer (spell ground windup, FX offsets) |
  * | 5 | enemy reference layer (aura, FX offsets) |
- * | 6 | nominal layer of the solid props (structure HP bars, FX) |
+ * | 6 | nominal layer of the solid props (structure wear overlays, FX) |
  * | 7 | projectiles |
  * | 8 | enemy-attached combat FX (swipes, telegraph particles) |
  * | 12 | player attack / spell cone FX |
@@ -28,7 +28,7 @@ export const DEFENSE_RENDER_DEPTH = {
   groundDecal: -8,
   /**
    * Nominal layer of the solid props, for the offsets that ride on them (a
-   * structure's HP bar at `+1`, its invisible collider at `-1`). The props
+   * structure's wear overlay at `+0.01`, its invisible collider at `-1`). The props
    * themselves — rocks, palisades, turrets — and the bodies sort by the y of
    * their foot inside {@link footSortFar}–{@link footSortNear}; see
    * `src/world/worldDepth.ts`.

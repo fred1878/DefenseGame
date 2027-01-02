@@ -457,7 +457,6 @@ describe("FortifyUi edge branches", () => {
           title: "Palisade · L1",
           detail: "HP 120/120",
           refund: 0,
-          hpRatio: 1,
           repairCost: 0,
           rebuildCost: null,
           upgrade: { cost: 20, toLevel: 2, locked: null },

@@ -48,6 +48,7 @@
       "w": 1,
       "h": 1,
       "solid": true,
+      "wearMaterial": "wood",
       "yardLevel": 1,
       "maxPerLayout": 0,
       "levels": [
@@ -62,6 +63,7 @@
       "w": 1,
       "h": 1,
       "solid": true,
+      "wearMaterial": "stone",
       "yardLevel": 2,
       "maxPerLayout": 0,
       "levels": [
@@ -146,11 +148,11 @@
       "w": 1,
       "h": 1,
       "solid": true,
+      "wearMaterial": "tint",
       "yardLevel": 2,
       "maxPerLayout": 4,
       "heroDetonateMul": 1.5,
       "rebuyPct": 50,
-      "wearStyle": "tint",
       "levels": [
         {
           "hp": 40,
@@ -183,6 +185,7 @@
       "w": 1,
       "h": 1,
       "solid": true,
+      "wearMaterial": "wood",
       "yardLevel": 1,
       "maxPerLayout": 0,
       "levels": [
@@ -214,6 +217,7 @@
       "w": 2,
       "h": 2,
       "solid": true,
+      "wearMaterial": "wood",
       "yardLevel": 2,
       "maxPerLayout": 0,
       "levels": [
@@ -243,6 +247,7 @@
       "w": 2,
       "h": 2,
       "solid": true,
+      "wearMaterial": "wood",
       "yardLevel": 2,
       "maxPerLayout": 0,
       "levels": [

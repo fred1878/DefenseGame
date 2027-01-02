@@ -111,21 +111,10 @@ export function fortifyCardView(
     title: `${def.label} · L${sel.level}`,
     detail: cardDetail(sel, def, stats, mounted),
     refund: sandbox ? 0 : ctl.sellRefund(),
-    hpRatio: sel.ruined === true ? null : hpBarRatio(sel, def, stats),
     repairCost: sandbox ? 0 : ctl.selectedRepairCost(),
     rebuildCost: ctl.rebuildCost(),
     upgrade: upgradeView(ctl.upgradeQuote()),
   };
-}
-
-/** Health fill of the card, or null when the type has no HP. */
-function hpBarRatio(
-  sel: PlacedStructure,
-  def: StructureDef,
-  stats: StructureLevelStats,
-): number | null {
-  if (!def.solid || stats.hp <= 0) return null;
-  return Math.max(0, Math.min(1, sel.hp / stats.hp));
 }
 
 /** Stat summary under the name: HP, uses, damage. */
@@ -137,7 +126,7 @@ function cardDetail(
 ): string {
   if (sel.ruined === true) return "Destroyed";
   const parts: string[] = [];
-  if (hpBarRatio(sel, def, stats) !== null) {
+  if (def.solid && stats.hp > 0) {
     parts.push(`HP ${Math.round(sel.hp)}/${stats.hp}`);
   }
   if (stats.charges !== undefined && stats.charges > 0) {
