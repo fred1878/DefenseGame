@@ -224,7 +224,7 @@ export function applyWriteResult(
   if (!written) return withStatus(state, failureMessage);
   const slots = state.slots.map((s) => (s.index === slot.index ? slot : s));
   return withStatus(
-    { ...state, slots, selected: slot.index },
+    { ...state, slots, selected: slot.index, activeSlot: slot.index },
     `Saved ${slot.name}`,
   );
 }
