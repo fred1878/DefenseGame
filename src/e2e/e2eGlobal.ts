@@ -90,7 +90,7 @@ export type DefenseGameE2EApi = {
   getEnemyTintTopLeft(enemyId: string): number | null;
   /** "melee" | "ranged" | "auto" in Defense; null outside Defense. */
   getAttackMode(): string | null;
-  /** HP of each living enemy in the active Defense scene. */
+  /** HP of each living enemy in the active Defense or Adventure scene. */
   getLivingEnemyHps(): number[];
   /** HP of each living contract ally in the active Adventure scene. */
   getAdventureAllyHps(): number[];
@@ -107,7 +107,7 @@ export type DefenseGameE2EApi = {
   getAllySquadOrder(): string | null;
   /** Set melee / ranged / auto without attacking (validation bot). */
   setAttackMode(mode: import("../config").AttackMode): void;
-  /** Living enemies' world positions and HP (win-model validation bot). */
+  /** Living enemies' world positions and HP (Defense or Adventure). */
   getLivingEnemyPositions(): Array<{ x: number; y: number; hp: number }>;
   /** Damage dealt to enemies by damage type since the last reset (real-fight harness). */
   getCombatTally(): import("./combatTally").CombatTally;
@@ -153,7 +153,9 @@ export type DefenseGameE2EApi = {
   clearDefenseWallHpOverride(): void;
   setSpawnPlanComplete(complete?: boolean): void;
   e2eBottomChromeTextureKey(): string | null;
+  /** Teleport the hero in Defense or Adventure (e2e outing helpers). */
   setPlayerPosition(x: number, y: number): void;
+  /** Hero world position in Defense or Adventure. */
   getPlayerPosition(): { x: number; y: number };
   /** Living sprites in the Defense scene whose texture key matches (FX probes). */
   countSpritesByTexture(textureKey: string): number;
