@@ -1,6 +1,10 @@
 import type Phaser from "phaser";
 import { beforeEach, describe, expect, it } from "vitest";
-import { useStructuresFixture } from "../test/structuresFixture";
+import {
+  structuresFixture,
+  useStructuresFixture,
+} from "../test/structuresFixture";
+import { setStructuresConfig } from "../structures/structuresConfig";
 import type { StructureArt } from "./structureArt";
 import {
   ensureWearOverlayTexture,
@@ -208,11 +212,16 @@ const solid = (
 describe("ensureWearOverlayTexture", () => {
   it("bakes once per body and stage, masked to the body alpha", () => {
     const f = fakeScene({});
-    const key = ensureWearOverlayTexture(f.scene, "structure_palisade_l1", 2);
-    expect(key).toBe("structure_wear_2_structure_palisade_l1");
-    expect(ensureWearOverlayTexture(f.scene, "structure_palisade_l1", 2)).toBe(
-      key,
+    const key = ensureWearOverlayTexture(
+      f.scene,
+      "structure_palisade_l1",
+      2,
+      "wood",
     );
+    expect(key).toBe("structure_wear_wood_2_structure_palisade_l1");
+    expect(
+      ensureWearOverlayTexture(f.scene, "structure_palisade_l1", 2, "wood"),
+    ).toBe(key);
     expect(f.created).toHaveLength(1);
     const { data } = f.canvases[0]!;
     let marks = 0;
@@ -228,19 +237,20 @@ describe("ensureWearOverlayTexture", () => {
       frames: ["0", "1"],
       source: { width: 64, height: 128 },
     });
-    ensureWearOverlayTexture(f.scene, "structure_palisade_l1", 3);
+    ensureWearOverlayTexture(f.scene, "structure_palisade_l1", 3, "wood");
     expect(f.canvases[0]!.added).toEqual(["0", "1"]);
   });
 
   it("returns null when it cannot bake", () => {
     expect(
-      ensureWearOverlayTexture(fakeScene({}).scene, "missing", 1),
+      ensureWearOverlayTexture(fakeScene({}).scene, "missing", 1, "stone"),
     ).toBeNull();
     expect(
       ensureWearOverlayTexture(
         fakeScene({ canvas: false }).scene,
         "structure_palisade_l1",
         1,
+        "stone",
       ),
     ).toBeNull();
     expect(
@@ -248,6 +258,7 @@ describe("ensureWearOverlayTexture", () => {
         fakeScene({ source: null }).scene,
         "structure_palisade_l1",
         1,
+        "stone",
       ),
     ).toBeNull();
     expect(
@@ -255,6 +266,7 @@ describe("ensureWearOverlayTexture", () => {
         fakeScene({ source: { width: 0, height: 0 } }).scene,
         "structure_palisade_l1",
         1,
+        "stone",
       ),
     ).toBeNull();
     expect(
@@ -262,13 +274,21 @@ describe("ensureWearOverlayTexture", () => {
         fakeScene({ createNull: true }).scene,
         "structure_palisade_l1",
         1,
+        "stone",
       ),
     ).toBeNull();
     const noCtx = fakeScene({ ctx: false });
     expect(
-      ensureWearOverlayTexture(noCtx.scene, "structure_palisade_l1", 1),
+      ensureWearOverlayTexture(
+        noCtx.scene,
+        "structure_palisade_l1",
+        1,
+        "stone",
+      ),
     ).toBeNull();
-    expect(noCtx.removed).toEqual(["structure_wear_1_structure_palisade_l1"]);
+    expect(noCtx.removed).toEqual([
+      "structure_wear_stone_1_structure_palisade_l1",
+    ]);
   });
 });
 
@@ -296,14 +316,14 @@ describe("StructureWearViews", () => {
     expect(f.overlays).toHaveLength(1);
     expect(world).toHaveLength(1);
     expect(f.overlays[0]!.texture.key).toBe(
-      "structure_wear_1_structure_palisade_l1",
+      "structure_wear_stone_1_structure_palisade_l1",
     );
     expect(body.tint).toBe(WEAR_TINT[1]);
 
     v.sync([solid("a", 20)], art);
     expect(f.overlays[0]!.destroyed).toBe(true);
     expect(f.overlays[1]!.texture.key).toBe(
-      "structure_wear_3_structure_palisade_l1",
+      "structure_wear_stone_3_structure_palisade_l1",
     );
     expect(body.tint).toBe(WEAR_TINT[3]);
 
@@ -461,7 +481,7 @@ describe("StructureWearViews", () => {
     expect(spike.angle).toBe(SPIKE_WARNING_ANGLE);
   });
 
-  it("darkens a powder keg without cracks as it wears, and its spike still warns", () => {
+  it("only darkens a powder keg as it wears, and its spike still warns", () => {
     const keg = fakeImage("structure_palisade_l1");
     const spike = fakeImage("structure_spike_trap");
     const wall = fakeImage("structure_palisade_l1");
@@ -491,6 +511,8 @@ describe("StructureWearViews", () => {
       expect(keg.tint).toBe(tint);
       expect(spike.angle).toBe(0);
     }
+    expect(f.overlays).toEqual([]);
+    expect(f.created).toEqual([]);
     keg.setTint(0xffb0a0);
     v.sync(
       [solid("k", 20, { typeId: "powder_keg" }), mounted],
@@ -504,8 +526,8 @@ describe("StructureWearViews", () => {
     keg.clearTint();
     v.sync([solid("k", 20, { typeId: "powder_keg" }), mounted], art);
     expect(keg.tint).toBe(WEAR_TINT[3]);
-    expect(f.overlays).toHaveLength(0);
-    expect(f.created).toHaveLength(0);
+    expect(f.overlays).toEqual([]);
+    expect(f.created).toEqual([]);
 
     v.sync(
       [solid("k", 100, { typeId: "powder_keg" }), solid("a", 20), mounted],
@@ -514,7 +536,31 @@ describe("StructureWearViews", () => {
     expect(spike.angle).toBe(0);
     expect(spike.tint).toBeNull();
     expect(wall.tint).toBe(WEAR_TINT[3]);
-    expect(f.overlays).toHaveLength(1);
+  });
+
+  it("bakes one overlay per material for the same body texture", () => {
+    const body = fakeImage("structure_palisade_l1");
+    const v = views();
+    const art = () => body as unknown as StructureArt;
+    v.sync([solid("a", 40)], art);
+    expect(f.overlays[0]!.texture.key).toBe(
+      "structure_wear_stone_2_structure_palisade_l1",
+    );
+    setStructuresConfig(
+      structuresFixture({ types: { palisade: { wearMaterial: "wood" } } }),
+    );
+    v.sync([solid("a", 40)], art);
+    expect(f.overlays[0]!.destroyed).toBe(true);
+    expect(f.overlays[1]!.texture.key).toBe(
+      "structure_wear_wood_2_structure_palisade_l1",
+    );
+    setStructuresConfig(
+      structuresFixture({ types: { palisade: { wearMaterial: "tint" } } }),
+    );
+    v.sync([solid("a", 40)], art);
+    expect(f.overlays[1]!.destroyed).toBe(true);
+    expect(f.overlays).toHaveLength(2);
+    expect(body.tint).toBe(WEAR_TINT[2]);
   });
 
   it("destroys overlays of removed structures and on destroy", () => {

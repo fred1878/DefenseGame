@@ -110,22 +110,11 @@ describe("visibleWearStage", () => {
     alive: true,
   };
 
-  it("draws the HP stage unless the type opts out", () => {
+  it("draws the HP stage of a standing solid structure", () => {
     expect(visibleWearStage(subject, cfg)).toBe("crumbling");
     expect(visibleWearStage({ ...subject, typeId: "powder_keg" }, cfg)).toBe(
       "crumbling",
     );
-    for (const [wearStyle, expected] of [
-      ["full", "crumbling"],
-      ["none", "clean"],
-    ] as const) {
-      const styled = structuresFixture({
-        types: { powder_keg: { wearStyle } },
-      });
-      expect(
-        visibleWearStage({ ...subject, typeId: "powder_keg" }, styled),
-      ).toBe(expected);
-    }
     expect(
       spikeAnchorCrumbling(
         { typeId: "spike_trap", anchorUid: "k1" },

@@ -176,15 +176,29 @@ describe("DefenseScene structures (real Phaser)", () => {
     expect(defense.run.enemyProjectiles).toHaveLength(0);
   });
 
-  it("a damaged wall shows an HP bar that hides when it falls", () => {
-    type Entries = Map<string, { bar: Phaser.GameObjects.Graphics | null }>;
+  it("a damaged wall shows wear instead of an HP bar", () => {
+    type Entries = Map<
+      string,
+      { art: { depth: number }; runtime: { hp: number; hpMax: number } }
+    >;
     const entries = (defense.run.structures as unknown as { entries: Entries })
       .entries;
-    expect(entries.get("p0")?.bar).toBeNull(); // untouched: no bar yet
+    const wearKeys = () =>
+      boot.h.game.textures
+        .getTextureKeys()
+        .filter((k) => k.startsWith("structure_wear_"));
     expect(e2e.damageStructure("p0", 30)).toBe(false);
-    const bar = entries.get("p0")?.bar;
-    expect(bar?.visible).toBe(true);
+    boot.h.step(20);
+    const wall = entries.get("p0")!;
+    expect(wall.runtime.hp).toBeLessThan(wall.runtime.hpMax);
+    expect(wearKeys().length).toBeGreaterThan(0);
+    // No amber HP bar graphics sit just above the structures.
+    const bars = (defense as unknown as Phaser.Scene).children.list.filter(
+      (o) =>
+        o.type === "Graphics" &&
+        (o as Phaser.GameObjects.Graphics).depth === wall.art.depth + 1,
+    );
+    expect(bars).toHaveLength(0);
     expect(e2e.damageStructure("p0", 500)).toBe(true);
-    expect(entries.get("p0")?.bar?.visible).toBe(false);
   });
 });

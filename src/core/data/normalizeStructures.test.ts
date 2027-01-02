@@ -180,29 +180,40 @@ describe("normalizeStructures wearVisuals", () => {
   });
 });
 
-describe("normalizeStructures wearStyle", () => {
-  const withStyle = (value: unknown) => {
+describe("normalizeStructures wearMaterial", () => {
+  const withMaterial = (value: unknown) => {
     const r = clone();
-    (type(r, "powder_keg") as TypeRaw & { wearStyle?: unknown }).wearStyle =
-      value;
+    (
+      type(r, "powder_keg") as TypeRaw & { wearMaterial?: unknown }
+    ).wearMaterial = value;
     return r;
   };
 
-  it("ships the powder keg with tint-only wear and leaves other types to the default", () => {
+  it("ships each solid type with its material", () => {
     const cfg = normalizeStructures(raw);
-    expect(cfg.types.powder_keg.wearStyle).toBe("tint");
-    expect(cfg.types.wall.wearStyle).toBeUndefined();
+    expect(cfg.types.powder_keg.wearMaterial).toBe("tint");
+    expect(cfg.types.wall.wearMaterial).toBe("stone");
+    expect(cfg.types.palisade.wearMaterial).toBe("wood");
+    expect(cfg.types.arrow_turret.wearMaterial).toBe("wood");
+    expect(cfg.types.ballista.wearMaterial).toBe("wood");
+    expect(cfg.types.catapult.wearMaterial).toBe("wood");
   });
 
-  it("accepts full, tint and none and rejects anything else", () => {
-    for (const good of ["full", "tint", "none"]) {
+  it("accepts stone, wood, metal and tint, or none, and rejects anything else", () => {
+    for (const good of ["stone", "wood", "metal", "tint"]) {
       expect(
-        normalizeStructures(withStyle(good)).types.powder_keg.wearStyle,
+        normalizeStructures(withMaterial(good)).types.powder_keg.wearMaterial,
       ).toBe(good);
     }
-    for (const bad of ["cracks", false, 0, null]) {
-      expect(() => normalizeStructures(withStyle(bad))).toThrow(
-        /structures\.types\.powder_keg\.wearStyle/,
+    const omitted = clone();
+    delete (type(omitted, "powder_keg") as TypeRaw & { wearMaterial?: unknown })
+      .wearMaterial;
+    expect(
+      normalizeStructures(omitted).types.powder_keg.wearMaterial,
+    ).toBeUndefined();
+    for (const bad of ["barrel", "none", false, 0, null]) {
+      expect(() => normalizeStructures(withMaterial(bad))).toThrow(
+        /structures\.types\.powder_keg\.wearMaterial/,
       );
     }
   });
