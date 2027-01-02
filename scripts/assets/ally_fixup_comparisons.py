@@ -39,7 +39,10 @@ def frame_crop(img: Image.Image, row: int, col: int) -> Image.Image:
 
 
 def main() -> None:
-    log = json.loads((BEFORE_ROOT / "fix-log.json").read_text())
+    log_path = BEFORE_ROOT / "fix-log-v2.json"
+    if not log_path.is_file():
+        log_path = BEFORE_ROOT / "fix-log.json"
+    log = json.loads(log_path.read_text())
     keys: set[tuple[str, str, str, str]] = set()
     for entry in log:
         ally, clip, direction, frame = (
@@ -56,7 +59,7 @@ def main() -> None:
         else:
             keys.add((ally, clip, direction, frame))
 
-    compare_dir = OUT / "ally-sprite-comparisons"
+    compare_dir = OUT / "ally-sprite-comparisons-v2"
     compare_dir.mkdir(parents=True, exist_ok=True)
     thumbs: list[Image.Image] = []
 
@@ -82,7 +85,7 @@ def main() -> None:
         sheet = Image.new("RGBA", (cols * tw, rows * th), (20, 20, 24, 255))
         for i, t in enumerate(thumbs):
             sheet.paste(t, ((i % cols) * tw, (i // cols) * th))
-        sheet.save(OUT / "ally-sprite-contact-sheet.png")
+        sheet.save(OUT / "ally-sprite-contact-sheet-v2.png")
 
     manifest = compare_dir / "manifest.json"
     manifest.write_text(
