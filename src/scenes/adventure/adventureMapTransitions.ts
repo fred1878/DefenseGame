@@ -87,6 +87,38 @@ export function resolveEntryPosition(
   return adventureMapLayout(map).playerStart;
 }
 
+/** The current map and every map reachable from it through walk-through exits. */
+export function linkedMapChain(
+  current: AdventureMapDef,
+  allMaps: readonly AdventureMapDef[],
+): Set<string> {
+  const byId = new Map(allMaps.map((map) => [map.id, map]));
+  const reached = new Set<string>([current.id]);
+  const queue: AdventureMapDef[] = [current];
+  for (let i = 0; i < queue.length; i++) {
+    for (const exit of queue[i]!.exits ?? []) {
+      if (reached.has(exit.toMap)) continue;
+      reached.add(exit.toMap);
+      const next = byId.get(exit.toMap);
+      if (next) queue.push(next);
+    }
+  }
+  return reached;
+}
+
+/** Enemy counts limited to the current activity's linked maps, nearest first. */
+export function countsForLinkedMaps(
+  chain: ReadonlySet<string>,
+  counts: ReadonlyMap<string, number>,
+): Map<string, number> {
+  const result = new Map<string, number>();
+  for (const id of chain) {
+    const count = counts.get(id);
+    if (count !== undefined) result.set(id, count);
+  }
+  return result;
+}
+
 /** Short display name for the compact linked-map objective summary on 540px screens. */
 export function shortLinkedMapLabel(label: string): string {
   const trimmed = label.trim();

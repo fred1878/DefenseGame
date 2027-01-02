@@ -56,6 +56,7 @@ import {
   adventureMapLayout,
   type AdventureMapLayout,
 } from "./adventure/adventureLayout";
+import { setAdventureObjectiveText } from "./adventure/adventureObjectiveText";
 import {
   type AdventureIntroCardHandle,
   showAdventureIntroCard,
@@ -75,7 +76,9 @@ import {
 import {
   drawAdventureExits,
   exitWorldRect,
+  countsForLinkedMaps,
   findTriggeredExit,
+  linkedMapChain,
   linkedMapRemainingSummary,
   reachableRemainingForExit,
   resolveEntryPosition,
@@ -392,6 +395,12 @@ export class AdventureScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(200);
+    setAdventureObjectiveText(
+      this.objectiveText,
+      this.encounter.objectiveLabel(),
+      ADVENTURE_MAP_RECT.w - 16,
+      16,
+    );
     this.add
       .text(
         ADVENTURE_MAP_RECT.x + 8,
@@ -657,11 +666,14 @@ export class AdventureScene extends Phaser.Scene {
 
   private currentEnemyCounts(): Map<string, number> {
     if (this.enemyCounts === null || this.countsStale) {
-      const linked = new Set<string>();
-      for (const map of this.store.adventureMaps.maps) {
-        for (const exit of map.exits ?? []) linked.add(exit.toMap);
-      }
-      this.enemyCounts = this.encounter.expectedEnemiesByMap(linked);
+      const linked = linkedMapChain(
+        this.boot.map,
+        this.store.adventureMaps.maps,
+      );
+      this.enemyCounts = countsForLinkedMaps(
+        linked,
+        this.encounter.expectedEnemiesByMap(linked),
+      );
       this.countsStale = false;
     }
     return this.enemyCounts;
@@ -684,8 +696,12 @@ export class AdventureScene extends Phaser.Scene {
       linked.length > 0 ? `${baseObjective} · ${linked}` : baseObjective;
     if (objective !== this.lastObjectiveText) {
       this.lastObjectiveText = objective;
-      this.objectiveText.setText(objective);
-      this.objectiveText.setFontSize?.(linked.length > 0 ? "13px" : "16px");
+      setAdventureObjectiveText(
+        this.objectiveText,
+        objective,
+        ADVENTURE_MAP_RECT.w - 16,
+        linked.length > 0 ? 13 : 16,
+      );
     }
     if (countsChanged) this.exitsHandle?.refresh(counts);
     this.lootText.setText(this.encounter.lootLabel());
