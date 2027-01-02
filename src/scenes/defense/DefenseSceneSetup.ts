@@ -111,6 +111,7 @@ import { publishDefenseE2eState } from "./DefenseSceneHosts";
 import { startDefenseSpawnPlanWhenReady } from "./DefenseSpawnPlan";
 import { DefenseSpellDirector } from "./DefenseSpellDirector";
 import { createRunStructures } from "./DefenseStructures";
+import { installStructureHpInspector } from "./DefenseStructureHpInspector";
 import { DefenseWallDefenses } from "./DefenseWallDefenses";
 import { DefenseTargeting } from "./DefenseTargeting";
 import { CurrentTargetRing } from "./CurrentTargetRing";
@@ -798,6 +799,7 @@ function createCombatServices(
   for (const go of scene.run.castBar.worldRoots()) {
     world.registerWorldDraw(go);
   }
+  installStructureHpInspector(scene, world.registerWorldDraw);
   scene.input.on("pointerup", scene.onPointerUpBound);
   scene.input.on("pointerdown", scene.onPointerDownBound);
   scene.input.on("pointermove", scene.onPointerMoveBound);

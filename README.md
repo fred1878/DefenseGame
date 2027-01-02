@@ -83,6 +83,7 @@ See [ROADMAP.md](./ROADMAP.md) for checklist milestones.
 | **AUTO** toggle | Auto attack when off-stick |
 | **Spell slots** | Tap to cast; long-press toggles per-slot auto-cast |
 | **Tap enemy** | Focus target (for facing and some spells) |
+| **Tap / hold a structure** | Show its exact HP briefly; keep holding to keep it visible |
 | **Ground spells** | Tap/drag aim when casting ground-target spells |
 | **Debug** | Debug menu (pauses combat scene) |
 

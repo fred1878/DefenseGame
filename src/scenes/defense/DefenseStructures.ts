@@ -223,6 +223,14 @@ export class DefenseStructures {
     return this.entries.get(uid)?.runtime;
   }
 
+  /** Each structure's runtime and body art, for tap-to-check HP. */
+  inspectionViews(): Array<{ runtime: StructureRuntime; art: StructureArt }> {
+    return [...this.entries.values()].map(({ runtime, art }) => ({
+      runtime,
+      art,
+    }));
+  }
+
   /** Footprints for the nav grid (`null` for fallen solids keeps `breakId` indices stable). */
   navRects(): (NavStructureRect | null)[] {
     return structureNavRects(this.solids);
