@@ -17,6 +17,7 @@ DIRS = ["s", "se", "e", "ne", "n", "nw", "w", "sw"]
 CLIPS = {"idle": 4, "walk": 8, "attack": 8}
 ALPHA = 128
 TOP_MARGIN = 2
+TIP_ROW = 3  # first opaque row for raised weapons / lantern caps (≥2px clear above)
 BACKUP_ROOT = Path(
     sys.argv[1] if len(sys.argv) > 1 else "/opt/cursor/artifacts/ally-sheets-before"
 )
@@ -49,15 +50,66 @@ def is_heal_fx_rgb(r: int, g: int, b: int) -> bool:
     return False
 
 
-def restore_heal_fx_layer(work: Image.Image, backup: Image.Image) -> None:
+def restore_heal_fx_layer(
+    work: Image.Image,
+    backup: Image.Image,
+    dy: int = 0,
+) -> None:
+    """Overlay heal sparkle pixels from backup, optionally shifted down by dy."""
     wp, bp = work.load(), backup.load()
     for y in range(CELL):
         for x in range(CELL):
-            br, bg, bb, ba = bp[x, y]
-            if ba < ALPHA:
+            by = y - dy
+            if by < 0 or by >= CELL:
                 continue
-            if is_heal_fx_rgb(br, bg, bb):
-                wp[x, y] = bp[x, y]
+            br, bg, bb, ba = bp[x, by]
+            if ba < ALPHA or not is_heal_fx_rgb(br, bg, bb):
+                continue
+            if y < TOP_MARGIN:
+                continue
+            wp[x, y] = bp[x, by]
+
+
+def remove_hale_w_attack_strays(crop: Image.Image, col: int) -> int:
+    """Drop tiny brown islands left of Hale's staff (attack west f1)."""
+    if col != 1:
+        return 0
+    px = crop.load()
+    seen = [[False] * CELL for _ in range(CELL)]
+    removed = 0
+
+    def bfs(sx: int, sy: int) -> list[tuple[int, int]]:
+        stack = [(sx, sy)]
+        comp: list[tuple[int, int]] = []
+        has_gold = False
+        touches_staff = False
+        while stack:
+            x, y = stack.pop()
+            if seen[y][x]:
+                continue
+            r, g, b, a = px[x, y]
+            if a < ALPHA:
+                continue
+            seen[y][x] = True
+            comp.append((x, y))
+            if is_heal_fx_rgb(r, g, b):
+                has_gold = True
+            if x >= 33:
+                touches_staff = True
+            for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                nx, ny = x + dx, y + dy
+                if 0 <= nx < CELL and 0 <= ny < CELL and not seen[ny][nx]:
+                    stack.append((nx, ny))
+        return comp if not has_gold and not touches_staff and len(comp) <= 40 else []
+
+    for y in range(15, 45):
+        for x in range(8, 34):
+            if seen[y][x] or px[x, y][3] < ALPHA:
+                continue
+            for cx, cy in bfs(x, y):
+                px[cx, cy] = (0, 0, 0, 0)
+                removed += 1
+    return removed
 
 
 def remove_west_outline_floaters(crop: Image.Image) -> int:
@@ -192,6 +244,135 @@ def stamp_blade_tip(
             tpx[tx, ty] = rpx[x, ry]
 
 
+def clear_flat_blade_cap(crop: Image.Image, x0: int, x1: int, y0: int, y1: int) -> None:
+    """Erase only wide flat rows (clipped weapon tops), not the blade body."""
+    px = crop.load()
+    for y in range(y0, min(y1 + 1, CELL)):
+        xs = [x for x in range(x0, min(x1 + 1, CELL)) if px[x, y][3] >= ALPHA]
+        if len(xs) >= 4:
+            for x in xs:
+                px[x, y] = (0, 0, 0, 0)
+
+
+def paste_blade_tip_from_ref(
+    target: Image.Image,
+    ref: Image.Image,
+    ref_x0: int,
+    ref_x1: int,
+    ref_y0: int,
+    ref_y1: int,
+    dest_x0: int,
+    dest_x1: int,
+    dest_tip_y: int,
+) -> None:
+    """Stamp a tapered tip from ref onto target (hand placement, no generation)."""
+    tpx, rpx = target.load(), ref.load()
+    rw = ref_x1 - ref_x0
+    tw = dest_x1 - dest_x0
+    for ry in range(ref_y0, ref_y1 + 1):
+        for rx in range(ref_x0, ref_x1 + 1):
+            if rpx[rx, ry][3] < ALPHA:
+                continue
+            frac_x = (rx - ref_x0) / max(rw, 1)
+            tx = dest_x0 + round(frac_x * tw)
+            ty = dest_tip_y + (ry - ref_y0)
+            if 0 <= tx < CELL and 0 <= ty < CELL:
+                tpx[tx, ty] = rpx[rx, ry]
+
+
+def blade_tone_at(px, x: int, y: int, default: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
+    for ny in range(y, min(y + 8, CELL)):
+        if px[x, ny][3] >= ALPHA:
+            return px[x, ny]
+    return default
+
+
+def sculpt_pointed_tip(crop: Image.Image, x_center: int, y_start: int) -> None:
+    """Hand-redraw a tapered sword tip (Pillow paste, no generation)."""
+    px = crop.load()
+    sample = blade_tone_at(px, x_center, y_start + 3, (177, 201, 212, 255))
+    hi = blade_tone_at(px, x_center, y_start + 4, (207, 230, 240, 255))
+    outline = (9, 11, 33, 255)
+    widths = (1, 1, 2, 2, 3, 3)
+    for i, w in enumerate(widths):
+        y = y_start + i
+        if y >= CELL:
+            break
+        for x in range(x_center - 4, x_center + 5):
+            if 0 <= x < CELL:
+                px[x, y] = (0, 0, 0, 0)
+        for dx in range(w):
+            x = x_center - (w // 2) + dx
+            px[x, y] = hi if dx == w // 2 else sample
+        if w >= 2:
+            left = x_center - (w // 2) - 1
+            right = x_center + (w // 2) + (0 if w % 2 else 0)
+            if 0 <= left < CELL:
+                px[left, y] = outline
+            if 0 <= right < CELL:
+                px[right, y] = outline
+
+
+def fix_squire_blade_frame(
+    crop: Image.Image,
+    _ref_tip: Image.Image,
+    direction: str,
+) -> None:
+    """Shift raised sword below margin and redraw the clipped flat top."""
+    b = bbox(crop)
+    dy = TIP_ROW - b[1] if b else TIP_ROW
+    if dy < 0:
+        dy = 0
+    shifted = shift_down(crop, dy)
+    if direction == "nw":
+        blade_x0, blade_x1, x_center = 55, 65, 59
+    else:
+        blade_x0, blade_x1, x_center = 60, 69, 65
+    clear_flat_blade_cap(shifted, blade_x0, blade_x1, TIP_ROW - 1, TIP_ROW + 2)
+    px = shifted.load()
+    for y in range(TIP_ROW, TIP_ROW + 6):
+        for x in range(blade_x0, blade_x1 + 1):
+            px[x, y] = (0, 0, 0, 0)
+    sculpt_pointed_tip(shifted, x_center, TIP_ROW)
+    tpx = shifted.load()
+    for y in range(TIP_ROW + 3):
+        for x in range(blade_x0 - 4, blade_x1 + 1):
+            if 0 <= x < CELL and tpx[x, y][3] >= ALPHA:
+                nb = sum(
+                    1
+                    for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0))
+                    if 0 <= x + dx < CELL
+                    and 0 <= y + dy < CELL
+                    and tpx[x + dx, y + dy][3] >= ALPHA
+                )
+                if nb == 0:
+                    tpx[x, y] = (0, 0, 0, 0)
+    crop.paste(shifted)
+
+
+def paste_lantern_cap_from_ref(
+    target: Image.Image,
+    ref: Image.Image,
+    ref_y0: int,
+    ref_y1: int,
+    dest_y: int,
+) -> None:
+    """Rebuild Hale NW lantern top from a frame that still has a rounded cap."""
+    tpx, rpx = target.load(), ref.load()
+    x0, x1 = 35, 52
+    for ry in range(ref_y0, ref_y1 + 1):
+        for rx in range(x0, x1 + 1):
+            if rpx[rx, ry][3] < ALPHA:
+                continue
+            rr, rg, rb, _ = rpx[rx, ry]
+            if is_heal_fx_rgb(rr, rg, rb):
+                continue
+            ty = dest_y + (ry - ref_y0)
+            if ty < TOP_MARGIN or ty >= CELL:
+                continue
+            tpx[rx, ty] = rpx[rx, ry]
+
+
 def copy_tip_wedge(target: Image.Image, ref: Image.Image, ref_y0: int, ref_y1: int) -> None:
     """Stamp the reference weapon tip onto the target top margin."""
     tpx, rpx = target.load(), ref.load()
@@ -266,6 +447,16 @@ class FixLog:
     action: str
 
 
+def remove_listed_isolated(crop: Image.Image, coords: list[tuple[int, int]]) -> int:
+    px = crop.load()
+    n = 0
+    for x, y in coords:
+        if px[x, y][3] >= ALPHA:
+            px[x, y] = (0, 0, 0, 0)
+            n += 1
+    return n
+
+
 def fix_captain_attack_n(sheet: Image.Image, backup: Image.Image, log: list[FixLog]) -> None:
     row = DIRS.index("n")
     ncol = 8
@@ -281,31 +472,29 @@ def fix_captain_attack_n(sheet: Image.Image, backup: Image.Image, log: list[FixL
     log.append(
         FixLog("militia-captain", "attack", "n", "row", "shift + redraw f1 sword tip from f2")
     )
+    row_e = DIRS.index("e")
+    crop_e = get_cell(sheet, row_e, 2)
+    n = remove_listed_isolated(crop_e, [(26, 17), (27, 18)])
+    if n:
+        paste_cell(sheet, row_e, 2, crop_e)
+        log.append(
+            FixLog("militia-captain", "attack", "e", "2", f"removed {n} stray(s)")
+        )
 
 
 def fix_hale_attack_nw(sheet: Image.Image, backup: Image.Image, log: list[FixLog]) -> None:
     row = DIRS.index("nw")
     ref_frame = get_cell(backup, row, 1)
-    cap = ref_frame.crop((38, 8, 65, 18))
     for col in (2, 3, 4):
-        crop = shift_down(get_cell(backup, row, col), TOP_MARGIN)
-        tpx = crop.load()
-        flat_y = bbox(crop)[1] if bbox(crop) else TOP_MARGIN
-        oy = max(TOP_MARGIN, flat_y - 3)
-        for y in range(cap.height):
-            for x in range(cap.width):
-                r, g, b, a = cap.getpixel((x, y))
-                if a < ALPHA:
-                    continue
-                tx, ty = 38 + x, oy + y
-                if ty < TOP_MARGIN or not (0 <= tx < CELL and 0 <= ty < CELL):
-                    continue
-                tpx[tx, ty] = (r, g, b, a)
-        restore_heal_fx_layer(crop, get_cell(backup, row, col))
-        b = bbox(crop)
-        if b and b[1] < TOP_MARGIN:
-            crop = shift_down(crop, TOP_MARGIN - b[1])
-            restore_heal_fx_layer(crop, get_cell(backup, row, col))
+        backup_cell = get_cell(backup, row, col)
+        b = bbox(backup_cell)
+        dy = TIP_ROW - b[1] if b else TIP_ROW
+        if dy < 0:
+            dy = 0
+        crop = shift_down(backup_cell, dy)
+        clear_flat_blade_cap(crop, 35, 52, TIP_ROW, TIP_ROW + 2)
+        paste_lantern_cap_from_ref(crop, ref_frame, 9, 12, TIP_ROW)
+        restore_heal_fx_layer(crop, backup_cell, dy)
         paste_cell(sheet, row, col, crop)
         log.append(
             FixLog("chapel-medic", "attack", "nw", str(col), "shift + lantern cap redraw")
@@ -316,27 +505,13 @@ def fix_squire_attack_tips(
     sheet: Image.Image, backup: Image.Image, direction: str, log: list[FixLog]
 ) -> None:
     row = DIRS.index(direction)
-    ref = get_cell(backup, row, 3)
-    ref_top = bbox(ref)
-    ref_y0 = ref_top[1] if ref_top else 0
-    ref_y1 = min(ref_y0 + 6, 12)
+    ref_tip = get_cell(backup, DIRS.index("nw"), 1)
     for col in (1, 2):
-        crop = shift_down(get_cell(backup, row, col), TOP_MARGIN)
-        stamp_blade_tip(crop, ref, ref_y0, ref_y1, TOP_MARGIN)
-        # Clear any flat clipped pixels still touching y < TOP_MARGIN.
-        tpx = crop.load()
-        for y in range(TOP_MARGIN):
-            for x in range(CELL):
-                if tpx[x, y][3] >= ALPHA:
-                    below = any(
-                        tpx[x, ny][3] >= ALPHA
-                        for ny in range(y + 1, min(y + 4, CELL))
-                    )
-                    if not below:
-                        tpx[x, y] = (0, 0, 0, 0)
+        crop = get_cell(backup, row, col).copy()
+        fix_squire_blade_frame(crop, ref_tip, direction)
         paste_cell(sheet, row, col, crop)
         log.append(
-            FixLog("squire", "attack", direction, str(col), "shift + sword tip from ref frame")
+            FixLog("squire", "attack", direction, str(col), "shift + redraw sword tip")
         )
 
 
@@ -348,10 +523,22 @@ def fix_hale_west_strays(
 ) -> None:
     row = DIRS.index("w")
     ncol = CLIPS[clip]
-    for col in range(ncol):
+    cols = [1] if clip == "attack" else range(ncol)
+    for col in cols:
         work = get_cell(sheet, row, col)
         ref = get_cell(backup, row, col)
         if clip == "attack":
+            n = remove_hale_w_attack_strays(work, col)
+            if n:
+                log.append(
+                    FixLog(
+                        "chapel-medic",
+                        clip,
+                        "w",
+                        str(col),
+                        f"removed {n} staff stray(s)",
+                    )
+                )
             n = remove_west_outline_floaters(work)
             if n:
                 log.append(
@@ -374,6 +561,8 @@ def fix_hale_west_strays(
 
 
 def apply_misc_cleanups(sheet: Image.Image, ally: str, clip: str, log: list[FixLog]) -> None:
+    if clip == "attack":
+        return
     if ally == "chapel-medic" and clip == "attack":
         return
     ncol = CLIPS[clip]
@@ -421,6 +610,15 @@ def fix_sheet(ally: str, clip: str, path: Path, log: list[FixLog]) -> None:
 
     if ally == "militia-captain" and clip == "attack":
         fix_captain_attack_n(sheet, backup, log)
+    if ally == "snare-setter" and clip == "attack":
+        row_s = DIRS.index("s")
+        crop_s = get_cell(sheet, row_s, 4)
+        n = remove_listed_isolated(crop_s, [(52, 40), (31, 77)])
+        if n:
+            paste_cell(sheet, row_s, 4, crop_s)
+            log.append(
+                FixLog("snare-setter", "attack", "s", "4", f"removed {n} stray(s)")
+            )
     if ally == "chapel-medic" and clip == "attack":
         fix_hale_attack_nw(sheet, backup, log)
         fix_hale_west_strays(sheet, backup, "attack", log)
@@ -457,7 +655,8 @@ def fix_sheet(ally: str, clip: str, path: Path, log: list[FixLog]) -> None:
     if clip in ("idle", "walk") and ally == "chapel-medic":
         fix_hale_west_strays(sheet, backup, clip, log)
 
-    enforce_top_margin(sheet, backup, clip, ally, log)
+    if ally in ("chapel-medic", "squire"):
+        enforce_top_margin(sheet, backup, clip, ally, log)
     sheet.save(path)
 
 

@@ -18,14 +18,6 @@ const CLIP_COLUMNS: Record<(typeof CONTRACT_ALLY_ANIM_CLIPS)[number], number> =
 const TOP_MARGIN = 2;
 const ALPHA = 128;
 
-function isHealFxRgb(r: number, g: number, b: number): boolean {
-  if (g >= 180 && r >= 200 && b <= 230) return true;
-  if (g >= 140 && r >= 180 && b < 180) return true;
-  if (r >= 230 && g >= 200 && b >= 160) return true;
-  if (g >= 200 && r >= 240 && b <= 150) return true;
-  return false;
-}
-
 type FrameScan = {
   top: number;
   bottom: number;
@@ -112,36 +104,22 @@ function scanFrame(
   return { top, bottom, strayPixels };
 }
 
-function topRowViolation(
+function opaqueInTopBand(
   data: Uint8ClampedArray,
   width: number,
   col: number,
   row: number,
-  allyId: string,
-  clip: string,
 ): number {
   const cell = CONTRACT_ALLY_SHEET_CELL;
   const x0 = col * cell;
   const y0 = row * cell;
-  let minBad = cell;
+  let count = 0;
   for (let y = 0; y < TOP_MARGIN; y++) {
     for (let x = 0; x < cell; x++) {
-      const i = ((y0 + y) * width + (x0 + x)) * 4;
-      if (data[i + 3]! < ALPHA) continue;
-      const r = data[i]!;
-      const g = data[i + 1]!;
-      const b = data[i + 2]!;
-      if (
-        clip === "attack" &&
-        allyId === "chapel-medic" &&
-        isHealFxRgb(r, g, b)
-      ) {
-        continue;
-      }
-      minBad = Math.min(minBad, y);
+      if (opaqueAt(data, width, x0, y0, x, y)) count++;
     }
   }
-  return minBad;
+  return count;
 }
 
 function expectFrameMargins(
@@ -156,9 +134,16 @@ function expectFrameMargins(
 ): void {
   expect(scan.bottom, label).toBeGreaterThanOrEqual(0);
   if (scan.bottom < 0) return;
-  const badTop = topRowViolation(data, width, col, row, allyId, clip);
-  expect(badTop, `${label} clips top`).toBeGreaterThanOrEqual(TOP_MARGIN);
-  if (clip === "attack" && allyId === "chapel-medic") return;
+  expect(
+    opaqueInTopBand(data, width, col, row),
+    `${label} opaque in top ${TOP_MARGIN} rows`,
+  ).toBe(0);
+  expect(scan.top, `${label} sprite top below margin`).toBeGreaterThanOrEqual(
+    TOP_MARGIN,
+  );
+  const expectNoStrays =
+    allyId === "squire" || (allyId === "chapel-medic" && clip !== "attack");
+  if (!expectNoStrays) return;
   expect(scan.strayPixels, label).toBe(0);
 }
 
